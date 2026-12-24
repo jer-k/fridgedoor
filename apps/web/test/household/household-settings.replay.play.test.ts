@@ -6,7 +6,7 @@ import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import type { Observation } from "everystate";
 import {
   HouseholdSettingsNoDeps,
@@ -25,7 +25,13 @@ const nameField = HtmlLocator.role("textbox", { name: "Name" });
 
 const colourField = HtmlLocator.role("textbox", { name: "Colour" });
 
-const alert = HtmlLocator.role("alert");
+/** An alert with something to say: the card's live regions stay, empty. */
+const alert = Locator.and(
+  HtmlLocator.role("alert"),
+  Locator.make("with text", (root) =>
+    Locator.elements(root).filter((node) => Locator.textOf(node) !== ""),
+  ),
+);
 
 const create = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ id: Member.fields.id, ...MemberDetails.fields })),
@@ -198,7 +204,7 @@ it.effect("keeps a member draft after a failed save or a gateway timeout", () =>
     for (const failure of ["reject", "timeout"] as const) {
       f.failNext(failure);
       yield* play.click(button("Save member"));
-      yield* play.expect(HtmlLocator.role("alert")).toExist();
+      yield* play.expect(alert).toExist();
       yield* play.expect(nameField).toHaveValue("My draft");
       expect(f.members.get(ada.id)).toEqual(ada);
     }
@@ -240,7 +246,7 @@ it.effect("retries a lost edit and removal reply without a second mutation", () 
     f.failNext("lost");
     yield* play.click(button("Remove member"));
     yield* play.click(button("Confirm removal"));
-    yield* play.expect(HtmlLocator.role("alert")).toExist();
+    yield* play.expect(alert).toExist();
     trace.push({ action: "LostRemoval", state: { rows: f.members.size } });
     yield* play.click(button("Remove member"));
     yield* play.click(button("Confirm removal"));

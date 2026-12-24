@@ -193,32 +193,49 @@ body {
   font-size: var(--fd-ui-text-caption);
 }
 
-.member-list {
-  display: grid;
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-}
-
-.member-list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  padding-block: 0.5rem;
-  border-block-end: 1px solid var(--fd-orchard-line);
-}
-
-.member-name {
-  overflow-wrap: anywhere;
-}
-
 .member-colour {
   display: block;
   inline-size: 1.1rem;
   block-size: 1.1rem;
   border: 1px solid var(--fd-orchard-muted);
   border-radius: 50%;
+}
+
+.member-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.member-editor h3 {
+  margin: 0;
+}
+
+.admin-page :is(.member-empty, .member-editor h3) {
+  line-height: normal;
+}
+
+.admin-page .member-empty {
+  font-size: 1rem;
+}
+
+.admin-page .member-editor h3 {
+  font-size: 1.17rem;
+}
+
+.admin-page[data-density="wall"] .member-empty {
+  font-size: var(--fd-orchard-text-size);
+}
+
+.admin-page[data-density="wall"] .member-editor h3 {
+  font-size: calc(1.17 * var(--fd-orchard-text-size));
+}
+
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
 }
 
 .member-form fieldset {
@@ -233,6 +250,11 @@ body {
   display: grid;
   place-items: center;
   padding: 0;
+}
+
+.member-swatch:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 .member-swatch[aria-pressed="true"] {
