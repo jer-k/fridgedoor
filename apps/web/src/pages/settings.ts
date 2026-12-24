@@ -4,6 +4,7 @@ import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
 import { GetReminderSettings } from "#queries/get-reminder-settings";
 import { ListMembers } from "#queries/list-members";
+import { GetWeatherSettings } from "#queries/weather";
 import {
   defaultDisplayAppearance,
   DisplayColorScheme,
@@ -32,7 +33,7 @@ import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { ReminderSettings } from "../reminders/reminder-settings.ts";
 import { AppRoute } from "../routes.ts";
-import { AdminApi, MembersApi, RemindersApi, SystemApi } from "../services/api.ts";
+import { AdminApi, MembersApi, RemindersApi, SystemApi, WeatherApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 import "./settings.css";
 
@@ -113,6 +114,7 @@ export const SettingsPageNoDeps = Html.component({
       query: GetReminderSettings,
       args: ({ props }) => (props.displayId ? { id: props.displayId } : undefined),
     },
+    weather: { query: GetWeatherSettings, args: () => ({}) },
   },
 }).make({
   init: () => ({
@@ -143,7 +145,7 @@ export const SettingsPageNoDeps = Html.component({
         ),
       !model.lowerCardsShown &&
         (!waiting || reads !== "waiting") &&
-        lowerCardReadsAnswered([props.displayId ? queries.reminders : null]) &&
+        lowerCardReadsAnswered([props.displayId ? queries.reminders : null, queries.weather]) &&
         Subscription.make(
           "answered-lower-card-reads",
           Stream.succeed(Message.AnsweredLowerCardReads()),
@@ -197,7 +199,10 @@ export const SettingsPageNoDeps = Html.component({
     const showsLowerCards =
       lowerCardsShown ||
       (cards !== "waiting" &&
-        lowerCardReadsAnswered([h.props.displayId ? h.queries.reminders : null]));
+        lowerCardReadsAnswered([
+          h.props.displayId ? h.queries.reminders : null,
+          h.queries.weather,
+        ]));
 
     const describesAccess =
       !held || (householdCards === "waiting" ? AsyncResult.isSuccess(access) : accessKnown);
@@ -356,5 +361,6 @@ export const SettingsPage = SettingsPageNoDeps.pipe(
     GetAdminAccess.layer.pipe(Layer.provide(AdminApi.layer)),
     ListMembers.layer.pipe(Layer.provide(MembersApi.layer)),
     GetReminderSettings.layer.pipe(Layer.provide(RemindersApi.layer)),
+    GetWeatherSettings.layer.pipe(Layer.provide(WeatherApi.layer)),
   ]),
 );
