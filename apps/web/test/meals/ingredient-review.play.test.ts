@@ -116,6 +116,15 @@ const checkbox = (name: string | RegExp) => HtmlLocator.role("checkbox", { name 
 
 const review = button("Review selected ingredients");
 
+const nthCheckbox = (name: string, index: number) =>
+  Locator.make(`checkbox ${index} named ${name}`, (root) =>
+    checkbox(name)
+      .all(root)
+      .slice(index, index + 1),
+  );
+
+const option = (name: string) => HtmlLocator.role("option", { name });
+
 const alert = HtmlLocator.role("alert");
 
 it.effect(
@@ -126,9 +135,12 @@ it.effect(
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal, density: "wall" });
-        yield* play.change(list, groceries.id);
-        yield* play.expect(checkbox(/3 limes Already on the list/)).toBeDisabled();
-        yield* play.expect(checkbox(/4 limes Repeated ingredient/)).toBeDisabled();
+        yield* play.click(list);
+        yield* play.click(option("Groceries"));
+        yield* play.expect(nthCheckbox("3 limes", 0)).toBeDisabled();
+        yield* play.expect(Locator.text("Already on the list")).toExist();
+        yield* play.expect(nthCheckbox("4 limes", 1)).toBeDisabled();
+        yield* play.expect(Locator.text("Repeated ingredient")).toExist();
         yield* play.expect(checkbox("6 tortillas")).toBeDisabled(false);
         yield* play.click(checkbox("1 can beans"));
         yield* play.click(review);
@@ -180,13 +192,33 @@ it.effect(
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
+it.effect("notes a repeated ingredient that is also on the list", () =>
+  Effect.gen(function* () {
+    const { state, http } = yield* fixture();
+    state.meal = { ...meal, ingredients: ["3 limes", "3 limes"] };
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(IngredientReview, {
+        initialMeal: state.meal,
+        density: "wall",
+      });
+
+      yield* play.click(list);
+      yield* play.click(option("Groceries"));
+      yield* play.expect(nthCheckbox("3 limes", 1)).toBeDisabled();
+      yield* play.expect(Locator.text("Already on the list. Repeated ingredient")).toExist();
+    }).pipe(Effect.provide(http));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
 it.effect("requires a new review after another device changes the selected list or meal", () =>
   Effect.gen(function* () {
     const { state, calls, changed, http } = yield* fixture();
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal });
-      yield* play.change(list, groceries.id);
+      yield* play.click(list);
+      yield* play.click(option("Groceries"));
       yield* play.click(review);
 
       state.groceries = {
@@ -197,10 +229,12 @@ it.effect("requires a new review after another device changes the selected list 
         ],
       };
       yield* changed;
-      yield* play.expect(button("Add 5 to list")).toBeDisabled();
+      yield* play.expect(button("Add 5 to list")).toHaveAttribute("aria-disabled", "true");
       yield* play.click(button("Back to ingredients"));
-      yield* play.expect(checkbox(/^4 limes Already on the list$/)).toBeDisabled();
-      yield* play.change(list, market.id);
+      yield* play.expect(nthCheckbox("4 limes", 0)).toBeDisabled();
+      yield* play.expect(Locator.text("Already on the list")).toExist();
+      yield* play.click(list);
+      yield* play.click(option("Market"));
       yield* play.click(checkbox("1 can beans"));
       yield* play.click(review);
       yield* play.expect(Locator.text("Add to Market")).toExist();
@@ -251,7 +285,8 @@ it.effect("explicitly closes an unconfirmed add without posting it again", () =>
     state.batchStatus = 503;
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal });
-      yield* play.change(list, groceries.id);
+      yield* play.click(list);
+      yield* play.click(option("Groceries"));
       yield* play.click(review);
       yield* play.click(button("Add 5 to list"));
       yield* play.expect(alert).toHaveText(/may already be on the list/);
@@ -269,13 +304,17 @@ it.effect("recovers from a typed conflict by returning to ingredient selection",
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal });
-      yield* play.change(list, groceries.id);
+      yield* play.click(list);
+      yield* play.click(option("Groceries"));
       yield* play.click(review);
       yield* play.click(button("Add 5 to list"));
       yield* play.expect(alert).toHaveText(/rejected this batch/);
-      yield* play.expect(list).toHaveValue(groceries.id);
+      yield* play.expect(list).toHaveText("Groceries");
       yield* play.expect(button("Retry add")).toBeAbsent();
-      yield* play.expect(review).toBeDisabled(false);
+      yield* play
+        .expect(review.pipe(Locator.and(Locator.attr("aria-disabled", "true"))))
+        .toBeAbsent();
+      yield* play.expect(review).toExist();
       expect(calls).toHaveLength(1);
     }).pipe(Effect.provide(http));
   }).pipe(Effect.provide(TestHost.layer())),

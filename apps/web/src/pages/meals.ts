@@ -5,7 +5,9 @@ import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Meal, type DinnerDay } from "@fridgedoor/domain/dinners";
 import { GetDinnerDay, GetMeal, ListDinnerDays, ListMeals } from "#queries/dinners";
 import { DateNavigator } from "#components/date-navigator";
-import { SectionHeader } from "#components/section-header";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { PageHeader } from "#components/ui/page-header";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, type View } from "effect/ui";
@@ -176,17 +178,18 @@ function ReloadableRead<A, E>(
 
   if ("value" in read) return render(read.value);
 
-  return read.state === "loading"
-    ? h.p.attr("role", "status").children(`Loading ${noun}…`)
-    : h.div
-        .class("meals-read-error")
-        .children(
-          h.p.attr("role", "alert").children(`Couldn’t load ${noun}.`),
-          h.button
-            .class("editor-button")
-            .on("click", Message.ClickedReloadMeals())
-            .children("Retry"),
-        );
+  if (read.state === "loading") {
+    return h.p.attr("role", "status").children(`Loading ${noun}…`);
+  }
+
+  const retry = Button(h, { label: "Retry", onPress: Message.ClickedReloadMeals() });
+
+  return Alert(h, {
+    tone: "danger",
+    live: true,
+    message: `Couldn’t load ${noun}.`,
+    action: retry,
+  });
 }
 
 function DinnerWeek(
@@ -714,12 +717,14 @@ export const MealsPageNoDeps = Html.component({
           ? dinnerEditorTriggerId(h, reviewDay.date)
           : ingredientReviewTriggerId(h, reviewDay.date);
 
+    const header = PageHeader(h, { title: "Meals" });
+
     return h.div
       .class("meals-page")
       .attr("data-density", density)
       .children(
         reportReadOutage(h, [days, meals]),
-        SectionHeader(h, { level: 1, title: "Meals" }),
+        header,
         h.section
           .class("meals-plan")
           .attr("aria-label", "Dinner plan")

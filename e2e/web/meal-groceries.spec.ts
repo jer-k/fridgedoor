@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { Schema } from "effect";
 import { DinnerDay, Meal } from "../../packages/domain/src/dinners.ts";
 import { AddListItems, ListItem, SharedListDetail } from "../../packages/domain/src/lists.ts";
@@ -47,6 +47,16 @@ function launcher(page: Page) {
 
 function reviewDialog(page: Page) {
   return page.getByRole("dialog", { name: "Add ingredients", exact: true });
+}
+
+/** A repeated wording has one box for each line, told apart by what is read after its name. */
+function ingredient(dialog: Locator, name: string, nth = 0) {
+  return dialog.getByRole("checkbox", { name, exact: true }).nth(nth);
+}
+
+async function chooseList(dialog: Locator, name: string) {
+  await dialog.getByRole("combobox", { name: "Destination list" }).click();
+  await dialog.page().getByRole("option", { name, exact: true }).click();
 }
 
 async function seed(request: APIRequestContext, origin: string) {
@@ -163,20 +173,23 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
 
   const destination = dialog.getByRole("combobox", { name: "Destination list" });
 
-  await destination.selectOption(groceries.id);
-  await expect(
-    dialog.getByRole("checkbox", { name: "3 limes Already on the list", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    dialog.getByRole("checkbox", { name: "4 limes Repeated ingredient", exact: true }),
-  ).toBeDisabled();
-  await expect(dialog.getByRole("checkbox", { name: "6 tortillas", exact: true })).toBeChecked();
+  await destination.press("Enter");
+  await page.getByRole("option", { name: groceries.name, exact: true }).press("Enter");
+  await expect(destination).toBeFocused();
+  await expect(ingredient(dialog, "3 limes")).toBeDisabled();
+  await expect(ingredient(dialog, "3 limes")).toHaveAccessibleDescription("Already on the list");
+  await expect(ingredient(dialog, "4 limes", 1)).toBeDisabled();
+  await expect(ingredient(dialog, "4 limes", 1)).toHaveAccessibleDescription("Repeated ingredient");
+  await expect(ingredient(dialog, "6 tortillas")).toBeChecked();
   await dialog.getByRole("checkbox", { name: "1 can beans", exact: true }).press("Space");
   await dialog
     .getByRole("button", { name: "Review selected ingredients", exact: true })
     .press("Enter");
   await expect(dialog.getByText("Add to Groceries", { exact: true })).toBeVisible();
   await expect(dialog.getByText("1 can beans", { exact: true })).toBeHidden();
+  await expect(
+    dialog.getByRole("button", { name: "Back to ingredients", exact: true }),
+  ).toBeFocused();
 
   const before = readList(await (await request.get(groceriesUrl)).json());
 
@@ -238,10 +251,8 @@ test("replays a committed wall-display send while another device changes the lis
     await expect(open).toHaveCSS("min-height", "56px");
     await open.tap();
     await launcher(other).click();
-    await dialog.getByRole("combobox", { name: "Destination list" }).selectOption(groceries.id);
-    await otherDialog
-      .getByRole("combobox", { name: "Destination list" })
-      .selectOption(groceries.id);
+    await chooseList(dialog, groceries.name);
+    await chooseList(otherDialog, groceries.name);
     await dialog.getByRole("checkbox", { name: "1 can beans", exact: true }).tap();
     const review = dialog.getByRole("button", { name: "Review selected ingredients", exact: true });
 
@@ -255,12 +266,11 @@ test("replays a committed wall-display send while another device changes the lis
         data: { id: "other-quantity", text: "4 limes" },
       }),
     ).toBeOK();
-    await expect(firstAdd).toBeDisabled();
+    await expect(firstAdd).toHaveAttribute("aria-disabled", "true");
     await expect(dialog.getByRole("alert")).toHaveText(/The meal or list changed/);
     await dialog.getByRole("button", { name: "Back to ingredients", exact: true }).tap();
-    await expect(
-      dialog.getByRole("checkbox", { name: "4 limes Already on the list", exact: true }),
-    ).toBeDisabled();
+    await expect(ingredient(dialog, "4 limes")).toBeDisabled();
+    await expect(ingredient(dialog, "4 limes")).toHaveAccessibleDescription("Already on the list");
     await review.tap();
 
     const batches: Array<string | null> = [];
@@ -283,14 +293,15 @@ test("replays a committed wall-display send while another device changes the lis
       await route.abort();
     });
 
-    await dialog.getByRole("button", { name: "Add 3 to list", exact: true }).tap();
+    await dialog.getByRole("button", { name: "Add 3 to list", exact: true }).dblclick();
     await expect(dialog.getByRole("alert")).toHaveText(/Couldn’t confirm the add to Groceries/);
     await expect(dialog).toHaveAttribute("data-open", "");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
-    await expect(
-      otherDialog.getByRole("checkbox", { name: "6 tortillas Already on the list", exact: true }),
-    ).toBeDisabled();
+    await expect(ingredient(otherDialog, "6 tortillas")).toBeDisabled();
+    await expect(ingredient(otherDialog, "6 tortillas")).toHaveAccessibleDescription(
+      "Already on the list",
+    );
 
     const committed = readList(await (await secondDevice.request.get(groceriesUrl)).json());
 
