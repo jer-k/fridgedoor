@@ -22,6 +22,7 @@ it.effect("shows which database the server is using", () =>
     const scene = yield* HtmlScene.make(SettingsPageNoDeps, props);
     scene
       .keepPending("members")
+      .keepPending("weather")
       .loaded("access", { mode: "disabled" })
       .loaded("health", new Health({ status: "ok", database: "sqlite" }))
       .expect(Locator.text("Connected · sqlite"))
@@ -34,6 +35,7 @@ it.effect("says when the server is unavailable", () =>
     const scene = yield* HtmlScene.make(SettingsPageNoDeps, props);
     scene
       .keepPending("members")
+      .keepPending("weather")
       .loadFailed("access", "unavailable")
       .loadFailed("health", new DatabaseUnavailable())
       .expect(Locator.text("Server unavailable"))
@@ -52,6 +54,7 @@ it.effect(
       });
 
       scene.loaded("access", { mode: "protected" }).keepPending("health").keepPending("members");
+      scene.keepPending("weather");
       scene
         .expect(Locator.text("Household administration"))
         .toHaveAttributes({ href: "/admin?view=family&density=wall" });
@@ -64,7 +67,7 @@ it.effect("mounts display pairing only when administration is protected or in de
     const displayId = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
     const scene = yield* HtmlScene.make(SettingsPageNoDeps, { ...props, displayId });
     scene.keepPending("health").keepPending("access").keepPending("members");
-    scene.keepPending("reminders");
+    scene.keepPending("reminders").keepPending("weather");
     expect(Scene.children(scene.view, PairingSettings)).toHaveLength(0);
 
     for (const mode of ["protected", "demo", "disabled", "misconfigured"] as const) {

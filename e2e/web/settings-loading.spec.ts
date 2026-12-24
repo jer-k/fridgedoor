@@ -488,6 +488,102 @@ for (const outcome of ["answers after the 2 second limit", "fails"]) {
   });
 }
 
+const weatherSettings = "/api/weather/settings";
+
+const weatherOn = {
+  version: 1,
+  unit: "celsius",
+  location: { latitudeTenths: 100, longitudeTenths: 200 },
+  canConfigure: true,
+};
+
+/** Record where the Reminders card is in every frame it is drawn in, from the first one. */
+async function recordReminderPlaces(page: Page) {
+  await page.addInitScript(() => {
+    const places: number[] = [];
+    Object.assign(window, { reminderPlaces: places });
+
+    const sample = () => {
+      const card = document.querySelector(".reminder-settings");
+
+      if (card?.checkVisibility()) places.push(card.getBoundingClientRect().top + scrollY);
+
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  });
+
+  return () => page.evaluate<number[]>("window.reminderPlaces");
+}
+
+test("never moves the Reminders card when the Weather card's read answers last", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  const places = await recordReminderPlaces(page);
+
+  await page.route(`${origin}${weatherSettings}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fulfill({ json: weatherOn });
+  });
+
+  await page.goto(`${origin}/settings`);
+  await expect(page.getByRole("region", { name: "Weather" })).toBeVisible();
+  const until = (await places()).length + 30;
+  await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
+
+  expect([...new Set(await places())]).toHaveLength(1);
+});
+
+for (const outcome of ["answers after the 2 second limit", "fails"]) {
+  test(`draws the lower cards when the weather read ${outcome}`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    const gate = Promise.withResolvers<void>();
+
+    await page.route(`${origin}${weatherSettings}`, async (route) => {
+      if (outcome === "fails") return route.abort();
+
+      await gate.promise;
+      await route.fulfill({ json: weatherOn });
+    });
+
+    await page.goto(`${origin}/settings`);
+    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
+    await expect(reviewStars(page)).toBeVisible({ timeout: 4000 });
+    const drawnAfter = await page.evaluate(() => performance.now());
+    const alert = page.getByText("Couldn’t load weather settings.");
+
+    if (outcome === "fails") await expect(alert).toBeVisible();
+    else expect(drawnAfter).toBeGreaterThan(2000);
+
+    await expect(loading(page)).toHaveCount(0);
+    await expect(showHousehold(page)).toHaveCount(0);
+    gate.resolve();
+  });
+}
+
+test("asks for no forecast when the installation has no weather", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  const requests: string[] = [];
+
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+
+    if (pathname.startsWith("/api/weather")) requests.push(pathname);
+  });
+
+  await page.goto(`${origin}/settings`);
+  await expect(reviewStars(page)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Enable reminders" })).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Weather" })).toHaveCount(0);
+  expect([...new Set(requests)]).toEqual([weatherSettings]);
+});
+
 test("shows the lower cards with the household cards when display storage is unavailable", async ({
   page,
   emptyHousehold: origin,
