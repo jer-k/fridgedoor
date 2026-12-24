@@ -110,9 +110,11 @@ test("shows the number Enter saved", async ({ page, emptyHousehold: origin }) =>
   const form = settings(page);
   await expect(form.toggle).toBeEnabled();
   await form.idle.fill("119");
+
   const saved = page.waitForResponse(
     (response) => response.request().method() === "PUT" && response.url().endsWith("/screensaver"),
   );
+
   await form.idle.press("Enter");
 
   expect(await (await saved).json()).toMatchObject({ idleSeconds: 120 });
@@ -127,23 +129,38 @@ test("keeps the number buttons under the phone navigation bar", async ({
   await page.goto(`${origin}/settings`);
   const form = settings(page);
   await expect(form.toggle).toBeEnabled();
-  const link = page.getByRole("navigation").getByRole("link", { name: "Settings" });
-  const bar = (await link.boundingBox())!;
-  const centre = bar.y + bar.height / 2;
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const bar = (await navigation.boundingBox())!;
+  const middle = bar.y + bar.height / 2;
 
   for (const name of ["Decrease Start after (seconds)", "Increase Start after (seconds)"]) {
     const button = form.panel.getByRole("button", { name });
-    await button.evaluate((node, centre) => {
+    await button.evaluate((node, middle) => {
       const { top, height } = node.getBoundingClientRect();
-      scrollBy({ top: top + height / 2 - centre, behavior: "instant" });
-    }, centre);
+      scrollBy({ top: top + height / 2 - middle, behavior: "instant" });
+    }, middle);
     const box = (await button.boundingBox())!;
-    expect(Math.abs(box.y + box.height / 2 - centre)).toBeLessThan(2);
-    await page.touchscreen.tap(box.x + box.width / 2, centre);
-    await expect(form.idle).toHaveValue("300");
-    await page.goto(`${origin}/settings`);
-    await expect(form.toggle).toBeEnabled();
+    expect(Math.abs(box.y + box.height / 2 - middle)).toBeLessThan(2);
+
+    const reached = await navigation.evaluateHandle((bar) => {
+      const { promise, resolve } = Promise.withResolvers<boolean>();
+
+      const keep = (event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        resolve(event.target instanceof Node && bar.contains(event.target));
+      };
+
+      document.addEventListener("click", keep, { capture: true, once: true });
+
+      return { promise };
+    });
+
+    await page.touchscreen.tap(box.x + box.width / 2, middle);
+    expect(await reached.evaluate(({ promise }) => promise)).toBe(true);
   }
+
+  await expect(form.idle).toHaveValue("300");
 });
 
 test("rotates local wall images and uses the first touch or key only to wake", async ({
