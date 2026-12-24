@@ -546,6 +546,7 @@ test("checks the typed duration on the page and steps it with the buttons", asyn
   await start.click();
   await expect(timers.getByRole("button", { name: "Cancel Eggs" })).toBeVisible();
   await expect(minutes).toHaveValue("5");
+  await timers.getByRole("textbox", { name: "Timer name" }).fill("Rice");
 
   const fewerMinutes = timers.getByRole("button", { name: "Decrease Minutes" });
   const moreSeconds = timers.getByRole("button", { name: "Increase Seconds" });
@@ -560,7 +561,6 @@ test("checks the typed duration on the page and steps it with the buttons", asyn
   await expect(seconds).toHaveValue("0");
   await expect(timers.getByRole("button", { name: "Decrease Seconds" })).toBeDisabled();
   await moreSeconds.click();
-  await timers.getByRole("textbox", { name: "Timer name" }).fill("Rice");
   await start.click();
   await expect(timers.getByRole("button", { name: "Cancel Rice" })).toBeVisible();
   expect(starts).toMatchObject([
