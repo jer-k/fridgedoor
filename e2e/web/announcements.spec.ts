@@ -245,7 +245,8 @@ test("the wall dim clock waits for an announcement draft and confirmation", asyn
   await card.getByRole("button", { name: "Post announcement" }).click();
   const composer = page.getByRole("dialog", { name: "Post an announcement" });
   const draft = composer.getByRole("textbox", { name: "Announcement" });
-  await expect(draft).toHaveCSS("font-size", "22px");
+  const bodySize = (page.viewportSize()?.width ?? 0) >= 1920 ? "28px" : "22px";
+  await expect(draft).toHaveCSS("font-size", bodySize);
   const wake = page.getByRole("button", { name: "Wake display" });
   await draft.fill("Take bread out of the freezer.");
   await expect(card).toHaveAttribute("data-prevent-idle", "");
