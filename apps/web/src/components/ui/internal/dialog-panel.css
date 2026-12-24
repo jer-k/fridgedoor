@@ -24,6 +24,12 @@
     padding-block-end: calc(var(--fd-ui-spacing) * 5);
   }
 
+  @media (width >= 40rem) {
+    .fd-dialog-motion:not(.fd-confirm-dialog) {
+      max-inline-size: max(36rem, calc(576 / 22 * var(--fd-ui-text-body)));
+    }
+  }
+
   @media (width < 40rem) {
     .fd-dialog-viewport {
       padding-block-end: var(--keyboard-inset, 0px);
