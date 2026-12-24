@@ -91,3 +91,47 @@ other changes. If there is a competing edit or any doubt, leave the event
 and lock in place for the owner. Once the owner has reconciled that exact
 event, verified the original and confirmed cleanup, remove only the marker
 and empty lock directory. Review the destination again before another run.
+
+## Supervised three-occurrence trials
+
+These are separate, optional **write** approvals. A previous one-off approval
+does not cover either trial. Rehearse the same branch with the fake provider
+first. Agree on the reviewed release, the single unshared secondary calendar
+and **one** action with its owner before each supervised run. No second
+calendar is needed for either trial. Keep multi-calendar tests synthetic
+unless a second disposable calendar is separately approved.
+
+Follow the private setup above, including the stopped app, original timed
+fixture and manual refresh. The pinned zone must be `America/Los_Angeles`.
+Keep March 8 through March 12, 2025 free of other events in that calendar.
+Use the same command and private approval format with exactly one of these
+values for `action`. Remove the approval file after that attempt.
+
+- `timed-series-march-2025` creates three 9–10 AM appointments on March
+  8–10. The second starts at 16:00 UTC after the spring offset change. It
+  moves to March 8 at 11:30 PM local time, ends at 12:30 AM the next day
+  and is then extended to 1 AM.
+- `all-day-series-march-2025` creates three one-day appointments on the
+  same dates, moves March 9 to March 11 and extends that occurrence through
+  March 12. The exclusive end is March 13.
+
+Google receives a generated master with a private UUID marker. Fridgedoor
+imports it and edits the series title. A conditional edit directly at
+Google must win over a stale Fridgedoor write. The trial refreshes and
+checks the winner, moves and resizes only the middle occurrence through
+Fridgedoor, then cancels that occurrence by its **original** start. After
+each change it compares the stored occurrences against independent Google
+master and instance reads, including both unchanged neighbors. Both trials check the peer title and time or all-day label in Agenda. Both check the original fixture in Agenda.
+
+Cleanup uses a conditional Google delete of **only the generated master**.
+Fridgedoor deliberately refuses whole-series deletion with exceptions.
+The runner compares the final master and three instance identities and
+revisions twice, requires the middle cancellation and sends the reviewed
+master ETag. After refresh it checks that the generated entries disappeared
+and the fixture survived. The reads and delete are separate requests.
+The master ETag cannot exclude a last-moment child change. Do not run with
+other editors, shared access or polling. If a response is missing, a
+precondition fails or Google returns an unexpected series representation,
+stop and use the recovery steps above. For a series, look for `FD series`,
+the exact generated master ID and the matching private `fdTrial` marker.
+Do not bulk-delete by name or by date.

@@ -46,3 +46,33 @@ test("rehearses the private two-way check without a live Google account", async 
       .map((item) => item.id),
   ).toEqual(["fixture"]);
 });
+
+for (const series of ["timed", "all-day"] as const)
+  test(
+    "shows the " + series + " provider winner in Agenda after a stale save",
+    async ({ playwright, browserName }, info) => {
+      await mkdir(info.outputDir, { recursive: true });
+      const { options } = await trialFixture(info.outputDir);
+      let seen = false;
+
+      const report = await roundTrip({
+        ...options,
+        series,
+        agenda: (input, signal) => {
+          if (input.occurrence.uid !== options.pin.occurrence.uid) {
+            expect(input.occurrence).toMatchObject(
+              series === "timed"
+                ? { startInstant: "2025-03-09T16:00:00Z" }
+                : { startDate: "2025-03-09" },
+            );
+            seen = true;
+          }
+
+          return verifyAgenda(input, signal, playwright[browserName], info.project.use.viewport);
+        },
+      });
+
+      expect(report).toMatchObject({ status: "passed", lockRetained: false });
+      expect(seen).toBe(true);
+    },
+  );

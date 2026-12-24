@@ -9,7 +9,11 @@ import { roundTrip } from "./roundtrip.ts";
 
 const approval = Schema.fromJsonString(
   Schema.Struct({
-    action: Schema.Literal("create-edit-delete-one-test-event"),
+    action: Schema.Literals([
+      "create-edit-delete-one-test-event",
+      "timed-series-march-2025",
+      "all-day-series-march-2025",
+    ]),
     linkId: Schema.String.check(Schema.isNonEmpty()),
     clientId: Schema.String.check(Schema.isNonEmpty()),
     clientSecret: Schema.String.check(Schema.isNonEmpty()),
@@ -47,7 +51,7 @@ async function main() {
       throw new Error("Expected a private file");
   }
 
-  const { linkId, clientId, clientSecret } = Schema.decodeSync(approval, {
+  const { action, linkId, clientId, clientSecret } = Schema.decodeSync(approval, {
     onExcessProperty: "error",
   })(await readFile(settings, "utf8"));
 
@@ -58,7 +62,13 @@ async function main() {
     clientSecret: Redacted.make(clientSecret),
     pin: { ...pin, linkId },
     transport: FetchHttpClient.layer,
-    grid: dragSchedule,
+    ...(
+      {
+        "create-edit-delete-one-test-event": { grid: dragSchedule },
+        "timed-series-march-2025": { series: "timed" },
+        "all-day-series-march-2025": { series: "all-day" },
+      } as const
+    )[action],
     agenda: verifyAgenda,
   });
 

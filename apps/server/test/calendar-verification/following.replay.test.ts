@@ -30,6 +30,9 @@ const original = event({
 const rows = (part?: EditedSeries) =>
   part ? Result.getOrThrow(expand(part.event, part.overrides, range)) : [];
 
+const resized = (part?: EditedSeries) =>
+  rows(part).filter((r) => r.end.value.endsWith("T13:00:00")).length;
+
 const moves = (part?: EditedSeries) =>
   rows(part).filter((r) => r.start.value.endsWith("T11:00:00")).length;
 
@@ -41,7 +44,13 @@ it("replays all 36 splits across Pacific fall-back with a moved and a cancelled 
       if (cancelled === moved) continue;
 
       const shifted = Result.getOrThrow(
-        editOccurrence(original, [], time(moved), { start: time(moved, "11") }, range),
+        editOccurrence(
+          original,
+          [],
+          time(moved),
+          { start: time(moved, "11"), end: time(moved, "13") },
+          range,
+        ),
       );
 
       const prepared = Result.getOrThrow(
@@ -64,13 +73,16 @@ it("replays all 36 splits across Pacific fall-back with a moved and a cancelled 
         const earlier = rows(before);
         const later = rows(following);
         const all = [...earlier, ...later];
-        expect(all.map((r) => [r.recurrenceId.value, r.start.value, r.event.title])).toEqual(
+        expect(
+          all.map((r) => [r.recurrenceId.value, r.start.value, r.end.value, r.event.title]),
+        ).toEqual(
           slots
             .values()
             .filter((i) => i !== cancelled)
             .map((i) => [
               time(i).value,
               time(i, i === moved ? "11" : "09").value,
+              time(i, i === moved ? "13" : "10").value,
               i < boundary ? "Original" : "Following",
             ])
             .toArray(),
@@ -82,7 +94,11 @@ it("replays all 36 splits across Pacific fall-back with a moved and a cancelled 
             {
               action: "Prepare",
               params: [moved, cancelled],
-              state: { earlier: rows(prepared).length, translated: moves(prepared) },
+              state: {
+                earlier: rows(prepared).length,
+                resized: resized(prepared),
+                translated: moves(prepared),
+              },
             },
             {
               action: "Split",
@@ -90,6 +106,7 @@ it("replays all 36 splits across Pacific fall-back with a moved and a cancelled 
               state: {
                 earlier: earlier.length,
                 later: later.length,
+                resized: resized(before) + resized(following),
                 translated: moves(before) + moves(following),
                 fresh: before === undefined || following.event.uid !== before.event.uid,
               },

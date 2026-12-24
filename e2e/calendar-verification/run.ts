@@ -45,7 +45,9 @@ export interface AgendaInput {
   readonly date: string;
   readonly calendarId: string;
   readonly occurrenceId: string;
-  readonly occurrence: Pin["occurrence"];
+  readonly occurrence:
+    | Pin["occurrence"]
+    | (Omit<Pin["occurrence"], "startInstant"> & { readonly startDate: string });
 }
 
 interface Options {

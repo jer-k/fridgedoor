@@ -8,7 +8,13 @@ import {
   StoredCalendar,
 } from "@fridgedoor/domain/calendar";
 import { ConfigProvider, Effect, Layer, Logger, Redacted, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  type HttpClientResponse,
+  HttpRouter,
+} from "effect/http";
 import { DatabaseSync } from "node:sqlite";
 import { apiLayer } from "../../src/api.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
@@ -176,11 +182,31 @@ const remoteEvent = Schema.Struct({
   ),
 });
 
-export function observer(options: TrialOptions, pin: Destination, requestId: string) {
-  const id = "fd" + requestId.replaceAll("-", "");
+/** Private trials read each response inside the same redacted, time-limited request. */
+export function googleProbe<A>(
+  options: TrialOptions,
+  pin: Destination,
+  request: HttpClientRequest.HttpClientRequest,
+  decode: (response: HttpClientResponse.HttpClientResponse) => Effect.Effect<A, unknown>,
+) {
+  const collection =
+    googleCalendarApiUrl + "/calendars/" + encodeURIComponent(pin.remoteId) + "/events";
 
-  const url =
-    googleCalendarApiUrl + "/calendars/" + encodeURIComponent(pin.remoteId) + "/events/" + id;
+  const url = new URL(request.url);
+  const target = url.origin + url.pathname;
+  const resource = target.slice(collection.length);
+
+  if (
+    !target.startsWith(collection) ||
+    !(
+      (request.method === "POST" && resource === "") ||
+      (request.method === "GET" && /^\/fd[0-9a-f]{32}(?:\/instances)?$/u.test(resource)) ||
+      ((request.method === "PATCH" || request.method === "DELETE") &&
+        /^\/fd[0-9a-f]{32}$/u.test(resource) &&
+        request.headers["if-match"])
+    )
+  )
+    throw new Error("Unexpected trial request");
 
   const readToken = () => {
     const db = new DatabaseSync(options.database, { readOnly: true });
@@ -200,78 +226,91 @@ export function observer(options: TrialOptions, pin: Destination, requestId: str
     }
   };
 
+  const refreshToken = readToken();
+
+  const probe = Effect.gen(function* () {
+    const grant = yield* refreshAccessToken({
+      clientId: options.clientId,
+      clientSecret: options.clientSecret,
+      refreshToken,
+    });
+
+    if (!grant.scopes?.includes("https://www.googleapis.com/auth/calendar.events"))
+      return yield* Effect.fail("Missing write grant");
+
+    const response = yield* HttpClient.execute(
+      HttpClientRequest.bearerToken(request, grant.accessToken),
+    );
+
+    return yield* decode(response);
+  });
+
+  return Effect.runPromise(
+    probe.pipe(
+      Effect.provide(options.transport),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.provide(Logger.layer([])),
+      Effect.timeout("12 seconds"),
+      Effect.withTracerEnabled(false),
+    ),
+  );
+}
+
+export function observer(options: TrialOptions, pin: Destination, requestId: string) {
+  const id = "fd" + requestId.replaceAll("-", "");
+
+  const url =
+    googleCalendarApiUrl + "/calendars/" + encodeURIComponent(pin.remoteId) + "/events/" + id;
+
   return async (patch?: {
     readonly etag: string;
     readonly summary: string;
     readonly end: { readonly dateTime: string; readonly timeZone: string };
   }) => {
-    const refreshToken = readToken();
+    const request = patch
+      ? HttpClientRequest.patch(url).pipe(
+          HttpClientRequest.setHeader("If-Match", patch.etag),
+          HttpClientRequest.bodyJsonUnsafe({ summary: patch.summary, end: patch.end }),
+        )
+      : HttpClientRequest.get(url);
 
-    const probe = Effect.gen(function* () {
-      const grant = yield* refreshAccessToken({
-        clientId: options.clientId,
-        clientSecret: options.clientSecret,
-        refreshToken,
-      });
+    return googleProbe(options, pin, request, (response) =>
+      Effect.gen(function* () {
+        if (!patch && (response.status === 404 || response.status === 410)) return undefined;
 
-      if (!grant.scopes?.includes("https://www.googleapis.com/auth/calendar.events"))
-        return yield* Effect.fail("Missing write grant");
+        if (response.status !== 200) return yield* Effect.fail("Google request failed");
+        const event = yield* Schema.decodeUnknownEffect(remoteEvent)(yield* response.json);
 
-      const request = patch
-        ? HttpClientRequest.patch(url).pipe(
-            HttpClientRequest.setHeader("If-Match", patch.etag),
-            HttpClientRequest.bodyJsonUnsafe({ summary: patch.summary, end: patch.end }),
-          )
-        : HttpClientRequest.get(url);
+        if (event.id !== id) return yield* Effect.fail("Unexpected event");
 
-      const response = yield* HttpClient.execute(
-        HttpClientRequest.bearerToken(request, grant.accessToken),
-      );
+        if (event.status === "cancelled" && !patch) return undefined;
 
-      if (!patch && (response.status === 404 || response.status === 410)) return undefined;
+        if (
+          event.status === "cancelled" ||
+          !event.iCalUID ||
+          !event.organizer?.self ||
+          event.attendees?.length ||
+          event.attendeesOmitted ||
+          event.locked ||
+          event.recurringEventId ||
+          event.recurrence?.length ||
+          (event.eventType !== undefined && event.eventType !== "default") ||
+          !event.extendedProperties?.private.fridgedoorCreate ||
+          !event.etag ||
+          !/^"[^"\r\n]+"$/u.test(event.etag)
+        )
+          return yield* Effect.fail("Unexpected appointment");
 
-      if (response.status !== 200) return yield* Effect.fail("Google request failed");
-      const event = yield* Schema.decodeUnknownEffect(remoteEvent)(yield* response.json);
-
-      if (event.id !== id) return yield* Effect.fail("Unexpected event");
-
-      if (event.status === "cancelled" && !patch) return undefined;
-
-      if (
-        event.status === "cancelled" ||
-        !event.iCalUID ||
-        !event.organizer?.self ||
-        event.attendees?.length ||
-        event.attendeesOmitted ||
-        event.locked ||
-        event.recurringEventId ||
-        event.recurrence?.length ||
-        (event.eventType !== undefined && event.eventType !== "default") ||
-        !event.extendedProperties?.private.fridgedoorCreate ||
-        !event.etag ||
-        !/^"[^"\r\n]+"$/u.test(event.etag)
-      )
-        return yield* Effect.fail("Unexpected appointment");
-
-      return {
-        uid: event.iCalUID,
-        etag: event.etag,
-        title: event.summary,
-        location: event.location,
-        description: event.description,
-        start: event.start?.dateTime,
-        end: event.end?.dateTime,
-      };
-    });
-
-    return Effect.runPromise(
-      probe.pipe(
-        Effect.provide(options.transport),
-        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-        Effect.provide(Logger.layer([])),
-        Effect.timeout("12 seconds"),
-        Effect.withTracerEnabled(false),
-      ),
+        return {
+          uid: event.iCalUID,
+          etag: event.etag,
+          title: event.summary,
+          location: event.location,
+          description: event.description,
+          start: event.start?.dateTime,
+          end: event.end?.dateTime,
+        };
+      }),
     );
   };
 }

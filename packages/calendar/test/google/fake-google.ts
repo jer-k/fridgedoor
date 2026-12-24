@@ -240,7 +240,52 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
     if (match?.[3] && request.method === "GET") {
       const original = params.get("originalStart");
 
-      if (!original || !id || !current?.recurrence) return json(request, 404, {});
+      if (!id || !current?.recurrence) return json(request, 404, {});
+
+      if (
+        !original &&
+        Array.isArray(current.recurrence) &&
+        current.recurrence[0] === "RRULE:FREQ=DAILY;COUNT=3"
+      ) {
+        const { recurrence: _rule, ...master } = current;
+
+        const shifted = (value: GoogleTimeJson | undefined, days: number) => {
+          if (value?.date)
+            return { date: Temporal.PlainDate.from(value.date).add({ days }).toString() };
+          const zone = value?.timeZone ?? calendar.timeZone;
+
+          return {
+            dateTime: Temporal.Instant.from(value?.dateTime ?? "")
+              .toZonedDateTimeISO(zone)
+              .add({ days })
+              .toInstant()
+              .toString(),
+            timeZone: zone,
+          };
+        };
+
+        const items = [0, 1, 2].map((days) => {
+          const start = shifted(master.start, days);
+          const key = id + "_" + (start.date ?? start.dateTime).replaceAll(/[:-]/g, "");
+
+          const generated = {
+            ...master,
+            id: key,
+            recurringEventId: id,
+            originalStartTime: start,
+            start,
+            end: shifted(master.end, days),
+          };
+
+          instances.set(instanceKey(key), generated);
+
+          return calendar.events.get(key)?.event ?? generated;
+        });
+
+        return json(request, 200, { items });
+      }
+
+      if (!original) return json(request, 404, {});
 
       const saved: GoogleEventWire[] = [];
 
@@ -306,6 +351,11 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
       if (request.headers["if-match"] !== lookup(id)?.etag) return json(request, 412, {});
 
       if (request.method === "DELETE") {
+        if (current.recurrence)
+          for (const { event } of calendar.events.values()) {
+            if (event.recurringEventId === id) dropEvent(calendar.id, event.id);
+          }
+
         cancelEvent(calendar.id, id);
         committed.push(id);
 

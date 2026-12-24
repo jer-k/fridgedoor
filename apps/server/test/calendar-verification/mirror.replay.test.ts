@@ -114,6 +114,7 @@ describe.each(databases)("calendar sync commits on $dialect", ({ database }) => 
           yield* step("full", 1);
           yield* step("metadata", 0);
           yield* step(protocol === "ics" ? "full" : "delta", 0);
+          yield* step(protocol === "ics" ? "full" : "delta", 2);
           yield* Effect.promise(() => replay("Mirror", trace, 3, { epoch: 2 }));
         }).pipe(Effect.provide(layerUrl(url)));
       }),

@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, readFile } from "node:fs/promises";
 import { trialFixture } from "../../apps/server/test/calendar-verification/trial-fixture.ts";
+import { makeFakeGoogle } from "../../packages/calendar/test/google/fake-google.ts";
 import { roundTrip } from "./roundtrip.ts";
 
 test("holds the lock after a lost create and declines a second run without traffic", async () => {
@@ -132,4 +133,141 @@ test("the private entry point refuses CI and extra arguments without echoing inp
       stderr: "Private Google trial refused. Check local configuration and approval.\n",
     });
   }
+});
+
+for (const series of ["timed", "all-day"] as const) {
+  test(
+    "checks a disposable " + series + " series against Google and the household mirror",
+    async () => {
+      const info = test.info();
+      await mkdir(info.outputDir, { recursive: true });
+      const { fake, options } = await trialFixture(info.outputDir);
+
+      const report = await roundTrip({
+        ...options,
+        series,
+        agenda: async () => ({ verified: true, clean: true }),
+      });
+
+      expect(report).toEqual({
+        status: "passed",
+        stage: "finished",
+        checks: [
+          "preflight",
+          "create",
+          "series-edit",
+          "stale",
+          "move-instance",
+          "resize-instance",
+          "cancel-instance",
+          "cleanup-series",
+          "agenda",
+        ],
+        lockRetained: false,
+      });
+      expect(fake.committed).toHaveLength(7);
+      expect(new Set(fake.committed).size).toBe(2);
+      expect(
+        fake
+          .snapshot(options.pin.remoteId)
+          .filter((event) => event.status !== "cancelled")
+          .map((event) => event.id),
+      ).toEqual(["fixture"]);
+    },
+  );
+}
+
+for (const lost of [true, false]) {
+  test(
+    "retains a trial series after " + (lost ? "a lost insert" : "a peer edit before moving"),
+    async () => {
+      const info = test.info();
+      await mkdir(info.outputDir, { recursive: true });
+      const { fake, options } = await trialFixture(info.outputDir);
+
+      if (lost) fake.loseNextWrite();
+
+      const run = () =>
+        roundTrip({
+          ...options,
+          series: "timed",
+          agenda: async ({ occurrence }) => {
+            if (occurrence.uid !== options.pin.occurrence.uid) fake.raceNextWrite();
+
+            return { verified: true, clean: true };
+          },
+        });
+
+      expect(await run()).toMatchObject({
+        status: "failed",
+        stage: lost ? "create" : "move-instance",
+        lockRetained: true,
+      });
+      expect(fake.committed).toHaveLength(lost ? 1 : 3);
+      expect(fake.requests.filter((row) => row.method === "DELETE")).toEqual([]);
+      const reads = fake.requests.length;
+      expect(await run()).toMatchObject({ stage: "lock", lockRetained: true });
+      expect(fake.requests).toHaveLength(reads);
+    },
+  );
+}
+
+test("a competing change at conditional series cleanup retains the master and blocks a new run", async () => {
+  const info = test.info();
+  await mkdir(info.outputDir, { recursive: true });
+
+  const fake = makeFakeGoogle(({ method }) => {
+    if (method === "DELETE" && fake.committed.length === 6) fake.raceNextWrite();
+  });
+
+  const { options } = await trialFixture(info.outputDir, fake);
+
+  const run = () =>
+    roundTrip({
+      ...options,
+      series: "all-day",
+      agenda: async () => ({ verified: true, clean: true }),
+    });
+
+  expect(await run()).toMatchObject({
+    status: "failed",
+    stage: "cleanup-series",
+    lockRetained: true,
+  });
+  expect(fake.committed).toHaveLength(6);
+  const events = fake.snapshot(options.pin.remoteId);
+  expect(events.some((event) => event.summary === "Remote DELETE" && event.recurrence)).toBe(true);
+  expect(
+    events.some(
+      (event) => event.id === "fixture" && event.summary === options.pin.occurrence.title,
+    ),
+  ).toBe(true);
+  const count = fake.requests.length;
+  expect(await run()).toMatchObject({ stage: "lock", lockRetained: true });
+  expect(fake.requests).toHaveLength(count);
+});
+
+test("declines a nonempty series window without posting or deleting", async () => {
+  const info = test.info();
+  await mkdir(info.outputDir, { recursive: true });
+  const { options, fake } = await trialFixture(info.outputDir);
+  fake.putEvent(options.pin.remoteId, {
+    id: "unrelated",
+    iCalUID: "unrelated",
+    summary: "Another appointment",
+    start: { date: "2025-03-08" },
+    end: { date: "2025-03-09" },
+  });
+
+  const report = await roundTrip({
+    ...options,
+    series: "timed",
+    agenda: async () => ({ verified: true, clean: true }),
+  });
+
+  expect(report).toMatchObject({ status: "failed", stage: "preflight", lockRetained: false });
+  expect(fake.committed).toHaveLength(0);
+  expect(fake.requests.some((row) => row.path.includes("/events") && row.method !== "GET")).toBe(
+    false,
+  );
 });

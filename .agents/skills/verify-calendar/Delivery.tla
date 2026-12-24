@@ -29,7 +29,7 @@ Change(next, reviewed, lost) ==
   /\ safe' = (remote' = remote \/ (reviewed = mirror /\ remote = mirror))
   /\ status' = IF ~accepted THEN 409 ELSE IF lost THEN 502 ELSE IF next = 4 THEN 204 ELSE 200
   /\ mirror' = IF reviewed # mirror \/ (accepted /\ lost) THEN mirror ELSE remote'
-  /\ blocked' = ((accepted /\ lost) \/ (~accepted /\ blocked))
+  /\ blocked' = ((accepted /\ lost /\ (Broken # "lost-delete" \/ next # 4)) \/ (~accepted /\ blocked))
   /\ UNCHANGED <<inserts,exact>>
 
 Reject ==
@@ -57,4 +57,5 @@ MatchingReceipt == exact
 NoLostUpdate == safe
 RetainDraft == status = 403 => blocked
 Converges == <>[](mirror = remote)
+RetainUnknownRemoval == status = 502 /\ remote = 4 => blocked
 ====

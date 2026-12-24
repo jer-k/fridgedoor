@@ -16,6 +16,7 @@ const readItems = Schema.decodeUnknownSync(
       id: Schema.String,
       uid: Schema.String,
       startInstant: Schema.optionalKey(Schema.String),
+      start: Schema.optionalKey(Schema.Struct({ _tag: Schema.String, value: Schema.String })),
       event: Schema.Struct({ calendarId: Schema.String, title: Schema.String }),
     }),
   ),
@@ -37,7 +38,12 @@ function hasPinnedOccurrence(body: Buffer, input: AgendaInput) {
     matches.length === 1 &&
     match?.id === input.occurrenceId &&
     match.uid === input.occurrence.uid &&
-    match.startInstant === input.occurrence.startInstant &&
+    ("startDate" in input.occurrence
+      ? match.startInstant === undefined &&
+        match.start?._tag === "Date" &&
+        match.start.value === input.occurrence.startDate &&
+        input.date === input.occurrence.startDate
+      : match.startInstant === input.occurrence.startInstant) &&
     match.event.calendarId === input.calendarId &&
     match.event.title === input.occurrence.title
   );
@@ -130,12 +136,18 @@ export async function verifyAgenda(
     const event = agenda.getByRole("button").filter({ has: title });
     await event.waitFor({ state: "visible", timeout: browserTimeout });
 
-    const clock = new Intl.DateTimeFormat("en-US", {
-      timeStyle: "short",
-      timeZone: input.occurrence.timeZone,
-    }).format(Date.parse(input.occurrence.startInstant));
+    const allDay = "startDate" in input.occurrence;
 
-    const startClock = event.locator('[data-part="event-time"] bdi.fd-agenda-clock').first();
+    const clock = allDay
+      ? "All day"
+      : new Intl.DateTimeFormat("en-US", {
+          timeStyle: "short",
+          timeZone: input.occurrence.timeZone,
+        }).format(Date.parse(input.occurrence.startInstant));
+
+    const startClock = allDay
+      ? event.locator('[data-part="event-time"]')
+      : event.locator('[data-part="event-time"] bdi.fd-agenda-clock').first();
 
     await startClock.waitFor({
       state: "visible",
