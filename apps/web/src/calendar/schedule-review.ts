@@ -641,7 +641,7 @@ export const ScheduleReviewNoDeps = Review.make({
                   .children(
                     uncertain
                       ? selection.calendar.source === "google"
-                        ? "Close and check Google Calendar before making another change. Refresh this calendar in Settings to see the latest schedule."
+                        ? "Close and check Google Calendar before making another change. This schedule may be out of date until the next sync."
                         : editing
                           ? "The save could not be confirmed. Close and check the latest schedule before making another change."
                           : "The undo could not be confirmed. Close and check whether the original schedule was restored."
