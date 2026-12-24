@@ -152,14 +152,14 @@ input {
   width: 100%;
   height: 100%;
   opacity: 0;
-  cursor: pointer;
+  cursor: inherit;
 }
 .picker:focus-within,
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-:disabled,
+:disabled:not(input),
 .picker:has(:disabled) {
   opacity: 0.52;
   cursor: default;
