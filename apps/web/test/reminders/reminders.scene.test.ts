@@ -2,9 +2,13 @@ import { reminderTiming, reminderTimingLabel } from "#domain/reminder-timing";
 import { ReminderReadFailed } from "#queries/get-reminder-settings";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Component, Mount } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Checkbox, CheckboxEvents, NumberField, NumberFieldEvents } from "effect/ui/kit";
+import { Locator } from "effect/ui/testing";
 import { KeepPanelFocus } from "../../src/components/keep-panel-focus.ts";
+import { SettleOnEnter } from "../../src/components/ui/number-input.ts";
 import {
   ActOnReminder,
   ReminderInboxMessage,
@@ -18,19 +22,33 @@ import {
 import { activeInbox, inboxProps, sameTitle } from "./reminder-inbox.cases.ts";
 import { defaultSettings, overnightSettings, settingsProps } from "./reminder-settings.cases.ts";
 
+/** Stands for the library picker's own mount, which a scene matches by name. */
+const TrackPickerRoot = Mount.make("TrackPickerRoot", {}, () => Effect.succeed(Component.noop));
+
+const timePicker = (index: number) =>
+  Locator.make(`time picker ${index}`, (root) =>
+    Locator.className("fd-popup-root")
+      .all(root)
+      .slice(index, index + 1),
+  );
+
 it.effect(
   "keeps overnight choices visible and blocks stale settings until the user reloads the saved version",
   () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ReminderSettingsNoDeps, settingsProps);
-      const lead = HtmlLocator.role("spinbutton", { name: "Minutes before an event" });
+      const lead = HtmlLocator.role("textbox", { name: "Minutes before an event" });
       const useSaved = HtmlLocator.role("button", { name: "Use saved settings" });
       const save = HtmlLocator.role("button", { name: "Save reminders" });
 
       scene
+        .expectMount(SettleOnEnter())
         .loaded("settings", overnightSettings)
         .expectMount(KeepPanelFocus({ controls: ["lead", "quiet"] }))
-        .type(lead, "45");
+        .expectMount(SettleOnEnter())
+        .expectMount(timePicker(0), TrackPickerRoot({}))
+        .expectMount(timePicker(1), TrackPickerRoot({}))
+        .childEmit(NumberField, NumberFieldEvents.Updated({ value: 45, reason: "input-change" }));
       scene.loaded("settings", { ...overnightSettings, version: 2, eventLeadMinutes: 60 });
       scene.expect(lead).toHaveValue("45");
       scene.expect(save).toHaveAttributes({ "aria-disabled": "true" });
@@ -46,10 +64,13 @@ it.effect("saves opt-in with the observed revision and keeps choices after a fai
     const save = HtmlLocator.role("button", { name: "Save reminders" });
 
     scene
+      .expectMount(SettleOnEnter())
       .loaded("settings", defaultSettings)
       .expectMount(KeepPanelFocus({ controls: ["lead"] }))
-      .click(toggle)
+      .expectMount(SettleOnEnter())
+      .childEmit(Checkbox, "enabled", CheckboxEvents.Toggled({ checked: true }))
       .click(save);
+    scene.expect(toggle).toExist();
     expect(scene.pending[0]?.command.args).toMatchObject({
       id: settingsProps.id,
       payload: { enabled: true, version: 0 },
@@ -59,8 +80,12 @@ it.effect("saves opt-in with the observed revision and keeps choices after a fai
       ReminderSettingsMessage.FinishedSave({ saved: null, issue: "unconfirmed" }),
     );
     scene
-      .expect(HtmlLocator.role("alert"))
-      .toHaveText("Couldn’t confirm the save. Your choices are still here.");
+      .expect(
+        Locator.text("Couldn’t confirm the save. Your choices are still here.").pipe(
+          Locator.inside(HtmlLocator.role("alert")),
+        ),
+      )
+      .toExist();
     scene.click(save);
     expect(scene.pending[0]?.command.args).toMatchObject({
       payload: { enabled: true, version: 0 },
@@ -181,12 +206,16 @@ it.effect(
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ReminderSettingsNoDeps, settingsProps);
       scene
+        .expectMount(SettleOnEnter())
         .loaded("settings", {
           ...overnightSettings,
           departures: false,
           quietExceptions: { event: false, departure: true, chore: false },
         })
-        .expectMount(KeepPanelFocus({ controls: ["lead", "quiet"] }));
+        .expectMount(KeepPanelFocus({ controls: ["lead", "quiet"] }))
+        .expectMount(SettleOnEnter())
+        .expectMount(timePicker(0), TrackPickerRoot({}))
+        .expectMount(timePicker(1), TrackPickerRoot({}));
       const exceptions = HtmlLocator.role("group", { name: "Allow during quiet hours" });
       scene.expect(exceptions).toExist();
       scene

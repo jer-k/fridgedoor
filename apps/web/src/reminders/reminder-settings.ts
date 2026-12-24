@@ -3,6 +3,7 @@ import { DisplayId } from "@fridgedoor/domain/displays";
 import {
   ReminderSettings as SavedSettings,
   ReminderSettingsWrite,
+  defaultReminderOptions,
 } from "@fridgedoor/domain/reminders";
 import { Effect, Layer, Option, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -10,6 +11,14 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Checkbox } from "#components/ui/checkbox";
+import { Field } from "#components/ui/field";
+import { NumberInput } from "#components/ui/number-input";
+import { Switch } from "#components/ui/switch";
+import { TimeInput } from "#components/ui/time-input";
 import "./reminders.css";
 
 const Draft = Schema.Struct({
@@ -57,7 +66,7 @@ const saveButton = Html.ref("SaveReminderSettings", "button");
 
 const focusSave = HtmlCommand.focus(saveButton, () => Component.noop);
 
-function draftFrom(saved: typeof SavedSettings.Type): Draft {
+function draftFrom(saved: Omit<typeof SavedSettings.Type, "id">): Draft {
   return {
     version: saved.version,
     enabled: saved.enabled,
@@ -243,11 +252,16 @@ export const ReminderSettingsNoDeps = Html.component({
       $.evolve({ saving: false, issue, draft: issue === null ? null : $.model.draft }),
   },
   view: (h, { draft, saving, issue }) => {
-    const heading = h.id("heading");
     const result = h.queries.settings;
     const saved = Option.getOrNull(AsyncResult.value(result));
     const choices = draft ?? (saved === null ? null : draftFrom(saved));
     const current = AsyncResult.isSuccess(result);
+    const loading = AsyncResult.isInitial(result) && !h.props.unavailable;
+
+    const shown =
+      choices ?? (loading ? draftFrom({ version: 0, ...defaultReminderOptions }) : null);
+
+    const disabled = saving || !current;
 
     const conflict =
       draft !== null && saved !== null && (issue === "conflict" || draft.version !== saved.version);
@@ -258,28 +272,178 @@ export const ReminderSettingsNoDeps = Html.component({
     const dirty =
       draft !== null && saved !== null && (invalid || !equivalent(payload.value, saved));
 
-    const toggle = (
-      field: typeof Message.cases.ChangedToggle.Type.field,
-      text: string,
-      checked: boolean,
-    ) =>
-      h.label.class("reminder-toggle").children(
-        h.input
-          .attr("type", "checkbox")
-          .checked(checked)
-          .on("change", ({ checked }) => Message.ChangedToggle({ field, checked })),
-        h.span(text),
-      );
+    const tick = (field: typeof Message.cases.ChangedToggle.Type.field, label: string) =>
+      Field(h, {
+        key: field,
+        label,
+        disabled,
+        kind: "checkbox",
+        control: (control) =>
+          Checkbox(h, {
+            field: control,
+            key: field,
+            checked: shown?.[field] ?? false,
+            onToggle: (checked) => Message.ChangedToggle({ field, checked }),
+          }),
+      });
 
     const exception = (kind: keyof Draft["quietExceptions"], label: string, available: boolean) =>
-      ReminderSwitch(h, label, choices?.quietExceptions[kind] ?? false, !available, (checked) =>
-        Message.ChangedException({ kind, checked }),
-      );
+      Field(h, {
+        key: kind,
+        label,
+        disabled: disabled || !available,
+        kind: "switch",
+        control: (control) =>
+          Switch(h, {
+            field: control,
+            checked: shown?.quietExceptions[kind] ?? false,
+            onToggle: (checked) => Message.ChangedException({ kind, checked }),
+          }),
+      });
 
-    return h.section
-      .class("settings-panel reminder-settings")
-      .attr("aria-labelledby", heading)
-      .attr("tabindex", "-1")
+    const time = (key: "start" | "end", label: string) =>
+      Field(h, {
+        key,
+        label,
+        disabled,
+        kind: "popup",
+        control: (control) =>
+          TimeInput(h, {
+            field: control,
+            value: shown?.[key] ?? null,
+            required: true,
+            onChange: (value) => Message.ChangedField({ field: key, value: value ?? "" }),
+          }),
+      });
+
+    const enabledField = tick("enabled", "Enable reminders on this display");
+    const eventsField = tick("eventAlerts", "Upcoming timed events");
+    const departuresField = tick("departures", "Time to leave");
+    const choresField = tick("chores", "Chores that are due");
+    const quietField = tick("quiet", "Quiet hours on this display");
+
+    const leadField = Field(h, {
+      key: "lead",
+      label: "Minutes before an event",
+      disabled,
+      control: (control) =>
+        NumberInput(h, {
+          field: control,
+          value: shown === null || shown.lead === "" ? null : Number(shown.lead),
+          min: 1,
+          max: 1440,
+          required: true,
+          onChange: (value) =>
+            Message.ChangedField({ field: "lead", value: value === null ? "" : String(value) }),
+        }),
+    });
+
+    const startField = time("start", "Quiet hours start");
+    const endField = time("end", "Quiet hours end");
+    const eventException = exception("event", "Upcoming events", shown?.eventAlerts ?? false);
+    const departureException = exception("departure", "Time to leave", shown?.departures ?? false);
+    const choreException = exception("chore", "Chores", shown?.chores ?? false);
+
+    const sameTimesAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message:
+        shown !== null && shown.start === shown.end
+          ? "Choose different start and end times."
+          : undefined,
+    });
+
+    const saveAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: conflict
+        ? "Reminders changed on another tab or device. Load the saved settings before editing again."
+        : issue === "unconfirmed"
+          ? "Couldn’t confirm the save. Your choices are still here."
+          : undefined,
+    });
+
+    const useSavedButton =
+      (dirty || conflict) &&
+      !saving &&
+      Button(h, {
+        key: "discard",
+        label: conflict ? "Use saved settings" : "Discard changes",
+        onPress: Message.ClickedUseSaved(),
+      });
+
+    const save = Button(h, {
+      key: "save",
+      label: "Save reminders",
+      variant: "primary",
+      type: "submit",
+      ref: saveButton,
+      pending: saving,
+      disabled: !current || !dirty || conflict || invalid,
+    });
+
+    const retryButton = Button(h, {
+      label: "Retry loading reminders",
+      pending: result.waiting,
+      onPress: Message.ClickedRetry(),
+    });
+
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: h.props.unavailable
+        ? "Display storage is unavailable. Allow site storage and reload Settings."
+        : AsyncResult.isFailure(result)
+          ? "Couldn’t load reminder settings."
+          : undefined,
+      action: h.props.unavailable ? undefined : retryButton,
+    });
+
+    const form =
+      shown !== null &&
+      h.form
+        .class("reminder-form")
+        .on("submit", Message.SubmittedSettings(), { preventDefault: true })
+        .children(
+          h.div
+            .class("reminder-fields")
+            .children(
+              enabledField,
+              eventsField,
+              shown.eventAlerts && leadField,
+              departuresField,
+              choresField,
+              quietField,
+              shown.quiet &&
+                h.div
+                  .class("reminder-quiet")
+                  .children(
+                    h.p
+                      .class("settings-card-note")
+                      .children(
+                        "Quiet hours follow this device’s clock. Set an earlier end time to continue after midnight.",
+                      ),
+                    h.div.class("editor-grid").children(startField, endField),
+                    sameTimesAlert,
+                    h.fieldset
+                      .class("reminder-fields reminder-exceptions")
+                      .children(
+                        h.legend("Allow during quiet hours"),
+                        eventException,
+                        departureException,
+                        choreException,
+                      ),
+                  ),
+            ),
+          saveAlert,
+          saving &&
+            h.p.class("settings-card-note").attr("role", "status").children("Saving reminders…"),
+          h.div.class("reminder-settings-actions").children(useSavedButton, save),
+        );
+
+    return h.div
+      .class("settings-card reminder-settings")
+      .attrs({ role: "group", "aria-label": "Reminders", tabindex: "-1" })
       .onMount(
         KeepPanelFocus({
           controls: [
@@ -292,115 +456,23 @@ export const ReminderSettingsNoDeps = Html.component({
         }),
       )
       .children(
-        h.h2.attr("id", heading).children("Reminders"),
-        h.p(
-          "Reminders appear while this app is open. Tabs in this browser profile share snoozes and dismissals. Allowed reminders can wake this display from the dim clock or photo screensaver.",
-        ),
-        choices !== null &&
-          h.form.on("submit", Message.SubmittedSettings(), { preventDefault: true }).children(
-            h.fieldset
-              .class("reminder-fields")
-              .disabled(saving || !current)
+        Card(h, {
+          title: "Reminders",
+          children: [
+            h.p
+              .class("settings-card-note")
               .children(
-                toggle("enabled", "Enable reminders on this display", choices.enabled),
-
-                toggle("eventAlerts", "Upcoming timed events", choices.eventAlerts),
-                choices.eventAlerts &&
-                  h.label.class("editor-field reminder-lead").children(
-                    "Minutes before an event",
-                    h.input
-                      .attrs({ type: "number", min: "1", max: "1440", step: "1", required: "" })
-                      .value(choices.lead)
-                      .on("input", ({ value }) => Message.ChangedField({ field: "lead", value })),
-                  ),
-                toggle("departures", "Time to leave", choices.departures),
-                toggle("chores", "Chores that are due", choices.chores),
-                toggle("quiet", "Quiet hours on this display", choices.quiet),
-                choices.quiet &&
-                  h.div.class("reminder-quiet").children(
-                    h.p(
-                      "Quiet hours follow this device’s clock. Set an earlier end time to continue after midnight.",
-                    ),
-                    h.div.class("editor-grid").children(
-                      h.label.class("editor-field").children(
-                        "Quiet hours start",
-                        h.input
-                          .attrs({ type: "time", required: "" })
-                          .value(choices.start)
-                          .on("input", ({ value }) =>
-                            Message.ChangedField({ field: "start", value }),
-                          ),
-                      ),
-                      h.label.class("editor-field").children(
-                        "Quiet hours end",
-                        h.input
-                          .attrs({ type: "time", required: "" })
-                          .value(choices.end)
-                          .on("input", ({ value }) =>
-                            Message.ChangedField({ field: "end", value }),
-                          ),
-                      ),
-                    ),
-                    choices.start === choices.end &&
-                      h.p.attr("role", "alert").children("Choose different start and end times."),
-                    h.fieldset
-                      .class("reminder-fields reminder-exceptions")
-                      .children(
-                        h.legend("Allow during quiet hours"),
-                        exception("event", "Upcoming events", choices.eventAlerts),
-                        exception("departure", "Time to leave", choices.departures),
-                        exception("chore", "Chores", choices.chores),
-                      ),
-                  ),
+                "Reminders appear while this app is open. Tabs in this browser profile share snoozes and dismissals. Allowed reminders can wake this display from the dim clock or photo screensaver.",
               ),
-            conflict &&
+            loading &&
               h.p
-                .attr("role", "alert")
-                .children(
-                  "Reminders changed on another tab or device. Load the saved settings before editing again.",
-                ),
-            !conflict &&
-              issue === "unconfirmed" &&
-              h.p
-                .attr("role", "alert")
-                .children("Couldn’t confirm the save. Your choices are still here."),
-            saving && h.p.attr("role", "status").children("Saving reminders…"),
-            h.div.class("editor-actions").children(
-              (dirty || conflict) &&
-                !saving &&
-                h.button
-                  .class("editor-button")
-                  .attr("type", "button")
-                  .on("click", Message.ClickedUseSaved())
-                  .children(conflict ? "Use saved settings" : "Discard changes"),
-              h.button
-                .ref(saveButton)
-                .class("editor-button reminder-primary")
-                .attr("type", "submit")
-                .attr(
-                  "aria-disabled",
-                  !current || !dirty || saving || conflict || invalid ? "true" : undefined,
-                )
-                .children("Save reminders"),
-            ),
-          ),
-        h.props.unavailable
-          ? h.p
-              .attr("role", "alert")
-              .children("Display storage is unavailable. Allow site storage and reload Settings.")
-          : AsyncResult.match(result, {
-              onInitial: () => h.p("Loading reminders…"),
-              onSuccess: () => null,
-              onFailure: () =>
-                h.div.children(
-                  h.p.attr("role", "alert").children("Couldn’t load reminder settings."),
-                  h.button
-                    .class("editor-button")
-                    .attrs({ type: "button", "aria-disabled": result.waiting ? "true" : undefined })
-                    .on("click", Message.ClickedRetry())
-                    .children("Retry loading reminders"),
-                ),
-            }),
+                .class("settings-card-status")
+                .attr("role", "status")
+                .children("Loading reminders…"),
+            form,
+            loadAlert,
+          ],
+        }),
       );
   },
 });

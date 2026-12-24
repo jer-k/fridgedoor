@@ -3,7 +3,6 @@
 }
 
 .reminder-inbox {
-  --task-target: var(--fd-orchard-target-size);
   min-inline-size: 0;
   margin-block-end: 1rem;
   font-size: var(--fd-orchard-text-size);
@@ -23,6 +22,10 @@
   outline-offset: 2px;
 }
 
+.reminder-settings:focus-visible {
+  border-radius: 1.25rem;
+}
+
 .reminder-announcement,
 .reminder-action-status:not([data-visible]) {
   position: absolute;
@@ -40,6 +43,24 @@
 
 .reminder-inbox:focus-visible .reminder-empty {
   display: block;
+}
+
+.reminder-form,
+.reminder-quiet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.reminder-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.reminder-action {
+  display: grid;
 }
 
 .reminder-fields {
@@ -124,21 +145,6 @@
   inline-size: 1.2em;
   block-size: 1.2em;
   accent-color: var(--fd-orchard-accent);
-}
-
-.reminder-lead {
-  max-inline-size: 15rem;
-}
-
-.reminder-settings .reminder-primary:not([aria-disabled="true"]) {
-  background: var(--fd-orchard-accent);
-  color: var(--fd-orchard-on-accent);
-}
-
-:is(.reminder-settings, .reminder-inbox) [aria-disabled="true"] {
-  color: var(--fd-orchard-muted);
-  background: var(--fd-orchard-tint);
-  cursor: default;
 }
 
 .reminder-exceptions {

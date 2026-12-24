@@ -312,10 +312,20 @@ const displayCards = [
     read: /\/api\/displays\/[^/]+\/screensaver$/u,
     text: "Loading screensaver settings…",
   },
+  ...[320, 390, 1920].map((width) => ({
+    card: "Reminders",
+    read: /\/api\/displays\/[^/]+\/reminders\/settings$/u,
+    text: "Loading reminders…",
+    width,
+  })),
 ];
 
-for (const { card, read, text } of displayCards) {
-  test(`keeps the ${card} card's height when its own read answers last`, async ({
+for (const displayCard of displayCards) {
+  const { card, read, text } = displayCard;
+  const width = "width" in displayCard ? displayCard.width : undefined;
+  const at = width === undefined ? "" : ` at ${width}px`;
+
+  test(`keeps the ${card} card's height when its own read answers last${at}`, async ({
     page,
     emptyHousehold: origin,
   }) => {
@@ -326,9 +336,16 @@ for (const { card, read, text } of displayCards) {
       await route.continue();
     });
 
+    if (width !== undefined) await page.setViewportSize({ width, height: 900 });
     await page.goto(`${origin}/settings`);
     const region = page.getByRole("region", { name: card });
-    const control = region.getByRole("switch").or(region.getByRole("radio")).last();
+
+    const control = region
+      .getByRole("switch")
+      .or(region.getByRole("radio"))
+      .or(region.getByRole("checkbox"))
+      .last();
+
     await expect(region.getByRole("status").filter({ hasText: text })).toHaveCount(1);
     await expect(control).toBeDisabled();
     await page.evaluate(() => document.fonts.ready);

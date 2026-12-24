@@ -12,6 +12,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { Button } from "#components/ui/button";
 import "./reminders.css";
 
 const Attempt = Schema.Struct({
@@ -117,6 +118,8 @@ export class RefreshReminderInbox extends Command.Service<RefreshReminderInbox>(
   static readonly layer = this.toLayer(() => Effect.succeed(Message.RefreshedInbox()));
 }
 
+const actionKey = (reminderId: string, action: string) => `${reminderId} ${action}`;
+
 const labels = {
   event: "Upcoming event",
   departure: "Time to leave",
@@ -148,7 +151,7 @@ export const ReminderInboxNoDeps = Html.component({
   props: Schema.Struct({ ...Scope, wall: Schema.Boolean, active: Schema.Boolean }),
   model: Schema.Struct({
     loaded: Schema.Boolean,
-    pending: Schema.Boolean,
+    pending: Schema.NullOr(Schema.String),
     refreshing: Schema.Boolean,
     retry: Schema.NullOr(Attempt),
     notice: Schema.NullOr(Message.cases.FinishedAction.fields.notice),
@@ -166,7 +169,7 @@ export const ReminderInboxNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ loaded: false, pending: false, refreshing: false, retry: null, notice: null }),
+  init: () => ({ loaded: false, pending: null, refreshing: false, retry: null, notice: null }),
   update: {
     LoadedInbox: ($) => {
       const next = $.evolve({ loaded: true });
@@ -192,9 +195,9 @@ export const ReminderInboxNoDeps = Html.component({
     ClickedAction: ($, { item, action }) => {
       const { pending, refreshing, retry } = $.model;
 
-      if (!$.props.active || pending || refreshing || retry !== null) return $.model;
+      if (!$.props.active || pending !== null || refreshing || retry !== null) return $.model;
 
-      return $.evolve({ pending: true, notice: null }).run(
+      return $.evolve({ pending: actionKey(item.reminderId, action), notice: null }).run(
         ActOnReminder.make({
           id: $.props.id,
           timeZone: $.props.timeZone,
@@ -208,9 +211,9 @@ export const ReminderInboxNoDeps = Html.component({
     ClickedRetry: ($) => {
       const { retry, pending, refreshing } = $.model;
 
-      if (!$.props.active || pending || refreshing || retry === null) return $.model;
+      if (!$.props.active || pending !== null || refreshing || retry === null) return $.model;
 
-      return $.evolve({ pending: true }).run(
+      return $.evolve({ pending: "retry" }).run(
         ActOnReminder.make({
           id: $.props.id,
           timeZone: $.props.timeZone,
@@ -220,7 +223,9 @@ export const ReminderInboxNoDeps = Html.component({
       );
     },
     ClickedRefresh: ($) => {
-      if (!$.props.active || $.model.pending || $.model.refreshing || $.queries.inbox.waiting)
+      const { pending, refreshing } = $.model;
+
+      if (!$.props.active || pending !== null || refreshing || $.queries.inbox.waiting)
         return $.model;
 
       return $.evolve({ refreshing: true }).run(
@@ -236,7 +241,7 @@ export const ReminderInboxNoDeps = Html.component({
         ? $.evolve({ refreshing: false, retry: null, notice: null })
         : $.evolve({ refreshing: false });
     },
-    FinishedAction: ($, { retry, notice }) => $.evolve({ pending: false, retry, notice }),
+    FinishedAction: ($, { retry, notice }) => $.evolve({ pending: null, retry, notice }),
     FinishedNotice: ($) => $.evolve({ notice: null }),
   },
   subscriptions: ({ model, props }) => [
@@ -276,7 +281,7 @@ export const ReminderInboxNoDeps = Html.component({
     const failed = AsyncResult.isFailure(result);
     const actionRejected = notice === "stale" || notice === "rejected";
     const visible = rows.length > 0 || failed || retry !== null || actionRejected;
-    const blocked = pending || refreshing || retry !== null;
+    const blocked = pending !== null || refreshing || retry !== null;
     const controls = rows.map(({ item }) => item.reminderId);
 
     if (failed || retry !== null) controls.push("refresh");
@@ -350,34 +355,36 @@ export const ReminderInboxNoDeps = Html.component({
                       ),
                     ),
                     h.div.class("reminder-actions").children(
-                      h.button
-                        .class("editor-button")
-                        .attrs({
-                          type: "button",
-                          "data-reminder-action": JSON.stringify([
-                            item.reminderId,
-                            item.version,
-                            "snooze",
-                          ]),
-                          "aria-label": `Snooze 10 min for ${name}`,
-                          "aria-disabled": blocked ? "true" : undefined,
-                        })
-                        .on("click", Message.ClickedAction({ item, action: "snooze" }))
-                        .children("Snooze 10 min"),
-                      h.button
-                        .class("editor-button")
-                        .attrs({
-                          type: "button",
-                          "data-reminder-action": JSON.stringify([
-                            item.reminderId,
-                            item.version,
-                            "dismiss",
-                          ]),
-                          "aria-label": `Dismiss ${name}`,
-                          "aria-disabled": blocked ? "true" : undefined,
-                        })
-                        .on("click", Message.ClickedAction({ item, action: "dismiss" }))
-                        .children("Dismiss"),
+                      h.div
+                        .class("reminder-action")
+                        .attr(
+                          "data-reminder-action",
+                          JSON.stringify([item.reminderId, item.version, "snooze"]),
+                        )
+                        .children(
+                          Button(h, {
+                            label: "Snooze 10 min",
+                            accessibleLabel: `Snooze 10 min for ${name}`,
+                            pending: pending === actionKey(item.reminderId, "snooze"),
+                            disabled: blocked,
+                            onPress: Message.ClickedAction({ item, action: "snooze" }),
+                          }),
+                        ),
+                      h.div
+                        .class("reminder-action")
+                        .attr(
+                          "data-reminder-action",
+                          JSON.stringify([item.reminderId, item.version, "dismiss"]),
+                        )
+                        .children(
+                          Button(h, {
+                            label: "Dismiss",
+                            accessibleLabel: `Dismiss ${name}`,
+                            pending: pending === actionKey(item.reminderId, "dismiss"),
+                            disabled: blocked,
+                            onPress: Message.ClickedAction({ item, action: "dismiss" }),
+                          }),
+                        ),
                     ),
                   ),
               ),
@@ -392,23 +399,19 @@ export const ReminderInboxNoDeps = Html.component({
                 retry !== null && notices.unconfirmed,
               ),
             h.div.class("reminder-actions").children(
-              h.button
-                .class("editor-button")
-                .attrs({
-                  type: "button",
-                  "aria-disabled": pending || refreshing || result.waiting ? "true" : undefined,
-                })
-                .on("click", Message.ClickedRefresh())
-                .children("Refresh reminders"),
+              Button(h, {
+                label: "Refresh reminders",
+                pending: refreshing,
+                disabled: pending !== null || result.waiting,
+                onPress: Message.ClickedRefresh(),
+              }),
               retry !== null &&
-                h.button
-                  .class("editor-button")
-                  .attrs({
-                    type: "button",
-                    "aria-disabled": pending || refreshing ? "true" : undefined,
-                  })
-                  .on("click", Message.ClickedRetry())
-                  .children("Retry action"),
+                Button(h, {
+                  label: "Retry action",
+                  pending: pending === "retry",
+                  disabled: pending !== null || refreshing,
+                  onPress: Message.ClickedRetry(),
+                }),
             ),
           ),
       );
