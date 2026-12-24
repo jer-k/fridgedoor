@@ -162,7 +162,8 @@ export class SaveScheduleChange extends Command.Service<SaveScheduleChange>()(
             payload: { version: stored.version, timeZone: zone, edit: edit.success },
           });
         },
-        Effect.timeout("10 seconds"),
+        (save, { selection }) =>
+          selection.calendar.source === "google" ? save : save.pipe(Effect.timeout("10 seconds")),
         Effect.mapError((error) => {
           if (Predicate.isString(error)) return error;
 
@@ -172,6 +173,12 @@ export class SaveScheduleChange extends Command.Service<SaveScheduleChange>()(
             Predicate.isTagged(error, "ReadOnlyCalendar")
           )
             return stale;
+
+          if (
+            Predicate.isTagged(error, "SubscriptionFeedError") ||
+            Predicate.isTagged(error, "GoogleNotConfigured")
+          )
+            return "Couldn’t publish to Google. Check calendar access and try again.";
 
           if (Predicate.isTagged(error, "InvalidCalendarRequest"))
             return "This schedule is invalid. Review the date and time.";
@@ -582,11 +589,14 @@ export const ScheduleReviewNoDeps = Review.make({
                   ),
               timed && h.p.children("Times in " + zone),
               selection.calendar.source === "google" &&
-                h.p.children(
-                  "Google Calendar · ",
-                  selection.calendar.value.name,
-                  snapshot?.stored.value.event.rrule ? " · This event only" : "",
-                ),
+                h.p
+                  .class("schedule-destination")
+                  .children(
+                    "Google Calendar · ",
+                    selection.calendar.value.name,
+                    selection.calendar.google && " · " + selection.calendar.google.calendarId,
+                    snapshot?.stored.value.event.rrule ? " · This event only" : "",
+                  ),
               editing &&
                 !uncertain &&
                 repeated &&
@@ -630,9 +640,11 @@ export const ScheduleReviewNoDeps = Review.make({
                   .attr("role", "alert")
                   .children(
                     uncertain
-                      ? editing
-                        ? "The save could not be confirmed. Close and check the latest schedule before making another change."
-                        : "The undo could not be confirmed. Close and check whether the original schedule was restored."
+                      ? selection.calendar.source === "google"
+                        ? "Close and check Google Calendar before making another change. Refresh this calendar in Settings to see the latest schedule."
+                        : editing
+                          ? "The save could not be confirmed. Close and check the latest schedule before making another change."
+                          : "The undo could not be confirmed. Close and check whether the original schedule was restored."
                       : (model.issue ?? problem),
                   ),
               problem === "Couldn’t check the event and checklist." &&

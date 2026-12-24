@@ -1,8 +1,9 @@
+import { guardConfirmationPress } from "#components/confirmation-press";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { ListCalendars } from "#queries/calendar";
 import { Id } from "@fridgedoor/domain/shared";
-import { Effect, Layer, Predicate, Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Effect, Layer, Predicate, Queue, Schema, Stream } from "effect";
+import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button } from "../components/ui/button.ts";
 import { AdminApi, GooglePermissionsApi } from "../services/api.ts";
@@ -20,8 +21,25 @@ const Message = UiSchema.TaggedEnum({
   RequestedChange: {},
   CancelledChange: {},
   ConfirmedChange: {},
+  IgnoredPress: {},
   FinishedChange: { message: Schema.String },
 });
+
+const GuardGrant = Mount.makeStream("GuardGoogleGrant", {}, (root: HTMLElement) =>
+  Stream.callback<typeof Message.Type>((queue) =>
+    Effect.callback<never>((_, signal) => {
+      const button = root.querySelector("button");
+
+      if (button)
+        guardConfirmationPress(
+          button,
+          performance.now() + 500,
+          () => Queue.offerUnsafe(queue, Message.IgnoredPress()),
+          signal,
+        );
+    }),
+  ),
+);
 
 /** Only a deliberate confirmation can open the native administrator sign-in prompt. */
 class ChangeGoogleAccess extends Command.Service<ChangeGoogleAccess>()(
@@ -76,11 +94,15 @@ export const GoogleWriteSettingsNoDeps = Html.component({
   init: () => ({ confirm: false, pending: false, message: "" }),
   update: {
     RequestedChange: ($) => ($.model.pending ? $.model : $.evolve({ confirm: true, message: "" })),
-    CancelledChange: ($) => ($.model.pending ? $.model : $.evolve({ confirm: false })),
+    CancelledChange: ($) => ($.model.pending ? $.model : $.evolve({ confirm: false, message: "" })),
+    IgnoredPress: ($) =>
+      $.model.confirm && !$.model.pending
+        ? $.evolve({ message: "Review this change, then press Confirm as admin again." })
+        : $.model,
     ConfirmedChange: ($) =>
       !$.model.confirm || $.model.pending
         ? $.model
-        : $.evolve({ pending: true }).run(
+        : $.evolve({ pending: true, message: "" }).run(
             ChangeGoogleAccess.make($.props).pipe(Command.afterRefetch("5 seconds")),
           ),
     FinishedChange: ($, { message }) => $.evolve({ pending: false, confirm: false, message }),
@@ -109,14 +131,26 @@ export const GoogleWriteSettingsNoDeps = Html.component({
               disabled: pending,
               onPress: Message.CancelledChange(),
             }),
-          Button(h, {
-            key: "change",
-            id: h.props.accessId,
-            accessibleLabel: confirm ? `Confirm as admin · ${remoteId}` : `${label} · ${remoteId}`,
-            label: confirm ? "Confirm as admin" : label,
-            pending,
-            onPress: confirm ? Message.ConfirmedChange() : Message.RequestedChange(),
-          }),
+          confirm
+            ? h.div
+                .key("confirmation")
+                .onMount(GuardGrant({}))
+                .children(
+                  Button(h, {
+                    id: h.props.accessId,
+                    accessibleLabel: `Confirm as admin · ${remoteId}`,
+                    label: "Confirm as admin",
+                    pending,
+                    onPress: Message.ConfirmedChange(),
+                  }),
+                )
+            : Button(h, {
+                key: "change",
+                id: h.props.accessId,
+                accessibleLabel: `${label} · ${remoteId}`,
+                label,
+                onPress: Message.RequestedChange(),
+              }),
         ),
         h.p.attr("role", "status").children(message),
       );

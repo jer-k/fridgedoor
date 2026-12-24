@@ -1121,9 +1121,25 @@ export const LocalEventEditorNoDeps = Html.component({
         if ($.props.googleLinkId !== undefined) {
           if (scope === "following" || (scope === "all" && !canChangeGoogleSeries(original)))
             return $.model;
-          const event = buildEvent(draft, uid, undefined, initial, zone);
+
+          const anchor =
+            scope === "this"
+              ? initial
+              : seriesScheduleAnchor(original, recurrenceId, scope, zone)?.draft;
+
+          if (anchor === undefined)
+            return $.evolve({ validation: "This occurrence is no longer available for editing." });
+
+          const event = buildEvent(draft, uid, undefined, anchor, zone);
 
           if (Result.isFailure(event)) return $.evolve({ validation: event.failure });
+
+          if (!uncertain(failure)) {
+            const before = buildEvent(anchor, uid, undefined, anchor, zone);
+
+            if (Result.isSuccess(before) && sameEvent(event.success, before.success))
+              return $.evolve({ validation: "Change an event detail before saving." });
+          }
 
           const googleTarget: typeof GoogleTarget.Type =
             scope === "this"
@@ -1254,7 +1270,7 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const saveNotice =
       destinationLost && uncertain(failure)
-        ? saveError("retry-failed", editing)
+        ? "Google save unconfirmed. This calendar link changed. You can’t retry this draft. Check Google Calendar before making another change."
         : failure === null
           ? null
           : saveError(failure, editing);

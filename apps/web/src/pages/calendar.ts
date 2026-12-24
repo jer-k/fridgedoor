@@ -167,6 +167,28 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
+function visibleToMember(
+  calendars: typeof ListCalendars.success.Type,
+  memberIds: ReadonlySet<string>,
+  member: string | undefined,
+) {
+  return calendars.filter(({ ownerId }) =>
+    member === undefined
+      ? ownerId === null || memberIds.has(ownerId)
+      : ownerId === member && memberIds.has(ownerId),
+  );
+}
+
+function googleDestinations(calendars: typeof ListCalendars.success.Type) {
+  return calendars.flatMap(({ googleWrites, google, googleLinkId, value }) =>
+    googleWrites && google && googleLinkId ? [{ google, googleLinkId, value }] : [],
+  );
+}
+
+function sameDestinations(opened: readonly string[] | null, current: readonly string[]) {
+  return opened?.length === current.length && current.every((key, i) => key === opened[i]);
+}
+
 /** Calendar route with query and household change services supplied by its caller. */
 export const CalendarPageNoDeps = Html.component({
   name: "CalendarPage",
@@ -306,6 +328,21 @@ export const CalendarPageNoDeps = Html.component({
   },
   subscriptions: ({ model, props, queries }) => [
     visibleCalendarClock,
+    model.googleMenuFor !== null &&
+      !sameDestinations(
+        model.googleMenuFor,
+        googleDestinations(
+          visibleToMember(
+            shownReadValue(queries.calendars) ?? [],
+            new Set(shownReadValue(queries.members)?.map(({ id }) => id)),
+            props.route.search.member,
+          ),
+        ).map(({ googleLinkId }) => googleLinkId),
+      ) &&
+      Subscription.make(
+        "close-google-menu",
+        Stream.succeed(PageMessage.ChangedGoogleMenu({ links: null })),
+      ),
     model.review !== null &&
       !model.returnToCalendar &&
       (model.review.zone !== props.timeZone ||
@@ -355,17 +392,13 @@ export const CalendarPageNoDeps = Html.component({
     const calendarList = shownReadValue(calendars);
     const availableCalendars = calendarList ?? [];
 
-    const visibleCalendars = availableCalendars.filter(({ ownerId }) =>
-      member === undefined
-        ? ownerId === null || memberIds.has(ownerId)
-        : ownerId === member && memberIds.has(ownerId),
-    );
+    const visibleCalendars = visibleToMember(availableCalendars, memberIds, member);
 
     const defaultLocal =
       visibleCalendars.find(({ source }) => source === "local") ??
       availableCalendars.find(({ source }) => source === "local");
 
-    const destinations = visibleCalendars.filter((calendar) => calendar.googleWrites);
+    const destinations = googleDestinations(visibleCalendars);
     const headingId = h.id("calendar-title");
 
     const googleTrigger =
@@ -378,7 +411,7 @@ export const CalendarPageNoDeps = Html.component({
           );
 
     const actions = destinations.flatMap(({ google, googleLinkId, value }) =>
-      date === undefined || googleLinkId === undefined || google === undefined
+      date === undefined
         ? []
         : [
             {
@@ -589,9 +622,7 @@ export const CalendarPageNoDeps = Html.component({
                   })
                 : Menu(h, {
                     id: h.id("google-destinations"),
-                    open:
-                      googleMenuFor?.length === links.length &&
-                      links.every((key, i) => key === googleMenuFor[i]),
+                    open: sameDestinations(googleMenuFor, links),
                     onOpen: PageMessage.ChangedGoogleMenu({ links }),
                     onClose: PageMessage.ChangedGoogleMenu({ links: null }),
                     trigger: (part) =>
