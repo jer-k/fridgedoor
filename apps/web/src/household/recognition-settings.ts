@@ -3,13 +3,16 @@ import {
   type RecognitionReadFailed,
   type RecognitionReview,
 } from "#queries/recognition-review";
-import { SectionHeader } from "#components/section-header";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Dialog } from "#components/ui/dialog";
+import { List, ListRow } from "#components/ui/list-row";
 import { TaskRecognition, TaskRecognitionWrite } from "@fridgedoor/domain/task-recognition";
 import { DateTime, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { MembersApi, TaskRecognitionApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./recognition-settings.css";
@@ -78,11 +81,13 @@ class SetStar extends Command.Service<SetStar>()("household/SetStar", {
   );
 }
 
-const DialogHeading = Html.ref("RecognitionDialogHeading", "h2");
+const CompletionsHeading = Html.ref("RecognitionCompletionsHeading", "h3");
 
 const ReviewHeading = Html.ref("RecognitionReviewHeading", "h3");
 
 const ReviewButton = Html.ref("RecognitionReviewButton", "button");
+
+const RefreshButton = Html.ref("RecognitionRefreshButton", "button");
 
 type ReviewResult = AsyncResult.AsyncResult<RecognitionReview, RecognitionReadFailed>;
 
@@ -165,8 +170,7 @@ const unavailableMember = (id: string) => `Unavailable member (${id})`;
 function StarButton(
   h: Html.H<typeof Message.Type>,
   { payload }: Selection,
-  enabled: boolean,
-  retry: boolean,
+  { enabled, pending, retry }: { enabled: boolean; pending: boolean; retry: boolean },
 ) {
   const label = payload.starred
     ? retry
@@ -176,21 +180,74 @@ function StarButton(
       ? "Retry removal"
       : "Remove star";
 
-  return h.button
-    .class("editor-button editor-primary")
-    .attrs({
-      type: "button",
-      "aria-disabled": enabled ? undefined : "true",
-    })
-    .on(
-      "click",
-      Message.ClickedSetStar({
-        completionVersion: payload.completionVersion,
-        recognitionVersion: payload.recognitionVersion,
-        retry,
-      }),
-    )
-    .children(label);
+  return Button(h, {
+    label,
+    variant: "primary",
+    pending,
+    disabled: !enabled,
+    onPress: Message.ClickedSetStar({
+      completionVersion: payload.completionVersion,
+      recognitionVersion: payload.recognitionVersion,
+      retry,
+    }),
+  });
+}
+
+function Heading(h: Html.H<typeof Message.Type>, title: string) {
+  return h.h3.class("recognition-heading").children(title);
+}
+
+function Note(h: Html.H<typeof Message.Type>, message: string) {
+  return h.p.class("recognition-text").children(message);
+}
+
+function Status(h: Html.H<typeof Message.Type>, message: string) {
+  return h.p.class("recognition-text").attr("role", "status").children(message);
+}
+
+function CompletionRow(
+  h: Html.H<typeof Message.Type>,
+  record: TaskRecognition,
+  title: string | undefined,
+  name: string | undefined,
+  waiting: boolean,
+  timeZone: string | null,
+) {
+  const { memberId, completedAt, partOfDay, completionVersion, recognitionVersion } = record;
+  const detailsId = h.id(`completion-${completionVersion}`);
+
+  const review =
+    title !== undefined &&
+    name !== undefined &&
+    Button(h, {
+      label: "Review",
+      accessibleLabel: `Review ${title} for ${name}`,
+      describedBy: detailsId,
+      disabled: waiting,
+      ref: ReviewButton.at(completionVersion),
+      onPress: Message.ClickedReviewCompletion({ completionVersion, recognitionVersion }),
+    });
+
+  return h.li
+    .key(completionVersion)
+    .class("recognition-row")
+    .children(
+      h.div
+        .id(detailsId)
+        .class("recognition-row-details")
+        .children(
+          CompletionDetails(
+            h,
+            title ?? "Unavailable task",
+            name ?? unavailableMember(memberId),
+            completedAt,
+            partOfDay,
+            timeZone,
+          ),
+          h.p.class("recognition-credit").children(credit(record)),
+        ),
+      review && h.div.class("recognition-row-action").children(review),
+    );
 }
 
 function ReviewList(
@@ -207,76 +264,44 @@ function ReviewList(
     totals.set(memberId, (totals.get(memberId) ?? 0) + (starredAt === null ? 0 : 1));
   }
 
+  const totalRows = Array.from(totals, ([id, count]) =>
+    ListRow(h, {
+      key: id,
+      title: members.get(id) ?? unavailableMember(id),
+      trailing: h.strong(stars(count)),
+    }),
+  );
+
+  const totalList = List(h, { label: "Stars by member", children: totalRows });
+
+  const rows = data.completions.map((record) =>
+    CompletionRow(
+      h,
+      record,
+      tasks.get(record.taskId),
+      members.get(record.memberId),
+      waiting,
+      timeZone,
+    ),
+  );
+
   return h.div
     .class("recognition-list")
     .attr("aria-busy", waiting ? "true" : "false")
     .children(
-      h.h3("Stars by member"),
-      totals.size === 0
-        ? h.p("No household members to show.")
-        : h.ul
-            .attrs({ role: "list", "aria-label": "Stars by member" })
-            .children(
-              Array.from(totals, ([id, count]) =>
-                h.li
-                  .key(id)
-                  .children(
-                    h.span(members.get(id) ?? unavailableMember(id)),
-                    h.strong(stars(count)),
-                  ),
-              ),
-            ),
-      h.h3("Completed personal tasks"),
+      Heading(h, "Stars by member"),
+      totals.size === 0 ? Note(h, "No household members to show.") : totalList,
+      h.h3
+        .class("recognition-heading")
+        .ref(CompletionsHeading)
+        .attr("tabindex", "-1")
+        .children("Completed personal tasks"),
       data.completions.length === 0
-        ? h.p("No new personal task completions to review yet.")
-        : h.ul.attrs({ role: "list", "aria-label": "Completed personal tasks" }).children(
-            data.completions.map((record) => {
-              const {
-                taskId,
-                memberId,
-                completedAt,
-                partOfDay,
-                completionVersion,
-                recognitionVersion,
-              } = record;
-
-              const title = tasks.get(taskId);
-              const name = members.get(memberId);
-              const detailsId = h.id(`completion-${completionVersion}`);
-
-              return h.li.key(completionVersion).children(
-                h.div
-                  .id(detailsId)
-                  .children(
-                    CompletionDetails(
-                      h,
-                      title ?? "Unavailable task",
-                      name ?? unavailableMember(memberId),
-                      completedAt,
-                      partOfDay,
-                      timeZone,
-                    ),
-                    h.p.class("recognition-credit").children(credit(record)),
-                  ),
-                title === undefined || name === undefined
-                  ? null
-                  : h.button
-                      .ref(ReviewButton.at(completionVersion))
-                      .class("editor-button")
-                      .attrs({
-                        type: "button",
-                        "aria-label": `Review ${title} for ${name}`,
-                        "aria-describedby": detailsId,
-                        "aria-disabled": waiting ? "true" : undefined,
-                      })
-                      .on(
-                        "click",
-                        Message.ClickedReviewCompletion({ completionVersion, recognitionVersion }),
-                      )
-                      .children("Review"),
-              );
-            }),
-          ),
+        ? Note(h, "No new personal task completions to review yet.")
+        : h.ul
+            .class("recognition-rows")
+            .attrs({ role: "list", "aria-label": "Completed personal tasks" })
+            .children(rows),
     );
 }
 
@@ -293,33 +318,48 @@ function SelectionDetails(
   const changed =
     phase === "changed" || (settled(result) !== undefined && !canSet(current, selection, phase));
 
-  return h.div.children(
+  const unconfirmed = !changed && phase === "unconfirmed";
+
+  const changedAlert = Alert(h, {
+    tone: "danger",
+    live: true,
+    message: "This review changed. Go back and review the current completion.",
+  });
+
+  const unconfirmedAlert = Alert(h, {
+    tone: "danger",
+    live: true,
+    message: "Couldn’t confirm the change. You can retry the same request.",
+  });
+
+  const retryButton = StarButton(h, selection, {
+    enabled: canSet(current, selection, phase),
+    pending: false,
+    retry: true,
+  });
+
+  return h.div.class("recognition-review").children(
     h.h3
+      .class("recognition-heading")
       .ref(ReviewHeading)
       .attr("tabindex", "-1")
       .children(payload.starred ? "Award one star?" : "Remove this star?"),
     CompletionDetails(h, taskTitle, memberName, completedAt, payload.partOfDay, timeZone),
     current && h.p.class("recognition-credit").children(credit(current)),
     phase === "saving"
-      ? h.p.attr("role", "status").children("Saving…")
+      ? Status(h, "Saving…")
       : phase === "confirmed"
-        ? h.p.attr("role", "status").children(payload.starred ? "Star awarded." : "Star removed.")
+        ? Status(h, payload.starred ? "Star awarded." : "Star removed.")
         : changed
-          ? h.p
-              .attr("role", "alert")
-              .children("This review changed. Go back and review the current completion.")
-          : phase === "unconfirmed" && [
-              h.p
-                .attr("role", "alert")
-                .children("Couldn’t confirm the change. You can retry the same request."),
-              StarButton(h, selection, canSet(current, selection, phase), true),
-            ],
+          ? changedAlert
+          : unconfirmed && unconfirmedAlert,
+    unconfirmed && h.div.class("recognition-retry").children(retryButton),
   );
 }
 
 export const RecognitionSettingsNoDeps = Html.component({
   name: "RecognitionSettings",
-  props: Schema.Struct({ wall: Schema.Boolean, timeZone: Schema.NullOr(Schema.String) }),
+  props: Schema.Struct({ timeZone: Schema.NullOr(Schema.String) }),
   model: Schema.Struct({ open: Schema.Boolean, selected: Schema.NullOr(Selection), phase: Phase }),
   message: Message,
   restore: false,
@@ -392,12 +432,16 @@ export const RecognitionSettingsNoDeps = Html.component({
       if (selected === null || phase === "saving") return $.model;
 
       const current = currentCompletion(settled($.queries.review), selected);
+      const step = $.evolve({ selected: null, phase: "reviewing" });
 
-      return $.evolve({ selected: null, phase: "reviewing" }).run(
-        current === undefined
-          ? HtmlCommand.focus(DialogHeading, () => Component.noop)
-          : HtmlCommand.focus(ReviewButton.at(current.completionVersion), () => Component.noop),
-      );
+      if (current !== undefined)
+        return step.run(
+          HtmlCommand.focus(ReviewButton.at(current.completionVersion), () => Component.noop),
+        );
+
+      return AsyncResult.isFailure($.queries.review)
+        ? step.run(HtmlCommand.focus(RefreshButton, () => Component.noop))
+        : step.run(HtmlCommand.focus(CompletionsHeading, () => Component.noop));
     },
     ClickedSetStar: ($, version) => {
       const { selected, phase } = $.model;
@@ -424,105 +468,76 @@ export const RecognitionSettingsNoDeps = Html.component({
     UnconfirmedStarWrite: ($) => $.evolve({ phase: "unconfirmed" }),
   },
   view: (h, { open, selected, phase }) => {
-    const headingId = h.id("household-stars-heading");
-    const density = h.props.wall ? "wall" : undefined;
     const review = h.queries.review;
     const current = selected === null ? undefined : currentCompletion(settled(review), selected);
     const busy = phase === "saving";
 
-    const refresh = h.button
-      .class("editor-button")
-      .attr("type", "button")
-      .on("click", Message.ClickedRefresh())
-      .children("Refresh");
+    const selection =
+      selected !== null && SelectionDetails(h, selected, phase, review, current, h.props.timeZone);
 
-    return h.section
-      .class("settings-panel recognition-settings")
-      .attrs({ "aria-labelledby": headingId, "data-density": density })
-      .children(
-        Dialog(h, {
-          props: { open, disablePointerDismissal: true },
-          onEmit: {
-            RequestedOpen: () => Message.RequestedOpenReview(),
-            RequestedClose: () => Message.RequestedCloseReview(),
-            Settled: () => undefined,
-          },
-          view: (dialog) =>
-            h.div(
-              SectionHeader(h, {
-                title: "Household stars",
-                level: 2,
-                headingId,
-                action: dialog
-                  .trigger(h.button.class("editor-button editor-primary"))
-                  .children("Review stars"),
-              }),
-              dialog.portal(h.div)?.children(
-                dialog.backdrop(h.div.class("editor-backdrop")),
-                dialog.viewport(h.div.class("editor-viewport")).children(
-                  dialog
-                    .popup(h.div.class("editor-panel recognition-dialog"))
-                    .attr("data-density", density)
-                    .children(
-                      h.header.class("recognition-header").children(
-                        dialog
-                          .initialFocus(
-                            dialog.title(h.h2.ref(DialogHeading).attr("tabindex", "-1")),
-                          )
-                          .children("Household stars"),
-                        dialog
-                          .close(h.button.class("editor-button"))
-                          .attr("aria-disabled", busy ? "true" : undefined)
-                          .children("Close"),
-                      ),
-                      h.div.class("recognition-content").children(
-                        selected === null &&
-                          dialog
-                            .description(h.p.class("recognition-timestamp"))
-                            .children(
-                              "Personal tasks completed after the household server upgrade appear here.",
-                            ),
-                        selected &&
-                          SelectionDetails(h, selected, phase, review, current, h.props.timeZone),
-                        AsyncResult.match(review, {
-                          onInitial: () =>
-                            h.p.attr("role", "status").children("Loading completions…"),
-                          onFailure: () =>
-                            h.p
-                              .attr("role", "alert")
-                              .children("Couldn’t load completions, tasks, and members."),
-                          onSuccess: ({ value, waiting }) =>
-                            selected === null
-                              ? ReviewList(h, value, waiting, h.props.timeZone)
-                              : waiting &&
-                                !busy &&
-                                h.p
-                                  .attr("role", "status")
-                                  .children("Checking the current completion…"),
-                        }),
-                      ),
-                      h.div.class("recognition-actions").children(
-                        selected !== null &&
-                          h.button
-                            .class("editor-button")
-                            .attrs({ type: "button", "aria-disabled": busy ? "true" : undefined })
-                            .on("click", Message.ClickedBack())
-                            .children("Back"),
-                        selected === null || AsyncResult.isFailure(review)
-                          ? refresh
-                          : StarButton(
-                              h,
-                              selected,
-                              phase === "reviewing" && canSet(current, selected, phase),
-                              false,
-                            ),
-                      ),
-                    ),
-                ),
-              ),
-            ),
-        }),
-      );
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: "Couldn’t load completions, tasks, and members.",
+    });
+
+    const content = AsyncResult.match(review, {
+      onInitial: () => Status(h, "Loading completions…"),
+      onFailure: () => loadAlert,
+      onSuccess: ({ value, waiting }) =>
+        selected === null
+          ? ReviewList(h, value, waiting, h.props.timeZone)
+          : waiting && !busy && Status(h, "Checking the current completion…"),
+    });
+
+    const refreshButton = Button(h, {
+      label: "Refresh",
+      ref: RefreshButton,
+      onPress: Message.ClickedRefresh(),
+    });
+
+    const footerButton =
+      selected === null || AsyncResult.isFailure(review)
+        ? refreshButton
+        : StarButton(h, selected, {
+            enabled: phase === "reviewing" && canSet(current, selected, phase),
+            pending: busy,
+            retry: false,
+          });
+
+    const backButton =
+      selected !== null &&
+      Button(h, { label: "Back", disabled: busy, onPress: Message.ClickedBack() });
+
+    const description =
+      selected === null &&
+      h.p
+        .class("recognition-text recognition-timestamp")
+        .children("Personal tasks completed after the household server upgrade appear here.");
+
+    const body = h.div.class("recognition-content").children(description, selection, content);
+
+    const dialog = Dialog(h, {
+      open,
+      title: "Household stars",
+      keepOpenOnOutsidePress: true,
+      focusTitle: true,
+      onOpen: Message.RequestedOpenReview(),
+      onClose: Message.RequestedCloseReview(),
+      trigger: (part) => {
+        const trigger = Button(h, { label: "Review stars", variant: "primary", part });
+
+        return Card(h, { title: "Household stars", action: trigger, children: [] });
+      },
+      children: [body],
+      actions: (close) => [
+        Button(h, { label: "Close", disabled: busy, part: close }),
+        backButton,
+        footerButton,
+      ],
+    });
+
+    return h.div.class("settings-card").children(dialog);
   },
 });
 

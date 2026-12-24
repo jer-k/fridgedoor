@@ -224,7 +224,36 @@ test("keeps review stale through a server conflict, re-completion and member ID 
   ).toBeOK();
   await expect(dialog.getByRole("alert")).toContainText("Go back and review");
   await dialog.getByRole("button", { name: "Back", exact: true }).tap();
+  await expect(dialog.getByRole("heading", { name: "Completed personal tasks" })).toBeFocused();
   await expect(dialog.getByRole("button", { name: /Review Put dishes away/ })).toHaveCount(0);
   await expect(dialog.getByRole("list", { name: "Stars by member" })).toContainText("New Ada");
   expect(intercepted).toBe(1);
+});
+
+test("sets no star when Review is double-clicked on a tablet", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const completions = `${origin}/api/task-completions?timeZone=${encodeURIComponent(timeZone)}`;
+  await expect(await request.post(`${origin}/api/members`, { data: member })).toBeOK();
+  await createTask(request, origin, "dishes", "Put dishes away", "evening");
+  await createTask(request, origin, "table", "Set the table", "afternoon");
+  await expect(await request.put(completions, { data: { ...target, status: "done" } })).toBeOK();
+  await expect(
+    await request.put(completions, { data: { ...nextTarget, status: "done" } }),
+  ).toBeOK();
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto(`${origin}/settings`);
+  await page.getByRole("button", { name: "Review stars" }).click();
+  const dialog = page.getByRole("dialog", { name: "Household stars" });
+  const reviews = dialog.getByRole("button", { name: /^Review / });
+  await expect(reviews).toHaveCount(2);
+  await reviews.last().dblclick();
+
+  await expect(dialog.getByRole("heading", { name: "Award one star?" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Award 1 star" })).toBeEnabled();
+  const stars = await read(request, `${origin}/api/task-recognition`);
+  expect(stars.map(({ starredAt }) => starredAt)).toEqual([null, null]);
 });

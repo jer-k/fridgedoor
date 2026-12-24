@@ -1,52 +1,32 @@
-.settings-panel.recognition-settings {
-  border-radius: var(--fd-orchard-panel-radius);
-}
-
-.recognition-settings .editor-button,
-.recognition-dialog .editor-button {
-  min-block-size: var(--fd-orchard-target-size);
-  font-size: var(--fd-orchard-text-size);
-}
-
-.editor-panel.recognition-dialog {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--fd-orchard-gap);
-  block-size: min(35rem, 100%);
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: var(--fd-orchard-text-size);
-}
-
-.editor-panel.recognition-dialog[data-density="wall"] {
-  inline-size: min(100%, 44rem);
-  block-size: min(42rem, 100%);
-}
-
-.recognition-header,
-.recognition-actions,
-.recognition-list li {
+.recognition-content,
+.recognition-list,
+.recognition-review {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
-.recognition-header h2,
-.recognition-content h3 {
+.recognition-heading {
+  margin: 0;
+  border-radius: 8px;
+  font-family: var(--fd-orchard-heading-font);
+  font-size: var(--fd-ui-text-heading);
+  font-weight: 560;
+}
+
+.recognition-heading:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.recognition-text,
+.recognition-credit {
   margin: 0;
 }
 
-.recognition-content {
-  overflow: auto;
-  overscroll-behavior: contain;
-  margin-inline: -0.25rem;
-  padding: 0.25rem;
-}
-
-.recognition-content h3 {
-  font-size: 1.125em;
+.recognition-credit {
+  font-weight: 600;
 }
 
 .recognition-details {
@@ -54,54 +34,51 @@
   gap: 0.125rem;
 }
 
-.recognition-content h3 + .recognition-details {
-  margin-block-start: 0.75rem;
-}
-
 .recognition-timestamp {
   color: var(--fd-orchard-muted);
 }
 
-.recognition-credit {
-  font-weight: 650;
-}
-
-.recognition-list ul {
-  margin: 0.5rem 0 1rem;
+.recognition-rows {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.recognition-list li {
-  padding-block: 0.5rem;
+.recognition-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-block: 0.75rem;
   border-block-start: 1px solid var(--fd-orchard-line);
 }
 
-.recognition-list li > :first-child {
+.recognition-row:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.recognition-row:last-child {
+  padding-block-end: 0;
+}
+
+.recognition-row-details {
   flex: 1 1 10rem;
   min-inline-size: 0;
 }
 
-.recognition-list li .editor-button {
+.recognition-row-action {
   margin-inline-start: auto;
 }
 
-.recognition-actions {
-  min-block-size: var(--fd-orchard-target-size);
-  justify-content: flex-end;
-  padding-block-start: 0.75rem;
-  border-block-start: 1px solid var(--fd-orchard-line);
+.recognition-retry {
+  display: flex;
 }
 
-.recognition-dialog .editor-button[aria-disabled="true"] {
-  cursor: default;
-  color: var(--fd-orchard-muted);
-  background: var(--fd-orchard-tint);
-  border-color: var(--fd-orchard-line);
-}
-
-.recognition-settings .editor-button:focus-visible,
-.recognition-dialog .editor-button:focus-visible {
-  outline: 2px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
+@media (width >= 40rem) {
+  .recognition-content {
+    flex: none;
+    block-size: min(25em, 35rem, 100dvh - 16rem);
+  }
 }
