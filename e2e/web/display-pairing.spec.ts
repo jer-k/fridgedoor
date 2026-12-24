@@ -61,7 +61,13 @@ test("an admin phone links a wall without a wall login and changes only the next
         await expect(wall).toHaveURL(origin + "/today?density=wall");
         await wall.goto(origin + "/settings");
         await expect(wall.getByText("Linked as Den")).toBeVisible();
-        await button(wall, "Unlink this display").click();
+        const unlink = button(wall, "Unlink this display");
+        await expect(unlink).toBeEnabled();
+        await unlink.press("Enter");
+        await expect(button(wall, "Cancel")).toBeFocused();
+        await button(wall, "Cancel").press("Enter");
+        await expect(unlink).toBeFocused();
+        await unlink.click();
         await button(wall, "Confirm unlink").click();
         await expect(button(wall, "Get pairing code")).toBeEnabled();
         await button(phone, "Refresh displays").click();

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { test } from "../support/isolated-household.ts";
+import { isolatedHousehold, test } from "../support/isolated-household.ts";
 
 const reads = {
   "administrator access": "/api/admin/access",
@@ -356,5 +356,46 @@ for (const displayCard of displayCards) {
     await expect(control).toBeEnabled();
     await expect(region.getByText(text)).toHaveCount(0);
     expect(await height()).toBe(loadingHeight);
+  });
+}
+
+for (const width of [320, 390, 1920]) {
+  test(`keeps the Display pairing card's height when its own read answers last at ${width}px`, async ({
+    page,
+  }) => {
+    await isolatedHousehold(
+      page,
+      async (origin) => {
+        const gate = Promise.withResolvers<void>();
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`${origin}/settings`);
+        const region = page.getByRole("region", { name: "Display pairing" });
+        const start = region.getByRole("button", { name: "Get pairing code" });
+        await expect(start).toBeEnabled();
+        await page.route("**/api/display-pairing/start", (route) => route.abort());
+        await start.click();
+        await expect(region.getByRole("button", { name: "Check pairing status" })).toBeEnabled();
+        await page.route("**/api/display-pairing/status", async (route) => {
+          await gate.promise;
+          await route.fulfill({
+            json: { state: "linked", linkId: crypto.randomUUID(), name: "Kitchen" },
+          });
+        });
+        await page.reload();
+        const checking = region.getByRole("status").filter({ hasText: "Checking pairing…" });
+
+        await expect(checking).toHaveCount(1);
+        await expect(start).toBeDisabled();
+        await page.evaluate(() => document.fonts.ready);
+        const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
+        const loadingHeight = await height();
+
+        gate.resolve();
+        await expect(region.getByRole("button", { name: "Unlink this display" })).toBeEnabled();
+        await expect(checking).toHaveCount(0);
+        expect(await height()).toBe(loadingHeight);
+      },
+      { adminDemo: true },
+    );
   });
 }
