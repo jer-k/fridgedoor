@@ -10,6 +10,12 @@ import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field, type FieldGroupControl } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Select } from "#components/ui/select";
 import { WeatherApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./weather-settings.css";
@@ -78,7 +84,10 @@ class SaveWeatherSettings extends Command.Service<SaveWeatherSettings>()("weathe
 
 const isWeatherLocation = Schema.is(WeatherLocation);
 
-const isUnit = Schema.is(WeatherUnit);
+const units = [
+  { value: "celsius", label: "Celsius (°C)" },
+  { value: "fahrenheit", label: "Fahrenheit (°F)" },
+] as const;
 
 const tenths = (input: string) => {
   const value = input.trim().replace("−", "-").replace(",", ".");
@@ -123,13 +132,14 @@ export const WeatherSettingsNoDeps = Html.component({
     draft: Schema.NullOr(Draft),
     pending: Schema.NullOr(WeatherSettingsWrite),
     saving: Schema.Boolean,
+    clearing: Schema.Boolean,
     issue: Schema.NullOr(Issue),
   }),
   message: Message,
   restore: false,
   queries: { settings: { query: GetWeatherSettings, args: () => ({}) } },
 }).make({
-  init: () => ({ draft: null, pending: null, saving: false, issue: null }),
+  init: () => ({ draft: null, pending: null, saving: false, clearing: false, issue: null }),
   subscriptions: () => [
     Subscription.make(
       "weather-settings-changed",
@@ -181,7 +191,9 @@ export const WeatherSettingsNoDeps = Html.component({
 
       return payload === null
         ? $.model
-        : $.evolve({ saving: true, pending: payload, issue: null }).run(save(payload));
+        : $.evolve({ saving: true, clearing: clearLocation, pending: payload, issue: null }).run(
+            save(payload),
+          );
     },
     ClickedRetrySave: ($) => {
       const { pending, saving } = $.model;
@@ -210,26 +222,26 @@ export const WeatherSettingsNoDeps = Html.component({
         pending: issue === "unconfirmed" ? $.model.pending : null,
       }),
   },
-  view: (h, { draft, pending, saving, issue }) => {
+  view: (h, { draft, pending, saving, clearing, issue }) => {
     const result = h.queries.settings;
 
     if (AsyncResult.isInitial(result)) return View.text("");
 
-    const heading = h.id("heading");
+    if (AsyncResult.isFailure(result)) {
+      const loadAlert = Alert(h, {
+        tone: "danger",
+        message: "Couldn’t load weather settings.",
+        action: Button(h, {
+          label: "Retry weather settings",
+          disabled: readWaiting(result),
+          onPress: Message.ReceivedSettingsChange(),
+        }),
+      });
 
-    if (AsyncResult.isFailure(result))
-      return h.section
-        .class("settings-panel weather-settings")
-        .attr("aria-labelledby", heading)
-        .children(
-          h.h2.attr("id", heading).children("Weather"),
-          h.p("Couldn’t load weather settings."),
-          h.button
-            .attr("type", "button")
-            .disabled(readWaiting(result))
-            .on("click", Message.ReceivedSettingsChange())
-            .children("Retry weather settings"),
-        );
+      return h.div
+        .class("settings-card")
+        .children(Card(h, { title: "Weather", children: [loadAlert] }));
+    }
 
     const saved = result.value;
 
@@ -246,109 +258,148 @@ export const WeatherSettingsNoDeps = Html.component({
           : draft !== null && draft.version !== saved.version));
 
     const locked = saving || conflict || pending !== null;
-    const hint = h.id("coordinates");
 
-    return h.section
-      .class("settings-panel weather-settings")
-      .attr("aria-labelledby", heading)
-      .children(
-        h.h2.attr("id", heading).children("Weather"),
-        h.p(saved.location === null ? "Weather is off." : "Weather is on for all displays."),
-        h.p(
-          "Ask an adult to choose an approximate location for all displays. Anyone who can reach this household’s unauthenticated API can see and change the saved coordinates. The server sends them to Open-Meteo for forecasts. Open-Meteo may keep them in logs for up to 90 days. Older household backups can retain them after you clear the location.",
-        ),
-        h.form
-          .on("submit", Message.SubmittedWeather({ clearLocation: false }), {
-            preventDefault: true,
-          })
+    const coordinate = (group: FieldGroupControl, key: "latitude" | "longitude", label: string) =>
+      Field(h, {
+        key,
+        label,
+        disabled: locked,
+        control: (field) =>
+          Input(h, {
+            field: { ...field, part: (element) => group.part(field.part(element)) },
+            value: form[key],
+            onInput: (value) => Message.EditedWeather({ edits: { [key]: value } }),
+          }),
+      });
+
+    const coordinatesField = Field(h, {
+      key: "coordinates",
+      label: "Coordinates",
+      labelHidden: true,
+      hint: "Use decimal degrees with up to one decimal place. Use a minus sign for south and west.",
+      disabled: locked,
+      kind: "group",
+      control: (group) =>
+        group
+          .group(h.div.class("weather-fields"))
           .children(
-            h.p
-              .attr("id", hint)
-              .children(
-                "Use decimal degrees with up to one decimal place. Use a minus sign for south and west.",
-              ),
-            h.div.class("weather-fields").children(
-              h.label.children(
-                "Latitude",
-                h.input
-                  .attrs({ type: "text", "aria-describedby": hint, autocomplete: "off" })
-                  .value(form.latitude)
-                  .disabled(locked)
-                  .on("input", ({ value }) =>
-                    Message.EditedWeather({ edits: { latitude: value } }),
-                  ),
-              ),
-              h.label.children(
-                "Longitude",
-                h.input
-                  .attrs({ type: "text", "aria-describedby": hint, autocomplete: "off" })
-                  .value(form.longitude)
-                  .disabled(locked)
-                  .on("input", ({ value }) =>
-                    Message.EditedWeather({ edits: { longitude: value } }),
-                  ),
-              ),
-              h.label.children(
-                "Temperature",
-                h.select
-                  .value(form.unit)
-                  .disabled(locked)
-                  .on("change", ({ value }) =>
-                    isUnit(value) ? Message.EditedWeather({ edits: { unit: value } }) : undefined,
-                  )
-                  .children(
-                    h.option.attr("value", "celsius").children("Celsius (°C)"),
-                    h.option.attr("value", "fahrenheit").children("Fahrenheit (°F)"),
-                  ),
-              ),
-            ),
-            !locked &&
-              draft !== null &&
-              payload === null &&
-              h.p(
-                "Enter latitude from −90 to 90 and longitude from −180 to 180, each with up to one decimal place.",
-              ),
-            h.div.class("weather-actions").children(
-              h.button
-                .attr("type", "submit")
-                .disabled(locked || result.waiting || payload === null)
-                .children("Save weather settings"),
-              saved.location !== null &&
-                h.button
-                  .attr("type", "button")
-                  .disabled(locked || readWaiting(result))
-                  .on("click", Message.SubmittedWeather({ clearLocation: true }))
-                  .children("Clear weather location"),
-            ),
+            coordinate(group, "latitude", "Latitude"),
+            coordinate(group, "longitude", "Longitude"),
           ),
-        saving && h.p.attr("role", "status").children("Saving weather settings…"),
-        conflict &&
-          h.p.attr("role", "alert").children("Weather settings changed on another display."),
-        !conflict &&
-          issue === "unconfirmed" &&
-          h.p.attr("role", "alert").children("Couldn’t confirm the save."),
-        issue === "invalid" &&
-          h.p.attr("role", "alert").children("Check the coordinates and try again."),
-        issue === "disabled" &&
-          h.p.attr("role", "alert").children("Weather configuration is disabled."),
-        (conflict || pending !== null) &&
-          !saving &&
-          h.div
-            .class("weather-actions")
+    });
+
+    const unitField = Field(h, {
+      key: "unit",
+      label: "Temperature",
+      disabled: locked,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          value: form.unit,
+          options: units,
+          onSelect: (unit) => Message.EditedWeather({ edits: { unit } }),
+        }),
+    });
+
+    const rangeNote =
+      !locked &&
+      draft !== null &&
+      payload === null &&
+      h.p
+        .class("settings-card-note")
+        .children(
+          "Enter latitude from −90 to 90 and longitude from −180 to 180, each with up to one decimal place.",
+        );
+
+    const saveButton = Button(h, {
+      label: "Save weather settings",
+      variant: "primary",
+      type: "submit",
+      pending: saving && !clearing,
+      disabled: locked || result.waiting || payload === null,
+    });
+
+    const clearButton =
+      saved.location !== null &&
+      Button(h, {
+        label: "Clear weather location",
+        pending: saving && clearing,
+        disabled: locked || readWaiting(result),
+        onPress: Message.SubmittedWeather({ clearLocation: true }),
+      });
+
+    const conflictAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: conflict ? "Weather settings changed on another display." : undefined,
+    });
+
+    const saveAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message:
+        !conflict && issue === "unconfirmed"
+          ? "Couldn’t confirm the save."
+          : issue === "invalid"
+            ? "Check the coordinates and try again."
+            : issue === "disabled"
+              ? "Weather configuration is disabled."
+              : undefined,
+    });
+
+    const retryButton =
+      !conflict &&
+      Button(h, {
+        label: "Retry save",
+        disabled: readWaiting(result),
+        onPress: Message.ClickedRetrySave(),
+      });
+
+    const useSavedButton = Button(h, {
+      label: "Use saved settings",
+      disabled: readWaiting(result),
+      onPress: Message.ClickedUseSavedSettings(),
+    });
+
+    return h.div.class("settings-card").children(
+      Card(h, {
+        title: "Weather",
+        children: [
+          h.p
+            .class("settings-card-note")
             .children(
-              !conflict &&
-                h.button
-                  .attr("type", "button")
-                  .disabled(readWaiting(result))
-                  .on("click", Message.ClickedRetrySave())
-                  .children("Retry save"),
-              h.button
-                .attr("type", "button")
-                .disabled(readWaiting(result))
-                .on("click", Message.ClickedUseSavedSettings())
-                .children("Use saved settings"),
+              saved.location === null ? "Weather is off." : "Weather is on for all displays.",
             ),
-      );
+          h.p
+            .class("settings-card-note")
+            .children(
+              "Ask an adult to choose an approximate location for all displays. Anyone who can reach this household’s unauthenticated API can see and change the saved coordinates. The server sends them to Open-Meteo for forecasts. Open-Meteo may keep them in logs for up to 90 days. Older household backups can retain them after you clear the location.",
+            ),
+          h.form
+            .class("weather-form")
+            .on("submit", Message.SubmittedWeather({ clearLocation: false }), {
+              preventDefault: true,
+            })
+            .children(
+              coordinatesField,
+              unitField,
+              rangeNote,
+              h.div.class("weather-actions").children(saveButton, clearButton),
+            ),
+          saving &&
+            h.p
+              .class("settings-card-note")
+              .attr("role", "status")
+              .children("Saving weather settings…"),
+          conflictAlert,
+          saveAlert,
+          (conflict || pending !== null) &&
+            !saving &&
+            h.div.class("weather-actions").children(retryButton, useSavedButton),
+        ],
+      }),
+    );
   },
 });
 

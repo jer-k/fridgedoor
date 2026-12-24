@@ -3,6 +3,8 @@ import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { AppShell } from "./shell/app-shell.ts";
+import { Button } from "#components/ui/button";
+import { PageHeader } from "#components/ui/page-header";
 import { CalendarPage } from "./pages/calendar.ts";
 import {
   DisplayAppearanceScope,
@@ -51,6 +53,8 @@ export const AppNoDeps = Html.component({
 
               const showFeedback = needsTimeZone && (timeZone === null || state.failed);
 
+              const retryButton = Button(h, { label: "Retry time zone", part: retry });
+
               const feedback = h.div
                 .class("household-time-zone-banner household-time-zone-feedback")
                 .attr("hidden", showFeedback ? undefined : "")
@@ -65,10 +69,7 @@ export const AppNoDeps = Html.component({
                             : `Couldn’t refresh the household time zone. Showing dates in ${timeZone}.`
                           : "Loading household time zone…",
                       ),
-                    state.failed &&
-                      retry(h.button.class("editor-button").attr("type", "button")).children(
-                        "Retry time zone",
-                      ),
+                    state.failed && h.div.class("household-time-zone-retry").children(retryButton),
                   ],
                 );
 
@@ -108,10 +109,12 @@ export const AppNoDeps = Html.component({
                     },
                   }),
                 NotFound: () =>
-                  h.section(
-                    h.h1("Page not found"),
-                    h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
-                  ),
+                  h.section
+                    .class("page-not-found")
+                    .children(
+                      PageHeader(h, { title: "Page not found" }),
+                      h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
+                    ),
               });
 
               return ReadOutageOwner(h, {

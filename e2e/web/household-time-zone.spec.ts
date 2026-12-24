@@ -1,6 +1,7 @@
 import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import { DateValue } from "../../packages/calendar/src/model-entry.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { pickTimeZone } from "../support/pick-time-zone.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
@@ -159,18 +160,18 @@ test("reviews a live zone change, saves the retained choice and resets device fa
     ).toBeOK();
     await started.promise;
     await expect(select).toBeFocused();
-    await select.selectOption("America/Argentina/La_Rioja");
+    await pickTimeZone(select, "America/Argentina/La_Rioja");
     await expect(panel).toContainText("Selected: America/Argentina/La_Rioja");
-    await select.selectOption(eastern);
+    await pickTimeZone(select, eastern);
   } finally {
     release.resolve();
   }
 
   await expect(save).toBeEnabled();
   await setZone(request, origin, "Asia/Tokyo", 0);
-  await expect(panel.getByRole("alert")).toContainText("changed");
+  await expect(panel.getByRole("alert").filter({ hasText: "changed" })).toBeVisible();
   await expect(panel).toContainText("Current household time zone: Asia/Tokyo");
-  await expect(select).toHaveValue(eastern);
+  await expect(select).toHaveText(eastern);
   await expect(save).toBeDisabled();
   await panel.getByRole("button", { name: "Keep my choice" }).tap();
   await expect(save).toBeEnabled();
@@ -179,7 +180,7 @@ test("reviews a live zone change, saves the retained choice and resets device fa
   await expect(panel).toContainText("Current household time zone: America/New_York");
   await expect(select).toBeEnabled();
   await expect(save).toBeFocused();
-  await select.selectOption({ label: "Use device time zone" });
+  await pickTimeZone(select, "Use device time zone");
   await save.tap();
   await expect(panel).toContainText("Current time zone on this device: Pacific/Honolulu");
   expect(await (await request.get(`${origin}/api/household/time-zone`)).json()).toEqual({

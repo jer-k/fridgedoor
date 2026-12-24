@@ -1,4 +1,5 @@
 import { expect, test as base } from "@playwright/test";
+import { pickTimeZone } from "../support/pick-time-zone.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 
 base("shared Vite keeps the browser Host for deliberate demo writes @phone", async ({ page }) => {
@@ -191,7 +192,7 @@ test.describe("browser HTTP Basic", () => {
     await member.fill("Rae");
     await page.getByRole("button", { name: "Save member" }).click();
     await expect(page.getByRole("button", { name: "Edit Rae" })).toBeEnabled();
-    await page.getByRole("combobox", { name: "Time zone" }).selectOption("Asia/Tokyo");
+    await pickTimeZone(page.getByRole("combobox", { name: "Time zone" }), "Asia/Tokyo");
     await page.getByRole("button", { name: "Save time zone" }).click();
     await expect(page.getByText("Household time zone saved.")).toBeVisible();
     await page.getByRole("button", { name: "Edit Rae" }).click();
@@ -222,6 +223,6 @@ test.describe("browser HTTP Basic", () => {
     await peer.close();
     await page.reload();
     await expect(field).toHaveValue("Apple Orchard");
-    await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveValue("Asia/Tokyo");
+    await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveText("Asia/Tokyo");
   });
 });

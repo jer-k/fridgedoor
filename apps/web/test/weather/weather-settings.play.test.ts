@@ -15,6 +15,9 @@ const unit = HtmlLocator.role("combobox", { name: "Temperature" });
 
 const save = HtmlLocator.role("button", { name: "Save weather settings" });
 
+const alert = (text: string) =>
+  Locator.text(text, { exact: true }).pipe(Locator.inside(HtmlLocator.role("alert")));
+
 const decodeWrite = Schema.decodeUnknownSync(Schema.fromJsonString(WeatherSettingsWrite));
 
 const coordinates = { latitudeTenths: 0, longitudeTenths: -1401 };
@@ -90,20 +93,21 @@ it.effect("saves only tenths, retries an ambiguous write unchanged, and clears t
 
       yield* play.type(latitude, "0");
       yield* play.type(longitude, "-140.15");
-      yield* play.change(unit, "fahrenheit");
-      yield* play.expect(save).toBeDisabled();
+      yield* play.click(unit);
+      yield* play.click(HtmlLocator.role("option", { name: "Fahrenheit (°F)" }));
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       expect(api.writes).toEqual([]);
 
       api.loseResponse();
       yield* play.type(longitude, "−140,1");
       yield* play.submit(save);
-      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t confirm the save.");
+      yield* play.expect(alert("Couldn’t confirm the save.")).toExist();
       yield* play.click(HtmlLocator.role("button", { name: "Retry save" }));
 
       const firstWrite = { version: 0, unit: "fahrenheit", location: coordinates };
       expect(api.writes).toEqual([firstWrite, firstWrite]);
       yield* play.expect(latitude).toHaveValue("0.0");
-      yield* play.expect(unit).toHaveValue("fahrenheit");
+      yield* play.expect(unit).toHaveText("Fahrenheit (°F)");
 
       yield* play.click(HtmlLocator.role("button", { name: "Clear weather location" }));
       expect(api.writes[2]).toEqual({ version: 1, unit: "fahrenheit", location: null });
@@ -126,9 +130,7 @@ it.effect(
 
         api.update(enabled);
         yield* play.submit(save);
-        yield* play
-          .expect(HtmlLocator.role("alert"))
-          .toHaveText("Weather settings changed on another display.");
+        yield* play.expect(alert("Weather settings changed on another display.")).toExist();
         yield* play.expect(latitude).toHaveValue("-1.2");
         expect(api.writes).toHaveLength(1);
 
