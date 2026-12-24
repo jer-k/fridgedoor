@@ -1,39 +1,28 @@
-.settings-panel.calendar-settings {
-  padding-block: var(--fd-orchard-gap);
-  border-color: var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font-family: var(--fd-orchard-font);
-  font-size: var(--fd-orchard-text-size);
-  overflow-wrap: anywhere;
-}
-
-.settings-panel.calendar-settings h2 {
-  margin: 0;
-}
-
-.settings-panel.calendar-settings > p {
-  color: var(--fd-orchard-muted);
-}
-
-.settings-panel.calendar-settings > p:empty {
-  margin: 0;
-}
-
 .calendar-settings-list {
-  margin-block: var(--fd-orchard-gap);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.calendar-settings-list li {
+.calendar-settings-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--fd-orchard-gap);
-  padding-block: var(--fd-orchard-gap);
-  border-block-end: 1px solid var(--fd-orchard-line);
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.calendar-settings-row:first-child {
+  padding-block-start: 0;
+}
+
+.calendar-settings-row:last-child {
+  padding-block-end: 0;
+}
+
+.calendar-settings-row + .calendar-settings-row {
+  border-block-start: 1px solid var(--fd-orchard-line);
 }
 
 .calendar-settings-details {
@@ -47,6 +36,10 @@
   gap: 0.5em;
 }
 
+.calendar-settings-name strong {
+  font-weight: 600;
+}
+
 .calendar-settings-name .member-colour {
   flex: none;
   inline-size: 0.8em;
@@ -58,6 +51,14 @@
   color: var(--fd-orchard-muted);
 }
 
+.calendar-settings-meta {
+  font-size: var(--fd-ui-text-caption);
+}
+
+.calendar-settings-reserve {
+  visibility: hidden;
+}
+
 .calendar-settings-status {
   display: flex;
   flex-wrap: wrap;
@@ -65,71 +66,55 @@
   margin-block-start: 0.5em;
 }
 
-.calendar-settings-refresh-status:empty {
+.calendar-settings-details .calendar-settings-refresh-status:empty {
   margin: 0;
 }
 
 .calendar-settings-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5em;
+  justify-content: flex-end;
+  gap: 0.5rem;
   max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
-.calendar-settings-actions [aria-disabled="true"] {
-  color: var(--fd-orchard-muted);
-  cursor: default;
+.calendar-settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
 }
 
 .calendar-settings-form h3 {
-  margin-block: 1em 0.5em;
+  margin: 0;
+  font-size: var(--fd-ui-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.calendar-ics-setup:not(:empty) {
-  margin-block-start: var(--fd-orchard-gap);
-}
-
-.calendar-settings :is(.editor-button, input, select) {
+.calendar-settings input.calendar-settings-colour {
   box-sizing: border-box;
-  max-inline-size: 100%;
-  min-block-size: var(--fd-orchard-target-size);
-  border-color: var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  color: var(--fd-orchard-ink);
-}
-
-.calendar-settings :is(input, select) {
-  background: var(--fd-orchard-canvas);
-}
-
-.calendar-settings input[type="color"] {
+  justify-self: start;
   inline-size: max(5em, var(--fd-orchard-target-size));
+  block-size: var(--fd-orchard-target-size);
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
   cursor: pointer;
 }
 
-.calendar-settings .editor-button {
-  background: var(--fd-orchard-surface);
+.calendar-settings input.calendar-settings-colour:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
-.calendar-settings .editor-primary {
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent-surface);
-  color: var(--fd-orchard-accent);
-}
-
-.calendar-settings :is(button, input, select):focus-visible {
-  outline: 2px solid var(--fd-orchard-focus);
+.calendar-settings input.calendar-settings-colour:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }
 
-.calendar-settings .editor-error {
-  color: var(--fd-orchard-warning);
-}
-
-@media (min-width: 80rem) {
-  .calendar-settings {
-    --fd-orchard-target-size: var(--fd-orchard-wall-target);
-    --fd-orchard-text-size: var(--fd-orchard-wall-text);
-    --fd-orchard-gap: 1rem;
-  }
+.calendar-ics-setup:empty {
+  display: none;
 }

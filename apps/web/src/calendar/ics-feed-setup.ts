@@ -11,8 +11,13 @@ import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Field } from "#components/ui/field";
+import { Select } from "#components/ui/select";
 import { CalendarFeedsApi, MembersApi } from "../services/api.ts";
 import { calendarTimeZones } from "./calendar-time-zones.ts";
+import { ForwardToSelect } from "./forward-to-select.ts";
 
 const Draft = Schema.Struct({
   aliasId: Schema.NullOr(IcsFeedAliasId),
@@ -107,7 +112,7 @@ export class SubscribeIcsFeed extends Command.Service<SubscribeIcsFeed>()(
 
 const AddSubscription = Html.ref("AddIcsSubscription", "button");
 
-const Feed = Html.ref("IcsFeed", "select");
+const Feed = Html.ref("IcsFeed", "div");
 
 const Feedback = Html.ref("IcsFeedFeedback", "p");
 
@@ -253,6 +258,30 @@ export const IcsFeedSetupNoDeps = Html.component({
       const retry = guide && AsyncResult.isFailure(aliasesResult);
       const container = h.div.class("calendar-ics-setup");
 
+      const retryAlert =
+        retry &&
+        Alert(h, {
+          tone: "danger",
+          live: true,
+          message: "Couldn’t check for available ICS feeds.",
+          action: Button(h, {
+            label: "Retry feed choices",
+            disabled: readWaiting(aliasesResult),
+            onPress: Message.ClickedRefreshChoices(),
+          }),
+        });
+
+      const addButton =
+        canOpen &&
+        h.div.children(
+          Button(h, {
+            label: "Add ICS subscription",
+            ref: AddSubscription,
+            disabled: h.props.defaultTimeZone === null,
+            onPress: Message.ClickedAddSubscription(),
+          }),
+        );
+
       return (
         guide
           ? container
@@ -265,33 +294,19 @@ export const IcsFeedSetupNoDeps = Html.component({
         guide &&
           !available &&
           AsyncResult.isSuccess(aliasesResult) &&
-          h.p.attr("role", "status").children("No ICS feeds are available."),
+          h.p
+            .class("settings-card-note")
+            .attr("role", "status")
+            .children("No ICS feeds are available."),
         subscribed &&
           h.p
             .ref(Feedback)
+            .class("settings-card-note")
             .attr("role", "status")
             .attr("tabindex", "-1")
             .children("Subscription added."),
-        retry &&
-          h.div(
-            h.p.attr("role", "alert").children("Couldn’t check for available ICS feeds."),
-            h.button
-              .class("editor-button")
-              .attr("type", "button")
-              .attr("aria-disabled", readWaiting(aliasesResult) ? "true" : undefined)
-              .on("click", () =>
-                readWaiting(aliasesResult) ? undefined : Message.ClickedRefreshChoices(),
-              )
-              .children("Retry feed choices"),
-          ),
-        canOpen &&
-          h.button
-            .class("editor-button")
-            .attr("type", "button")
-            .ref(AddSubscription)
-            .disabled(h.props.defaultTimeZone === null)
-            .on("click", Message.ClickedAddSubscription())
-            .children("Add ICS subscription"),
+        retryAlert,
+        addButton,
       );
     }
 
@@ -312,19 +327,23 @@ export const IcsFeedSetupNoDeps = Html.component({
             ? "Choose No owner or refresh the household member choices."
             : null);
 
-    const refreshChoices = h.button
-      .class("editor-button")
-      .attr("type", "button")
-      .disabled(busy || readWaiting(aliasesResult) || readWaiting(membersResult))
-      .on("click", Message.ClickedRefreshChoices())
-      .children("Refresh choices");
+    const refreshChoices = Button(h, {
+      key: "refresh",
+      label: "Refresh choices",
+      disabled: busy || readWaiting(aliasesResult) || readWaiting(membersResult),
+      onPress: Message.ClickedRefreshChoices(),
+    });
 
-    const cancel = h.button
-      .class("editor-button")
-      .attr("type", "button")
-      .disabled(busy)
-      .on("click", Message.ClickedCancel())
-      .children("Cancel");
+    const cancel = Button(h, {
+      key: "cancel",
+      label: "Cancel",
+      disabled: busy,
+      onPress: Message.ClickedCancel(),
+    });
+
+    const confirming =
+      busy &&
+      h.p.class("settings-card-note").attr("role", "status").children("Confirming subscription…");
 
     if (!available) {
       const unavailableNotice = unconfirmed
@@ -333,12 +352,17 @@ export const IcsFeedSetupNoDeps = Html.component({
           ? "Couldn’t load feed choices. Your choices are still here."
           : "No feeds are available. Your choices are still here.";
 
+      const unavailableAlert = Alert(h, {
+        tone: "danger",
+        live: true,
+        message: busy ? undefined : unavailableNotice,
+      });
+
       return h.div
-        .class("calendar-ics-setup")
+        .class("calendar-ics-setup calendar-settings-form")
         .children(
-          h.p
-            .attr("role", busy ? "status" : "alert")
-            .children(busy ? "Confirming subscription…" : unavailableNotice),
+          confirming,
+          unavailableAlert,
           h.div.class("calendar-settings-actions").children(refreshChoices, cancel),
         );
     }
@@ -353,95 +377,108 @@ export const IcsFeedSetupNoDeps = Html.component({
           failedAliases ||
           (draft.ownerId !== null && (!AsyncResult.isSuccess(membersResult) || missingOwner))));
 
+    const noticeAlert = Alert(h, {
+      tone: issue === null ? "warning" : "danger",
+      live: true,
+      message: busy ? undefined : (notice ?? undefined),
+    });
+
+    const locked = busy || unconfirmed;
+
+    const feedField = Field(h, {
+      key: "feed",
+      label: "Feed",
+      disabled: locked,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          required: true,
+          placeholder: "Choose a feed",
+          value: draft.aliasId,
+          options: [
+            ...(missingAlias && draft.aliasId !== null
+              ? [{ value: draft.aliasId, label: "Unavailable feed", disabled: true }]
+              : []),
+            ...aliases.map(({ id, label }) => ({ value: id, label })),
+          ],
+          onSelect: (value) =>
+            isAliasId(value) ? Message.SelectedFeed({ aliasId: value }) : undefined,
+        }),
+    });
+
+    const ownerField = Field(h, {
+      key: "owner",
+      label: "Owner",
+      disabled: locked,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          required: true,
+          placeholder: "Choose an owner",
+          value: draft.ownerId === undefined ? null : ownerValue(draft.ownerId),
+          options: [
+            { value: "none", label: "No owner" },
+            ...(missingOwner && draft.ownerId != null
+              ? [{ value: ownerValue(draft.ownerId), label: "Unavailable member", disabled: true }]
+              : []),
+            ...members.map(({ id, name }) => ({ value: ownerValue(id), label: name })),
+          ],
+          onSelect: (value) => selectedOwner(value),
+        }),
+    });
+
+    const zoneField = Field(h, {
+      key: "time-zone",
+      label: "Time zone",
+      disabled: locked,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          value: draft.timeZone,
+          options: calendarTimeZones(draft.timeZone).map((zone) => ({ value: zone, label: zone })),
+          onSelect: (value) =>
+            isTimeZone(value) ? Message.SelectedTimeZone({ timeZone: value }) : undefined,
+        }),
+    });
+
+    const refreshShown =
+      (failedMembers ||
+        failedAliases ||
+        missingAlias ||
+        missingOwner ||
+        issue === "unavailable" ||
+        issue === "owner") &&
+      refreshChoices;
+
+    const submit = Button(h, {
+      key: "submit",
+      label: unconfirmed ? "Retry subscription" : "Subscribe",
+      variant: "primary",
+      type: "submit",
+      pending: busy,
+      disabled: cannotSubmit,
+    });
+
     return h.form
-      .class("member-form calendar-settings-form calendar-ics-setup")
+      .class("calendar-settings-form calendar-ics-setup")
+      .attr("novalidate", "")
       .attr("aria-labelledby", "ics-feed-setup-heading")
       .on("submit", Message.SubmittedSubscription())
       .children(
         h.h3.attr("id", "ics-feed-setup-heading").children("Add ICS subscription"),
-        busy && h.p.attr("role", "status").children("Confirming subscription…"),
-        !busy &&
-          notice !== null &&
-          h.p
-            .attr("role", issue === null ? "status" : "alert")
-            .class("editor-error")
-            .children(notice),
-        h.fieldset.disabled(busy || unconfirmed).children(
-          h.div.class("editor-grid").children(
-            h.label.class("editor-field").children(
-              "Feed",
-              h.select
-                .ref(Feed)
-                .attr("aria-required", "true")
-                .value(draft.aliasId ?? "")
-                .on("change", ({ value }) =>
-                  isAliasId(value) ? Message.SelectedFeed({ aliasId: value }) : undefined,
-                )
-                .children(
-                  h.option.key("").attr("value", "").disabled(true).children("Choose a feed"),
-                  missingAlias &&
-                    h.option
-                      .key(draft.aliasId ?? "")
-                      .attr("value", draft.aliasId ?? "")
-                      .disabled(true)
-                      .children("Unavailable feed"),
-                  aliases.map(({ id, label }) =>
-                    h.option.key(id).attr("value", id).children(label),
-                  ),
-                ),
-            ),
-            h.label.class("editor-field").children(
-              "Owner",
-              h.select
-                .attr("aria-required", "true")
-                .value(draft.ownerId === undefined ? "" : ownerValue(draft.ownerId))
-                .on("change", ({ value }) => selectedOwner(value))
-                .children(
-                  h.option.key("").attr("value", "").disabled(true).children("Choose an owner"),
-                  h.option.key("none").attr("value", "none").children("No owner"),
-                  missingOwner &&
-                    draft.ownerId != null &&
-                    h.option
-                      .key(ownerValue(draft.ownerId))
-                      .attr("value", ownerValue(draft.ownerId))
-                      .disabled(true)
-                      .children("Unavailable member"),
-                  members.map(({ id, name }) =>
-                    h.option.key(ownerValue(id)).attr("value", ownerValue(id)).children(name),
-                  ),
-                ),
-            ),
-            h.label.class("editor-field").children(
-              "Time zone",
-              h.select
-                .value(draft.timeZone)
-                .on("change", ({ value }) =>
-                  isTimeZone(value) ? Message.SelectedTimeZone({ timeZone: value }) : undefined,
-                )
-                .children(
-                  calendarTimeZones(draft.timeZone).map((zone) =>
-                    h.option.key(zone).attr("value", zone).children(zone),
-                  ),
-                ),
-            ),
+        confirming,
+        noticeAlert,
+        h.div
+          .class("editor-grid")
+          .children(
+            h.div.ref(Feed).attr("tabindex", "-1").onMount(ForwardToSelect()).children(feedField),
+            ownerField,
+            zoneField,
           ),
-        ),
-        h.div.class("editor-actions").children(
-          (failedMembers ||
-            failedAliases ||
-            missingAlias ||
-            missingOwner ||
-            issue === "unavailable" ||
-            issue === "owner") &&
-            refreshChoices,
-          cancel,
-          h.button
-            .class("editor-button editor-primary")
-            .attr("type", "submit")
-            .disabled(!busy && cannotSubmit)
-            .attr("aria-disabled", busy ? "true" : undefined)
-            .children(busy ? "Subscribing…" : unconfirmed ? "Retry subscription" : "Subscribe"),
-        ),
+        h.div.class("calendar-settings-actions").children(refreshShown, cancel, submit),
       );
   },
 });

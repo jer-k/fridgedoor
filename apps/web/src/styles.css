@@ -238,14 +238,6 @@ body {
   gap: 0.75rem;
 }
 
-.member-form fieldset {
-  display: grid;
-  min-inline-size: 0;
-  gap: 0.75rem;
-  padding: 0;
-  border: 0;
-}
-
 .member-swatch {
   display: grid;
   place-items: center;
