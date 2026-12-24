@@ -196,7 +196,10 @@
 .today-chores > section {
   block-size: 100%;
   box-sizing: border-box;
-  padding: var(--today-card-padding);
+}
+
+.today-chores > section.today-feedback {
+  padding: calc(var(--fd-ui-spacing) * 4);
 }
 
 @container today (min-width: 65rem) {
