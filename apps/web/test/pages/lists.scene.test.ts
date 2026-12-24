@@ -53,3 +53,17 @@ it.effect("discards an uncertain creation and releases idle protection without a
     scene.expect(HtmlLocator.role("button", { name: "New list" })).toExist();
   }),
 );
+
+it.effect("marks a blank list name as invalid", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ListsPageNoDeps, { route: AppRoute.Lists() });
+    const name = HtmlLocator.role("textbox", { name: "List name" });
+
+    scene.given((model) => model, { lists: [] });
+    scene.click(HtmlLocator.role("button", { name: "New list" }));
+    scene.resolve(HtmlCommand.Focus, { found: true });
+    scene.submit(name);
+    scene.resolve(HtmlCommand.Focus, { found: true }).expectNone();
+    scene.expect(name).toHaveAttribute("aria-invalid", "true");
+  }),
+);

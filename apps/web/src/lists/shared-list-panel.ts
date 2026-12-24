@@ -11,18 +11,28 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Textarea } from "#components/ui/textarea";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { ListsApi } from "../services/api.ts";
 import { listItems } from "./list-items.ts";
 import { ShoppingAisles } from "./shopping-aisles.ts";
 
 export function EmptyLists<M>(h: Html.H<M>, nested = false) {
-  return h.div
-    .class(nested ? "lists-empty" : "lists-panel lists-empty")
-    .children(
-      h.h2("No lists yet"),
-      h.p("Create a list for groceries, errands, or anything you share."),
-    );
+  const message = [
+    h.h2("No lists yet"),
+    h.p("Create a list for groceries, errands, or anything you share."),
+  ];
+
+  if (nested) return h.div.class("lists-empty").children(message);
+
+  const body = h.div.class("lists-card lists-empty").children(message);
+
+  return Card(h, { children: [body] });
 }
 
 const ItemSlot = Schema.Struct({ listId: ListId, itemId: ListId });
@@ -48,6 +58,11 @@ const Message = UiSchema.TaggedEnum({
 export { Message as SharedListPanelMessage };
 
 const isListName = Schema.is(ListName);
+
+/** What a name box says when the typed name can't be used. */
+export const invalidListName = "Enter a list name of 1–120 characters.";
+
+const invalidItems = "Enter 1–100 item lines of up to 500 characters each.";
 
 const isItemText = Schema.is(ListItemText);
 
@@ -306,7 +321,7 @@ export const SharedListPanelNoDeps = Html.component({
       if (!isListName(rename.name)) {
         return $.evolve({
           drafts: withDraft(drafts, listId, {
-            rename: { ...rename, error: "Enter a list name of 1–120 characters." },
+            rename: { ...rename, error: invalidListName },
           }),
         }).run(HtmlCommand.focus(RenameInput, () => Component.noop));
       }
@@ -420,7 +435,7 @@ export const SharedListPanelNoDeps = Html.component({
       if (!valid) {
         return $.evolve({
           drafts: withDraft(drafts, listId, {
-            addError: "Enter 1–100 item lines of up to 500 characters each.",
+            addError: invalidItems,
           }),
         }).run(HtmlCommand.focus(ItemsInput, () => Component.noop));
       }
@@ -473,7 +488,6 @@ export const SharedListPanelNoDeps = Html.component({
     const list = missing ? undefined : Option.getOrUndefined(AsyncResult.value(result));
     const fresh = AsyncResult.isSuccess(result);
     const { rename, text, adding, retry, addError, itemError } = draftFor(drafts, listId);
-    const disableAdd = adding || list === undefined;
 
     const empty =
       missing &&
@@ -482,176 +496,241 @@ export const SharedListPanelNoDeps = Html.component({
       pending.length === 0 &&
       !drafts.some(hasDraft);
 
+    const removedDrafts = drafts
+      .filter(
+        (draft) =>
+          draft.listId !== listId &&
+          h.props.availableIds?.includes(draft.listId) === false &&
+          hasDraft(draft),
+      )
+      .map((draft) => {
+        const removedName =
+          draft.rename &&
+          Field(h, {
+            key: `removed-name:${draft.listId}`,
+            label: "Draft list name",
+            control: (field) =>
+              Input(h, {
+                field,
+                value: draft.rename?.name ?? "",
+                readOnly: true,
+                onInput: (value) => Message.UpdatedName({ name: value }),
+              }),
+          });
+
+        const removedItems =
+          draft.text !== "" &&
+          Field(h, {
+            key: `removed-items:${draft.listId}`,
+            label: "Items from removed list",
+            control: (field) =>
+              Textarea(h, {
+                field,
+                value: draft.text,
+                rows: 2,
+                readOnly: true,
+                onInput: (value) => Message.UpdatedItems({ text: value }),
+              }),
+          });
+
+        const discard = Button(h, {
+          label: "Discard removed list draft",
+          disabled: draft.adding || draft.rename?.busy === true,
+          onPress: Message.ClickedDiscardRemovedDraft({ listId: draft.listId }),
+        });
+
+        return h.div
+          .key(draft.listId)
+          .class("lists-fields")
+          .children(
+            h.p
+              .attr("role", "status")
+              .children("A list with a draft was removed. Copy the text before discarding it."),
+            removedName,
+            removedItems,
+            h.div.class("lists-actions").children(discard),
+          );
+      });
+
+    const retryList = Button(h, {
+      label: "Retry list",
+      ref: RetryListButton,
+      onPress: Message.ClickedRefresh(),
+    });
+
+    const listFailure = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: missing ? "This list is no longer available." : "Couldn’t refresh this list.",
+      action: retryList,
+    });
+
+    const renameButton =
+      list &&
+      Button(h, {
+        label: "Rename list",
+        ref: RenameButton,
+        disabled: !fresh,
+        onPress: Message.ClickedRename({ list }),
+      });
+
+    const renameForm = () => {
+      if (rename === null) return null;
+
+      const invalid = rename.error === invalidListName;
+
+      const failure =
+        rename.error !== null && !invalid
+          ? Alert(h, { tone: "danger", live: true, message: rename.error })
+          : null;
+
+      const name = Field(h, {
+        key: "rename-name",
+        label: "List name",
+        error: invalid ? invalidListName : undefined,
+        control: (field) =>
+          Input(h, {
+            field,
+            ref: RenameInput,
+            value: rename.name,
+            maxLength: 120,
+            readOnly: rename.busy,
+            onInput: (value) => Message.UpdatedName({ name: value }),
+          }),
+      });
+
+      const save = Button(h, {
+        label: "Save name",
+        variant: "primary",
+        type: "submit",
+        disabled: !fresh,
+        pending: rename.busy,
+      });
+
+      const cancel = Button(h, {
+        label: "Cancel rename",
+        disabled: rename.busy,
+        onPress: Message.ClickedCancelRename(),
+      });
+
+      return h.form
+        .class("lists-fields")
+        .on("submit", Message.SubmittedRename())
+        .children(
+          name,
+          failure,
+          h.p
+            .class("lists-progress")
+            .attr("role", "status")
+            .children(rename.busy ? "Saving…" : ""),
+          h.div.class("lists-actions").children(save, cancel),
+        );
+    };
+
+    const addForm = () => {
+      if (!list && text === "") return null;
+
+      const invalid = addError === invalidItems;
+
+      const failure =
+        addError !== null && !invalid
+          ? Alert(h, { tone: "danger", live: true, message: addError })
+          : null;
+
+      const items = Field(h, {
+        key: "items",
+        label: "Add items",
+        error: invalid ? invalidItems : undefined,
+        control: (field) =>
+          Textarea(h, {
+            field,
+            ref: ItemsInput,
+            value: text,
+            rows: 2,
+            placeholder: "Type or paste one item per line",
+            readOnly: adding || retry !== null,
+            onInput: (value) => Message.UpdatedItems({ text: value }),
+          }),
+      });
+
+      const submit = Button(h, {
+        label: retry ? "Retry add" : "Add items",
+        variant: "primary",
+        type: "submit",
+        disabled: list === undefined,
+        pending: adding,
+      });
+
+      const discard = Button(h, {
+        label: retry === null ? "Clear draft" : "Discard draft",
+        describedBy: retry === null ? undefined : "lists-add-error",
+        onPress: Message.ClickedDiscardItems(),
+      });
+
+      return h.form
+        .class("lists-fields")
+        .on("submit", Message.SubmittedItems())
+        .children(
+          items,
+          failure && h.div.id("lists-add-error").children(failure),
+          h.p
+            .class("lists-progress")
+            .attr("role", "status")
+            .children(adding ? "Adding…" : ""),
+          h.div.class("lists-actions").children(submit, !adding && text !== "" && discard),
+        );
+    };
+
+    const itemFailure = itemError && Alert(h, { tone: "danger", live: true, message: itemError });
+
+    const content = h.div.class("lists-card").children(
+      removedDrafts,
+      AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
+      empty && EmptyLists(h, true),
+      !empty && AsyncResult.isFailure(result) ? listFailure : null,
+      list &&
+        h.header
+          .class("lists-panel-header")
+          .children(h.h2(list.name), rename === null && renameButton),
+      renameForm(),
+      addForm(),
+      itemFailure,
+      ShoppingAisles(h, {
+        props: {
+          listId,
+          availableIds: h.props.availableIds,
+          visible: list !== undefined,
+          pendingItems: pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : [])),
+        },
+        slots: {
+          flat:
+            list &&
+            (list.items.length === 0
+              ? h.p.class("lists-empty").children("This list is empty.")
+              : listItems(
+                  h,
+                  listId,
+                  "Items",
+                  list.items,
+                  (id) => !fresh || pending.some((slot) => sameSlot(slot, listId, id)),
+                  (item) => Message.ClickedItem({ listId, item }),
+                )),
+        },
+        onEmit: {
+          ClickedItem: ({ listId, item }) =>
+            Message.ClickedItem({ listId, item, fromAisles: true }),
+        },
+      }),
+    );
+
+    const card = Card(h, { children: [content] });
+
     return h.section
-      .class("lists-panel lists-detail")
       .attrs({
         "aria-label": "Selected list",
         "data-prevent-idle": pending.length > 0 || drafts.some(hasDraft) ? "" : undefined,
       })
-      .children(
-        drafts
-          .filter(
-            (draft) =>
-              draft.listId !== listId &&
-              h.props.availableIds?.includes(draft.listId) === false &&
-              hasDraft(draft),
-          )
-          .map((draft) =>
-            h.div
-              .key(draft.listId)
-              .class("lists-form")
-              .children(
-                h.p
-                  .attr("role", "status")
-                  .children("A list with a draft was removed. Copy the text before discarding it."),
-                draft.rename &&
-                  h.label.children(
-                    "Draft list name",
-                    h.input.attr("readonly", "").value(draft.rename.name),
-                  ),
-                draft.text !== "" &&
-                  h.label.children(
-                    "Items from removed list",
-                    h.textarea.attrs({ readonly: "", rows: "2" }).value(draft.text),
-                  ),
-                h.button
-                  .class("lists-button")
-                  .attr("type", "button")
-                  .disabled(draft.adding || draft.rename?.busy === true)
-                  .on("click", Message.ClickedDiscardRemovedDraft({ listId: draft.listId }))
-                  .children("Discard removed list draft"),
-              ),
-          ),
-        AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
-        empty && EmptyLists(h, true),
-        !empty && AsyncResult.isFailure(result)
-          ? h.div
-              .class("lists-notice")
-              .children(
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    missing ? "This list is no longer available." : "Couldn’t refresh this list.",
-                  ),
-                h.button
-                  .ref(RetryListButton)
-                  .class("lists-button")
-                  .attr("type", "button")
-                  .on("click", Message.ClickedRefresh())
-                  .children("Retry list"),
-              )
-          : null,
-        list &&
-          h.header
-            .class("lists-panel-header")
-            .children(
-              h.h2(list.name),
-              rename === null &&
-                h.button
-                  .ref(RenameButton)
-                  .class("lists-button")
-                  .attr("type", "button")
-                  .disabled(!fresh)
-                  .on("click", Message.ClickedRename({ list }))
-                  .children("Rename list"),
-            ),
-        rename &&
-          h.form
-            .class("lists-form")
-            .on("submit", Message.SubmittedRename())
-            .children(
-              h.label.children(
-                "List name",
-                h.input
-                  .ref(RenameInput)
-                  .attrs({ maxlength: "120", readonly: rename.busy ? "" : undefined })
-                  .value(rename.name)
-                  .on("input", ({ value }) => Message.UpdatedName({ name: value })),
-              ),
-              h.div.class("lists-actions").children(
-                h.button
-                  .class("lists-button lists-primary")
-                  .attrs({
-                    type: "submit",
-                    "aria-disabled": !fresh || rename.busy ? "true" : undefined,
-                  })
-                  .children(rename.busy ? "Saving…" : "Save name"),
-                h.button
-                  .class("lists-button")
-                  .attr("type", "button")
-                  .disabled(rename.busy)
-                  .on("click", Message.ClickedCancelRename())
-                  .children("Cancel rename"),
-              ),
-              rename.error && h.p.class("lists-error").attr("role", "alert").children(rename.error),
-            ),
-        (list || text !== "") &&
-          h.form
-            .class("lists-form")
-            .on("submit", Message.SubmittedItems())
-            .children(
-              h.label.children(
-                "Add items",
-                h.textarea
-                  .ref(ItemsInput)
-                  .attrs({
-                    rows: "2",
-                    placeholder: "Type or paste one item per line",
-                    readonly: adding || retry !== null ? "" : undefined,
-                  })
-                  .value(text)
-                  .on("input", ({ value }) => Message.UpdatedItems({ text: value })),
-              ),
-              addError &&
-                h.p
-                  .class("lists-error")
-                  .attrs({ role: "alert", id: "lists-add-error" })
-                  .children(addError),
-              h.div.class("lists-actions").children(
-                h.button
-                  .class("lists-button lists-primary")
-                  .attrs({ type: "submit", "aria-disabled": disableAdd ? "true" : undefined })
-                  .children(adding ? "Adding…" : retry ? "Retry add" : "Add items"),
-                !adding &&
-                  text !== "" &&
-                  h.button
-                    .class("lists-button")
-                    .attrs({
-                      type: "button",
-                      "aria-describedby": retry === null ? undefined : "lists-add-error",
-                    })
-                    .on("click", Message.ClickedDiscardItems())
-                    .children(retry === null ? "Clear draft" : "Discard draft"),
-              ),
-            ),
-        itemError && h.p.class("lists-error").attr("role", "alert").children(itemError),
-        ShoppingAisles(h, {
-          props: {
-            listId,
-            availableIds: h.props.availableIds,
-            visible: list !== undefined,
-            pendingItems: pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : [])),
-          },
-          slots: {
-            flat:
-              list &&
-              (list.items.length === 0
-                ? h.p.class("lists-empty").children("This list is empty.")
-                : listItems(
-                    h,
-                    listId,
-                    "Items",
-                    list.items,
-                    (id) => !fresh || pending.some((slot) => sameSlot(slot, listId, id)),
-                    (item) => Message.ClickedItem({ listId, item }),
-                  )),
-          },
-          onEmit: {
-            ClickedItem: ({ listId, item }) =>
-              Message.ClickedItem({ listId, item, fromAisles: true }),
-          },
-        }),
-      );
+      .children(card);
   },
 });
 

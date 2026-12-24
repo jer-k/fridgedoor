@@ -4,8 +4,13 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
 import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
-import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
+import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { AppRoute } from "../routes.ts";
@@ -150,7 +155,7 @@ export const ListsPageNoDeps = Html.component({
 
       if (!isListName(draft.name)) {
         return $.evolve({
-          draft: { ...draft, error: "Enter a list name of 1–120 characters." },
+          draft: { ...draft, error: invalidListName },
         }).run(HtmlCommand.focus(NewListName, () => Component.noop));
       }
 
@@ -187,18 +192,80 @@ export const ListsPageNoDeps = Html.component({
       .class("lists-page")
       .attr("data-prevent-idle", draft === null ? undefined : "");
 
+    const newListButton = Button(h, {
+      label: "New list",
+      variant: "primary",
+      ref: NewListButton,
+      onPress: Message.ClickedNewList(),
+    });
+
+    const newListForm = () => {
+      if (draft === null) return null;
+
+      const invalid = draft.error === invalidListName;
+
+      const failure =
+        draft.error !== null && !invalid
+          ? Alert(h, { tone: "danger", live: true, message: draft.error })
+          : null;
+
+      const name = Field(h, {
+        key: "new-list-name",
+        label: "List name",
+        error: invalid ? invalidListName : undefined,
+        control: (field) =>
+          Input(h, {
+            field,
+            ref: NewListName,
+            value: draft.name,
+            maxLength: 120,
+            readOnly: locked,
+            onInput: (value) => Message.UpdatedName({ name: value }),
+          }),
+      });
+
+      const submit = Button(h, {
+        label: draft.retryId ? "Retry creation" : "Create list",
+        variant: "primary",
+        type: "submit",
+        pending: draft.busy,
+      });
+
+      const discard = Button(h, {
+        label: draft.retryId === null ? "Cancel" : "Discard draft",
+        describedBy: draft.retryId === null ? undefined : "lists-create-error",
+        onPress: Message.ClickedDiscardDraft(),
+      });
+
+      const body = h.div.class("lists-card lists-fields").children(
+        name,
+        failure && h.div.id("lists-create-error").children(failure),
+        h.p
+          .class("lists-progress")
+          .attr("role", "status")
+          .children(draft.busy ? "Creating…" : ""),
+        h.div.class("lists-actions").children(submit, !draft.busy && discard),
+      );
+
+      const card = Card(h, { children: [body] });
+
+      return h.form.on("submit", Message.SubmittedList()).children(card);
+    };
+
+    const retryLists = Button(h, { label: "Retry", onPress: Message.ClickedRefresh() });
+
+    const listsFailure = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: "Couldn’t refresh your lists.",
+      action: retryLists,
+    });
+
     return page.children(
       h.header.class("lists-page-header").children(
         h.h1("Lists"),
-        h.div.class("lists-actions").children(
-          draft === null
-            ? h.button
-                .ref(NewListButton)
-                .class("lists-button lists-primary")
-                .attr("type", "button")
-                .on("click", Message.ClickedNewList())
-                .children("New list")
-            : null,
+        h.div.class("lists-actions lists-header-actions").children(
+          draft === null ? newListButton : null,
           ListTemplatesDialog(h, {
             props: { source: lists.find(({ id }) => id === selected) ?? null },
             onEmit: { CreatedList: Message.CreatedListFromTemplate },
@@ -213,58 +280,11 @@ export const ListsPageNoDeps = Html.component({
               online ? "Reconnecting to the household…" : "Offline. Your drafts are still here.",
             )
         : null,
-      draft !== null
-        ? h.form
-            .class("lists-panel lists-form")
-            .on("submit", Message.SubmittedList())
-            .children(
-              h.label.children(
-                "List name",
-                h.input
-                  .ref(NewListName)
-                  .attrs({ maxlength: "120", readonly: locked ? "" : undefined })
-                  .value(draft.name)
-                  .on("input", ({ value }) => Message.UpdatedName({ name: value })),
-              ),
-              draft.error &&
-                h.p
-                  .class("lists-error")
-                  .attrs({ role: "alert", id: "lists-create-error" })
-                  .children(draft.error),
-              h.div.class("lists-actions").children(
-                h.button
-                  .class("lists-button lists-primary")
-                  .attrs({ type: "submit", "aria-disabled": draft.busy ? "true" : undefined })
-                  .children(
-                    draft.busy ? "Creating…" : draft.retryId ? "Retry creation" : "Create list",
-                  ),
-                !draft.busy &&
-                  h.button
-                    .class("lists-button")
-                    .attrs({
-                      type: "button",
-                      "aria-describedby": draft.retryId === null ? undefined : "lists-create-error",
-                    })
-                    .on("click", Message.ClickedDiscardDraft())
-                    .children(draft.retryId === null ? "Cancel" : "Discard draft"),
-              ),
-            )
-        : null,
+      newListForm(),
       AsyncResult.isInitial(h.queries.lists)
         ? h.p.attr("role", "status").children("Loading lists…")
         : null,
-      AsyncResult.isFailure(h.queries.lists)
-        ? h.div
-            .class("lists-notice")
-            .children(
-              h.p.attr("role", "alert").children("Couldn’t refresh your lists."),
-              h.button
-                .class("lists-button")
-                .attr("type", "button")
-                .on("click", Message.ClickedRefresh())
-                .children("Retry"),
-            )
-        : null,
+      AsyncResult.isFailure(h.queries.lists) ? listsFailure : null,
       lists.length > 0
         ? h.nav
             .attr("aria-label", "Household lists")
