@@ -277,4 +277,8 @@
   :where([data-density="wall"], .app[data-wall]) .lists-aisle h3 {
     font-size: var(--fd-ui-text-heading);
   }
+
+  :where([data-density="wall"], .app[data-wall]) .lists-template-preview {
+    max-block-size: 7.5em;
+  }
 }
