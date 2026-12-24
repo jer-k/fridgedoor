@@ -1,5 +1,13 @@
 import { readWaiting } from "#queries/retry-failed-read";
-import { SectionHeader } from "#components/section-header";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Dialog, type DialogPart } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { NumberInput } from "#components/ui/number-input";
+import { Progress } from "#components/ui/progress";
+import { Select } from "#components/ui/select";
 import { ListMembers } from "#queries/list-members";
 import { GetMemberRewards, ListRewardReceipts, ListRewards } from "#queries/rewards";
 import type { Member } from "@fridgedoor/domain/members";
@@ -18,7 +26,6 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { guardConfirmationPress } from "#components/confirmation-press";
@@ -49,7 +56,7 @@ const pendingKey = "fridgedoor.pending-reward-redemption";
 
 const Redemption = UiSchema.TaggedEnum({
   Reviewing: { review: Review },
-  Sending: { review: Review },
+  Sending: { review: Review, retry: Schema.Boolean },
   Unconfirmed: { pending: Pending, deferred: Schema.Boolean },
   Changed: { review: Review },
   Insufficient: { review: Review, available: Schema.Finite },
@@ -106,9 +113,38 @@ const ArchiveHeading = Html.ref("ArchiveRewardHeading", "h4");
 
 const AccountHeading = Html.ref("RewardAccountHeading", "h3");
 
-const GoalSelect = Html.ref("RewardGoalSelect", "select");
+/** The library `Select` takes no ref, so the element around its field takes focus for it. */
+const GoalSelect = Html.ref("RewardGoalSelect", "div");
 
-const RedemptionHeading = Html.ref("ConfirmRedemptionHeading", "h2");
+/**
+ * Passes focus on to the select. The library draws the box again when it turns
+ * on or off, possibly after focus reached the wrapper, so this watches for it.
+ */
+const ForwardToSelect = Mount.make("ForwardToRewardGoalSelect", { args: {} }, (node: HTMLElement) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const forward = () => {
+        if (node.ownerDocument.activeElement === node) node.querySelector("button")?.focus();
+      };
+
+      const drawn = new MutationObserver(forward);
+
+      node.addEventListener("focusin", forward);
+      drawn.observe(node, { childList: true, subtree: true, attributeFilter: ["disabled"] });
+      forward();
+
+      return { forward, drawn };
+    }),
+    ({ forward, drawn }) =>
+      Effect.sync(() => {
+        drawn.disconnect();
+        node.removeEventListener("focusin", forward);
+      }),
+  ).pipe(Effect.as(Component.noop)),
+);
+
+/** Library dialog titles take no ref, so the content under the title takes its focus. */
+const RedemptionPanel = Html.ref("RedemptionPanel", "div");
 
 function readPending() {
   try {
@@ -271,11 +307,12 @@ class RedeemReward extends Command.Service<RedeemReward>()("household/RedeemRewa
   );
 }
 
-const GuardSpendPress = Mount.makeStream("GuardSpendPress", {}, (button: HTMLButtonElement) =>
+/** Mounted on the element around "Spend stars" or "Retry redemption". */
+const GuardSpendPress = Mount.makeStream("GuardSpendPress", {}, (wrapper: HTMLElement) =>
   Stream.callback<Message>((queue) =>
     Effect.callback<never>((_, signal) => {
       guardConfirmationPress(
-        button,
+        wrapper,
         performance.now() + 500,
         () => Queue.offerUnsafe(queue, Message.IgnoredConfirmationPress()),
         signal,
@@ -347,7 +384,6 @@ function goalIsCurrent(
 const makeReward = Schema.decodeUnknownOption(RewardCreate);
 
 const props = Schema.Struct({
-  wall: Schema.Boolean,
   locale: Schema.String,
   timeZone: Schema.NullOr(Schema.String),
 });
@@ -719,11 +755,11 @@ export const RewardsSettingsNoDeps = Html.component({
         return $.model;
 
       return $.evolve({
-        redemption: Redemption.Sending({ review }),
+        redemption: Redemption.Sending({ review, retry: false }),
         confirmationPressIgnored: false,
       }).run(
         RedeemReward.make({ review, original: null }),
-        HtmlCommand.focus(RedemptionHeading, () => Component.noop),
+        HtmlCommand.focus(RedemptionPanel, () => Component.noop),
       );
     },
     RetriedRedemption: ($) => {
@@ -735,11 +771,11 @@ export const RewardsSettingsNoDeps = Html.component({
       const { review, payload } = redemption.pending;
 
       return $.evolve({
-        redemption: Redemption.Sending({ review }),
+        redemption: Redemption.Sending({ review, retry: true }),
         confirmationPressIgnored: false,
       }).run(
         RedeemReward.make({ review, original: payload }),
-        HtmlCommand.focus(RedemptionHeading, () => Component.noop),
+        HtmlCommand.focus(RedemptionPanel, () => Component.noop),
       );
     },
     RestoredRedemption: ($, { pending }) =>
@@ -751,7 +787,7 @@ export const RewardsSettingsNoDeps = Html.component({
           }),
     FinishedRedemption: ($, { result }) =>
       $.evolve({ redemption: result, confirmationPressIgnored: false }).run(
-        HtmlCommand.focus(RedemptionHeading, () => Component.noop),
+        HtmlCommand.focus(RedemptionPanel, () => Component.noop),
       ),
   },
   view: (h, model) => RewardsView(h, model),
@@ -788,20 +824,49 @@ export const RewardsSettings = RewardsSettingsNoDeps.pipe(
   ),
 );
 
-const ariaDisabled = (disabled: boolean) => (disabled ? "true" : undefined);
+const status = (h: Html.H<Message>, text: string) =>
+  h.p.class("rewards-text").attr("role", "status").children(text);
 
-const button = (h: Html.H<Message>, label: string, message: Message, disabled = false) =>
-  h.button
-    .class("editor-button")
-    .attrs({ type: "button", "aria-disabled": ariaDisabled(disabled) })
-    .on("click", message)
-    .children(label);
+const note = (h: Html.H<Message>, text: string) => h.p.class("rewards-text").children(text);
 
-const status = (h: Html.H<Message>, text: string) => h.p.attr("role", "status").children(text);
-
-const alert = (h: Html.H<Message>, text: string) => h.p.attr("role", "alert").children(text);
+const alert = (h: Html.H<Message>, message: string) =>
+  Alert(h, { tone: "danger", live: true, message });
 
 const starLabel = (count: number) => `${count} ${count === 1 ? "star" : "stars"}`;
+
+function GoalView(h: RewardsH, goal: MemberRewards["goal"]) {
+  if (goal === null) return note(h, "No goal set.");
+
+  const { reward, starsToGo } = goal;
+  const toGo = `${starLabel(starsToGo)} to go`;
+
+  const bar =
+    !reward.archived &&
+    Progress(h, {
+      key: "goal",
+      label: "Reward goal progress",
+      labelHidden: true,
+      max: reward.starCost,
+      value: reward.starCost - starsToGo,
+      valueText: starsToGo === 0 ? undefined : toGo,
+    });
+
+  return h.div
+    .class("rewards-box")
+    .children(
+      h.p
+        .class("rewards-text")
+        .children(
+          h.strong(reward.name),
+          ` · ${starLabel(reward.starCost)}`,
+          reward.archived && " · Archived",
+        ),
+      bar,
+      reward.archived
+        ? note(h, "Choose an active reward or clear this goal.")
+        : starsToGo === 0 && note(h, "Goal reached. Review redemption to spend stars."),
+    );
+}
 
 function AccountView(h: RewardsH, model: Model) {
   const { account, members, catalog } = h.queries;
@@ -824,24 +889,68 @@ function AccountView(h: RewardsH, model: Model) {
     goalDraft !== null &&
     !goalIsCurrent(goalDraft, current, currentCatalog);
 
+  const goalOptions = [
+    { value: "", label: "Choose a reward" },
+    ...(selected !== "" && !active.some(({ id }) => id === selected)
+      ? [{ value: selected, label: "Reward unavailable" }]
+      : []),
+    ...active.map(({ id, name, starCost }) => ({
+      value: id,
+      label: `${name} · ${starLabel(starCost)}`,
+    })),
+  ];
+
+  const goalField = Field(h, {
+    key: "goal",
+    label: "Reward goal",
+    kind: "popup",
+    disabled: goalBusy,
+    control: (field) =>
+      Select(h, {
+        field,
+        value: selected,
+        options: goalOptions,
+        onSelect: (id) => Message.PickedGoal({ id }),
+      }),
+  });
+
+  const discard =
+    (goalDraft !== null || goalIssue !== null) &&
+    Button(h, {
+      label: "Discard goal change",
+      disabled: goalBusy,
+      onPress: Message.ResetGoalDraft(),
+    });
+
   return h.div.class("rewards-area").children(
-    h.h3.ref(AccountHeading).attr("tabindex", "-1").children("Member stars and goals"),
+    h.h3
+      .class("rewards-heading")
+      .ref(AccountHeading)
+      .attr("tabindex", "-1")
+      .children("Member stars and goals"),
     AsyncResult.match(members, {
       onInitial: () => status(h, "Loading members…"),
       onFailure: () => alert(h, "Couldn’t load household members."),
-      onSuccess: ({ value }) =>
-        value.length === 0
-          ? h.p("Add a household member to set goals and redeem rewards.")
-          : h.label.class("editor-field").children(
-              "Member",
-              h.select
-                .value(memberId ?? "")
-                .disabled(goalBusy || goalDraft !== null)
-                .on("change", ({ value }) => Message.PickedMember({ id: value }))
-                .children(
-                  value.map(({ id, name }) => h.option.key(id).attr("value", id).children(name)),
-                ),
-            ),
+      onSuccess: ({ value }) => {
+        if (value.length === 0)
+          return note(h, "Add a household member to set goals and redeem rewards.");
+
+        const options = value.map(({ id, name }) => ({ value: id, label: name }));
+
+        return Field(h, {
+          key: "member",
+          label: "Member",
+          kind: "popup",
+          disabled: goalBusy || goalDraft !== null,
+          control: (field) =>
+            Select(h, {
+              field,
+              value: memberId,
+              options,
+              onSelect: (id) => Message.PickedMember({ id }),
+            }),
+        });
+      },
     }),
     memberId !== null &&
       AsyncResult.match(account, {
@@ -850,95 +959,62 @@ function AccountView(h: RewardsH, model: Model) {
         onSuccess: ({
           value: { memberId, memberName, memberIncarnation, balance, goal, goalVersion },
           waiting,
-        }) =>
-          h.div
+        }) => {
+          const tiles = (
+            [
+              ["Earned", balance.earned],
+              ["Spent", balance.spent],
+              ["Available", balance.available],
+              ["Shortfall", balance.shortfall],
+            ] as const
+          ).map(([label, count]) => h.div.key(label).children(h.dt(label), h.dd(starLabel(count))));
+
+          const setGoal = Button(h, {
+            label: "Set goal",
+            variant: "primary",
+            disabled: !canSave,
+            pending: goalBusy && goalDraft !== null,
+            onPress: Message.SavedGoal(),
+          });
+
+          const clearGoal =
+            (goal !== null || (goalBusy && goalDraft === null)) &&
+            Button(h, {
+              label: "Clear goal",
+              disabled: waiting || goalBusy || goalDraft !== null || goalIssue !== null,
+              pending: goalBusy && goalDraft === null,
+              onPress: Message.ClearedGoal({
+                memberId,
+                incarnation: memberIncarnation,
+                goalVersion,
+              }),
+            });
+
+          return h.div
             .class("rewards-account")
             .attr("aria-busy", waiting ? "true" : undefined)
             .children(
-              h.h4(memberName),
-              h.dl.class("rewards-balance").children(
-                (
-                  [
-                    ["Earned", balance.earned],
-                    ["Spent", balance.spent],
-                    ["Available", balance.available],
-                    ["Shortfall", balance.shortfall],
-                  ] as const
-                ).map(([label, count]) =>
-                  h.div.key(label).children(h.dt(label), h.dd(starLabel(count))),
-                ),
-              ),
+              h.h4.class("rewards-name").children(memberName),
+              h.dl.class("rewards-balance").children(tiles),
               balance.shortfall > 0 &&
                 h.p
-                  .class("rewards-warning")
+                  .class("rewards-text rewards-warning")
                   .children("New stars cover the shortfall before they become available."),
-              goal === null
-                ? h.p("No goal set.")
-                : h.div.class("rewards-goal-progress").children(
-                    h.p(
-                      h.strong(goal.reward.name),
-                      ` · ${starLabel(goal.reward.starCost)}`,
-                      goal.reward.archived && " · Archived",
-                    ),
-                    !goal.reward.archived &&
-                      h.progress
-                        .attrs({
-                          "aria-label": "Reward goal progress",
-                          max: String(goal.reward.starCost),
-                          value: String(Math.max(0, goal.reward.starCost - goal.starsToGo)),
-                        })
-                        .children(
-                          goal.starsToGo === 0
-                            ? "Goal reached"
-                            : `${starLabel(goal.starsToGo)} to go`,
-                        ),
-                    h.p(
-                      goal.reward.archived
-                        ? "Choose an active reward or clear this goal."
-                        : goal.starsToGo === 0
-                          ? "Goal reached. Review redemption to spend stars."
-                          : `${starLabel(goal.starsToGo)} to go`,
-                    ),
-                  ),
-              h.label.class("editor-field").children(
-                "Reward goal",
-                h.select
-                  .ref(GoalSelect)
-                  .value(selected)
-                  .disabled(goalBusy)
-                  .on("change", ({ value }) => Message.PickedGoal({ id: value }))
-                  .children(
-                    h.option.attr("value", "").children("Choose a reward"),
-                    selected !== "" &&
-                      !active.some(({ id }) => id === selected) &&
-                      h.option.attr("value", selected).children("Reward unavailable"),
-                    active.map(({ id, name, starCost }) =>
-                      h.option
-                        .key(id)
-                        .attr("value", id)
-                        .children(`${name} · ${starLabel(starCost)}`),
-                    ),
-                  ),
-              ),
+              GoalView(h, goal),
+              h.div
+                .class("rewards-goal-field")
+                .ref(GoalSelect)
+                .attr("tabindex", "-1")
+                .onMount(ForwardToSelect())
+                .children(goalField),
               selectedReward !== undefined &&
-                h.p(
+                note(
+                  h,
                   `Selected goal: ${selectedReward.name} · ${starLabel(selectedReward.starCost)}`,
                 ),
-              h.div.class("rewards-actions").children(
-                button(h, "Set goal", Message.SavedGoal(), !canSave).class("editor-primary"),
-                (goal !== null || (goalBusy && goalDraft === null)) &&
-                  button(
-                    h,
-                    "Clear goal",
-                    Message.ClearedGoal({
-                      memberId,
-                      incarnation: memberIncarnation,
-                      goalVersion,
-                    }),
-                    waiting || goalBusy || goalDraft !== null || goalIssue !== null,
-                  ),
-              ),
-            ),
+              h.div.class("rewards-actions").children(setGoal, clearGoal),
+            );
+        },
       }),
     goalBusy && status(h, "Saving goal…"),
     goalIssue !== null
@@ -949,17 +1025,11 @@ function AccountView(h: RewardsH, model: Model) {
             h,
             "The member, goal or reward changed. Choose Discard goal change and select a reward again.",
           ),
-    (goalDraft !== null || goalIssue !== null) &&
-      button(h, "Discard goal change", Message.ResetGoalDraft(), goalBusy),
+    discard && h.div.class("rewards-actions").children(discard),
   );
 }
 
-function CatalogView(
-  h: RewardsH,
-  model: Model,
-  finalReviewId: string | undefined,
-  finalFocus: (element: ReturnType<typeof button>) => ReturnType<typeof button>,
-) {
+function CatalogView(h: RewardsH, model: Model) {
   const { catalogBusy, draft, archive, catalogIssue, restored } = model;
   const rewards = settled(h.queries.catalog);
   const account = latest(h.queries.account);
@@ -990,159 +1060,206 @@ function CatalogView(
       }),
     );
 
+  const add = Button(h, {
+    label: "Add reward",
+    variant: "primary",
+    disabled: editing || rewards === undefined,
+    onPress: Message.AddedReward(),
+  });
+
+  const form = () => {
+    if (draft === null) return false;
+
+    const name = Field(h, {
+      key: "name",
+      label: "Reward name",
+      disabled: catalogBusy,
+      control: (field) =>
+        Input(h, {
+          field,
+          ref: RewardName,
+          value: draft.name,
+          maxLength: 120,
+          required: true,
+          onInput: (value) => Message.ChangedName({ value }),
+        }),
+    });
+
+    const cost = Field(h, {
+      key: "cost",
+      label: "Star cost",
+      disabled: catalogBusy,
+      control: (field) =>
+        NumberInput(h, {
+          field,
+          value: draft.cost === "" ? null : Number(draft.cost),
+          min: 1,
+          max: 2_147_483_647,
+          required: true,
+          onChange: (value) => Message.ChangedCost({ value: value === null ? "" : String(value) }),
+        }),
+    });
+
+    const useLatest = Button(h, {
+      label: "Use latest version",
+      disabled: catalogBusy,
+      onPress: Message.ReviewedLatestReward(),
+    });
+
+    const save = Button(h, {
+      label: "Save reward",
+      variant: "primary",
+      type: "submit",
+      disabled:
+        !valid || catalogBusy || rewards === undefined || editStale || alreadyCreated === true,
+      pending: catalogBusy,
+    });
+
+    const cancel = Button(h, {
+      label: "Cancel",
+      disabled: catalogBusy,
+      onPress: Message.CanceledCatalog(),
+    });
+
+    return h.form
+      .class("rewards-box")
+      .on("submit", Message.SubmittedReward())
+      .children(
+        h.h4
+          .class("rewards-name")
+          .children(draft.original === null ? "Add a reward" : `Edit ${draft.original.name}`),
+        name,
+        cost,
+        editStale &&
+          (current === undefined
+            ? rewards !== undefined && alert(h, "This reward is no longer active.")
+            : h.div
+                .class("rewards-conflict")
+                .children(
+                  note(
+                    h,
+                    `Current catalog entry: ${current.name} · ${starLabel(current.starCost)}.`,
+                  ),
+                  note(h, "Use this version to keep your edits and review them before saving."),
+                  h.div.class("rewards-actions").children(useLatest),
+                )),
+        h.div.class("rewards-actions").children(save, cancel),
+      );
+  };
+
+  const archiveQuestion = () => {
+    if (archive === null) return false;
+
+    const confirm = Button(h, {
+      label: "Confirm archive",
+      variant: "danger",
+      disabled: catalogBusy || catalogIssue !== null || archiveStale || rewards === undefined,
+      pending: catalogBusy,
+      onPress: Message.ArchivedReward(),
+    });
+
+    const cancel = Button(h, {
+      label: "Cancel",
+      disabled: catalogBusy,
+      onPress: Message.CanceledCatalog(),
+    });
+
+    return h.div
+      .class("rewards-box")
+      .children(
+        h.h4
+          .class("rewards-name")
+          .ref(ArchiveHeading)
+          .attr("tabindex", "-1")
+          .children(`Archive ${archive.name}?`),
+        note(
+          h,
+          "This permanently retires the reward. Existing goals and receipts will still show it.",
+        ),
+        archiveStale && alert(h, "This reward changed. Cancel and review its current details."),
+        h.div.class("rewards-actions").children(confirm, cancel),
+      );
+  };
+
+  const rewardItem = (reward: Reward) => {
+    const { id, name, starCost, archived } = reward;
+
+    const toGo =
+      account === undefined ? 0 : starCost - account.balance.available + account.balance.shortfall;
+
+    const canRedeem =
+      restored && model.redemption === null && accountReady && toGo <= 0 && rewards !== undefined;
+
+    const review = Button(h, {
+      id: h.id(`review-${id}`),
+      label: "Review redemption",
+      variant: "primary",
+      opensDialog: true,
+      disabled: !canRedeem,
+      onPress: Message.ReviewedRedemption({ id }),
+    });
+
+    const edit = Button(h, {
+      label: "Edit reward",
+      disabled: editing || rewards === undefined,
+      onPress: Message.EditedReward({ id }),
+    });
+
+    const retire = Button(h, {
+      label: "Archive reward",
+      disabled: editing || rewards === undefined,
+      onPress: Message.ReviewedArchive({ id }),
+    });
+
+    return h.li
+      .key(id)
+      .class("rewards-box")
+      .attr("aria-label", name)
+      .children(
+        h.h4.class("rewards-name").children(name),
+        h.p.class("rewards-text").children(starLabel(starCost), archived && " · Archived"),
+        !archived &&
+          account !== undefined &&
+          toGo > 0 &&
+          h.p.class("rewards-text rewards-muted").children(`${starLabel(toGo)} more needed`),
+        !archived &&
+          h.div
+            .class("rewards-actions")
+            .children(
+              h.div.class("rewards-main-action").children(review),
+              h.div.class("rewards-action").children(edit),
+              h.div.class("rewards-action").children(retire),
+            ),
+      );
+  };
+
   return h.div.class("rewards-area").children(
     h.div
-      .class("rewards-actions")
+      .class("rewards-title")
       .children(
-        h.h3.ref(CatalogHeading).attr("tabindex", "-1").children("Reward catalog"),
-        button(h, "Add reward", Message.AddedReward(), editing || rewards === undefined).class(
-          "editor-primary",
-        ),
+        h.h3
+          .class("rewards-heading")
+          .ref(CatalogHeading)
+          .attr("tabindex", "-1")
+          .children("Reward catalog"),
+        add,
       ),
     catalogBusy && status(h, "Saving catalog…"),
     catalogIssue !== null && alert(h, catalogIssue),
     alreadyCreated &&
-      h.p("A reward from this request is in the catalog. Check its current details."),
-    draft !== null &&
-      h.form
-        .class("rewards-card")
-        .on("submit", Message.SubmittedReward())
-        .children(
-          h.h4(draft.original === null ? "Add a reward" : `Edit ${draft.original.name}`),
-          h.div.class("editor-grid").children(
-            h.label.class("editor-field").children(
-              "Reward name",
-              h.input
-                .ref(RewardName)
-                .attrs({ required: "", maxlength: "120" })
-                .value(draft.name)
-                .disabled(catalogBusy)
-                .on("input", ({ value }) => Message.ChangedName({ value })),
-            ),
-            h.label.class("editor-field").children(
-              "Star cost",
-              h.input
-                .attrs({ required: "", type: "number", min: "1", max: "2147483647", step: "1" })
-                .value(draft.cost)
-                .disabled(catalogBusy)
-                .on("input", ({ value }) => Message.ChangedCost({ value })),
-            ),
-          ),
-          editStale &&
-            (current === undefined
-              ? rewards !== undefined && alert(h, "This reward is no longer active.")
-              : h.div
-                  .class("rewards-card")
-                  .children(
-                    h.p(`Current catalog entry: ${current.name} · ${starLabel(current.starCost)}.`),
-                    h.p("Use this version to keep your edits and review them before saving."),
-                    button(h, "Use latest version", Message.ReviewedLatestReward(), catalogBusy),
-                  )),
-          h.div.class("rewards-actions").children(
-            h.button
-              .class("editor-button editor-primary")
-              .attr("type", "submit")
-              .attr(
-                "aria-disabled",
-                ariaDisabled(
-                  !valid ||
-                    catalogBusy ||
-                    rewards === undefined ||
-                    editStale ||
-                    alreadyCreated === true,
-                ),
-              )
-              .children("Save reward"),
-            button(h, "Cancel", Message.CanceledCatalog(), catalogBusy),
-          ),
-        ),
-    archive !== null &&
-      h.div
-        .class("rewards-card")
-        .children(
-          h.h4.ref(ArchiveHeading).attr("tabindex", "-1").children(`Archive ${archive.name}?`),
-          h.p(
-            "This permanently retires the reward. Existing goals and receipts will still show it.",
-          ),
-          archiveStale && alert(h, "This reward changed. Cancel and review its current details."),
-          h.div
-            .class("rewards-actions")
-            .children(
-              button(
-                h,
-                "Confirm archive",
-                Message.ArchivedReward(),
-                catalogBusy || catalogIssue !== null || archiveStale || rewards === undefined,
-              ),
-              button(h, "Cancel", Message.CanceledCatalog(), catalogBusy),
-            ),
-        ),
+      note(h, "A reward from this request is in the catalog. Check its current details."),
+    form(),
+    archiveQuestion(),
     AsyncResult.match(h.queries.catalog, {
       onInitial: () => status(h, "Loading reward catalog…"),
       onFailure: () => alert(h, "Couldn’t load the reward catalog."),
       onSuccess: ({ value }) =>
         value.length === 0
-          ? h.p("Add a reward to give household members a goal to work toward.")
+          ? note(h, "Add a reward to give household members a goal to work toward.")
           : h.ul
               .class("rewards-list")
               .attr("aria-label", "Reward catalog")
-              .children(
-                value.map((reward) => {
-                  const { id, name, starCost, archived } = reward;
-
-                  const toGo =
-                    account === undefined
-                      ? 0
-                      : starCost - account.balance.available + account.balance.shortfall;
-
-                  const canRedeem =
-                    restored &&
-                    model.redemption === null &&
-                    accountReady &&
-                    toGo <= 0 &&
-                    rewards !== undefined;
-
-                  const review = button(
-                    h,
-                    "Review redemption",
-                    Message.ReviewedRedemption({ id }),
-                    !canRedeem,
-                  )
-                    .class("editor-primary")
-                    .attr("aria-haspopup", "dialog");
-
-                  return h.li
-                    .key(id)
-                    .class("rewards-card")
-                    .attr("aria-label", name)
-                    .children(
-                      h.h4(name),
-                      h.p(starLabel(starCost), archived && " · Archived"),
-                      !archived &&
-                        account !== undefined &&
-                        toGo > 0 &&
-                        h.p.class("rewards-muted").children(`${starLabel(toGo)} more needed`),
-                      !archived &&
-                        h.div
-                          .class("rewards-actions")
-                          .children(
-                            finalReviewId === id ? finalFocus(review) : review,
-                            button(
-                              h,
-                              "Edit reward",
-                              Message.EditedReward({ id }),
-                              editing || rewards === undefined,
-                            ),
-                            button(
-                              h,
-                              "Archive reward",
-                              Message.ReviewedArchive({ id }),
-                              editing || rewards === undefined,
-                            ),
-                          ),
-                    );
-                }),
-              ),
+              .children(value.map(rewardItem)),
     }),
   );
 }
@@ -1172,12 +1289,12 @@ function HistoryView(h: RewardsH) {
         });
 
   return h.div.class("rewards-area").children(
-    h.h3("Redemption history"),
+    h.h3.class("rewards-heading").children("Redemption history"),
     AsyncResult.match(h.queries.history, {
       onInitial: () => status(h, "Loading redemption history…"),
       onFailure: () => alert(h, "Couldn’t load redemption history."),
       onSuccess: ({ value }) => {
-        if (value.length === 0) return h.p("No rewards redeemed yet.");
+        if (value.length === 0) return note(h, "No rewards redeemed yet.");
 
         const incarnations = new Map<string, Set<string>>();
 
@@ -1215,11 +1332,17 @@ function HistoryView(h: RewardsH) {
 
               return h.li
                 .key(requestId)
-                .class("rewards-card")
+                .class("rewards-box")
                 .children(
-                  h.h4(rewardName),
-                  h.p(memberName, ` · ${starLabel(starCost)}`, archived && " · Archived reward"),
-                  h.p.class("rewards-muted").children(
+                  h.h4.class("rewards-name").children(rewardName),
+                  h.p
+                    .class("rewards-text")
+                    .children(
+                      memberName,
+                      ` · ${starLabel(starCost)}`,
+                      archived && " · Archived reward",
+                    ),
+                  h.p.class("rewards-text rewards-muted").children(
                     members !== undefined && currentName === undefined && "Former member · ",
                     previous && "Previous membership · ",
                     known.length > 1 && `Membership ${known.indexOf(memberIncarnation) + 1} · `,
@@ -1240,28 +1363,61 @@ function HistoryView(h: RewardsH) {
   );
 }
 
-function RewardsView(h: RewardsH, model: Model) {
-  const { open, redemption, draft, archive, goalDraft, catalogBusy, goalBusy } = model;
+/** The dialog's way out, and the button that spends inside the element that guards it. */
+function RedemptionActions(
+  h: Html.H<Message>,
+  redemption: NonNullable<Model["redemption"]>,
+  canSpend: boolean,
+  close: DialogPart<Message>,
+) {
+  const sending = Redemption.guards.Sending(redemption);
+  const unconfirmed = Redemption.guards.Unconfirmed(redemption);
+  const retrying = unconfirmed || (sending && redemption.retry);
+  const confirmed = Redemption.guards.Confirmed(redemption);
 
-  const headingId = h.id("member-rewards");
-  const panelId = h.id("member-rewards-panel");
-  const wall = h.props.wall ? "wall" : undefined;
+  const dismiss = Button(h, {
+    key: "dismiss",
+    label: confirmed ? "Done" : retrying ? "Retry later" : "Cancel",
+    part: close,
+    disabled: sending,
+  });
+
+  if (sending) {
+    const spending = Button(h, {
+      label: retrying ? "Retry redemption" : "Spend stars",
+      variant: "primary",
+      pending: true,
+    });
+
+    return [dismiss, h.div.key("sending").class("rewards-spend").children(spending)];
+  }
+
+  if (!Redemption.guards.Reviewing(redemption) && !unconfirmed) return [dismiss];
+
+  const spend = Button(h, {
+    label: unconfirmed ? "Retry redemption" : "Spend stars",
+    variant: "primary",
+    disabled: !unconfirmed && !canSpend,
+    onPress: unconfirmed ? Message.RetriedRedemption() : Message.SpentStars(),
+  });
+
+  const guarded = h.div
+    .key(unconfirmed ? "retry" : "spend")
+    .class("rewards-spend")
+    .onMount(GuardSpendPress({}))
+    .children(spend);
+
+  return [dismiss, guarded];
+}
+
+function RedemptionDialog(h: RewardsH, model: Model, returnTo: string) {
+  const { redemption } = model;
+  const open = redemptionIsOpen(redemption);
   const confirmed = redemption !== null && Redemption.guards.Confirmed(redemption);
   const sending = redemption !== null && Redemption.guards.Sending(redemption);
   const unconfirmed = redemption !== null && Redemption.guards.Unconfirmed(redemption);
   const reviewing = redemption !== null && Redemption.guards.Reviewing(redemption);
-
-  const finalReviewId =
-    open && !unconfirmed && model.reviewTriggerId !== null
-      ? activeReward(latest(h.queries.catalog), model.reviewTriggerId)?.id
-      : undefined;
-
-  const panelToggle = button(
-    h,
-    open ? "Hide rewards" : "Manage rewards",
-    Message.ToggledRewards(),
-    draft !== null || archive !== null || goalDraft !== null || catalogBusy || goalBusy,
-  ).attrs({ "aria-expanded": open ? "true" : "false", "aria-controls": panelId });
+  const title = confirmed ? "Reward redeemed" : "Confirm redemption";
 
   const review =
     redemption === null || confirmed
@@ -1287,144 +1443,129 @@ function RewardsView(h: RewardsH, model: Model) {
         ? "The balance or reward changed. Cancel and review the latest details."
         : "";
 
-  return h.section
-    .class("settings-panel rewards-settings")
-    .attrs({ "aria-labelledby": headingId, "data-density": wall })
+  const failure = !unconfirmed
+    ? redemption !== null && Redemption.guards.Changed(redemption)
+      ? "The member, balance or reward changed. Close this review and check the latest details."
+      : redemption !== null && Redemption.guards.Insufficient(redemption)
+        ? `Only ${starLabel(redemption.available)} available. Close this review and check the balance.`
+        : redemption !== null && Redemption.guards.Conflict(redemption)
+          ? "The server reported a conflicting request. Close this review and check redemption history."
+          : null
+    : "Couldn’t confirm the redemption. Retrying will spend the stars if the first request didn’t go through. They won’t be spent twice.";
+
+  const content = h.div
+    .ref(RedemptionPanel)
+    .class("rewards-review")
+    .attrs({ tabindex: "-1", role: "group", "aria-label": title })
     .children(
-      Dialog(h, {
-        props: { open: redemptionIsOpen(redemption), disablePointerDismissal: true },
-        onEmit: {
-          RequestedOpen: () => undefined,
-          RequestedClose: () => Message.ClosedRedemption(),
-          Settled: () => undefined,
-        },
-        view: (dialog) =>
-          h.div.class("rewards-layout").children(
-            SectionHeader(h, {
-              title: "Member rewards",
-              headingId,
-              level: 2,
-              action:
-                unconfirmed || finalReviewId !== undefined
-                  ? panelToggle
-                  : dialog.finalFocus(panelToggle),
-            }),
-            unconfirmed &&
-              h.div
-                .class("rewards-actions")
-                .children(
-                  dialog.finalFocus(
-                    button(h, "Resume redemption", Message.ResumedRedemption()).attr(
-                      "aria-haspopup",
-                      "dialog",
-                    ),
-                  ),
-                  h.p("Check this request before starting another redemption."),
-                ),
-            h.div
-              .class("rewards-layout")
-              .attrs({ id: panelId, hidden: open ? undefined : "" })
+      reviewing &&
+        note(
+          h,
+          `Available before spending: ${starLabel(redemption.review.member.balance.available)}.`,
+        ),
+      sending && status(h, "Spending stars…"),
+      failure !== null && alert(h, failure),
+      confirmed &&
+        h.div
+          .class("rewards-celebration")
+          .attr("role", "status")
+          .children(
+            h.span.attr("aria-hidden", "true").children("✦"),
+            h.p
+              .class("rewards-text")
               .children(
-                open && AccountView(h, model),
-                open && CatalogView(h, model, finalReviewId, dialog.finalFocus),
-                open && HistoryView(h),
-                open &&
-                  h.div
-                    .class("rewards-actions")
-                    .children(button(h, "Refresh rewards", Message.Refreshed())),
+                h.strong(redemption.receipt.memberName),
+                ` redeemed ${redemption.receipt.rewardName} for ${starLabel(redemption.receipt.starCost)}.`,
               ),
-            dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div.class("editor-backdrop")),
-              dialog.viewport(h.div.class("editor-viewport")).children(
-                dialog
-                  .popup(h.div.class("editor-panel rewards-confirm"))
-                  .attr("data-density", wall)
-                  .children(
-                    dialog
-                      .initialFocus(
-                        dialog.title(h.h2.ref(RedemptionHeading).attr("tabindex", "-1")),
-                      )
-                      .children(confirmed ? "Reward redeemed" : "Confirm redemption"),
-                    review !== null &&
-                      dialog
-                        .description(h.p)
-                        .children(
-                          h.strong(review.member.memberName),
-                          " · ",
-                          h.strong(review.reward.name),
-                          ` · ${starLabel(review.reward.starCost)}`,
-                        ),
-                    reviewing &&
-                      h.p(
-                        `Available before spending: ${starLabel(redemption.review.member.balance.available)}.`,
-                      ),
-                    sending && status(h, "Spending stars…"),
-                    unconfirmed &&
-                      alert(
-                        h,
-                        "Couldn’t confirm the redemption. Retrying will spend the stars if the first request didn’t go through. They won’t be spent twice.",
-                      ),
-                    redemption !== null &&
-                      Redemption.guards.Changed(redemption) &&
-                      alert(
-                        h,
-                        "The member, balance or reward changed. Close this review and check the latest details.",
-                      ),
-                    redemption !== null &&
-                      Redemption.guards.Insufficient(redemption) &&
-                      alert(
-                        h,
-                        `Only ${starLabel(redemption.available)} available. Close this review and check the balance.`,
-                      ),
-                    redemption !== null &&
-                      Redemption.guards.Conflict(redemption) &&
-                      alert(
-                        h,
-                        "The server reported a conflicting request. Close this review and check redemption history.",
-                      ),
-                    confirmed &&
-                      h.div
-                        .class("rewards-celebration")
-                        .attr("role", "status")
-                        .children(
-                          h.span.attr("aria-hidden", "true").children("✦"),
-                          h.p(
-                            h.strong(redemption.receipt.memberName),
-                            ` redeemed ${redemption.receipt.rewardName} for ${starLabel(redemption.receipt.starCost)}.`,
-                          ),
-                        ),
-                    h.div
-                      .class("rewards-actions")
-                      .children(
-                        !sending &&
-                          dialog
-                            .close(h.button.class("editor-button"))
-                            .children(confirmed ? "Done" : unconfirmed ? "Retry later" : "Cancel"),
-                        reviewing &&
-                          button(h, "Spend stars", Message.SpentStars(), !canSpend)
-                            .key("spend")
-                            .class("editor-primary")
-                            .onMount(GuardSpendPress({})),
-                        unconfirmed &&
-                          button(h, "Retry redemption", Message.RetriedRedemption())
-                            .key("retry")
-                            .class("editor-primary")
-                            .onMount(GuardSpendPress({})),
-                      ),
-                    status(
-                      h,
-                      reviewing && reviewStatus !== ""
-                        ? reviewStatus
-                        : model.confirmationPressIgnored
-                          ? unconfirmed
-                            ? "Press Retry redemption again to resend the same request."
-                            : "Press Spend stars again to confirm."
-                          : "",
-                    ),
-                  ),
-              ),
-            ),
           ),
-      }),
+      status(
+        h,
+        reviewing && reviewStatus !== ""
+          ? reviewStatus
+          : model.confirmationPressIgnored
+            ? unconfirmed
+              ? "Press Retry redemption again to resend the same request."
+              : "Press Spend stars again to confirm."
+            : "",
+      ),
     );
+
+  return Dialog(h, {
+    open,
+    title,
+    description:
+      review === null
+        ? undefined
+        : `${review.member.memberName} · ${review.reward.name} · ${starLabel(review.reward.starCost)}`,
+    keepOpenOnOutsidePress: true,
+    focusTitle: true,
+    triggerId: open ? returnTo : null,
+    onClose: Message.ClosedRedemption(),
+    children: [content],
+    actions: (close) =>
+      redemption === null ? [] : RedemptionActions(h, redemption, canSpend, close),
+  });
+}
+
+function RewardsView(h: RewardsH, model: Model) {
+  const { open, redemption, draft, archive, goalDraft, catalogBusy, goalBusy } = model;
+
+  const panelId = h.id("member-rewards-panel");
+  const toggleId = h.id("member-rewards-toggle");
+  const resumeId = h.id("member-rewards-resume");
+  const unconfirmed = redemption !== null && Redemption.guards.Unconfirmed(redemption);
+
+  const finalReviewId =
+    open && !unconfirmed && model.reviewTriggerId !== null
+      ? activeReward(latest(h.queries.catalog), model.reviewTriggerId)?.id
+      : undefined;
+
+  const returnTo = unconfirmed
+    ? resumeId
+    : finalReviewId !== undefined
+      ? h.id(`review-${finalReviewId}`)
+      : toggleId;
+
+  const toggle = Button(h, {
+    id: toggleId,
+    label: open ? "Hide rewards" : "Manage rewards",
+    expanded: open,
+    controls: panelId,
+    disabled: draft !== null || archive !== null || goalDraft !== null || catalogBusy || goalBusy,
+    onPress: Message.ToggledRewards(),
+  });
+
+  const resume = () => {
+    const button = Button(h, {
+      id: resumeId,
+      label: "Resume redemption",
+      opensDialog: true,
+      onPress: Message.ResumedRedemption(),
+    });
+
+    return h.div
+      .class("rewards-actions")
+      .children(button, note(h, "Check this request before starting another redemption."));
+  };
+
+  const refresh = () =>
+    h.div
+      .class("rewards-actions")
+      .children(Button(h, { label: "Refresh rewards", onPress: Message.Refreshed() }));
+
+  const panel = h.div
+    .class("rewards-layout")
+    .attrs({ id: panelId, hidden: open ? undefined : "" })
+    .children(
+      open && AccountView(h, model),
+      open && CatalogView(h, model),
+      open && HistoryView(h),
+      open && refresh(),
+    );
+
+  const body = h.div.class("rewards-settings").children(unconfirmed && resume(), panel);
+
+  const card = Card(h, { title: "Member rewards", action: toggle, children: [body] });
+
+  return h.div.class("settings-card").children(card, RedemptionDialog(h, model, returnTo));
 }

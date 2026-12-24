@@ -14,6 +14,8 @@ const review = button("Review redemption");
 
 const manage = button("Manage rewards");
 
+const stargazingOption = HtmlLocator.role("option", { name: `${stargazing.name} · 3 stars` });
+
 const confirmed = HtmlLocator.role("heading", { name: "Reward redeemed" });
 
 const pendingKey = "fridgedoor.pending-reward-redemption";
@@ -107,7 +109,8 @@ it.effect("sets and clears a goal without spending, and keeps archived rewards i
     yield* play.click(manage);
     yield* play.click(button("Clear goal"));
     yield* play.expect(Locator.text("No goal set.")).toExist();
-    yield* play.change(goal, stargazing.id);
+    yield* play.click(goal);
+    yield* play.click(stargazingOption);
     yield* play.click(button("Set goal"));
     yield* play.expect(Locator.text("Goal reached. Review redemption to spend stars.")).toExist();
     expect(redemptions).toEqual([]);
@@ -177,13 +180,15 @@ it.effect(
       const play = yield* HtmlPlay.make(RewardsSettings, rewardsProps);
       const select = HtmlLocator.role("combobox", { name: "Reward goal" });
       const save = button("Set goal");
+      const goalField = Locator.className("rewards-goal-field");
       const catalogReady = yield* Deferred.make<void>();
 
       yield* play.click(manage);
       state.beforeCatalogRead = Deferred.await(catalogReady);
       yield* play.click(button("Refresh rewards"));
-      yield* play.change(select, stargazing.id);
-      yield* play.expect(select).toHaveValue(stargazing.id);
+      yield* play.click(select);
+      yield* play.click(stargazingOption);
+      yield* play.expect(select).toHaveText(`${stargazing.name} · 3 stars`);
       yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* Deferred.succeed(catalogReady, undefined);
       yield* play.expect(save).toHaveAttribute("aria-disabled", false);
@@ -194,7 +199,7 @@ it.effect(
           : reward,
       );
       yield* play.click(save);
-      yield* play.expect(select).toBeFocused();
+      yield* play.expect(goalField).toBeFocused();
       yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Discard goal change/);
       yield* play.expect(HtmlLocator.role("heading", { name: "Stargazing at the park" })).toExist();
@@ -202,8 +207,8 @@ it.effect(
         { goalVersion: "goal-1", reward: { id: stargazing.id, version: "reward-1" } },
       ]);
       yield* play.click(button("Discard goal change"));
-      yield* play.expect(select).toHaveValue("");
-      yield* play.expect(select).toBeFocused();
+      yield* play.expect(select).toHaveText("Choose a reward");
+      yield* play.expect(goalField).toBeFocused();
     }).pipe(Effect.provide([layer, TestHost.layer()]));
   },
 );
