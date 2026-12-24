@@ -95,6 +95,22 @@ const mount = Effect.fnUntraced(function* (props: {
 });
 
 describe("NumberInput behavior", () => {
+  it.live("shows the limit it sent when Enter follows a number past it, and keeps focus", () =>
+    Effect.gen(function* () {
+      const box = yield* mount({ value: 300, min: 120 });
+
+      yield* box.type("119");
+      expect(box.input.value).toBe("119");
+      yield* box.key("Enter", { isComposing: true });
+      expect(box.input.value).toBe("119");
+      yield* box.key("Enter");
+      expect(box.input.value).toBe("120");
+      expect(document.activeElement).toBe(box.input);
+      yield* box.submit;
+      expect(box.saved()).toBe("Saved 120");
+    }),
+  );
+
   it.live("sends each button press once", () =>
     Effect.gen(function* () {
       const box = yield* mount({ value: 25 });
