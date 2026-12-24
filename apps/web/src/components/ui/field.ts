@@ -13,7 +13,7 @@ const name = "m-0 box-border block min-w-0 text-start text-body font-semibold wr
 
 const row = "relative m-0 box-border flex min-w-0 items-start font-sans";
 
-const slot = "m-0 box-border flex h-target shrink-0 items-center";
+const slot = "m-0 box-border flex h-target shrink-0 items-center tap-transparent";
 
 const note = "m-0 box-border min-w-0 p-0 text-start text-caption wrap-anywhere";
 
@@ -208,7 +208,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
           .join(" ");
 
         const press = field
-          .label(h.label.class(last ? `${slot} tap-transparent` : slot))
+          .label(h.label.class(slot))
           .class(labelHidden === true ? "min-w-target" : last ? "ps-3" : "pe-3")
           .class(!disabled && "cursor-pointer")
           .children(options.control({ part: field.control, label, disabled, invalid }));
