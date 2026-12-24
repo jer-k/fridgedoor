@@ -488,7 +488,7 @@ for (const outcome of ["answers after the 2 second limit", "fails"]) {
   });
 }
 
-test("does not wait for reminder settings when display storage is unavailable", async ({
+test("shows the lower cards with the household cards when display storage is unavailable", async ({
   page,
   emptyHousehold: origin,
 }) => {
@@ -502,8 +502,28 @@ test("does not wait for reminder settings when display storage is unavailable", 
     };
   });
 
+  await page.addInitScript(() => {
+    const seen = { together: 0, waiting: 0 };
+    Object.assign(window, { householdFrames: seen });
+
+    const sample = () => {
+      if (document.querySelector(".household-time-zone-form")?.checkVisibility()) {
+        if (document.querySelector(".settings-loading-cards") === null) seen.together += 1;
+        else seen.waiting += 1;
+      }
+
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  });
+
+  const frames = () =>
+    page.evaluate<{ together: number; waiting: number }>("window.householdFrames");
+
   await page.goto(`${origin}/settings`);
   await expect(reviewStars(page)).toBeVisible();
-  expect(await page.evaluate(() => performance.now())).toBeLessThan(2000);
+  await expect.poll(async () => (await frames()).together).toBeGreaterThan(0);
+  expect((await frames()).waiting).toBe(0);
   await expect(page.getByText("Display storage is unavailable.").first()).toBeAttached();
 });
