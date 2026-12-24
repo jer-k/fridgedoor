@@ -3,13 +3,19 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import type { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import type { FieldControl } from "../../../src/components/ui/field.ts";
-import { NumberInput } from "../../../src/components/ui/number-input.ts";
+import { NumberInput, SettleOnEnter } from "../../../src/components/ui/number-input.ts";
 import { numberInputExamples, NumberInputExample } from "./number-input.cases.ts";
 
 const box = (name: string) => HtmlLocator.role("textbox", { name });
 
-const increase = HtmlLocator.role("button", { name: "Increase" });
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+const boxes = Locator.className("isolate");
+
+const numberBox = (index: number) =>
+  Locator.make(`number box ${index}`, (root) => boxes.all(root).slice(index, index + 1));
 
 const closedApi = <M>(h: Html.H<M>, field: FieldControl, onChange: (value: number | null) => M) => {
   const options = { field, value: null, onChange };
@@ -55,6 +61,7 @@ describe("NumberInput", () => {
       });
 
       scene
+        .expectMount(SettleOnEnter({}))
         .expect(box("Days after completion"))
         .toHaveValue("3")
         .expect(box("Days after completion"))
@@ -69,10 +76,47 @@ describe("NumberInput", () => {
       const scene = yield* HtmlScene.make(NumberInputExample, numberInputExamples.disabled.props);
 
       scene
+        .expectMount(SettleOnEnter({}))
         .expect(box("Minutes"))
         .toBeDisabled()
-        .expect(increase)
+        .expect(button("Increase Minutes"))
         .toHaveAttribute("aria-disabled", "true");
+    }),
+  );
+
+  it.effect("names its buttons for the label alone, not Optional, the hint or the error", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(NumberInputExample, {
+        label: "Sam's stars",
+        optional: true,
+        hint: "Every 3 days",
+        error: "Too often",
+      });
+
+      scene
+        .expectMount(SettleOnEnter({}))
+        .expect(button("Decrease Sam's stars"))
+        .toExist()
+        .expect(button("Increase Sam's stars"))
+        .toExist();
+    }),
+  );
+
+  it.effect("gives the buttons of two fields distinct names", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(NumberInputExample, numberInputExamples.pair.props);
+
+      scene
+        .expectMount(numberBox(0), SettleOnEnter({}))
+        .expectMount(numberBox(1), SettleOnEnter({}))
+        .expect(button("Decrease Minutes"))
+        .toExist()
+        .expect(button("Increase Minutes"))
+        .toExist()
+        .expect(button("Decrease Seconds"))
+        .toExist()
+        .expect(button("Increase Seconds"))
+        .toExist();
     }),
   );
 });

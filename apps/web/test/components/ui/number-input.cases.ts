@@ -33,6 +33,8 @@ const exampleProps = Schema.Struct({
   narrow: Schema.optional(Schema.Boolean),
   pair: Schema.optional(Schema.Boolean),
   form: Schema.optional(Schema.Boolean),
+  /** Disables the box once the form is sent, as a form does while it saves. */
+  locksOnSave: Schema.optional(Schema.Boolean),
 });
 
 export const NumberInputExample = Html.component({
@@ -67,7 +69,7 @@ export const NumberInputExample = Html.component({
       }),
   },
   view: (h, model) => {
-    const { label, hint, error, optional, disabled, narrow, pair, form } = h.props;
+    const { label, hint, error, optional, disabled, narrow, pair, form, locksOnSave } = h.props;
     const amount = model.changed ? model.amount : (h.props.value ?? null);
 
     const first = Field(h, {
@@ -76,7 +78,7 @@ export const NumberInputExample = Html.component({
       hint,
       error,
       optional,
-      disabled,
+      disabled: disabled === true || (locksOnSave === true && model.saved !== null),
       control: (field) =>
         NumberInput(h, {
           field,
@@ -146,6 +148,7 @@ export const numberInputExamples = {
   large: { props: { ...stars, value: 2147483647, narrow: true } },
   pair: { props: { ...minutes, value: 1440, pair: true } },
   form: { props: { ...minutes, value: 25, form: true } },
+  lockedOnSave: { props: { ...minutes, value: 25, form: true, locksOnSave: true } },
 } as const;
 
 /** Number input states as cases. */

@@ -77,7 +77,7 @@ const mountSettings = Effect.fnUntraced(function* (http: HttpClient.HttpClient) 
   document.body.append(container);
   yield* Effect.addFinalizer(() => Effect.sync(() => container.remove()));
 
-  yield* BrowserHost.mountEffect(DisplaySettings, {}, container, { head: false }).pipe(
+  yield* BrowserHost.mountEffect(DisplaySettings, { id: null }, container, { head: false }).pipe(
     Effect.provideService(HttpClient.HttpClient, http),
     Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
   );

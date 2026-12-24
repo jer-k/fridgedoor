@@ -63,6 +63,125 @@ export const TrackOverlayKeyboard = Mount.makeStream(
     ),
 );
 
+const controls =
+  "a[href],area[href],input,select,textarea,button,summary,iframe,audio[controls],video[controls],[contenteditable],[tabindex]";
+
+/** Whether Tab stops on the element. */
+const takesTab = (element: HTMLElement) =>
+  (element.hasAttribute("tabindex")
+    ? element.tabIndex >= 0
+    : element.isContentEditable || element.tabIndex >= 0) &&
+  !element.matches(":disabled") &&
+  element.closest("[inert]") === null &&
+  element.getClientRects().length > 0 &&
+  getComputedStyle(element).visibility !== "hidden";
+
+/**
+ * Makes an overlay's scrolling content a Tab stop while it overflows and holds
+ * none, named by the overlay's title, so the keyboard can scroll it. Waits for
+ * the overlay to take focus, so the stop never takes initial focus. A stop that
+ * goes away while focused hands focus to the title. Returns how to stop.
+ */
+const watchScroll = (content: HTMLElement): (() => void) => {
+  const document = content.ownerDocument;
+  const view = document.defaultView;
+  const popup = content.closest<HTMLElement>("[role=dialog],[role=alertdialog]");
+
+  if (view === null || popup === null) return () => {};
+
+  const listening = new AbortController();
+  let entered = false;
+
+  const focusTitle = (id: string) => {
+    const title = document.getElementById(id);
+
+    if (title === null) return;
+
+    if (!title.hasAttribute("tabindex")) {
+      title.setAttribute("tabindex", "-1");
+      title.addEventListener("blur", () => title.removeAttribute("tabindex"), {
+        once: true,
+        signal: listening.signal,
+      });
+    }
+
+    title.focus();
+  };
+
+  const update = () => {
+    const title = popup.getAttribute("aria-labelledby");
+
+    entered ||= popup.contains(document.activeElement);
+
+    if (!entered || title === null) return;
+
+    const stop =
+      content.scrollHeight - content.clientHeight > 1 &&
+      /auto|scroll/u.test(getComputedStyle(content).overflowY) &&
+      !Array.from(content.querySelectorAll<HTMLElement>(controls)).some(takesTab);
+
+    if (stop === content.hasAttribute("tabindex")) return;
+
+    if (stop) {
+      content.setAttribute("tabindex", "0");
+      content.setAttribute("role", "group");
+      content.setAttribute("aria-labelledby", title);
+    } else {
+      if (document.activeElement === content) focusTitle(title);
+
+      for (const name of ["tabindex", "role", "aria-labelledby"]) content.removeAttribute(name);
+    }
+  };
+
+  const sizes = new view.ResizeObserver(update);
+
+  const measure = () => {
+    sizes.disconnect();
+
+    sizes.observe(content);
+
+    for (const child of content.children) sizes.observe(child);
+  };
+
+  const changes = new view.MutationObserver((records) => {
+    if (records.some((record) => record.type === "childList")) measure();
+
+    update();
+  });
+
+  changes.observe(content, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+  popup.addEventListener("focusin", update, { signal: listening.signal });
+  measure();
+  update();
+
+  return () => {
+    listening.abort();
+    sizes.disconnect();
+    changes.disconnect();
+  };
+};
+
+/**
+ * Lets the keyboard scroll an overlay's content when nothing in it takes
+ * focus. Mount it on the scrolling part between the title and the buttons.
+ */
+export const TrackOverlayScroll = Mount.makeStream(
+  "TrackOverlayScroll",
+  { args: {} },
+  (node: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => watchScroll(node)),
+        (stop) => Effect.sync(stop),
+      ),
+    ),
+);
+
 /** What a dialog panel shows. */
 export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
@@ -110,8 +229,9 @@ export const DialogPanel = <M, RC = never, RA = never>(
       ),
     h.div
       .class(
-        "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3",
+        "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
       )
+      .onMount(TrackOverlayScroll())
       .children(...children),
     h.div
       .class(

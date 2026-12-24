@@ -70,6 +70,17 @@ describe("Dialog with the real kit", () => {
     }).pipe(Effect.provide(TestHost.layer())),
   );
 
+  it.effect("starts long text on its title", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.longText);
+
+      yield* play.click(button("Read house rules"));
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "House rules" }))
+        .toHaveAttributes({ tabindex: "-1", autofocus: "" });
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
   it.effect("opens for a trigger drawn elsewhere", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(DialogCases.elsewhere);

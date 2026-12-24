@@ -194,6 +194,34 @@ test("disables idle return on an open wall page after a direct API write", async
   await expect(page).toHaveURL(/\/tasks\?density=wall$/u);
 });
 
+/** Picks a time in a time box's popup and closes it, on a page whose clock is paused. */
+async function pickTime(
+  page: Page,
+  box: Locator,
+  name: string,
+  hour: string,
+  minute: string,
+  period: string,
+) {
+  await box.click();
+  const popup = page.getByRole("dialog", { name });
+
+  for (const [column, value] of [
+    ["AM or PM", period],
+    ["Hour", hour],
+    ["Minute", minute],
+  ] as const)
+    await popup
+      .getByRole("radiogroup", { name: column })
+      .getByRole("radio", { name: value, exact: true })
+      .click();
+
+  await popup.getByRole("button", { name: "Done" }).click();
+  await page.clock.runFor(500);
+  await expect(popup).toBeHidden();
+  await expect(box).toBeFocused();
+}
+
 test.describe("scheduled dim clock", () => {
   test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
 
@@ -210,19 +238,19 @@ test.describe("scheduled dim clock", () => {
 
     const panel = page.getByRole("region", { name: "Dim clock" });
     const toggle = panel.getByRole("switch", { name: "Enable dim clock" });
-    const start = panel.getByLabel("Start time");
-    const end = panel.getByLabel("End time");
+    const start = panel.getByRole("button", { name: /^Start time/u });
+    const end = panel.getByRole("button", { name: /^End time/u });
     const save = panel.getByRole("button", { name: "Save schedule" });
     await expect(toggle).toBeEnabled();
     await expect(toggle).not.toBeChecked();
-    await expect(start).toHaveValue("22:00");
-    await expect(end).toHaveValue("07:00");
+    await expect(start).toHaveText("10:00 PM");
+    await expect(end).toHaveText("7:00 AM");
 
     await toggle.click();
-    await start.fill("21:45");
-    await end.fill("21:45");
+    await pickTime(page, start, "Start time", "9", "45", "PM");
+    await pickTime(page, end, "End time", "9", "45", "PM");
     await expect(save).toBeDisabled();
-    await end.fill("06:30");
+    await pickTime(page, end, "End time", "6", "30", "AM");
     await save.click();
     await expect(save).toBeDisabled();
 

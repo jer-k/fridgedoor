@@ -25,6 +25,12 @@ export const cloudflareMcpURL = `http://127.0.0.1:${mcpPort}/mcp`;
 
 const staticWorkbenchSpec = "static-workbench.spec.ts";
 
+/**
+ * Opens one workbench case before the component projects. The first page a fresh server
+ * answers has to compile every module, which can outlast an assertion in CI.
+ */
+const workbenchWarmUp = "workbench-warm-up.setup.ts";
+
 const calendarHarnessSpec = "calendar-providers.spec.ts";
 
 const calendarVerificationSpecs = ["calendar-verification.spec.ts", "roundtrip.spec.ts"];
@@ -98,6 +104,10 @@ const browsers: ReadonlyArray<"chromium" | "webkit"> =
     ? ["chromium"]
     : ["chromium", "webkit"];
 
+const usesWorkbench = suite === "all" || suite === "components";
+
+const warmUpName = (browserName: string) => `workbench warm-up (${browserName})`;
+
 const browserProjects: Project[] =
   suite === "cloudflare"
     ? []
@@ -123,6 +133,7 @@ const browserProjects: Project[] =
                     ...calendarVerificationContracts,
                     ...(suite !== "calendar" ? calendarVerificationSpecs : []),
                   ],
+            ...(usesWorkbench && { dependencies: [warmUpName(browserName)] }),
             use: { browserName, viewport: { width, height }, hasTouch: true },
           })),
       );
@@ -172,6 +183,16 @@ const projects: Project[] =
         return grep === undefined ? [] : [{ ...project, grep }];
       });
 
+if (usesWorkbench) {
+  projects.push(
+    ...browsers.map((browserName) => ({
+      name: warmUpName(browserName),
+      testMatch: workbenchWarmUp,
+      use: { browserName },
+    })),
+  );
+}
+
 if (suite === "calendar") {
   projects.push({
     name: "calendar verification contracts",
@@ -179,7 +200,7 @@ if (suite === "calendar") {
   });
 }
 
-if (suite === "all" || suite === "components") {
+if (usesWorkbench) {
   projects.push({
     name: "chromium / static workbench",
     testMatch: staticWorkbenchSpec,

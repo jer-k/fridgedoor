@@ -285,6 +285,6 @@ it.effect("keeps settings retry focused and ignores another activation while loa
 
     yield* Deferred.succeed(result, overnightSettings);
     yield* settle;
-    expect(root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
+    expect(root.querySelector('[role="checkbox"]')?.getAttribute("aria-checked")).toBe("true");
   }),
 );

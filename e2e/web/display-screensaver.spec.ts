@@ -10,8 +10,8 @@ function settings(page: Page) {
   return {
     panel,
     toggle: panel.getByRole("switch", { name: "Enable demo slideshow" }),
-    idle: panel.getByRole("spinbutton", { name: "Start after (seconds)" }),
-    slide: panel.getByRole("spinbutton", { name: "Change every (seconds)" }),
+    idle: panel.getByRole("textbox", { name: "Start after (seconds)" }),
+    slide: panel.getByRole("textbox", { name: "Change every (seconds)" }),
     save: panel.getByRole("button", { name: "Save screensaver" }),
   };
 }
@@ -62,8 +62,12 @@ test("reviews live per-display settings before saving a pending change", async (
   await expect(form.slide).toHaveValue("30");
 
   await form.toggle.tap();
-  await form.idle.fill("119");
+  await form.idle.fill("");
   await expect(form.idle).toHaveAttribute("aria-invalid", "true");
+  await expect(
+    form.panel.getByText("Enter a whole number from 120 to 3600 seconds."),
+  ).toBeVisible();
+  await expect(form.panel.getByText("120–3600 seconds", { exact: true })).toBeVisible();
   await expect(form.save).toBeDisabled();
   await form.idle.fill("120");
   await form.slide.fill("10");
@@ -75,7 +79,9 @@ test("reviews live per-display settings before saving a pending change", async (
     }),
   ).toBeOK();
 
-  await expect(form.panel.getByRole("alert")).toContainText("starts after 600 seconds");
+  await expect(form.panel.getByRole("alert").filter({ hasText: /./u })).toContainText(
+    "starts after 600 seconds",
+  );
   await expect(form.idle).toHaveValue("120");
   await expect(form.save).toBeDisabled();
   await form.panel.getByRole("button", { name: "Keep my changes" }).tap();
@@ -97,6 +103,64 @@ test("reviews live per-display settings before saving a pending change", async (
   await form.panel.getByRole("button", { name: "Discard changes" }).tap();
   await expect(form.save).toBeFocused();
   await expect(form.slide).toHaveValue("10");
+});
+
+test("shows the number Enter saved", async ({ page, emptyHousehold: origin }) => {
+  await page.goto(`${origin}/settings`);
+  const form = settings(page);
+  await expect(form.toggle).toBeEnabled();
+  await form.idle.fill("119");
+
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PUT" && response.url().endsWith("/screensaver"),
+  );
+
+  await form.idle.press("Enter");
+
+  expect(await (await saved).json()).toMatchObject({ idleSeconds: 120 });
+  await expect(form.idle).toHaveValue("120");
+});
+
+test("keeps the number buttons under the phone navigation bar", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/settings`);
+  const form = settings(page);
+  await expect(form.toggle).toBeEnabled();
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const bar = (await navigation.boundingBox())!;
+  const middle = bar.y + bar.height / 2;
+
+  for (const name of ["Decrease Start after (seconds)", "Increase Start after (seconds)"]) {
+    const button = form.panel.getByRole("button", { name });
+    await button.evaluate((node, middle) => {
+      const { top, height } = node.getBoundingClientRect();
+      scrollBy({ top: top + height / 2 - middle, behavior: "instant" });
+    }, middle);
+    const box = (await button.boundingBox())!;
+    expect(Math.abs(box.y + box.height / 2 - middle)).toBeLessThan(2);
+
+    const reached = await navigation.evaluateHandle((bar) => {
+      const { promise, resolve } = Promise.withResolvers<boolean>();
+
+      const keep = (event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        resolve(event.target instanceof Node && bar.contains(event.target));
+      };
+
+      document.addEventListener("click", keep, { capture: true, once: true });
+
+      return { promise };
+    });
+
+    await page.touchscreen.tap(box.x + box.width / 2, middle);
+    expect(await reached.evaluate(({ promise }) => promise)).toBe(true);
+  }
+
+  await expect(form.idle).toHaveValue("300");
 });
 
 test("rotates local wall images and uses the first touch or key only to wake", async ({

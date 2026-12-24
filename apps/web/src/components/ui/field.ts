@@ -23,6 +23,11 @@ const note = "m-0 box-border min-w-0 p-0 text-start text-caption wrap-anywhere";
  * hint and error, marks it invalid and disables it.
  */
 export interface FieldControl {
+  /**
+   * The field's label, without "Optional", hint or error. It is for a part
+   * that can only be named with `aria-label`, such as a stepper button.
+   */
+  readonly label: string;
   readonly part: View.Part<"input" | "textarea" | "select" | "button", []>;
   /** Also true inside a disabled `Fieldset`. Dim and stop the whole control on it. */
   readonly disabled: boolean;
@@ -41,8 +46,6 @@ export interface FieldGroupControl extends FieldControl {
 
 /** What a control whose focus moves into a popup receives. Apply `part` to its trigger. */
 export interface FieldPopupControl<M> extends FieldControl {
-  /** The field's label, for a part that can only be named with `aria-label`. */
-  readonly label: string;
   /**
    * Draws the field's visible label and then what `children` returns. Pass
    * the kit control's own label part, such as `select.label`, so it names the
@@ -142,7 +145,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
         if (options.kind === "group") {
           return [
             field.legend(h.div.class(labelClass)).children(text),
-            options.control({ part: field.member, group: field.group, disabled, invalid }),
+            options.control({ part: field.member, group: field.group, label, disabled, invalid }),
           ];
         }
 
@@ -172,7 +175,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
 
         return [
           field.label(h.label.class(labelClass)).children(text),
-          options.control({ part: field.control, disabled, invalid }),
+          options.control({ part: field.control, label, disabled, invalid }),
         ];
       };
 
@@ -205,10 +208,10 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
           .join(" ");
 
         const press = field
-          .label(h.label.class(slot))
+          .label(h.label.class(last ? `${slot} tap-transparent` : slot))
           .class(labelHidden === true ? "min-w-target" : last ? "ps-3" : "pe-3")
           .class(!disabled && "cursor-pointer")
-          .children(options.control({ part: field.control, disabled, invalid }));
+          .children(options.control({ part: field.control, label, disabled, invalid }));
 
         const words = h.div
           .class("grid min-w-0 flex-1 grid-cols-1 content-start")

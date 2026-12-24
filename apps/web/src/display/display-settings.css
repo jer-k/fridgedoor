@@ -9,19 +9,12 @@
   font-family: var(--fd-orchard-heading-font);
 }
 
-.display-settings-field {
-  display: grid;
-  gap: 0.375rem;
-  margin-block-end: 0.75rem;
-}
-
 .display-settings :is(button, input):focus-visible {
   outline: 3px solid var(--fd-orchard-accent);
   outline-offset: -3px;
 }
 
-.display-settings-switch,
-.display-settings-field input {
+.display-settings-switch {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,19 +37,19 @@
   cursor: default;
 }
 
-.night-schedule-form {
+.night-schedule-form,
+.screensaver-settings-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
-.night-schedule-hours {
+.night-schedule-hours,
+.screensaver-settings-timings,
+.screensaver-settings-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.75rem;
-}
-
-.night-schedule-hours .display-settings-field {
-  margin: 0;
 }
 
 .display-settings-switch {
@@ -68,34 +61,6 @@
     gap: 0.5rem;
     padding-inline: 0.5rem;
   }
-}
-
-.display-settings-switch > span {
-  display: flex;
-  align-items: center;
-  flex: none;
-  box-sizing: border-box;
-  inline-size: 2.75rem;
-  block-size: 1.5rem;
-  padding-inline: 0.2rem;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: 1rem;
-  color: var(--fd-orchard-muted);
-}
-
-.display-settings-switch > span::before {
-  content: "";
-  inline-size: 1rem;
-  block-size: 1rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.display-settings-switch[data-checked] > span {
-  justify-content: end;
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent);
-  color: var(--fd-orchard-on-accent);
 }
 
 .settings-panel.display-settings > p {
