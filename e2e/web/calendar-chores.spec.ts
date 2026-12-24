@@ -1838,6 +1838,8 @@ test("keeps focus on People retry when a pending completion also fails @phone", 
       }),
     ).toBeOK();
     await expect(retry).toBeVisible();
+    await expect(schedule.getByRole("region", { name: "Jules" })).toBeVisible();
+    await expect(page.getByText(/^Can’t reach the server/)).toBeVisible();
     await retry.focus();
     await expect(retry).toBeFocused();
     await expect(retry).toBeInViewport({ ratio: 1 });
