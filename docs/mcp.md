@@ -65,11 +65,17 @@ or try to bypass the restriction.
 
 ## Tool contract
 
-Treat external calendars as read-only. The only exception is a [pinned Google test link](calendar-api.md#publish-a-google-test-appointment).
+Treat external calendars as read-only. The only exceptions are [explicitly approved secondary Google links](calendar-api.md#publish-a-google-test-appointment).
 Confirm the exact destination and action with the user before calling
 `google_event_create`, `google_event_update` or `google_event_delete`.
 Read `calendars_get` for `googleWrites` and `googleLinkId`. Use `calendar_events_get`
-for the current version before an edit or delete. After `GoogleWriteUnconfirmed`
+for the current version before an edit or delete. Confirm whether the user
+means one occurrence or the whole series. Use `scope: "this"` with the
+original date or UTC start in `recurrenceId`, or `scope: "series"` without
+that field when there are no exceptions. Omit both fields for one-offs.
+After an edit or delete conflict, call `calendars_refresh`, then review
+`calendars_get` and `calendar_events_get` with the user.
+Never broaden the scope or change links on retry. After `GoogleWriteUnconfirmed`
 reconcile with `calendars_refresh` and inspect events. Never generate a second
 request ID for an uncertain create. The tools do not accept Google credentials.
 
@@ -205,18 +211,19 @@ Existing display tools still use the public display ID on the trusted LAN.
 [Display pairing](display-pairing.md) stays between the browser and the
 administrator. Never give a code, browser token or login to an MCP client.
 
-| Endpoint IDs                                                                                                               | Reason                                           |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `admin.access`, `admin.get`, `admin.update`                                                                                | Installation administration and credentials      |
-| `displayPairing.start`, `displayPairing.status`, `displayPairing.unlink`                                                   | Browser proof and pairing codes                  |
-| `namedDisplays.list`, `namedDisplays.approve`, `namedDisplays.update`, `namedDisplays.unlink`                              | Administrator credentials and display links      |
-| `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials |
-| `google.listAccounts`, `google.connect`, `google.disconnect`, `caldav.listAccounts`, `caldav.connect`, `caldav.disconnect` | Account management and credentials               |
-| `google.listCalendars`, `caldav.listCalendars`                                                                             | Require account IDs that tools cannot discover   |
-| `calendars.importIcs`, `calendars.exportIcs`                                                                               | Bulk ICS payloads                                |
-| `icsFeedAliases.subscribe`                                                                                                 | Private feed subscription provisioning           |
-| `changes.stream`                                                                                                           | Long-lived subscription                          |
-| `system.health`                                                                                                            | Operational health check                         |
+| Endpoint IDs                                                                                                               | Reason                                              |
+| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `admin.access`, `admin.get`, `admin.update`                                                                                | Installation administration and credentials         |
+| `displayPairing.start`, `displayPairing.status`, `displayPairing.unlink`                                                   | Browser proof and pairing codes                     |
+| `namedDisplays.list`, `namedDisplays.approve`, `namedDisplays.update`, `namedDisplays.unlink`                              | Administrator credentials and display links         |
+| `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials    |
+| `calendars.setGoogleWrites`                                                                                                | Protected administrator approval or revocation only |
+| `google.listAccounts`, `google.connect`, `google.disconnect`, `caldav.listAccounts`, `caldav.connect`, `caldav.disconnect` | Account management and credentials                  |
+| `google.listCalendars`, `caldav.listCalendars`                                                                             | Require account IDs that tools cannot discover      |
+| `calendars.importIcs`, `calendars.exportIcs`                                                                               | Bulk ICS payloads                                   |
+| `icsFeedAliases.subscribe`                                                                                                 | Private feed subscription provisioning              |
+| `changes.stream`                                                                                                           | Long-lived subscription                             |
+| `system.health`                                                                                                            | Operational health check                            |
 
 The calendar API returns source metadata and sync status with feed URLs omitted.
 

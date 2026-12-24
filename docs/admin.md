@@ -3,7 +3,9 @@
 Each installation serves one household. Open **Settings → Household administration**
 or visit `/admin` from a personal device. The administrator can name the
 household, set its [time zone](household-time-zone.md) and manage members and
-[paired displays](display-pairing.md).
+[paired displays](display-pairing.md). From **Settings → Calendars**, a
+signed-in administrator can also [allow or revoke publication](google-setup.md#allow-changes-on-a-secondary-calendar)
+for individual Google calendars.
 A member identifies someone on the board and has no login credentials.
 
 ## Guided setup
@@ -78,7 +80,12 @@ private data there. See [Worker deployment](cloudflare.md).
 
 Anyone who can reach the server can load the app and read the members,
 time zone and access mode. The shared change stream carries no credentials.
-All other existing household operations retain their previous access.
+Approving a Google link gives **everyone with network access** to the household
+API or its MCP tools permission to publish supported changes to that calendar.
+Only the grant and revocation require administration. Removing an account
+or replacing a link invalidates its grant. Revocation does not undo a write
+already sent to Google.
+Other existing household operations retain their previous access.
 That includes reading and changing calendars and connections, chores and
 completions, lists, meals, rewards and allowances, weather, timers, reminders
 and display settings. Anyone with network access to [MCP](mcp.md) can use
@@ -100,6 +107,11 @@ must remain private even when administration is enabled.
 - `POST /api/members`, `PUT` or `DELETE /api/members/:memberId`, and
   `PUT /api/household/time-zone` require authorization in protected mode.
   Their existing payloads and concurrency rules are unchanged.
+- `PUT /api/calendars/:calendarId/google-writes` requires protected mode,
+  administrator credentials and the deliberate-write header. Disabled,
+  demo and misconfigured installations cannot approve links. Settings
+  requests the sign-in challenge only after **Confirm as admin**.
+  See the [link and revision contract](calendar-api.md#publish-a-google-test-appointment).
 - `/api/admin/displays` and its approval and unlink routes use administrator
   access. Their GET does not challenge. The display browser uses
   `/api/display-pairing/*` with a local proof and no administrator login.

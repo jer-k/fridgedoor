@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import { Conflict } from "@fridgedoor/domain/shared";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
   GoogleAppointment,
@@ -254,6 +255,47 @@ it.effect("embeds valid SKILL.md files that reference actual tools", () =>
       for (const match of markdown.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) {
         assert.isTrue(names.has(match[1] ?? ""), match[0]);
       }
+    }
+  }),
+);
+
+it.effect("requests a provider refresh before reviewing a Google mutation conflict", () =>
+  Effect.gen(function* () {
+    const [DateValue] = GoogleAppointment.fields.start.members;
+
+    const stale: typeof fetch = () =>
+      Promise.resolve(Response.json(new Conflict({ id: "practice" }), { status: 409 }));
+
+    const layer = registrations("https://household.example").pipe(
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, stale)),
+    );
+
+    const client = yield* McpTest.makeClient(layer, { protocols });
+
+    for (const name of ["google_event_update", "google_event_delete"]) {
+      const result = yield* client.callTool({
+        name,
+        arguments: {
+          calendarId: "workshop",
+          uid: "practice",
+          linkId: "reviewed",
+          version: "old",
+          scope: "this",
+          recurrenceId: "2026-03-08",
+          ...(name === "google_event_update" && {
+            event: {
+              title: "Studio",
+              start: DateValue.make({ value: "2026-03-08" }),
+              end: DateValue.make({ value: "2026-03-09" }),
+            },
+          }),
+        },
+      });
+
+      assert.isTrue(result.isError);
+      assert.deepInclude(result.structuredContent, { code: "Conflict" });
+      assert.include(JSON.stringify(result.content), "calendars_refresh");
     }
   }),
 );

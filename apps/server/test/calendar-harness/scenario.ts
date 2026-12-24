@@ -17,6 +17,8 @@ export const titles = {
   scheduled: "Scheduled pickup",
 };
 
+export const secondGoogleId = "lessons@example.test";
+
 export const remoteGoogleId = "calendar-harness@example.test";
 
 export const caldavUsername = "ada@example.test";
@@ -37,6 +39,7 @@ export const actions = [
   "fail-token",
   "reader",
   "primary",
+  "secondary",
   "writer",
   "read-scope",
   "remote-edit",

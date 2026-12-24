@@ -33,6 +33,7 @@ export const GoogleCalendarEntry = Schema.Struct({
   colour: Schema.NullOr(Schema.String),
   accessRole: Schema.NullOr(Schema.String),
   primary: Schema.Boolean,
+  secondary: Schema.Boolean,
 });
 
 /** Options for starting the web redirect flow. */

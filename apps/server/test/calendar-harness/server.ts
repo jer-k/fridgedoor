@@ -52,6 +52,11 @@ const app = (verify: boolean) =>
         ConfigProvider.fromUnknown({
           DATABASE_URL: process.env["DATABASE_URL"],
           ...(provider === "google" && {
+            ...(!verify &&
+              !pin && {
+                FRIDGEDOOR_ADMIN_EMAIL: "admin@example.test",
+                FRIDGEDOOR_ADMIN_PASSWORD: "synthetic:pass word",
+              }),
             FRIDGEDOOR_GOOGLE_WRITE_PIN: verify ? undefined : pin,
             GOOGLE_CLIENT_ID: fakeClientId,
             GOOGLE_CLIENT_SECRET: Redacted.value(fakeClientSecret),
@@ -134,6 +139,7 @@ const run = Effect.gen(function* () {
           action === "fail-token" ||
           action === "lose-write" ||
           action === "primary" ||
+          action === "secondary" ||
           action === "reader" ||
           action === "writer" ||
           action === "read-scope" ||

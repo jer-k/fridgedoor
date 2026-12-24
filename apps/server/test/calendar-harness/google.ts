@@ -1,6 +1,14 @@
 import { Redacted } from "effect";
 import { allDay, makeFakeGoogle, timed } from "@fridgedoor/calendar/testing/google";
-import { cancelledDay, firstDay, movedDay, remoteGoogleId, timeZone, titles } from "./scenario.ts";
+import {
+  cancelledDay,
+  firstDay,
+  movedDay,
+  remoteGoogleId,
+  secondGoogleId,
+  timeZone,
+  titles,
+} from "./scenario.ts";
 
 export function googleFixture() {
   const fake = makeFakeGoogle();
@@ -33,6 +41,8 @@ export function googleFixture() {
     "fail-list": fake.failList,
     "fail-token": () => fake.failNext("/token", { status: 400 }),
     "lose-write": fake.loseNextWrite,
+    secondary: () =>
+      fake.addCalendar(secondGoogleId, { summary: "Lessons", primary: false, timeZone }),
     primary: () => fake.addCalendar(remoteGoogleId, { primary: true, timeZone }),
     reader: () => fake.setRole("reader"),
     writer: () => fake.setRole("writer"),

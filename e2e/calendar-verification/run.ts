@@ -40,7 +40,7 @@ const OccurrenceIDs = Schema.Array(
 );
 
 export interface AgendaInput {
-  readonly http: ApprovedHttp;
+  readonly http: Pick<ApprovedHttp, "read">;
   readonly origin: string;
   readonly date: string;
   readonly calendarId: string;

@@ -141,6 +141,7 @@ const CalendarListPage = Schema.Struct({
         backgroundColor: Schema.optionalKey(Schema.String),
         accessRole: Schema.optionalKey(Schema.String),
         primary: Schema.optionalKey(Schema.Boolean),
+        dataOwner: Schema.optionalKey(Schema.String),
         deleted: Schema.optionalKey(Schema.Boolean),
       }),
     ),
@@ -158,6 +159,7 @@ export interface GoogleCalendarListEntry {
   readonly colour: string | null;
   readonly accessRole: string | null;
   readonly primary: boolean;
+  readonly secondary: boolean;
 }
 
 /** Page through `calendarList.list` for the account behind GoogleAccessToken. */
@@ -189,6 +191,7 @@ export const listCalendars = Effect.fn(function* (options: GoogleApiOptions = {}
         colour: item.backgroundColor ?? null,
         accessRole: item.accessRole ?? null,
         primary: item.primary === true,
+        secondary: !item.primary && !!item.dataOwner?.trim(),
       });
     }
 
@@ -324,14 +327,23 @@ export type GoogleMutation =
   | { readonly method: "POST"; readonly id: string; readonly fields: GoogleEventFields }
   | {
       readonly method: "PATCH";
+      readonly series?: boolean;
+      readonly instance?: InstanceTarget;
       readonly id: string;
       readonly etag: string;
       readonly fields: GoogleEventFields;
     }
-  | { readonly method: "DELETE"; readonly id: string; readonly etag: string };
+  | {
+      readonly method: "DELETE";
+      readonly id: string;
+      readonly etag: string;
+      readonly series?: boolean;
+      readonly instance?: InstanceTarget;
+    };
 
 /** The small set of writable Google fields. Both time boundaries are required. */
 export interface GoogleEventFields {
+  readonly recurrence?: ReadonlyArray<string>;
   readonly summary: string;
   readonly location: string;
   readonly description: string;
@@ -365,16 +377,125 @@ const WriteReceipt = Schema.Struct({
 
 const receipt = Schema.decodeUnknownResult(WriteReceipt);
 
-const simple = (event: typeof WriteReceipt.Type) =>
+const writable = (event: typeof WriteReceipt.Type) =>
   event.status !== "cancelled" &&
   !event.locked &&
   !event.attendeesOmitted &&
   !event.attendees?.length &&
-  !event.recurrence?.length &&
-  event.recurringEventId === undefined &&
-  event.originalStartTime === undefined &&
   event.organizer?.self === true &&
   (event.eventType === undefined || event.eventType === "default");
+
+interface InstanceTarget {
+  readonly masterId: string;
+  readonly masterEtag: string;
+  readonly originalStart: string;
+}
+
+const master = (event: typeof WriteReceipt.Type, series: boolean) =>
+  writable(event) &&
+  event.recurringEventId === undefined &&
+  event.originalStartTime === undefined &&
+  (series
+    ? event.recurrence?.length === 1 && /^RRULE:[^\r\n]+$/i.test(event.recurrence[0] ?? "")
+    : !event.recurrence?.length);
+
+/** Check the unexpanded provider inventory, including exceptions that could not be imported. */
+const soleMaster = Effect.fn(function* (
+  url: string,
+  current: GoogleEvent,
+  options: GoogleApiOptions,
+) {
+  if (!current.iCalUID) return false;
+
+  const response = yield* googleGet(
+    url,
+    [
+      ["iCalUID", current.iCalUID],
+      ["singleEvents", "false"],
+      ["showDeleted", "true"],
+      ["maxResults", "2"],
+    ],
+    options,
+  );
+
+  if (response.status !== 200) return yield* googleStatusError(response);
+  const page = decodeEventsPage(response.body);
+
+  if (Result.isFailure(page)) return yield* unreadable();
+
+  if (page.success.nextPageToken !== undefined || page.success.items?.length !== 1) return false;
+
+  const only = decodeEvent(page.success.items[0]);
+
+  return (
+    Result.isSuccess(only) && only.success.id === current.id && only.success.etag === current.etag
+  );
+});
+
+/** Clear the opposite nested fields when a PATCH changes the date representation. */
+const patchTime = (old: GoogleEvent["start"], next: typeof GoogleTime.Type) => {
+  if (next.date && old?.dateTime) return { ...next, dateTime: null, timeZone: null };
+
+  if (next.dateTime && old?.date) return { ...next, date: null };
+
+  return next;
+};
+
+function matchesInstance(event: typeof WriteReceipt.Type, target: InstanceTarget) {
+  const start = event.originalStartTime;
+
+  if (!start || event.recurringEventId !== target.masterId || event.recurrence?.length)
+    return false;
+
+  if (start.date !== undefined) return start.date === target.originalStart && !start.dateTime;
+
+  try {
+    return (
+      !!start.dateTime && Temporal.Instant.from(start.dateTime).toString() === target.originalStart
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Resolve one provider-generated instance by original start. Reject ambiguous or partial responses. */
+export const googleInstance = Effect.fn(function* (
+  calendarId: string,
+  target: InstanceTarget,
+  options: GoogleApiOptions = {},
+) {
+  if (!/^[A-Za-z0-9_-]+$/.test(target.masterId)) return "unsupported" as const;
+  const url = `${options.apiUrl ?? googleCalendarApiUrl}/calendars/${encodeURIComponent(calendarId)}/events/${target.masterId}/instances`;
+
+  const response = yield* googleGet(
+    url,
+    [
+      ["originalStart", target.originalStart],
+      ["showDeleted", "true"],
+    ],
+    options,
+  );
+
+  if (response.status === 404 || response.status === 410) return "conflict" as const;
+
+  if (response.status !== 200) return yield* googleStatusError(response);
+  const page = decodeEventsPage(response.body);
+
+  if (Result.isFailure(page)) return yield* unreadable();
+
+  if (page.success.nextPageToken || page.success.items?.length !== 1) return "conflict" as const;
+  const result = receipt(page.success.items[0]);
+
+  if (Result.isFailure(result)) return yield* unreadable();
+  const event = result.success;
+
+  if (!matchesInstance(event, target) || event.status === "cancelled") return "conflict" as const;
+
+  if (!writable(event) || !event.etag || event.id === target.masterId)
+    return "unsupported" as const;
+
+  return { id: event.id, etag: event.etag, instance: target };
+});
 
 const readForWrite = Effect.fn(function* (url: string, id: string, options: GoogleApiOptions) {
   const response = yield* googleGet(url, [], options);
@@ -398,7 +519,8 @@ export const mutateGoogleEvent = Effect.fn(function* (
   const url = `${options.apiUrl ?? googleCalendarApiUrl}/calendars/${encodeURIComponent(calendarId)}/events`;
   const { id, method } = mutation;
 
-  if (!/^[a-v0-9]{5,1024}$/.test(id)) return "unsupported" as const;
+  if (!(method === "POST" ? /^[a-v0-9]{5,1024}$/ : /^[A-Za-z0-9_-]+$/).test(id))
+    return "unsupported" as const;
   const item = `${url}/${id}`;
   let request: HttpClientRequest.HttpClientRequest;
   let fingerprint: string | undefined;
@@ -413,16 +535,40 @@ export const mutateGoogleEvent = Effect.fn(function* (
       }),
     );
   } else {
+    if (mutation.instance) {
+      const { masterId, masterEtag } = mutation.instance;
+
+      if (!/^[A-Za-z0-9_-]+$/.test(masterId)) return "unsupported" as const;
+      const parent = yield* readForWrite(url + "/" + masterId, masterId, options);
+
+      if (parent === "conflict" || parent.etag !== masterEtag) return "conflict" as const;
+
+      if (!master(parent, true)) return "unsupported" as const;
+    }
+
     const current = yield* readForWrite(item, id, options);
 
     if (current === "conflict" || current.etag !== mutation.etag) return "conflict" as const;
 
-    if (!simple(current) || !/^"[^"\r\n]+"$/.test(mutation.etag)) return "unsupported" as const;
+    const supported = mutation.instance
+      ? writable(current) && matchesInstance(current, mutation.instance)
+      : master(current, !!mutation.series);
+
+    if (!supported || !/^"[^"\r\n]+"$/.test(mutation.etag)) return "unsupported" as const;
+
+    if (mutation.series && !(yield* soleMaster(url, current, options)))
+      return "unsupported" as const;
 
     const change =
       method === "DELETE"
         ? HttpClientRequest.delete(item)
-        : HttpClientRequest.patch(item).pipe(HttpClientRequest.bodyJsonUnsafe(mutation.fields));
+        : HttpClientRequest.patch(item).pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              ...mutation.fields,
+              start: patchTime(current.start, mutation.fields.start),
+              end: patchTime(current.end, mutation.fields.end),
+            }),
+          );
 
     request = HttpClientRequest.setHeader(change, "If-Match", mutation.etag);
   }
@@ -441,7 +587,7 @@ export const mutateGoogleEvent = Effect.fn(function* (
 
     if (
       current === "conflict" ||
-      !simple(current) ||
+      !master(current, !!mutation.fields.recurrence) ||
       current.extendedProperties?.private?.fridgedoorCreate !== fingerprint
     )
       return "conflict" as const;

@@ -4,6 +4,7 @@ import { DateValue, Occurrence, ZonedValue } from "../../packages/calendar/src/m
 import {
   ReadOnlyCalendar,
   GoogleWriteUnconfirmed,
+  type GoogleUpdate,
   StoredCalendar,
   StoredEvent,
   type CalendarWrite,
@@ -19,6 +20,7 @@ import {
   remoteCalDavHref,
   type Provider,
   remoteGoogleId,
+  secondGoogleId,
   timeZone,
   titles,
 } from "../../apps/server/test/calendar-harness/scenario.ts";
@@ -322,8 +324,481 @@ async function googleLink(calendarHarness: Harness, request: APIRequestContext) 
   return { calendar, pin };
 }
 
+async function studio(calendarHarness: Harness, request: APIRequestContext, repeating: boolean) {
+  const { calendar, pin } = await googleLink(calendarHarness, request);
+  await calendarHarness.pinGoogle(pin);
+  const title = "Open studio";
+
+  const original = await json(
+    await request.post(calendar() + "/google-events", {
+      data: {
+        linkId: pin.linkId,
+        requestId: "6f02b9cf-5a5d-49b2-9958-ef4a3f8226bd",
+        event: {
+          title,
+          start: ZonedValue.make({ value: movedDay + "T13:30:00", timeZone }),
+          end: ZonedValue.make({ value: movedDay + "T14:30:00", timeZone }),
+          ...(repeating && { rrule: { freq: "DAILY" } }),
+        },
+      },
+    }),
+    StoredEvent,
+  );
+
+  return { calendar, original };
+}
+
 test.describe("Google writes", () => {
   test.use({ provider: "google", timezoneId: timeZone, serviceWorkers: "block" });
+
+  test("requires a fresh confirmation after held Enter on a Google grant", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    const { origin } = calendarHarness;
+    await googleLink(calendarHarness, request);
+    await page.context().setHTTPCredentials({
+      username: "admin@example.test",
+      password: "synthetic:pass word",
+      origin,
+    });
+    const changes: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/admin") || r.url().endsWith("/google-writes"))
+        changes.push(r.method());
+    });
+    await page.goto(origin + "/settings");
+    const allow = page.getByRole("button", { name: "Allow Google writes" });
+    const confirm = page.getByRole("button", { name: "Confirm as admin" });
+    await allow.focus();
+    await page.keyboard.down("Enter");
+    await expect(confirm).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(confirm).toBeEnabled();
+    await expect(page.getByRole("status").filter({ hasText: "Review this change" })).toBeVisible();
+    expect(changes).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Turn off Google writes" })).toBeFocused();
+    expect(changes).toEqual(["GET", "PUT"]);
+  });
+
+  test("lets a slow Google resize settle and keeps a lost reply unconfirmed", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    const { calendar } = await studio(calendarHarness, request, true);
+    await page.clock.install();
+    await page.goto(calendarHarness.origin + "/calendar?calendarView=day&date=" + movedDay);
+
+    const edit = async (time: string) => {
+      await page.getByRole("button", { name: /, Open studio$/u }).press("Enter");
+      await page.getByRole("button", { name: "Move or resize", exact: true }).press("Enter");
+      await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+      const review = page.getByRole("dialog", { name: "Resize event" });
+      await review.getByLabel("New end time").fill(time);
+      const save = review.getByRole("button", { name: "Save change" });
+      await expect(save).toBeEnabled();
+
+      return save;
+    };
+
+    const save = await edit("18:15");
+    const gate = Promise.withResolvers<void>();
+    const held = Promise.withResolvers<void>();
+    await page.route(
+      calendar() + "/google-events/*",
+      async (route) => {
+        held.resolve();
+        await gate.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+
+    try {
+      await save.press("Enter");
+      await held.promise;
+      await page.clock.fastForward(11000);
+      await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    } finally {
+      gate.resolve();
+    }
+
+    const done = page.getByRole("dialog", { name: "Schedule saved" });
+    await expect(done).toBeVisible();
+    await done.getByRole("button", { name: "Done" }).press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Calendar", level: 1, exact: true }),
+    ).toBeFocused();
+    const again = await edit("18:30");
+    await calendarHarness.apply("fail-token");
+    await again.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Couldn’t publish to Google");
+    expect((await calendarHarness.inventory()).committed).toBe(2);
+    await calendarHarness.apply("lose-write");
+    await again.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("check Google Calendar");
+    await expect(page.getByRole("button", { name: "Save change" })).toHaveCount(0);
+    expect((await calendarHarness.inventory()).committed).toBe(3);
+  });
+
+  test("approves two secondary links and changes only the chosen Google series or instance", async ({
+    calendarHarness,
+    request,
+    page,
+    browser,
+  }) => {
+    const { origin } = calendarHarness;
+    const { pin, calendar } = await googleLink(calendarHarness, request);
+    await calendarHarness.apply("secondary");
+    const second = origin + "/api/calendars/lessons";
+    await json(
+      await request.post(origin + "/api/calendars", {
+        data: {
+          source: "google",
+          google: { accountId: pin.accountId, calendarId: secondGoogleId },
+          value: { id: "lessons", name: "Test schedule", colour: "#962545", timeZone },
+          ownerId: null,
+          enabled: false,
+        },
+      }),
+      StoredCalendar,
+      201,
+    );
+
+    const operator = await browser.newPage({
+      timezoneId: timeZone,
+      serviceWorkers: "block",
+      httpCredentials: { username: "admin@example.test", password: "synthetic:pass word", origin },
+    });
+
+    try {
+      const agenda = origin + "/calendar?calendarView=agenda&date=" + movedDay;
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const title = page.getByLabel("Title", { exact: true });
+      const scope = page.getByRole("combobox", { name: "Apply changes to" });
+
+      const edit = async (name: string) => {
+        await eventButton(page, name).click();
+        await button("Edit event").click();
+      };
+
+      const calendarRow = (remoteId: string) =>
+        operator
+          .getByRole("listitem")
+          .filter({ has: operator.getByText(remoteId, { exact: true }) });
+
+      const change = async (remoteId: string, enabled: boolean) => {
+        const row = calendarRow(remoteId);
+        const action = enabled ? "Allow Google writes" : "Turn off Google writes";
+        await row.getByRole("button", { name: action }).click();
+        const confirm = row.getByRole("button", { name: "Confirm as admin" });
+        await expect(confirm).toBeVisible();
+
+        const lines = await confirm.evaluate((button) => {
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          const tops = new Set<number>();
+
+          for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+
+            for (const rect of range.getClientRects()) tops.add(rect.top);
+          }
+
+          return tops.size;
+        });
+
+        expect(lines).toBeLessThanOrEqual(3);
+        await confirm.press("Enter");
+        await expect(
+          row.getByRole("button", {
+            name: enabled ? "Turn off Google writes" : "Allow Google writes",
+          }),
+        ).toBeFocused();
+      };
+
+      const ready = page.waitForResponse((r) => r.url() === origin + "/api/changes" && r.ok());
+      await page.goto(agenda);
+      await ready;
+      await expect(eventButton(page, titles.series)).toBeVisible();
+      await expect(eventButton(page, "Add to Google")).toHaveCount(0);
+      await operator.setViewportSize({ width: 320, height: 790 });
+      await operator.goto(origin + "/settings?density=wall");
+      await operator.addStyleTag({ content: "html { font-size:24px !important }" });
+      await change(remoteGoogleId, true);
+      await expect(button("Add to Google")).toBeVisible();
+      await change(secondGoogleId, true);
+      const addGoogle = button("Add to Google");
+      await expect(addGoogle).toHaveAttribute("aria-haspopup", "menu");
+      await addGoogle.press("Enter");
+
+      const destination = page.getByRole("menuitem", {
+        name: "Test schedule · " + secondGoogleId,
+        exact: true,
+      });
+
+      await expect(
+        page.getByRole("menuitem", { name: "Test schedule · " + remoteGoogleId, exact: true }),
+      ).toBeVisible();
+      const list = origin + "/api/calendars";
+      await page.route(list, async (route) => {
+        const response = await route.fetch();
+        const items = await json(response, Schema.Array(StoredCalendar));
+        await route.fulfill({
+          response,
+          json: items.filter((item) => item.value.id !== "lessons"),
+        });
+      });
+
+      const peer = async (id: string) =>
+        json(
+          await request.post(list, {
+            data: {
+              value: { name: "Peer", id, colour: "#345678", timeZone },
+              ownerId: null,
+              source: "local",
+            },
+          }),
+          StoredCalendar,
+          201,
+        );
+
+      await peer("peer-a");
+      await expect(addGoogle).toHaveAttribute("aria-haspopup", "dialog");
+      await expect(destination).toHaveCount(0);
+      await page.unroute(list);
+      await peer("peer-b");
+      await expect(addGoogle).toHaveAttribute("aria-haspopup", "menu");
+      await expect(addGoogle).toHaveAttribute("aria-expanded", "false");
+      await addGoogle.press("Enter");
+      await destination.press("Enter");
+      await expect(title).toBeFocused();
+      await expect(
+        page
+          .getByRole("dialog")
+          .getByText("Google Calendar · Test schedule · " + secondGoogleId, { exact: true }),
+      ).toBeVisible();
+      await title.fill("Sunday studio");
+      await page.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
+      await button("Save to Google").click();
+      await expect(eventButton(page, "Sunday studio")).toBeVisible();
+      await operator.goto(agenda);
+      await expect(eventButton(operator, "Sunday studio")).toBeVisible();
+      await edit("Sunday studio");
+      await scope.selectOption("all");
+      await button("Save to Google").click();
+      await expect(page.getByRole("alert")).toContainText("Change an event detail");
+      expect((await calendarHarness.inventory()).committed).toBe(1);
+      await title.fill("Weekly classes");
+      await button("Save to Google").click();
+      await expect(eventButton(operator, "Weekly classes")).toBeVisible();
+      await edit("Weekly classes");
+      await scope.selectOption("this");
+      await button("Save to Google").click();
+      await expect(page.getByRole("alert")).toContainText("Change an event detail");
+      expect((await calendarHarness.inventory()).committed).toBe(2);
+      await title.fill("Individual class");
+      await button("Save to Google").click();
+      await expect(eventButton(operator, "Individual class")).toBeVisible();
+      await expect(eventButton(operator, "Weekly classes")).toHaveCount(0);
+      const saved = await json(await request.get(second + "/events"), Events);
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.value.event.title).toBe("Weekly classes");
+      expect(saved[0]?.value.overrides[0]?.recurrenceId.value).toBe(movedDay + "T09:00:00");
+      expect(
+        (await json(await request.get(calendar() + "/events"), Events)).map(
+          (item) => item.value.event.title,
+        ),
+      ).not.toContain("Weekly classes");
+      await edit("Individual class");
+      await expect(scope.getByRole("option", { name: "All events" })).toHaveCount(0);
+      await expect(button("Delete entire series")).toHaveCount(0);
+      await button("Cancel this occurrence").click();
+      await button("Cancel occurrence").click();
+      await expect(eventButton(operator, "Individual class")).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await addGoogle.click();
+      await destination.click();
+      await title.fill("Unsaved");
+      await operator.goto(origin + "/settings");
+      await change(secondGoogleId, false);
+      await expect(button("Save to Google")).toBeDisabled();
+      await expect(title).toHaveValue("Unsaved");
+      await button("Cancel").click();
+      await expect(addGoogle).toBeFocused();
+      await expect(addGoogle).toHaveAttribute("aria-haspopup", "dialog");
+      await addGoogle.press("Enter");
+      await expect(title).toBeFocused();
+      await title.fill("Check this event");
+      await calendarHarness.apply("lose-write");
+      await button("Save to Google").click();
+      await expect(button("Retry Google save")).toBeEnabled();
+      await change(remoteGoogleId, false);
+      await expect(button("Retry Google save")).toBeDisabled();
+      await expect(page.getByRole("alert")).toContainText(
+        "You can’t retry this draft. Check Google Calendar",
+      );
+      await expect(title).toHaveValue("Check this event");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
+      await expect(addGoogle).toHaveCount(0);
+      expect((await calendarHarness.inventory()).committed).toBe(5);
+    } finally {
+      await operator.close();
+    }
+  });
+
+  for (const repeating of [false, true]) {
+    test(`reschedules a Google ${repeating ? "single occurrence" : "one-off with Undo"} from Day without changing other times`, async ({
+      calendarHarness,
+      request,
+      page,
+    }) => {
+      const { calendar, original } = await studio(calendarHarness, request, repeating);
+
+      const stored = () =>
+        request
+          .get(calendar() + "/events/" + encodeURIComponent(original.value.event.uid))
+          .then((r) => json(r, StoredEvent));
+
+      const day = repeating ? nextDay : movedDay;
+      await page.goto(calendarHarness.origin + "/calendar?calendarView=day&date=" + day);
+
+      const change = async () => {
+        await page.getByRole("button", { name: /, Open studio$/u }).press("Enter");
+        await page.getByRole("button", { name: "Move or resize", exact: true }).press("Enter");
+        await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+        const review = page.getByRole("dialog", { name: "Resize event" });
+        await expect(review).toContainText("Google Calendar · Test schedule · " + remoteGoogleId);
+
+        if (repeating) await expect(review).toContainText("This event only");
+        await review.getByLabel("New end time").fill("15:07");
+
+        return review;
+      };
+
+      const review = await change();
+      await review.getByRole("button", { name: "Cancel" }).press("Enter");
+      await expect(review).toHaveCount(0);
+      expect((await calendarHarness.inventory()).committed).toBe(1);
+      const save = (await change()).getByRole("button", { name: "Save change" });
+      await expect(save).toBeEnabled();
+      await save.press("Enter");
+      const done = page.getByRole("dialog", { name: "Schedule saved" });
+      await expect(done).toBeVisible();
+      const saved = await stored();
+      const undo = done.getByRole("button", { name: "Undo" });
+
+      if (repeating) {
+        await expect(undo).toHaveCount(0);
+        expect(saved.value.event).toEqual(original.value.event);
+        expect(saved.value.overrides).toMatchObject([
+          {
+            recurrenceId: { value: day + "T13:30:00" },
+            patch: { end: { value: day + "T15:07:00" } },
+          },
+        ]);
+        expect((await calendarHarness.inventory()).committed).toBe(2);
+      } else {
+        expect(saved.value.event.end?.value).toBe(day + "T15:07:00");
+        await expect(undo).toBeEnabled();
+        await undo.press("Enter");
+        await expect(
+          page.getByRole("dialog", { name: "Original schedule restored" }),
+        ).toBeVisible();
+        expect((await stored()).value).toEqual(original.value);
+        expect((await calendarHarness.inventory()).committed).toBe(3);
+      }
+    });
+  }
+
+  test("targets original Google instances, keeps exceptions and rejects stale series operations", async ({
+    calendarHarness,
+    request,
+  }) => {
+    const { calendar, pin } = await googleLink(calendarHarness, request);
+    await calendarHarness.pinGoogle(pin);
+    const { linkId } = pin;
+    const base = () => calendar() + "/google-events";
+
+    const event = {
+      title: "Studio",
+      start: DateValue.make({ value: movedDay }),
+      end: DateValue.make({ value: nextDay }),
+    };
+
+    const create = () =>
+      request.post(base(), {
+        data: {
+          linkId,
+          requestId: "f939869e-a0b7-4f7c-876a-6d0a02a66fb2",
+          event: { ...event, rrule: { freq: "DAILY" } },
+        },
+      });
+
+    await calendarHarness.apply("lose-write");
+    await json(await create(), GoogleWriteUnconfirmed, 502);
+    const original = await json(await create(), StoredEvent);
+    expect(original.value.event.rrule).toEqual({ freq: "DAILY" });
+    const id = encodeURIComponent(original.value.event.uid);
+    const url = () => base() + "/" + id;
+    const get = () => request.get(calendar() + "/events/" + id).then((r) => json(r, StoredEvent));
+    const version = original.version;
+
+    const update = (data: Partial<typeof GoogleUpdate.Type>) =>
+      request.put(url(), { data: { linkId, version, event, ...data } });
+
+    expect((await update({})).status()).toBe(403);
+
+    const changed = await json(
+      await update({ scope: "series", event: { ...event, title: "Studio series" } }),
+      StoredEvent,
+    );
+
+    const slot = { scope: "this" as const, recurrenceId: nextDay, version: changed.version };
+    expect((await update({ ...slot, recurrenceId: "2025-01-01" })).status()).toBe(409);
+
+    const moved = await json(
+      await update({ ...slot, event: { ...event, title: "Moved lesson" } }),
+      StoredEvent,
+    );
+
+    expect(moved.value.overrides).toHaveLength(1);
+    expect(moved.value.overrides[0]?.patch?.title).toBe("Moved lesson");
+    expect((await update(slot)).status()).toBe(409);
+    expect((await update({ scope: "series", version: moved.version })).status()).toBe(403);
+    expect(
+      (
+        await request.delete(url(), { params: { linkId, scope: "series", version: moved.version } })
+      ).status(),
+    ).toBe(403);
+    await calendarHarness.apply("race");
+    expect((await update({ ...slot, version: moved.version })).status()).toBe(409);
+    const remote = await get();
+    expect(remote.value.overrides[0]?.patch?.title).toBe("Remote PATCH");
+
+    const remove = (version: string) =>
+      request.delete(url(), { params: { linkId, scope: "this", recurrenceId: movedDay, version } });
+
+    await calendarHarness.apply("race");
+    expect((await remove(remote.version)).status()).toBe(409);
+    const conflict = await get();
+    expect(conflict.value.overrides.some((item) => item.patch?.title === "Remote DELETE")).toBe(
+      true,
+    );
+    expect((await remove(conflict.version)).status()).toBe(204);
+    await calendarHarness.restart();
+    await json(await request.post(calendar() + "/refresh"), StoredCalendar);
+    const saved = await get();
+    expect(saved.value.overrides).toHaveLength(2);
+    expect(saved.value.overrides.some((item) => item.cancelled)).toBe(true);
+    expect(saved.value.overrides.some((item) => item.patch?.title === "Remote PATCH")).toBe(true);
+    expect((await calendarHarness.inventory()).committed).toBe(4);
+  });
 
   test("writes a single appointment through Google and reads it back in Agenda", async ({
     calendarHarness,

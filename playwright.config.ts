@@ -33,9 +33,12 @@ const workbenchWarmUp = "workbench-warm-up.setup.ts";
 
 const calendarHarnessSpec = "calendar-providers.spec.ts";
 
-const calendarVerificationSpec = "calendar-verification.spec.ts";
+const calendarVerificationSpecs = ["calendar-verification.spec.ts", "roundtrip.spec.ts"];
 
-const calendarVerificationContracts = "calendar-verification-contract.spec.ts";
+const calendarVerificationContracts = [
+  "calendar-verification-contract.spec.ts",
+  "roundtrip-contract.spec.ts",
+];
 
 /** App specs exercise the built app against a database. Component specs use the workbench. */
 const appSpecs = [
@@ -120,15 +123,15 @@ const browserProjects: Project[] =
                     ...appSpecs,
                     staticWorkbenchSpec,
                     cloudflareSpec,
-                    calendarVerificationSpec,
-                    calendarVerificationContracts,
+                    ...calendarVerificationSpecs,
+                    ...calendarVerificationContracts,
                   ]
                 : [
                     staticWorkbenchSpec,
                     cloudflareSpec,
                     ...calendarHarnessIgnore,
-                    calendarVerificationContracts,
-                    ...(suite !== "calendar" ? [calendarVerificationSpec] : []),
+                    ...calendarVerificationContracts,
+                    ...(suite !== "calendar" ? calendarVerificationSpecs : []),
                   ],
             ...(usesWorkbench && { dependencies: [warmUpName(browserName)] }),
             use: { browserName, viewport: { width, height }, hasTouch: true },
@@ -270,7 +273,11 @@ export default defineConfig({
   testDir: "./e2e",
   ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
   ...(suite === "calendar" && {
-    testMatch: [calendarHarnessSpec, calendarVerificationSpec, calendarVerificationContracts],
+    testMatch: [
+      calendarHarnessSpec,
+      ...calendarVerificationSpecs,
+      ...calendarVerificationContracts,
+    ],
   }),
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],

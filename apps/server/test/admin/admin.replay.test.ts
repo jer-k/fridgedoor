@@ -8,6 +8,7 @@ import { SqlClient } from "effect/sql";
 import type { Observation } from "everystate";
 import { linksTable } from "../../src/displays/pairing-migration.ts";
 import {
+  googleCalendarsTable,
   householdTable,
   householdTimeZoneTable,
   membersTable,
@@ -40,6 +41,7 @@ it("matches the gated endpoint inventory in FridgedoorApi", () => {
   assert.deepEqual(gated.sort(), [
     "admin GET /api/admin",
     "admin PUT /api/admin",
+    "calendars PUT /api/calendars/:calendarId/google-writes",
     "householdTimeZone PUT /api/household/time-zone",
     "members DELETE /api/members/:memberId",
     "members POST /api/members",
@@ -73,6 +75,16 @@ const endpoints = [
       HttpClientRequest.bodyJsonUnsafe({ id: "admin-test", name: "Ada", colour: "blue" }),
     ),
   ],
+  [
+    "google-grant",
+    HttpClientRequest.put("/api/calendars/absent-google-link/google-writes").pipe(
+      HttpClientRequest.bodyJsonUnsafe({
+        linkId: "reviewed",
+        accountUpdatedAt: "revision",
+        enabled: true,
+      }),
+    ),
+  ],
   ["display-read", HttpClientRequest.get("/api/admin/displays")],
   [
     "display-write",
@@ -103,6 +115,7 @@ const states = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   return Effect.all([
+    sql`SELECT * FROM ${sql(googleCalendarsTable)} ORDER BY namespace, calendar_id`,
     sql`SELECT * FROM ${sql(householdTable)}`,
     sql`SELECT * FROM ${sql(householdTimeZoneTable)}`,
     sql`SELECT * FROM ${sql(membersTable)} ORDER BY id`,
@@ -187,6 +200,8 @@ describe.each(databases)("Admin gate replay on $dialect", ({ database }) => {
                   },
                   context,
                 );
+              } else if (endpoint === "google-grant") {
+                assert.equal(response.status, 404, context);
               } else if (endpoint === "display-write") {
                 assert.equal(response.status, 409, context);
               } else {

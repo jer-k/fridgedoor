@@ -10,6 +10,8 @@ import { DateNavigator } from "#components/date-navigator";
 import { CalendarChoresNoDeps, WriteCalendarChore } from "../calendar/calendar-chores.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import { Button } from "#components/ui/button";
+import { Menu } from "#components/ui/menu";
+import { chevronDown } from "#components/ui/icons/chevron-down";
 import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { ListTaskOccurrences } from "#queries/task-board";
@@ -130,6 +132,7 @@ const PageMessage = UiSchema.TaggedEnum({
   RequestedTime: { date: CalendarDate, minute: Schema.Natural },
   PickedView: { view: HouseholdCalendarView },
   ChangedCalendarWidth: { compact: Schema.Boolean },
+  ChangedGoogleMenu: { links: Schema.NullOr(Schema.Array(Id)) },
   ClickedAddEvent: {
     day: CalendarDate,
     googleLinkId: Schema.optionalKey(Id),
@@ -164,6 +167,28 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
+function visibleToMember(
+  calendars: typeof ListCalendars.success.Type,
+  memberIds: ReadonlySet<string>,
+  member: string | undefined,
+) {
+  return calendars.filter(({ ownerId }) =>
+    member === undefined
+      ? ownerId === null || memberIds.has(ownerId)
+      : ownerId === member && memberIds.has(ownerId),
+  );
+}
+
+function googleDestinations(calendars: typeof ListCalendars.success.Type) {
+  return calendars.flatMap(({ googleWrites, google, googleLinkId, value }) =>
+    googleWrites && google && googleLinkId ? [{ google, googleLinkId, value }] : [],
+  );
+}
+
+function sameDestinations(opened: readonly string[] | null, current: readonly string[]) {
+  return opened?.length === current.length && current.every((key, i) => key === opened[i]);
+}
+
 /** Calendar route with query and household change services supplied by its caller. */
 export const CalendarPageNoDeps = Html.component({
   name: "CalendarPage",
@@ -180,6 +205,7 @@ export const CalendarPageNoDeps = Html.component({
     editor: Schema.NullOr(OpenEventEditor),
     review: Schema.NullOr(OpenScheduleReview),
     returnToCalendar: Schema.Boolean,
+    googleMenuFor: Schema.NullOr(Schema.Array(Id)),
     expanded: Schema.Boolean,
   }),
   message: PageMessage,
@@ -200,6 +226,7 @@ export const CalendarPageNoDeps = Html.component({
       editor: null,
       review: null,
       returnToCalendar: false,
+      googleMenuFor: null,
       expanded: false,
     };
   },
@@ -209,6 +236,7 @@ export const CalendarPageNoDeps = Html.component({
     SampledCalendarClock: ($, { now }) => $.evolve({ now, visible: true }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
+    ChangedGoogleMenu: ($, { links }) => $.evolve({ googleMenuFor: links }),
     ClickedAddEvent: ($, { day, calendarId, triggerId, timeZone, ...target }) =>
       $.model.editor === null && $.props.timeZone === timeZone
         ? $.evolve({
@@ -300,6 +328,21 @@ export const CalendarPageNoDeps = Html.component({
   },
   subscriptions: ({ model, props, queries }) => [
     visibleCalendarClock,
+    model.googleMenuFor !== null &&
+      !sameDestinations(
+        model.googleMenuFor,
+        googleDestinations(
+          visibleToMember(
+            shownReadValue(queries.calendars) ?? [],
+            new Set(shownReadValue(queries.members)?.map(({ id }) => id)),
+            props.route.search.member,
+          ),
+        ).map(({ googleLinkId }) => googleLinkId),
+      ) &&
+      Subscription.make(
+        "close-google-menu",
+        Stream.succeed(PageMessage.ChangedGoogleMenu({ links: null })),
+      ),
     model.review !== null &&
       !model.returnToCalendar &&
       (model.review.zone !== props.timeZone ||
@@ -317,7 +360,10 @@ export const CalendarPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Calendar · fridgedoor")],
-  view: (h, { locale, now, compact, editor, review, returnToCalendar, visible, expanded }) => {
+  view: (
+    h,
+    { locale, now, compact, editor, review, returnToCalendar, visible, expanded, googleMenuFor },
+  ) => {
     const { route, timeZone } = h.props;
     const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
     const { calendars, members } = h.queries;
@@ -346,18 +392,48 @@ export const CalendarPageNoDeps = Html.component({
     const calendarList = shownReadValue(calendars);
     const availableCalendars = calendarList ?? [];
 
-    const visibleCalendars = availableCalendars.filter(({ ownerId }) =>
-      member === undefined
-        ? ownerId === null || memberIds.has(ownerId)
-        : ownerId === member && memberIds.has(ownerId),
-    );
+    const visibleCalendars = visibleToMember(availableCalendars, memberIds, member);
 
     const defaultLocal =
       visibleCalendars.find(({ source }) => source === "local") ??
       availableCalendars.find(({ source }) => source === "local");
 
-    const google = visibleCalendars.find((calendar) => calendar.googleWrites);
-    const googleTrigger = h.id("add-google-event");
+    const destinations = googleDestinations(visibleCalendars);
+    const headingId = h.id("calendar-title");
+
+    const googleTrigger =
+      destinations.length === 0
+        ? headingId
+        : h.id(
+            destinations.length === 1
+              ? "google-add-" + destinations[0]?.googleLinkId
+              : "google-menu-trigger",
+          );
+
+    const actions = destinations.flatMap(({ google, googleLinkId, value }) =>
+      date === undefined
+        ? []
+        : [
+            {
+              key: googleLinkId,
+              label: destinations.some(
+                (other) => other.value.id !== value.id && other.value.name === value.name,
+              )
+                ? value.name + " · " + google.calendarId
+                : value.name,
+              onPress: PageMessage.ClickedAddEvent({
+                day: date,
+                timeZone,
+                calendarId: value.id,
+                googleLinkId,
+                triggerId: googleTrigger,
+              }),
+            },
+          ],
+    );
+
+    const [first] = actions;
+    const links = actions.map(({ key }) => key);
     const addTrigger = h.id("add-event");
     const reviewId = h.id("calendar-schedule-review");
 
@@ -515,6 +591,7 @@ export const CalendarPageNoDeps = Html.component({
       .children(
         h.header.class("calendar-page-header").children(
           h.h1
+            .id(headingId)
             .ref(calendarHeading)
             .attrs({ tabindex: "-1", "data-final-focus": returnToCalendar ? reviewId : undefined })
             .children("Calendar"),
@@ -534,20 +611,29 @@ export const CalendarPageNoDeps = Html.component({
                   : undefined,
               )
               .children("Add event"),
-            date !== undefined &&
-              google?.googleLinkId !== undefined &&
-              Button(h, {
-                id: googleTrigger,
-                label: "Add to Google",
-                opensDialog: true,
-                onPress: PageMessage.ClickedAddEvent({
-                  day: date,
-                  timeZone,
-                  calendarId: google.value.id,
-                  googleLinkId: google.googleLinkId,
-                  triggerId: googleTrigger,
-                }),
-              }),
+            first !== undefined &&
+              (actions.length === 1
+                ? Button(h, {
+                    key: first.key,
+                    id: googleTrigger,
+                    label: "Add to Google",
+                    opensDialog: true,
+                    onPress: first.onPress,
+                  })
+                : Menu(h, {
+                    id: h.id("google-destinations"),
+                    open: sameDestinations(googleMenuFor, links),
+                    onOpen: PageMessage.ChangedGoogleMenu({ links }),
+                    onClose: PageMessage.ChangedGoogleMenu({ links: null }),
+                    trigger: (part) =>
+                      Button(h, {
+                        id: googleTrigger,
+                        label: "Add to Google",
+                        trailingIcon: chevronDown,
+                        part,
+                      }),
+                    items: actions,
+                  })),
           ),
         ),
         ViewSwitcher(h, {
@@ -624,7 +710,12 @@ export const CalendarPageNoDeps = Html.component({
               current:
                 timeZone === review.zone &&
                 review.zoneVersion === h.props.zoneReview?.version &&
-                reviewedCalendar?.source === "local" &&
+                reviewedCalendar?.source === review.calendar.source &&
+                (reviewedCalendar.source === "local" ||
+                  (reviewedCalendar.source === "google" &&
+                    reviewedCalendar.googleWrites === true &&
+                    reviewedCalendar.googleLinkId !== undefined &&
+                    reviewedCalendar.googleLinkId === review.calendar.googleLinkId)) &&
                 reviewedCalendar.ownerId === review.calendar.ownerId &&
                 reviewedCalendar.value.timeZone === review.calendar.value.timeZone,
               triggerId: review.triggerId,
@@ -640,6 +731,8 @@ export const CalendarPageNoDeps = Html.component({
           LocalEventEditorNoDeps(h, {
             props: {
               ...editor,
+              triggerId:
+                editor.googleLinkId && editor.original === null ? googleTrigger : editor.triggerId,
               calendars: availableCalendars,
               addTriggerId: editor.googleLinkId ? googleTrigger : addTrigger,
             },

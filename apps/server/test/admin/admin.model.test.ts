@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { configs, adminSpec } from "./admin-spec.ts";
 
 const mutations = [
+  ["Gate", "open-google", "GoogleProtectedOnly"],
   ["Gate", "skip-credentials", "ProtectedCredentials"],
   ["Gate", "bad-config", "MisconfiguredDenies"],
   ["Gate", "close-disabled", "OpenModes"],

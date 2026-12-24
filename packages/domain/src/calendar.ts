@@ -1,6 +1,7 @@
 import {
   Calendar,
   DateValue,
+  DateString,
   ZonedValue,
   Event,
   OccurrencePatch,
@@ -11,11 +12,12 @@ import {
   TimeValue,
   TimeZone,
   UtcDateTime,
-  type RRule,
+  RRule,
 } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { AdminGate } from "./admin.ts";
 import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
 
 /** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
@@ -73,6 +75,7 @@ export const StoredCalendar = Schema.Struct({
   version: Version,
   sync: Schema.optionalKey(SubscriptionStatus),
   googleLinkId: Schema.optionalKey(Id),
+  googleAccountUpdatedAt: Schema.optionalKey(Id),
   googleWrites: Schema.optionalKey(Schema.Literal(true)),
   google: Schema.optionalKey(GoogleLink),
   caldav: Schema.optionalKey(CalDavLink),
@@ -299,8 +302,19 @@ const calendarSyncErrors = [
   CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
 ] as const;
 
+/** Target an original slot by its date or UTC start, never by a moved start. */
+export const GoogleTarget = Schema.Struct({
+  scope: Schema.optionalKey(Schema.Literals(["this", "series"])),
+  recurrenceId: Schema.optionalKey(Schema.Union([DateString, UtcDateTime])),
+});
+
 /** One ordinary appointment. All-day dates end exclusively. Timed endpoints use the same IANA zone. */
 export const GoogleAppointment = Schema.Struct({
+  rrule: Schema.optionalKey(
+    RRule.check(
+      Schema.makeFilter(isRepeatPresetRule, { expected: "a repeat preset without modifiers" }),
+    ),
+  ),
   title: Schema.String.check(Schema.isNonEmpty(), Schema.isTrimmed()),
   start: Schema.Union([DateValue, ZonedValue]),
   end: Schema.Union([DateValue, ZonedValue]),
@@ -320,9 +334,17 @@ export const GoogleCreate = Schema.Struct({
 
 /** The reviewed link and event revision must still match for an edit. */
 export const GoogleUpdate = Schema.Struct({
+  ...GoogleTarget.fields,
   linkId: Id,
   version: Version,
   event: GoogleAppointment,
+});
+
+/** Administrator approval is bound to the reviewed link and account revision. */
+export const GoogleWriteAccess = Schema.Struct({
+  linkId: Id,
+  accountUpdatedAt: Id,
+  enabled: Schema.Boolean,
 });
 
 /** HTTP 502 when Google may have committed a write that the local mirror cannot yet confirm. */
@@ -369,6 +391,12 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
     success: StoredCalendar,
     error: calendarSyncErrors,
   }),
+  HttpApiEndpoint.put("setGoogleWrites", "/api/calendars/:calendarId/google-writes", {
+    params: calendarParams,
+    payload: GoogleWriteAccess,
+    success: StoredCalendar,
+    error: googleWriteErrors,
+  }).middleware(AdminGate),
   HttpApiEndpoint.post("createGoogleEvent", "/api/calendars/:calendarId/google-events", {
     params: calendarParams,
     payload: GoogleCreate,
@@ -383,7 +411,7 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   }),
   HttpApiEndpoint.delete("deleteGoogleEvent", "/api/calendars/:calendarId/google-events/:uid", {
     params: eventParams,
-    query: { version: Version, linkId: Id },
+    query: { version: Version, linkId: Id, ...GoogleTarget.fields },
     success: HttpApiSchema.NoContent,
     error: googleWriteErrors,
   }),

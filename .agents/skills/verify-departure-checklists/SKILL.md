@@ -151,4 +151,4 @@ Covered paths and normalized contents are hashed in
 `apps/server/test/departure-preparation/departure-spec.ts`. Review changes
 to these paths and update the models and replays before refreshing the hash.
 
-**Covered fingerprint:** `sha256:be7e98d675a7c9e655706e845365c8418c52be31047f5d9faab23d3a3ba97bfc`
+**Covered fingerprint:** `sha256:e104acaae74d3a601a8e4071aa1dd9a7cde5919c2a15d32328284d94c89ca88c`

@@ -6,7 +6,13 @@ export const googleFields = (event: GoogleAppointment) =>
   Effect.try({
     try: (): GoogleEventFields => {
       const { start, end, title: summary, description = "", location = "" } = event;
-      const fields = { summary, description, location };
+
+      const fields = {
+        summary,
+        description,
+        location,
+        ...(event.rrule && { recurrence: [`RRULE:FREQ=${event.rrule.freq}`] }),
+      };
 
       if (
         Predicate.isTagged(start, "Date") &&

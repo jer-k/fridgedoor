@@ -52,35 +52,48 @@ export const calendarTools = [
   }),
   calendar("createGoogleEvent", "google_event_create", {
     description:
-      "Publish a one-off event to the operator-pinned Google calendar only with explicit approval. Check googleWrites and googleLinkId first.",
+      "Publish a guest-free appointment or repeating series to an explicitly approved secondary Google calendar. Check googleWrites and googleLinkId first.",
     fields: {
       linkId: "Exact googleLinkId from calendars_get.",
       requestId:
         "Fresh lowercase UUID v4. Reuse it with identical fields after any uncertain result.",
       event:
-        "Title, start and exclusive end as dates or same-zone zoned times. No guests or recurrence.",
+        "Title, start and exclusive end as dates or same-zone zoned times. Optional rrule with only freq (DAILY, WEEKLY, MONTHLY or YEARLY).",
     },
     idempotent: true,
     openWorld: true,
     destructive: true,
   }),
   calendar("updateGoogleEvent", "google_event_update", {
+    conflictAdvice:
+      "Call calendars_refresh, then read calendars_get and calendar_events_get. Review the destination, scope and latest event with the user before retrying.",
     description:
-      "Edit an approved Google one-off without guests. Read the calendar and event first. Refresh and review before retrying an uncertain change.",
+      "Edit an approved guest-free Google event. Confirm scope and destination with the user. Read the calendar and event first. Refresh and review before retrying an uncertain change.",
     fields: {
       linkId: "Exact googleLinkId from calendars_get.",
       version: "Current calendar_events_get revision.",
-      event: "Replacement title, start, exclusive end, location and description.",
+      scope:
+        "Omit for one-offs. For recurring events specify this or series. Series changes require no exceptions.",
+      recurrenceId:
+        "Required only for this. Original all-day YYYY-MM-DD or timed UTC start YYYY-MM-DDTHH:mm:ssZ, even when moved.",
+      event:
+        "Replacement title, start, exclusive end, location and description. Only series edits may supply a new repeat preset, otherwise the rule is preserved.",
     },
     openWorld: true,
     destructive: true,
   }),
   calendar("deleteGoogleEvent", "google_event_delete", {
+    conflictAdvice:
+      "Call calendars_refresh, then read calendars_get and calendar_events_get. Review the destination, scope and latest event with the user before retrying.",
     description:
-      "Delete an approved one-off from Google. Requires googleWrites and the current link and event revision. Refresh after an uncertain result.",
+      "Delete an approved Google event. Confirm scope and destination with the user. Requires googleWrites and the current link and event revision. Refresh after an uncertain result.",
     fields: {
       linkId: "Exact googleLinkId from calendars_get.",
       version: "Current calendar_events_get revision.",
+      scope:
+        "Omit for one-offs. For recurring events specify this or series. Series changes require no exceptions.",
+      recurrenceId:
+        "Required only for this. Original all-day YYYY-MM-DD or timed UTC start YYYY-MM-DDTHH:mm:ssZ, even when moved.",
     },
     openWorld: true,
     destructive: true,

@@ -3,8 +3,8 @@ CONSTANT Broken
 VARIABLES settings, demo, endpoint, credential, intent, mode, status,
           challenge, cached, changed, published, exposed
 
-Endpoints == {"admin-read", "admin-write", "household-write", "display-read", "display-write"}
-Writes == {"admin-write", "household-write", "display-write"}
+Endpoints == {"admin-read", "admin-write", "household-write", "display-read", "display-write", "google-grant"}
+Writes == {"admin-write", "household-write", "display-write", "google-grant"}
 Intents == {"valid", "missing-header", "bad-header", "foreign-site", "foreign-origin"}
 
 Mode(s, d) ==
@@ -20,6 +20,7 @@ OpenHousehold(m, e) ==
 Admission(m, e, c, i) ==
   CASE OpenHousehold(m, e) -> "admitted"
     [] m \in {"disabled", "misconfigured"} -> "forbidden"
+    [] e = "google-grant" /\ m = "demo" /\ Broken # "open-google" -> "forbidden"
     [] m = "protected" /\ c # "right" /\ Broken # "skip-credentials" -> "required"
     [] e \in Writes /\ i # "valid" /\ Broken # "skip-intent" -> "forbidden"
     [] OTHER -> "admitted"
@@ -56,8 +57,11 @@ OpenModes ==
   /\ (settings = "absent" => mode = (IF demo THEN "demo" ELSE "disabled"))
   /\ (mode = "disabled" /\ settings = "absent" =>
        IF endpoint = "household-write" THEN status = "admitted" ELSE status = "forbidden")
-  /\ (mode = "demo" /\ settings = "absent" /\ (intent = "valid" \/ endpoint \notin Writes)
+  /\ (mode = "demo" /\ settings = "absent" /\ endpoint # "google-grant" /\ (intent = "valid" \/ endpoint \notin Writes)
       => status = "admitted")
+
+GoogleProtectedOnly ==
+  endpoint = "google-grant" /\ mode # "protected" => status = "forbidden"
 
 DeliberateWrites ==
   /\ settings # "bad"

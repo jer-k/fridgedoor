@@ -6,6 +6,9 @@ check inbound sync. Each refresh can change the **local** event cache,
 revisions and sync metadata. Neither job edits events at the provider,
 discovers remote collections, links an account or signs anyone in.
 
+For an explicitly approved disposable Google write, see the separate
+[Google round-trip check](google-roundtrip.md).
+
 ## Try it without an account
 
 Run the [calendar provider suite](calendar-provider-testing.md) from a

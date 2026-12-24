@@ -77,8 +77,13 @@ mode, fixture selection and disposable database location. Provider
 controls use private IPC. The standalone suite starts no Vite or
 Cloudflare servers.
 
-The Google publication tests create a separate synthetic secondary link with
-polling off. The harness injects an exact [write pin](calendar-api.md#publish-a-google-test-appointment)
+The Google publication tests use synthetic secondary calendars with polling
+off. One case exercises protected Settings approval for two links, verifies a
+specific destination when both names match, checks series edits and single
+occurrences on a peer, and revokes both links in turn while drafts are open.
+Closing each draft returns focus to the remaining action or the page heading. An HTTP case moves and cancels
+individual slots, races remote edits, rejects unsafe whole-series changes and
+checks both exceptions after restart. For isolated single-link tests the harness injects an exact [write pin](calendar-api.md#publish-a-google-test-appointment)
 through private IPC when rebuilding the app. The existing private read-only
 runner never receives it. To run just these cases after a build, use
 `E2E_SUITE=calendar pnpm test:e2e e2e/web/calendar-providers.spec.ts -g 'Google writes' --workers=1`.
@@ -96,7 +101,12 @@ the household app and scheduler within the isolated test process. Live
 provider authorization, generic CalDAV interoperability, Cloudflare
 alarms, writes to real providers and native iOS are outside this coverage.
 
-The standalone suite also exercises the
-[private verification jobs](calendar-private-verification.md) with
-local fakes. The runbook describes the separate operator-only setup for
-an already linked test installation.
+The standalone suite also rehearses the [read-only jobs](calendar-private-verification.md)
+and [Google round trip](google-roundtrip.md) with local fakes. The round trip
+drags an event in Day and Week at 1180×900, checks Cancel and Undo, then
+changes its duration directly at the provider and verifies Agenda and cleanup.
+The separate keyboard cases resize one appointment and a single recurring
+occurrence at each project’s configured size.
+The [calendar verification skill](../.agents/skills/verify-calendar/SKILL.md)
+describes the bounded models and replay tests that run with the repository
+checks.

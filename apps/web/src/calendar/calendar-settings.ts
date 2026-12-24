@@ -1,3 +1,4 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { readWaiting } from "#queries/retry-failed-read";
 import { SetupProgress } from "../household/setup-progress.ts";
 import { ListCalendars, ListEventOccurrences, type CalendarReadFailed } from "#queries/calendar";
@@ -16,6 +17,7 @@ import { StatusBadge, type StatusBadgeOptions } from "../components/status-badge
 import { CalendarApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { calendarTimeZones } from "./calendar-time-zones.ts";
+import { GoogleWriteSettings } from "./google-write-settings.ts";
 import { IcsFeedSetup } from "./ics-feed-setup.ts";
 import "./calendar-settings.css";
 
@@ -561,6 +563,7 @@ export const CalendarSettingsNoDeps = Html.component({
                   value.map((calendar) => {
                     const { id, name, timeZone } = calendar.value;
                     const label = name || "Untitled calendar";
+                    const accessId = h.id("google-access-" + id);
                     const isIcs = calendar.source === "ics";
                     const lastSynced = Date.parse(calendar.sync?.lastSyncAt ?? "");
                     const attempt = refresh?.id === id ? refresh : null;
@@ -595,17 +598,44 @@ export const CalendarSettingsNoDeps = Html.component({
                         h.p(`${timeZone} · ${ownerName(calendar.ownerId, members)}`),
                         calendar.source === "local"
                           ? null
-                          : h.div
-                              .class("calendar-settings-status")
-                              .children(
-                                StatusBadge(h, { label: sources[calendar.source] }),
-                                StatusBadge(h, { label: isIcs ? "Read-only events" : "Read only" }),
-                                StatusBadge(h, syncStatus(calendar.sync, refreshFailed)),
-                                isIcs &&
-                                  calendar.sync?.enabled === false &&
-                                  (calendar.sync.lastError !== null || refreshFailed) &&
-                                  StatusBadge(h, syncWarning),
-                              ),
+                          : h.div.class("calendar-settings-status").children(
+                              StatusBadge(h, { label: sources[calendar.source] }),
+                              StatusBadge(h, {
+                                label: calendar.googleWrites
+                                  ? "Google writes on"
+                                  : isIcs
+                                    ? "Read-only events"
+                                    : "Read only",
+                              }),
+                              StatusBadge(h, syncStatus(calendar.sync, refreshFailed)),
+                              isIcs &&
+                                calendar.sync?.enabled === false &&
+                                (calendar.sync.lastError !== null || refreshFailed) &&
+                                StatusBadge(h, syncWarning),
+                            ),
+                        calendar.google &&
+                          calendar.googleLinkId &&
+                          calendar.googleAccountUpdatedAt &&
+                          h.div
+                            .onMount(
+                              KeepPanelFocus({
+                                controls: [calendar.googleLinkId],
+                                fallbackId: accessId,
+                              }),
+                            )
+                            .children(
+                              GoogleWriteSettings(h, {
+                                key: calendar.googleLinkId,
+                                props: {
+                                  accessId,
+                                  calendarId: id,
+                                  linkId: calendar.googleLinkId,
+                                  accountUpdatedAt: calendar.googleAccountUpdatedAt,
+                                  remoteId: calendar.google.calendarId,
+                                  enabled: !!calendar.googleWrites,
+                                },
+                              }),
+                            ),
                         isIcs && [
                           syncDateFormat !== null &&
                             Number.isFinite(lastSynced) &&

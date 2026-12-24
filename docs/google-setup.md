@@ -2,7 +2,9 @@
 
 fridgedoor reads Google calendars with your own Google Cloud OAuth client.
 There is no shared fridgedoor client and no relay, and the server does not
-need a public domain. Publishing is off by default. The [test-only publishing procedure](calendar-api.md#publish-a-google-test-appointment) needs a separate reviewed destination.
+need a public domain. Publishing is off by default. A [protected
+administrator](admin.md) can enable publishing separately for each secondary
+calendar.
 
 You need:
 
@@ -141,6 +143,46 @@ token and stops syncing its calendars. The calendars and their last synced
 events stay until you delete them. You can still rename such a calendar, or
 update it with a new `google` link to a connected account, which replaces its
 events with a full sync.
+
+## Allow changes on a secondary calendar
+
+Leave links read-only unless the whole household and all connected assistants
+should be allowed to publish changes. Keep the API and MCP private. Begin with
+a dedicated test account and an unshared secondary calendar with synthetic
+events. A read-only OAuth grant cannot publish. Review the requested
+`calendar.events` and `calendar.calendarlist.readonly` scopes with the account
+owner before connecting. Google's consent covers more than the selected link.
+
+1. Configure [protected administration](admin.md) behind HTTPS. Leave
+   `FRIDGEDOOR_GOOGLE_WRITE_PIN` unset. Connect and link each calendar as above.
+2. On a personal device, open **Settings → Calendars**. Match the remote ID
+   to the intended calendar in Google. Select **Allow Google writes** and
+   **Confirm as admin**. Sign in if prompted. Check for **Google writes on**.
+   The server requires writer or owner access and Google's secondary-calendar
+   marker (`dataOwner`). It refuses shared primary calendars and calendars
+   with missing evidence, even when Google allows edits.
+3. In Calendar, choose **Add to Google**. If several calendars are writable,
+   choose one from the menu. Calendars with the same name show their Google
+   IDs. Review the destination shown in the editor. Use **Repeat** to create a series. Open
+   an existing event and choose **Edit event** to change just that occurrence
+   or the entire series when available. Series with exceptions cannot be
+   replaced or deleted here. Review them in Google Calendar.
+4. To revoke access, select **Turn off Google writes** and confirm. Incoming
+   sync continues. Reconnecting the account or replacing a link requires
+   fresh approval. A role or scope change can still prevent publication.
+   Check Google before retrying an unconfirmed change.
+
+In Day or Week, drag an appointment or its end handle, review the Google
+calendar name and new times, then choose **Save change**. The event details
+also offer **Move or resize**. Cancel leaves the event unchanged. Undo
+restores a one-off event if it has not changed since the save. A grid change
+to a repeating appointment affects only the selected occurrence. Use the
+event editor to change the entire series.
+
+The [HTTP contract](calendar-api.md#publish-a-google-test-appointment) covers
+concurrency and retry rules. For a separate supervised one-off trial, use
+the [private round-trip runbook](google-roundtrip.md) only with explicit
+approval. The [synthetic tests](calendar-provider-testing.md) need no account.
 
 ## Advanced: the web redirect flow over Tailscale HTTPS
 

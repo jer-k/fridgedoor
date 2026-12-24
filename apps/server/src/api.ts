@@ -106,7 +106,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(ReminderStore.layer),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(DeparturePreparationStore.layer),
-  Layer.provide([HouseholdCalendarStore.layer, MemberStore.layer]),
+  Layer.provide([HouseholdCalendarStore.apiLayer, MemberStore.layer]),
   Layer.provide(TravelService.layer),
   Layer.provide(TaskStore.layer),
   Layer.provide(PreparationLinksFollowReorders),

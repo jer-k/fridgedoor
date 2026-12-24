@@ -7,6 +7,9 @@
 .schedule-review .event-editor-field select {
   block-size: max(var(--fd-orchard-target-size), 2.75em);
 }
+.schedule-destination {
+  overflow-wrap: anywhere;
+}
 .schedule-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));

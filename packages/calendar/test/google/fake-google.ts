@@ -48,6 +48,7 @@ interface FakeCalendar {
   readonly summary: string;
   readonly timeZone: string;
   readonly primary: boolean;
+  readonly secondary: boolean;
   readonly events: Map<string, StoredEvent>;
 }
 
@@ -92,6 +93,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
   const refreshTokens = new Map<string, { revoked: boolean }>();
   const accessTokens = new Set<string>();
   const codes = new Map<string, { challenge: string; redirectUri: string; scope: string }>();
+  const instances = new Map<string, GoogleEventWire>();
   const syncTokens = new Map<string, number>();
 
   const failures: Array<{ readonly match: (path: string) => boolean; readonly failure: Failure }> =
@@ -206,6 +208,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         backgroundColor: "#9fe1e7",
         accessRole,
         primary: calendar.primary,
+        ...(calendar.secondary && { dataOwner: "secondary-owner@example.test" }),
       }));
 
       const { slice, next } = page(entries, params);
@@ -215,7 +218,9 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         : json(request, 200, { items: slice, nextPageToken: next });
     }
 
-    const match = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path);
+    const match = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+)(\/instances)?)?$/.exec(
+      path,
+    );
 
     const calendar =
       match?.[1] === undefined ? undefined : calendars.get(decodeURIComponent(match[1]));
@@ -225,7 +230,44 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
     }
 
     const id = match?.[2];
-    const current = id === undefined ? undefined : calendar.events.get(id)?.event;
+    const instanceKey = (target: string) => JSON.stringify([calendar.id, target]);
+
+    const lookup = (target: string) =>
+      calendar.events.get(target)?.event ?? instances.get(instanceKey(target));
+
+    const current = id === undefined ? undefined : lookup(id);
+
+    if (match?.[3] && request.method === "GET") {
+      const original = params.get("originalStart");
+
+      if (!original || !id || !current?.recurrence) return json(request, 404, {});
+
+      const saved: GoogleEventWire[] = [];
+
+      for (const { event } of calendar.events.values()) {
+        if (event.recurringEventId !== id || !event.originalStartTime) continue;
+        const start = event.originalStartTime;
+
+        if (
+          (start.dateTime ? Temporal.Instant.from(start.dateTime).toString() : start.date) ===
+          original
+        )
+          saved.push(event);
+      }
+
+      if (saved.length) return json(request, 200, { items: saved });
+      const key = id + "_" + original.replaceAll(/[:-]/g, "");
+      const { recurrence: _rule, ...base } = current;
+
+      const start = current.start?.date
+        ? { date: original }
+        : { dateTime: original, timeZone: calendar.timeZone };
+
+      const generated = { ...base, id: key, recurringEventId: id, originalStartTime: start, start };
+      instances.set(instanceKey(key), generated);
+
+      return json(request, 200, { items: [generated] });
+    }
 
     if (request.method !== "GET") {
       if (
@@ -261,8 +303,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
 
       if (!id || !current || current.status === "cancelled") return json(request, 404, {});
 
-      if (request.headers["if-match"] !== calendar.events.get(id)?.event.etag)
-        return json(request, 412, {});
+      if (request.headers["if-match"] !== lookup(id)?.etag) return json(request, 412, {});
 
       if (request.method === "DELETE") {
         cancelEvent(calendar.id, id);
@@ -277,7 +318,30 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
       )(body);
 
-      putEvent(calendar.id, { ...current, ...input, id });
+      const patch = (key: "start" | "end") => {
+        const next = input[key];
+
+        if (next === undefined) return current[key];
+
+        const values = Schema.decodeUnknownSync(
+          Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
+        )(next);
+
+        return Object.fromEntries(
+          Object.entries({ ...current[key], ...values }).filter((entry) => entry[1] !== null),
+        );
+      };
+
+      const start = patch("start");
+      const end = patch("end");
+
+      if (
+        !start ||
+        !end ||
+        [start, end].some((value) => value.date && (value.dateTime || value.timeZone))
+      )
+        return json(request, 400, {});
+      putEvent(calendar.id, { ...current, ...input, id, start, end });
       committed.push(id);
 
       return json(request, 200, calendar.events.get(id)?.event ?? {});
@@ -298,7 +362,10 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
       return json(request, 410, { error: { code: 410, errors: [{ reason: "fullSyncRequired" }] } });
     }
 
+    const uid = params.get("iCalUID");
+
     const all = [...calendar.events.values()]
+      .filter(({ event }) => uid === null || event.iCalUID === uid)
       .filter((stored) =>
         since === undefined
           ? params.get("showDeleted") === "true" || stored.event.status !== "cancelled"
@@ -398,13 +465,14 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
 
   const addCalendar = (
     id: string,
-    fields: { summary?: string; timeZone?: string; primary?: boolean } = {},
+    fields: { summary?: string; timeZone?: string; primary?: boolean; secondary?: boolean } = {},
   ) => {
     calendars.set(id, {
       id,
       summary: fields.summary ?? id,
       timeZone: fields.timeZone ?? "America/Los_Angeles",
       primary: fields.primary ?? false,
+      secondary: fields.secondary ?? !fields.primary,
       events: new Map(),
     });
   };
@@ -418,7 +486,9 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
   };
 
   const cancelEvent = (calendarId: string, id: string) => {
-    const previous = calendars.get(calendarId)?.events.get(id)?.event;
+    const previous =
+      calendars.get(calendarId)?.events.get(id)?.event ??
+      instances.get(JSON.stringify([calendarId, id]));
 
     putEvent(
       calendarId,

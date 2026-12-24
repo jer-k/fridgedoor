@@ -1,6 +1,7 @@
 import { migrateDisplayPairing } from "../displays/pairing-migration.ts";
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { migrateAnnouncements } from "../announcements/migration.ts";
 import { migrateWeekGroceriesReceipts } from "../dinners/groceries-migration.ts";
@@ -602,5 +603,18 @@ export const migrations = {
   "36_google_link_identity": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`ALTER TABLE ${sql(googleCalendarsTable)} ADD COLUMN link_id TEXT`;
+  }),
+  "37_google_write_access": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const table = sql(googleCalendarsTable);
+    yield* sql`ALTER TABLE ${table} ADD COLUMN write_account_revision TEXT`;
+
+    const legacy = yield* sql<{ readonly namespace: string; readonly calendar_id: string }>`
+      SELECT namespace, calendar_id FROM ${table} WHERE link_id IS NULL`;
+
+    for (const row of legacy) {
+      yield* sql`UPDATE ${table} SET link_id = ${SecureRandom.uuidV4Unsafe()}
+        WHERE namespace = ${row.namespace} AND calendar_id = ${row.calendar_id} AND link_id IS NULL`;
+    }
   }),
 };

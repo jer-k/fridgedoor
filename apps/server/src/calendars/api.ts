@@ -1,3 +1,5 @@
+import { AdminForbidden } from "@fridgedoor/domain/admin";
+import { AdminConfiguration } from "../admin/access.ts";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
@@ -24,6 +26,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
     const householdCalendars = yield* HouseholdCalendarStore;
     const calendars = yield* CalendarService;
     const google = yield* GoogleCalendars;
+    const admin = yield* AdminConfiguration;
     const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
 
@@ -40,6 +43,11 @@ export const CalendarsHandlers = HttpApiBuilder.group(
         calendars.removeCalendar(calendarId, version),
       )
       .handle("refresh", ({ params: { calendarId } }) => calendars.refreshCalendar(calendarId))
+      .handle("setGoogleWrites", ({ params, payload }) =>
+        admin.mode === "protected"
+          ? google.setWrites(params.calendarId, payload).pipe(mapGoogleWriteErrors)
+          : Effect.fail(new AdminForbidden()),
+      )
       .handle("createGoogleEvent", ({ params, payload }) =>
         google.writeEvent(params.calendarId, payload).pipe(mapGoogleWriteErrors),
       )
