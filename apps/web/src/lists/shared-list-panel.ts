@@ -59,6 +59,11 @@ export { Message as SharedListPanelMessage };
 
 const isListName = Schema.is(ListName);
 
+/** What a name box says when the typed name can't be used. */
+export const invalidListName = "Enter a list name of 1–120 characters.";
+
+const invalidItems = "Enter 1–100 item lines of up to 500 characters each.";
+
 const isItemText = Schema.is(ListItemText);
 
 const ItemsInput = Html.ref("ItemsInput", "textarea");
@@ -316,7 +321,7 @@ export const SharedListPanelNoDeps = Html.component({
       if (!isListName(rename.name)) {
         return $.evolve({
           drafts: withDraft(drafts, listId, {
-            rename: { ...rename, error: "Enter a list name of 1–120 characters." },
+            rename: { ...rename, error: invalidListName },
           }),
         }).run(HtmlCommand.focus(RenameInput, () => Component.noop));
       }
@@ -430,7 +435,7 @@ export const SharedListPanelNoDeps = Html.component({
       if (!valid) {
         return $.evolve({
           drafts: withDraft(drafts, listId, {
-            addError: "Enter 1–100 item lines of up to 500 characters each.",
+            addError: invalidItems,
           }),
         }).run(HtmlCommand.focus(ItemsInput, () => Component.noop));
       }
@@ -572,10 +577,17 @@ export const SharedListPanelNoDeps = Html.component({
     const renameForm = () => {
       if (rename === null) return null;
 
+      const invalid = rename.error === invalidListName;
+
+      const failure =
+        rename.error !== null && !invalid
+          ? Alert(h, { tone: "danger", live: true, message: rename.error })
+          : null;
+
       const name = Field(h, {
         key: "rename-name",
         label: "List name",
-        error: rename.error ?? undefined,
+        error: invalid ? invalidListName : undefined,
         control: (field) =>
           Input(h, {
             field,
@@ -606,6 +618,7 @@ export const SharedListPanelNoDeps = Html.component({
         .on("submit", Message.SubmittedRename())
         .children(
           name,
+          failure,
           h.p
             .class("lists-progress")
             .attr("role", "status")
@@ -617,10 +630,17 @@ export const SharedListPanelNoDeps = Html.component({
     const addForm = () => {
       if (!list && text === "") return null;
 
+      const invalid = addError === invalidItems;
+
+      const failure =
+        addError !== null && !invalid
+          ? Alert(h, { tone: "danger", live: true, message: addError })
+          : null;
+
       const items = Field(h, {
         key: "items",
         label: "Add items",
-        error: addError ?? undefined,
+        error: invalid ? invalidItems : undefined,
         control: (field) =>
           Textarea(h, {
             field,
@@ -652,9 +672,7 @@ export const SharedListPanelNoDeps = Html.component({
         .on("submit", Message.SubmittedItems())
         .children(
           items,
-          retry !== null &&
-            addError &&
-            h.span.id("lists-add-error").attr("hidden", "").children(addError),
+          failure && h.div.id("lists-add-error").children(failure),
           h.p
             .class("lists-progress")
             .attr("role", "status")

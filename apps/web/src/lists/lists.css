@@ -70,6 +70,10 @@
   gap: 0.5rem;
 }
 
+.lists-header-actions {
+  align-items: center;
+}
+
 .lists-button {
   display: inline-flex;
   box-sizing: border-box;

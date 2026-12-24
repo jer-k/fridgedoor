@@ -10,7 +10,7 @@ import { Card } from "#components/ui/card";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
-import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
+import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { AppRoute } from "../routes.ts";
@@ -155,7 +155,7 @@ export const ListsPageNoDeps = Html.component({
 
       if (!isListName(draft.name)) {
         return $.evolve({
-          draft: { ...draft, error: "Enter a list name of 1–120 characters." },
+          draft: { ...draft, error: invalidListName },
         }).run(HtmlCommand.focus(NewListName, () => Component.noop));
       }
 
@@ -202,10 +202,17 @@ export const ListsPageNoDeps = Html.component({
     const newListForm = () => {
       if (draft === null) return null;
 
+      const invalid = draft.error === invalidListName;
+
+      const failure =
+        draft.error !== null && !invalid
+          ? Alert(h, { tone: "danger", live: true, message: draft.error })
+          : null;
+
       const name = Field(h, {
         key: "new-list-name",
         label: "List name",
-        error: draft.error ?? undefined,
+        error: invalid ? invalidListName : undefined,
         control: (field) =>
           Input(h, {
             field,
@@ -232,9 +239,7 @@ export const ListsPageNoDeps = Html.component({
 
       const body = h.div.class("lists-card lists-fields").children(
         name,
-        draft.retryId !== null &&
-          draft.error &&
-          h.span.id("lists-create-error").attr("hidden", "").children(draft.error),
+        failure && h.div.id("lists-create-error").children(failure),
         h.p
           .class("lists-progress")
           .attr("role", "status")
@@ -259,7 +264,7 @@ export const ListsPageNoDeps = Html.component({
     return page.children(
       h.header.class("lists-page-header").children(
         h.h1("Lists"),
-        h.div.class("lists-actions").children(
+        h.div.class("lists-actions lists-header-actions").children(
           draft === null ? newListButton : null,
           ListTemplatesDialog(h, {
             props: { source: lists.find(({ id }) => id === selected) ?? null },
