@@ -208,7 +208,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
           .join(" ");
 
         const press = field
-          .label(h.label.class(slot))
+          .label(h.label.class(last ? `${slot} tap-transparent` : slot))
           .class(labelHidden === true ? "min-w-target" : last ? "ps-3" : "pe-3")
           .class(!disabled && "cursor-pointer")
           .children(options.control({ part: field.control, label, disabled, invalid }));
