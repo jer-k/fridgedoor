@@ -121,6 +121,7 @@
 
 .setup-summary ol {
   margin-block: 0;
+  line-height: normal;
 }
 
 [data-density="wall"] .setup-summary .setup-choice,
