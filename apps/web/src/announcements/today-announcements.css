@@ -162,3 +162,9 @@
   border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-tint);
 }
+
+@media (width >= 1280px) {
+  :where([data-density="wall"], .app[data-wall]) .announcements-panel {
+    font-size: var(--fd-ui-text-body);
+  }
+}

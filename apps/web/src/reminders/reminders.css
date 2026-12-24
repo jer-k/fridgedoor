@@ -160,3 +160,13 @@
   color: var(--fd-orchard-muted);
   cursor: default;
 }
+
+@media (width >= 1280px) {
+  :where([data-density="wall"], .app[data-wall]) .reminder-inbox {
+    font-size: var(--fd-ui-text-body);
+  }
+
+  :where([data-density="wall"], .app[data-wall]) .reminder-copy strong {
+    font-size: var(--fd-ui-text-heading);
+  }
+}
