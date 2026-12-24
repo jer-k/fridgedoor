@@ -23,7 +23,7 @@ import { Field } from "#components/ui/field";
 import { Textarea } from "#components/ui/textarea";
 import { AnnouncementsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import { KeepFocusThroughMove } from "./keep-focus-through-move.ts";
+import { KeepFocusThroughMove } from "#components/keep-focus-through-move";
 import "./today-announcements.css";
 
 const Panel = UiSchema.TaggedEnum({

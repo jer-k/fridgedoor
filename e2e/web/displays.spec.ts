@@ -574,7 +574,7 @@ isolatedTest(
     await timers.tap();
     const timer = page.getByRole("dialog", { name: "Kitchen timers" });
     const name = timer.getByRole("textbox", { name: "Timer name" });
-    const minutes = timer.getByRole("spinbutton", { name: "Minutes" });
+    const minutes = timer.getByRole("textbox", { name: "Minutes" });
     await name.fill("Rice");
     await minutes.fill("12");
     await expect(minutes).toBeFocused();

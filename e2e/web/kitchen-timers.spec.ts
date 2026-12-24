@@ -289,7 +289,7 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
     };
 
     await timers.getByRole("textbox", { name: "Timer name" }).fill("Pasta");
-    await timers.getByRole("spinbutton", { name: "Minutes" }).fill("2");
+    await timers.getByRole("textbox", { name: "Minutes" }).fill("2");
     const pastaTimer = await startTimer();
 
     await opener(peer).press("Enter");
@@ -315,8 +315,8 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
     await timers.getByRole("button", { name: "Resume Pasta" }).tap();
     await expect(timers.getByRole("button", { name: "Pause Pasta" })).toBeEnabled();
     await timers.getByRole("textbox", { name: "Timer name" }).fill("Tea");
-    await timers.getByRole("spinbutton", { name: "Minutes" }).fill("0");
-    await timers.getByRole("spinbutton", { name: "Seconds" }).fill("3");
+    await timers.getByRole("textbox", { name: "Minutes" }).fill("0");
+    await timers.getByRole("textbox", { name: "Seconds" }).fill("3");
 
     const teaTimer = await startTimer();
     await expect(timers.getByRole("button", { name: "Cancel Tea" })).toBeVisible();
@@ -496,4 +496,75 @@ test("retries lost start and action replies and refreshes a version conflict wit
   const last = await request.get(url);
   await expect(last).toBeOK();
   expect(readTimers(await last.json()).timers).toMatchObject([{ id: bread.id, state: "running" }]);
+});
+
+test("checks the typed duration on the page and steps it with the buttons", async ({
+  page,
+  emptyHousehold,
+}) => {
+  const url = `${emptyHousehold}/api/kitchen-timers`;
+  const starts: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url() === url && request.method() === "POST") starts.push(request.postDataJSON());
+  });
+  await page.goto(`${emptyHousehold}/today`);
+  await opener(page).press("Enter");
+  const timers = manager(page);
+  const minutes = timers.getByRole("textbox", { name: "Minutes" });
+  const seconds = timers.getByRole("textbox", { name: "Seconds" });
+  const start = timers.getByRole("button", { name: "Start timer" });
+  const secondsError = timers.getByText("Enter 0 to 59 seconds.");
+  const durationError = timers.getByText("Enter a name and a duration");
+
+  await timers.getByRole("textbox", { name: "Timer name" }).fill("Eggs");
+  await minutes.fill("0");
+  await seconds.fill("90");
+  await start.click();
+  await expect(secondsError).toBeVisible();
+  await expect(seconds).toHaveAttribute("aria-invalid", "true");
+  await expect(seconds).toHaveValue("90");
+  await expect(durationError).toHaveCount(0);
+  await seconds.press("Enter");
+  await expect(secondsError).toBeVisible();
+  await minutes.fill("1");
+  await expect(secondsError).toBeVisible();
+  await seconds.fill("9");
+  await expect(secondsError).toHaveCount(0);
+
+  await minutes.fill("");
+  await seconds.fill("");
+  await start.click();
+  await expect(durationError).toBeVisible();
+  await minutes.fill("1441");
+  await start.click();
+  await expect(durationError).toBeVisible();
+  await expect(secondsError).toHaveCount(0);
+  expect(starts).toEqual([]);
+
+  await minutes.fill("");
+  await seconds.fill("30");
+  await start.click();
+  await expect(timers.getByRole("button", { name: "Cancel Eggs" })).toBeVisible();
+  await expect(minutes).toHaveValue("5");
+
+  const fewerMinutes = timers.getByRole("button", { name: "Decrease Minutes" });
+  const moreSeconds = timers.getByRole("button", { name: "Increase Seconds" });
+  await fewerMinutes.click();
+  await expect(minutes).toHaveValue("4");
+  await timers.getByRole("button", { name: "Increase Minutes" }).click();
+  await timers.getByRole("button", { name: "Increase Minutes" }).click();
+  await expect(minutes).toHaveValue("6");
+  await moreSeconds.click();
+  await expect(seconds).toHaveValue("1");
+  await timers.getByRole("button", { name: "Decrease Seconds" }).click();
+  await expect(seconds).toHaveValue("0");
+  await expect(timers.getByRole("button", { name: "Decrease Seconds" })).toBeDisabled();
+  await moreSeconds.click();
+  await timers.getByRole("textbox", { name: "Timer name" }).fill("Rice");
+  await start.click();
+  await expect(timers.getByRole("button", { name: "Cancel Rice" })).toBeVisible();
+  expect(starts).toMatchObject([
+    { name: "Eggs", durationMs: 30_000 },
+    { name: "Rice", durationMs: 361_000 },
+  ]);
 });

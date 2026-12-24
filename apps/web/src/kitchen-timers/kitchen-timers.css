@@ -110,17 +110,11 @@
 
 .kitchen-timer-duration {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(2 * var(--fd-orchard-target-size) + 4em)), 1fr)
+  );
+  align-items: start;
   gap: 0.6rem;
-  font-size: 1.0625rem;
-  line-height: 1.45;
-}
-
-.kitchen-timer-duration input:focus-visible {
-  outline: 2px solid var(--fd-orchard-accent);
-  outline-offset: 2px;
-}
-
-.kitchen-timer-duration input:disabled {
-  opacity: 0.5;
+  font-size: var(--fd-ui-text-body);
 }
