@@ -5,6 +5,9 @@ import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Button } from "../components/ui/button.ts";
+import { Card } from "../components/ui/card.ts";
+import { LinkButton } from "../components/ui/link-button.ts";
 import { AppRoute } from "../routes.ts";
 import { CalendarApi, MembersApi } from "../services/api.ts";
 import { HouseholdTimeZoneState } from "./household-time-zone-scope.ts";
@@ -88,48 +91,67 @@ export const SetupSummaryNoDeps = Html.component({
           ),
       );
 
+    const note = h.p
+      .class("settings-card-note")
+      .children(
+        "Choose any step. Save changes in each step to keep them when you leave or reload. You can skip steps and come back later.",
+      );
+
+    const steps = h.ol.children(
+      row("name", "Household name", name ?? "Not named yet"),
+      row("zone", "Time zone", zoneLabel),
+      row("members", "Family members", countLabel(members, "member")),
+      row("calendars", "Calendars", countLabel(calendars, "calendar")),
+    );
+
+    const retry = Button(h, {
+      key: "retry",
+      label: "Retry lists",
+      onPress: Message.RequestedRefresh(),
+    });
+
+    const close = Button(h, {
+      key: "close",
+      label: "Close guide",
+      onPress: Message.ClosedGuide(),
+    });
+
+    const finish = LinkButton(h, {
+      key: "finish",
+      label: "Finish and open Today",
+      variant: "primary",
+      href: AppRoute.Today.href({
+        search: { view: boardView, density: wall ? "wall" : undefined },
+      }),
+    });
+
+    const card = Card(h, {
+      children: [
+        note,
+        steps,
+        failed && h.div.key("retry").class("admin-actions").children(h.div.children(retry)),
+        drafts.length > 0 &&
+          h.p
+            .key("drafts")
+            .class("settings-card-note")
+            .attr("role", "status")
+            .children("Save or discard unsaved changes before finishing."),
+        h.div
+          .key("actions")
+          .class("admin-actions")
+          .children(
+            !drafts.includes("calendars") && h.div.key("close").children(close),
+            drafts.length === 0 && h.div.key("finish").children(finish),
+          ),
+      ],
+    });
+
     return h.section
-      .class("settings-panel setup-summary")
+      .class("settings-card setup-summary")
       .attr("aria-label", "Setup overview")
       .attr("tabindex", "-1")
       .onMount(KeepPanelFocus({ controls: failed ? ["retry"] : [] }))
-      .children(
-        h.p(
-          "Choose any step. Save changes in each step to keep them when you leave or reload. You can skip steps and come back later.",
-        ),
-        h.ol(
-          row("name", "Household name", name ?? "Not named yet"),
-          row("zone", "Time zone", zoneLabel),
-          row("members", "Family members", countLabel(members, "member")),
-          row("calendars", "Calendars", countLabel(calendars, "calendar")),
-        ),
-        failed &&
-          h.button
-            .class("editor-button")
-            .attr("type", "button")
-            .on("click", Message.RequestedRefresh())
-            .children("Retry lists"),
-        drafts.length > 0 &&
-          h.p.attr("role", "status").children("Save or discard unsaved changes before finishing."),
-        h.div.class("editor-actions").children(
-          !drafts.includes("calendars") &&
-            h.button
-              .class("editor-button")
-              .attr("type", "button")
-              .on("click", Message.ClosedGuide())
-              .children("Close guide"),
-          drafts.length === 0 &&
-            h.a
-              .class("editor-button editor-primary admin-link")
-              .attr(
-                "href",
-                AppRoute.Today.href({
-                  search: { view: boardView, density: wall ? "wall" : undefined },
-                }),
-              )
-              .children("Finish and open Today"),
-        ),
-      );
+      .children(card);
   },
 });
 

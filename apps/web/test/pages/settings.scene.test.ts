@@ -1,4 +1,4 @@
-import { HtmlScene } from "effect/ui/html/testing";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator, Scene } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Health } from "@fridgedoor/domain/health";
@@ -60,7 +60,7 @@ it.effect(
       scene.loaded("access", { mode: "protected" }).keepPending("health").keepPending("members");
       scene.keepPending("weather").keepPending("calendars").keepPending("feeds");
       scene
-        .expect(Locator.text("Household administration"))
+        .expect(HtmlLocator.role("link", { name: "Household administration" }))
         .toHaveAttributes({ href: "/admin?view=family&density=wall" });
       scene.expect(Locator.text("Sign in to edit")).toExist();
     }),

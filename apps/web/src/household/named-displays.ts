@@ -9,6 +9,13 @@ import {
 import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Alert } from "../components/ui/alert.ts";
+import { Button } from "../components/ui/button.ts";
+import { Card } from "../components/ui/card.ts";
+import { Checkbox } from "../components/ui/checkbox.ts";
+import { Field } from "../components/ui/field.ts";
+import { Input } from "../components/ui/input.ts";
+import { Select } from "../components/ui/select.ts";
 import { NamedDisplaysApi } from "../services/api.ts";
 import { adminWriteError } from "./admin-error.ts";
 import "./named-displays.css";
@@ -177,9 +184,7 @@ class UnlinkDisplay extends Command.Service<UnlinkDisplay>()("household/UnlinkDi
 
 const isName = Schema.is(DisplayName);
 
-const isLaunch = Schema.is(DisplayLaunch);
-
-const isDensity = Schema.is(DisplayDensity);
+const nameRule = "Use 1–64 characters for the display name.";
 
 const busy = ({ phase }: Model) => phase === "loading" || phase === "writing";
 
@@ -386,56 +391,81 @@ export const NamedDisplaysNoDeps = Html.component({
     const { phase, draft, displays, error, notice } = model;
     const open = phase !== "closed";
     const panel = h.id("display-panel");
-    const heading = h.id("displays");
 
-    return h.section
-      .class("settings-panel named-displays")
-      .attr("aria-labelledby", heading)
-      .children(
-        h.h2.id(heading).children("Displays"),
-        h.div.class("editor-actions").children(
-          h.button
-            .class("editor-button")
-            .attrs({
-              type: "button",
-              "aria-expanded": open ? "true" : "false",
-              "aria-controls": panel,
-              "aria-disabled": busy(model) || draft !== null ? "true" : undefined,
-            })
-            .on("click", open ? Message.ClosedDisplays() : Message.RequestedDisplays())
-            .children(open ? "Close displays" : "Manage displays"),
-          open &&
-            h.button
-              .class("editor-button")
-              .ref(refresh)
-              .attrs({ type: "button", "aria-disabled": busy(model) ? "true" : undefined })
-              .on("click", Message.RequestedDisplays())
-              .children("Refresh displays"),
-        ),
-        h.div
-          .id(panel)
-          .attr("hidden", open ? undefined : "")
+    const toggle = Button(h, {
+      label: open ? "Close displays" : "Manage displays",
+      expanded: open,
+      controls: panel,
+      disabled: busy(model) || draft !== null,
+      onPress: open ? Message.ClosedDisplays() : Message.RequestedDisplays(),
+    });
+
+    const reload = Button(h, {
+      label: "Refresh displays",
+      ref: refresh,
+      disabled: phase === "writing",
+      pending: phase === "loading",
+      onPress: Message.RequestedDisplays(),
+    });
+
+    const stale = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: phase === "stale" && error !== null ? error : undefined,
+    });
+
+    const form = open && (draft === null ? ApprovalForm(h, model) : DisplayEditor(h, model, draft));
+
+    const content =
+      open &&
+      h.div.class("named-display-content").children(
+        h.p
+          .class("settings-card-note")
           .children(
-            phase === "loading" && h.p.attr("role", "status").children("Loading displays…"),
-            phase === "writing" && h.p.attr("role", "status").children("Saving display changes…"),
-            phase === "stale" && error !== null && h.p.attr("role", "alert").children(error),
-            notice !== null && h.p.attr("role", "status").children(notice),
-            open &&
-              h.div.class("named-display-content").children(
-                h.p(
-                  "The start page and layout apply the next time the display opens Home. Idle return can change while a wall page is open. Private photos and playback approvals stay unchanged.",
-                ),
-                draft === null ? ApprovalForm(h, model) : DisplayEditor(h, model, draft),
-                h.h3("Linked displays"),
-                displays.length > 0 &&
-                  h.p(
-                    "Match the characters after each name to the end of the Display ID in Settings.",
-                  ),
-                phase === "ready" && displays.length === 0 && h.p("No displays linked yet."),
-                displays.map((entry) => DisplayRow(h, model, entry)),
-              ),
+            "The start page and layout apply the next time the display opens Home. Idle return can change while a wall page is open. Private photos and playback approvals stay unchanged.",
           ),
+        form,
+        h.h3.class("named-display-heading").children("Linked displays"),
+        displays.length > 0 &&
+          h.p
+            .class("settings-card-note")
+            .children(
+              "Match the characters after each name to the end of the Display ID in Settings.",
+            ),
+        phase === "ready" &&
+          displays.length === 0 &&
+          h.p.class("settings-card-note").children("No displays linked yet."),
+        displays.map((entry) => DisplayRow(h, model, entry)),
       );
+
+    const body = h.div
+      .id(panel)
+      .class("named-display-panel")
+      .attr("hidden", open ? undefined : "")
+      .children(
+        phase === "loading" &&
+          h.p.class("settings-card-note").attr("role", "status").children("Loading displays…"),
+        phase === "writing" &&
+          h.p
+            .class("settings-card-note")
+            .attr("role", "status")
+            .children("Saving display changes…"),
+        stale,
+        notice !== null && h.p.class("settings-card-note").attr("role", "status").children(notice),
+        content,
+      );
+
+    const card = Card(h, {
+      title: "Displays",
+      children: [
+        h.div
+          .class("named-display-actions")
+          .children(h.div.children(toggle), open && h.div.children(reload)),
+        body,
+      ],
+    });
+
+    return h.div.class("settings-card named-displays").children(card);
   },
 });
 
@@ -459,6 +489,53 @@ function ApprovalForm(h: H, { phase, approvalName, codeAttempt, error }: Model) 
   const issue = h.id("pairing-issue");
   const showIssue = phase === "ready" && error !== null;
 
+  const name = Field(h, {
+    key: "name",
+    label: "Display name",
+    disabled,
+    error: approvalName !== "" && !valid ? nameRule : undefined,
+    control: (field) =>
+      Input(h, {
+        field,
+        value: approvalName,
+        onInput: (value) => Message.UpdatedApprovalName({ name: value }),
+      }),
+  });
+
+  const code = Field(h, {
+    key: "code",
+    label: "Pairing code",
+    disabled,
+    control: (field) =>
+      field
+        .part(h.input.class("named-display-code"))
+        .key(String(codeAttempt))
+        .ref(codeField)
+        .attrs({
+          name: "code",
+          autocomplete: "off",
+          autocapitalize: "characters",
+          spellcheck: "false",
+          "aria-describedby": showIssue ? `${hint} ${issue}` : hint,
+          "aria-invalid": undefined,
+        })
+        .disabled(field.disabled),
+  });
+
+  const issueAlert = Alert(h, {
+    tone: "danger",
+    live: true,
+    message: showIssue ? error : undefined,
+  });
+
+  const approve = Button(h, {
+    label: "Approve display",
+    variant: "primary",
+    type: "submit",
+    disabled: disabled || !valid,
+    pending: phase === "writing",
+  });
+
   return h.form
     .key("approval")
     .class("named-display-form")
@@ -467,43 +544,17 @@ function ApprovalForm(h: H, { phase, approvalName, codeAttempt, error }: Model) 
       Message.SubmittedApproval({ code: Redacted.make(fields["code"] ?? "") }),
     )
     .children(
-      h.h3("Approve a display"),
+      h.h3.class("named-display-heading").children("Approve a display"),
       h.p
         .id(hint)
+        .class("settings-card-note")
         .children(
           "Only approve a display you recognize. Enter the 8-character code shown in Settings on that display.",
         ),
-      h.label.class("editor-field").children(
-        "Display name",
-        h.input
-          .value(approvalName)
-          .disabled(disabled)
-          .attr("autocomplete", "off")
-          .on("input", ({ value }) => Message.UpdatedApprovalName({ name: value })),
-      ),
-      approvalName !== "" &&
-        !valid &&
-        h.p.attr("role", "alert").children("Use 1–64 characters for the display name."),
-      h.label.class("editor-field").children(
-        "Pairing code",
-        h.input
-          .key(String(codeAttempt))
-          .ref(codeField)
-          .attrs({
-            name: "code",
-            autocomplete: "off",
-            autocapitalize: "characters",
-            spellcheck: "false",
-            "aria-describedby": showIssue ? `${hint} ${issue}` : hint,
-          })
-          .disabled(disabled),
-      ),
-      showIssue && h.p.id(issue).attr("role", "alert").children(error),
-      h.button
-        .class("editor-button editor-primary")
-        .attr("type", "submit")
-        .disabled(disabled || !valid)
-        .children("Approve display"),
+      name,
+      code,
+      h.div.id(issue).class("named-display-issue").children(issueAlert),
+      approve,
     );
 }
 
@@ -529,6 +580,80 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
 
   const change = Message.ChangedPreferences;
 
+  const nameField = Field(h, {
+    key: "name",
+    label: "Display name",
+    disabled,
+    error: isName(name.trim()) ? undefined : nameRule,
+    control: (field) =>
+      Input(h, { field, value: name, onInput: (value) => Message.ChangedName({ name: value }) }),
+  });
+
+  const launchField = Field(h, {
+    key: "launch",
+    label: "Open from home",
+    disabled,
+    kind: "popup",
+    control: (field) =>
+      Select(h, {
+        field,
+        value: preferences.launch,
+        options: DisplayLaunch.literals.map((value) => ({ value, label: launches[value] })),
+        onSelect: (launch) => change({ launch }),
+      }),
+  });
+
+  const layoutField = Field(h, {
+    key: "density",
+    label: "Home layout",
+    disabled,
+    kind: "popup",
+    control: (field) =>
+      Select(h, {
+        field,
+        value: preferences.density,
+        options: DisplayDensity.literals.map((value) => ({ value, label: layouts[value] })),
+        onSelect: (density) => change({ density }),
+      }),
+  });
+
+  const idleField = Field(h, {
+    key: "idle",
+    label: "Return to Today when idle in wall mode",
+    disabled,
+    kind: "checkbox",
+    control: (field) =>
+      Checkbox(h, {
+        field,
+        checked: preferences.wallIdleReturn,
+        onToggle: (wallIdleReturn) => change({ wallIdleReturn }),
+      }),
+  });
+
+  const cancel = Button(h, {
+    label: "Cancel",
+    disabled: busy(model),
+    onPress: Message.CanceledChange(),
+  });
+
+  const save = Button(h, {
+    label: "Save display",
+    variant: "primary",
+    type: "submit",
+    disabled: editPayload(model) === null,
+    pending: model.phase === "writing",
+  });
+
+  const confirm = Button(h, {
+    label: "Confirm unlink",
+    variant: "danger",
+    disabled,
+    pending: model.phase === "writing",
+    onPress: Message.ConfirmedUnlink(),
+  });
+
+  const issueAlert = Alert(h, { tone: "danger", live: true, message: issue ?? undefined });
+
   return h.form
     .key(original.linkId)
     .class("named-display-form")
@@ -537,83 +662,21 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
       h.h3
         .ref(editorHeading)
         .attr("tabindex", "-1")
+        .class("named-display-heading")
         .children(
           `${editing ? "Edit" : "Unlink"} ${displayLabel(original, model.displays)}${editing ? "" : "?"}`,
         ),
-      issue !== null && h.p.attr("role", "alert").children(issue),
+      issueAlert,
       editing
-        ? [
-            h.label.class("editor-field").children(
-              "Display name",
-              h.input
-                .value(name)
-                .disabled(disabled)
-                .on("input", ({ value }) => Message.ChangedName({ name: value })),
+        ? [nameField, h.div.class("editor-grid").children(launchField, layoutField), idleField]
+        : h.p
+            .class("settings-card-note")
+            .children(
+              "This removes remote management. The display keeps its settings. To link it again, approve a new code.",
             ),
-            !isName(name.trim()) &&
-              h.p.attr("role", "alert").children("Use 1–64 characters for the display name."),
-            h.div.class("editor-grid").children(
-              h.label.class("editor-field").children(
-                "Open from home",
-                h.select
-                  .value(preferences.launch)
-                  .disabled(disabled)
-                  .on("change", ({ value }) =>
-                    isLaunch(value) ? change({ launch: value }) : undefined,
-                  )
-                  .children(
-                    DisplayLaunch.literals.map((value) =>
-                      h.option.attr("value", value).children(launches[value]),
-                    ),
-                  ),
-              ),
-              h.label.class("editor-field").children(
-                "Home layout",
-                h.select
-                  .value(preferences.density)
-                  .disabled(disabled)
-                  .on("change", ({ value }) =>
-                    isDensity(value) ? change({ density: value }) : undefined,
-                  )
-                  .children(
-                    DisplayDensity.literals.map((value) =>
-                      h.option.attr("value", value).children(layouts[value]),
-                    ),
-                  ),
-              ),
-            ),
-            h.label.class("named-display-idle").children(
-              h.input
-                .attr("type", "checkbox")
-                .checked(preferences.wallIdleReturn)
-                .disabled(disabled)
-                .on("change", ({ checked }) => change({ wallIdleReturn: checked })),
-              "Return to Today when idle in wall mode",
-            ),
-          ]
-        : h.p(
-            "This removes remote management. The display keeps its settings. To link it again, approve a new code.",
-          ),
-      h.div.class("editor-actions").children(
-        h.button
-          .class("editor-button")
-          .attr("type", "button")
-          .disabled(busy(model))
-          .on("click", Message.CanceledChange())
-          .children("Cancel"),
-        editing
-          ? h.button
-              .class("editor-button editor-primary")
-              .attr("type", "submit")
-              .disabled(editPayload(model) === null)
-              .children("Save display")
-          : h.button
-              .class("editor-button editor-danger")
-              .attr("type", "button")
-              .disabled(disabled)
-              .on("click", Message.ConfirmedUnlink())
-              .children("Confirm unlink"),
-      ),
+      h.div
+        .class("named-display-actions")
+        .children(h.div.children(cancel), h.div.key(action).children(editing ? save : confirm)),
     );
 }
 
@@ -624,25 +687,39 @@ function DisplayRow(h: H, model: Model, display: NamedDisplay) {
   const label = displayLabel(display, model.displays);
   const heading = h.id(linkId);
 
-  const button = (action: typeof Action.Type, title: string) =>
-    h.button
-      .class(action === "edit" ? "editor-button" : "editor-button editor-danger")
-      .ref(rowButton.at(action).at(linkId))
-      .attrs({ type: "button", "aria-label": `${title} ${label}` })
-      .disabled(model.phase !== "ready" || model.draft !== null)
-      .on("click", Message.SelectedDisplay({ action, linkId }))
-      .children(title);
+  const disabled = model.phase !== "ready" || model.draft !== null;
+
+  const edit = Button(h, {
+    label: "Edit",
+    accessibleLabel: `Edit ${label}`,
+    ref: rowButton.at("edit").at(linkId),
+    disabled,
+    onPress: Message.SelectedDisplay({ action: "edit", linkId }),
+  });
+
+  const unlink = Button(h, {
+    label: "Unlink",
+    accessibleLabel: `Unlink ${label}`,
+    variant: "danger",
+    ref: rowButton.at("unlink").at(linkId),
+    disabled,
+    onPress: Message.SelectedDisplay({ action: "unlink", linkId }),
+  });
 
   return h.article
     .key(linkId)
     .class("named-display-row")
     .attr("aria-labelledby", heading)
     .children(
-      h.h4.id(heading).children(label),
-      h.p(`Last seen around ${lastSeen.format(display.lastSeen)}`),
-      h.p(
-        `${launches[preferences.launch]} · ${layouts[preferences.density]} · Idle return ${preferences.wallIdleReturn ? "on" : "off"}`,
-      ),
-      h.div.class("editor-actions").children(button("edit", "Edit"), button("unlink", "Unlink")),
+      h.h4.id(heading).class("named-display-name").children(label),
+      h.p
+        .class("settings-card-note")
+        .children(`Last seen around ${lastSeen.format(display.lastSeen)}`),
+      h.p
+        .class("settings-card-note")
+        .children(
+          `${launches[preferences.launch]} · ${layouts[preferences.density]} · Idle return ${preferences.wallIdleReturn ? "on" : "off"}`,
+        ),
+      h.div.class("named-display-actions").children(h.div.children(edit), h.div.children(unlink)),
     );
 }

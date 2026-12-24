@@ -1,7 +1,13 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { PageHeader } from "#components/ui/page-header";
 import { AdminAccess, AdminHousehold } from "@fridgedoor/domain/admin";
 import { Effect, Layer, Predicate, Schema } from "effect";
-import { Command, Component, Head, UiSchema } from "effect/ui";
+import { Command, Component, Head, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { SetupSummary } from "../household/setup-summary.ts";
@@ -126,6 +132,8 @@ const Phase = Schema.Literals([
 
 const isName = Schema.is(AdminHousehold.fields.name);
 
+const nameRule = "Use 1–100 characters, excluding leading and trailing spaces.";
+
 const AdminPageModel = Schema.Struct({
   guide: Schema.NullOr(Guide),
   mode: Schema.NullOr(AdminAccess.fields.mode),
@@ -232,18 +240,136 @@ export const AdminPageNoDeps = Html.component({
         const invalid = draft !== null && !isName(draft.name.trim());
 
         const authorized = saved !== null && !loading && !signIn && phase !== "unavailable";
-        const hint = h.id("name-hint");
         const retry = h.id("admin-retry");
         const heading = h.id("setup-heading");
 
-        const refresh = h.button
-          .key("refresh")
-          .class("editor-button")
-          .attr("type", "button")
-          .id(retry)
-          .attr("aria-disabled", loading || saving ? "true" : undefined)
-          .on("click", Message.RequestedAccess())
-          .children(signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access");
+        const refresh = Button(h, {
+          key: "refresh",
+          id: retry,
+          label: signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access",
+          disabled: saving,
+          pending: loading,
+          onPress: Message.RequestedAccess(),
+        });
+
+        const guideStart = Button(h, {
+          label: "Guided setup",
+          ref: guideButton,
+          onPress: Message.ChoseGuideStep({ step: "overview" }),
+        });
+
+        const note = (text: string) => h.p.class("settings-card-note").children(text);
+
+        const status = (text: string) =>
+          h.p.class("settings-card-note").attr("role", "status").children(text);
+
+        const nameField =
+          authorized &&
+          Field(h, {
+            key: "household-name",
+            label: "Household name",
+            hint: invalid ? undefined : nameRule,
+            error: invalid ? nameRule : undefined,
+            control: (field) =>
+              Input(h, {
+                field,
+                value: draft?.name ?? saved.name ?? "",
+                readOnly: saving,
+                onInput: (value) => Message.UpdatedName({ name: value }),
+              }),
+          });
+
+        const accessIssue =
+          mode === "misconfigured" && phase === "editing"
+            ? "Administration is unavailable. Ask the server operator to check the administrator credentials. Both an email address and a password are required."
+            : signIn
+              ? "Administrator sign-in is required. Use your browser’s sign-in prompt to continue."
+              : phase === "unavailable"
+                ? "Couldn’t load household administration. Check the server and try again."
+                : undefined;
+
+        const saveIssue = !authorized
+          ? undefined
+          : phase === "forbidden"
+            ? "The server denied this change. Refresh access and check the server configuration."
+            : phase === "failed"
+              ? "Couldn’t confirm the save. Refresh to check the current name or try again."
+              : phase === "conflict"
+                ? "The household name changed on another device. Refresh to compare it with your draft."
+                : phase === "review"
+                  ? `Current name: ${saved.name ?? "Unnamed"}. Keep your draft to save it or discard it to use the current name.`
+                  : undefined;
+
+        const issue = Alert(h, { tone: "danger", live: true, message: accessIssue ?? saveIssue });
+
+        const keep = Button(h, {
+          key: "keep",
+          label: "Keep my draft",
+          onPress: Message.KeptName(),
+        });
+
+        const discard = Button(h, {
+          key: "discard",
+          label: "Discard draft",
+          onPress: Message.DiscardedName(),
+        });
+
+        const save = Button(h, {
+          key: "save",
+          label: "Save name",
+          variant: "primary",
+          type: "submit",
+          ref: saveButton,
+          disabled: nameWrite(model) === null,
+          pending: saving,
+        });
+
+        const fill = (key: string, button: View.Element<typeof Message.Type>) =>
+          h.div.key(key).children(button);
+
+        const nameCard = Card(h, {
+          children: [
+            mode === "disabled" &&
+              phase === "editing" &&
+              note(
+                "Administration is disabled. Edit members and the time zone in Settings. Ask the server operator to enable administrator access to name this household.",
+              ),
+            loading && status("Checking administrator access…"),
+            nameField && h.div.key("name").children(nameField),
+            saving && status("Saving household name…"),
+            phase === "saved" && authorized && status("Household name saved."),
+            issue,
+            h.div
+              .key("actions")
+              .class("admin-actions")
+              .children(
+                (!authorized || guide === null || guide === "name") && fill("refresh", refresh),
+                phase === "review" && fill("keep", keep),
+                saved !== null &&
+                  draft !== null &&
+                  (phase === "review" || phase === "editing" || phase === "failed") &&
+                  fill("discard", discard),
+                authorized && fill("save", save),
+              ),
+          ],
+        });
+
+        const header = PageHeader(h, { title: "Household administration" });
+
+        const overview = Button(h, {
+          label: "Setup overview",
+          onPress: Message.ChoseGuideStep({ step: "overview" }),
+        });
+
+        const next =
+          step !== null &&
+          Button(h, {
+            label: step.action,
+            variant: "primary",
+            onPress: Message.ChoseGuideStep({ step: step.next }),
+          });
+
+        const intro = (text: string) => h.p.class("admin-note").children(text);
 
         return h.div
           .class("settings-page admin-page")
@@ -255,24 +381,19 @@ export const AdminPageNoDeps = Html.component({
           )
           .attr("data-density", h.props.wall ? "wall" : undefined)
           .children(
-            h.h1("Household administration"),
+            h.div.class("settings-header").children(header),
             authorized &&
               mode === "demo" &&
               h.p
                 .key("demo")
+                .class("admin-note")
                 .attr("role", "status")
                 .children(
                   "Open public demo. Anyone can edit this household. Use sample data only.",
                 ),
             authorized &&
               (guide === null
-                ? h.button
-                    .key("guide")
-                    .ref(guideButton)
-                    .class("editor-button setup-button")
-                    .attr("type", "button")
-                    .on("click", Message.ChoseGuideStep({ step: "overview" }))
-                    .children("Guided setup")
+                ? h.div.key("guide").class("setup-button").children(guideStart)
                 : h.h2
                     .key("step")
                     .id(heading)
@@ -298,107 +419,9 @@ export const AdminPageNoDeps = Html.component({
             h.form
               .key("household-name")
               .attr("hidden", authorized && guide !== null && guide !== "name" ? "" : undefined)
-              .class("settings-panel")
+              .class("settings-card")
               .on("submit", Message.SubmittedName())
-              .children(
-                mode === "disabled" &&
-                  phase === "editing" &&
-                  h.p(
-                    "Administration is disabled. Edit members and the time zone in Settings. Ask the server operator to enable administrator access to name this household.",
-                  ),
-                mode === "misconfigured" &&
-                  phase === "editing" &&
-                  h.p
-                    .attr("role", "alert")
-                    .children(
-                      "Administration is unavailable. Ask the server operator to check the administrator credentials. Both an email address and a password are required.",
-                    ),
-                loading && h.p.attr("role", "status").children("Checking administrator access…"),
-                signIn &&
-                  h.p
-                    .attr("role", "alert")
-                    .children(
-                      "Administrator sign-in is required. Use your browser’s sign-in prompt to continue.",
-                    ),
-                phase === "unavailable" &&
-                  h.p
-                    .attr("role", "alert")
-                    .children(
-                      "Couldn’t load household administration. Check the server and try again.",
-                    ),
-                authorized &&
-                  h.div(
-                    h.label.class("editor-field").children(
-                      "Household name",
-                      h.input
-                        .value(draft?.name ?? saved.name ?? "")
-                        .attrs({
-                          "aria-invalid": invalid ? "true" : undefined,
-                          "aria-describedby": hint,
-                        })
-                        .attr("readonly", saving ? "" : undefined)
-                        .on("input", ({ value }) => Message.UpdatedName({ name: value })),
-                    ),
-                    h.p
-                      .id(hint)
-                      .attr("role", invalid ? "alert" : undefined)
-                      .children("Use 1–100 characters, excluding leading and trailing spaces."),
-                    saving && h.p.attr("role", "status").children("Saving household name…"),
-                    phase === "saved" &&
-                      h.p.attr("role", "status").children("Household name saved."),
-                    phase === "forbidden" &&
-                      h.p
-                        .attr("role", "alert")
-                        .children(
-                          "The server denied this change. Refresh access and check the server configuration.",
-                        ),
-                    phase === "failed" &&
-                      h.p
-                        .attr("role", "alert")
-                        .children(
-                          "Couldn’t confirm the save. Refresh to check the current name or try again.",
-                        ),
-                    phase === "conflict" &&
-                      h.p
-                        .attr("role", "alert")
-                        .children(
-                          "The household name changed on another device. Refresh to compare it with your draft.",
-                        ),
-                    phase === "review" &&
-                      h.p
-                        .attr("role", "alert")
-                        .children(
-                          `Current name: ${saved.name ?? "Unnamed"}. Keep your draft to save it or discard it to use the current name.`,
-                        ),
-                  ),
-                h.div.class("editor-actions").children(
-                  (!authorized || guide === null || guide === "name") && refresh,
-                  phase === "review" &&
-                    h.button
-                      .key("keep")
-                      .class("editor-button")
-                      .attr("type", "button")
-                      .on("click", Message.KeptName())
-                      .children("Keep my draft"),
-                  saved !== null &&
-                    draft !== null &&
-                    (phase === "review" || phase === "editing" || phase === "failed") &&
-                    h.button
-                      .key("discard")
-                      .class("editor-button")
-                      .attr("type", "button")
-                      .on("click", Message.DiscardedName())
-                      .children("Discard draft"),
-                  authorized &&
-                    h.button
-                      .key("save")
-                      .class("editor-button editor-primary")
-                      .attr("type", "submit")
-                      .ref(saveButton)
-                      .attr("aria-disabled", nameWrite(model) === null ? "true" : undefined)
-                      .children("Save name"),
-                ),
-              ),
+              .children(nameCard),
             saved !== null &&
               h.div
                 .key("household-editors")
@@ -412,7 +435,7 @@ export const AdminPageNoDeps = Html.component({
                     .attr("hidden", guide === null || guide === "members" ? undefined : "")
                     .children(
                       guide === "members" &&
-                        h.p(
+                        intro(
                           "Add the people who share your home. Members can own chores and calendars without signing in.",
                         ),
                       HouseholdSettings(h, { key: "members", props: { live: true } }),
@@ -421,30 +444,31 @@ export const AdminPageNoDeps = Html.component({
                     .attr("hidden", guide === null || guide === "zone" ? undefined : "")
                     .children(
                       guide === "zone" &&
-                        h.p(
+                        intro(
                           "Keep each device’s local time or save one time zone for the household.",
                         ),
                       HouseholdTimeZoneSettings(h, { key: "zone", props: zone }),
                     ),
                   guide !== null &&
                     h.div.attr("hidden", guide === "calendars" ? undefined : "").children(
-                      h.p(
+                      intro(
                         "Anyone on your household network can manage calendars. Create a shared calendar or add an ICS subscription if a feed is available. You can also skip this step.",
                       ),
-                      zone.failed &&
-                        h.p
-                          .attr("role", "alert")
-                          .children(
-                            "Couldn’t check the board time zone. Open Time zone from the setup overview to retry before adding a calendar.",
-                          ),
+                      Alert(h, {
+                        tone: "danger",
+                        live: true,
+                        message: zone.failed
+                          ? "Couldn’t check the board time zone. Open Time zone from the setup overview to retry before adding a calendar."
+                          : undefined,
+                      }),
                       h.details
                         .class("setup-instructions")
                         .children(
                           h.summary("Google Calendar and CalDAV"),
-                          h.p(
+                          intro(
                             "Ask the server operator to connect Google with the Google Calendar helper or connect CalDAV through the API. Then use the calendar API to add calendars from that account.",
                           ),
-                          h.p(
+                          intro(
                             "See the Google and CalDAV setup guides in the project documentation. Keep account details and private links out of the demo.",
                           ),
                         ),
@@ -468,20 +492,11 @@ export const AdminPageNoDeps = Html.component({
               step !== null &&
               h.div
                 .key("step-controls")
-                .class("editor-actions setup-actions")
+                .class("admin-actions setup-actions")
                 .children(
-                  (guide === "members" || guide === "zone") && refresh,
-                  guide !== "calendars" &&
-                    h.button
-                      .class("editor-button")
-                      .attr("type", "button")
-                      .on("click", Message.ChoseGuideStep({ step: "overview" }))
-                      .children("Setup overview"),
-                  h.button
-                    .class("editor-button editor-primary")
-                    .attr("type", "button")
-                    .on("click", Message.ChoseGuideStep({ step: step.next }))
-                    .children(step.action),
+                  (guide === "members" || guide === "zone") && fill("refresh", refresh),
+                  guide !== "calendars" && fill("overview", overview),
+                  next && fill("next", next),
                 ),
           );
       },
