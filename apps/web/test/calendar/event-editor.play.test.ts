@@ -233,7 +233,7 @@ it.effect("never retries an uncertain create on a replacement Google link", () =
       yield* play.expect(retry).toBeDisabled();
       yield* play
         .expect(HtmlLocator.role("alert"))
-        .toHaveText(/Google save unconfirmed.*ask its owner/);
+        .toHaveText(/Google save unconfirmed.*You can’t retry this draft.*Check Google Calendar/);
       expect(calls).toHaveLength(1);
       play.root.setProps(props("original"));
       yield* play.submit(retry);
