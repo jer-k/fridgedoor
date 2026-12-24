@@ -110,7 +110,7 @@ must remain private even when administration is enabled.
 - `PUT /api/calendars/:calendarId/google-writes` requires protected mode,
   administrator credentials and the deliberate-write header. Disabled,
   demo and misconfigured installations cannot approve links. Settings
-  requests the sign-in challenge only after **Confirm as administrator**.
+  requests the sign-in challenge only after **Confirm as admin**.
   See the [link and revision contract](calendar-api.md#publish-a-google-test-appointment).
 - `/api/admin/displays` and its approval and unlink routes use administrator
   access. Their GET does not challenge. The display browser uses

@@ -377,7 +377,25 @@ test.describe("Google writes", () => {
         const row = calendarRow(remoteId);
         const action = enabled ? "Allow Google writes" : "Turn off Google writes";
         await row.getByRole("button", { name: action }).click();
-        await row.getByRole("button", { name: "Confirm as administrator" }).press("Enter");
+        const confirm = row.getByRole("button", { name: "Confirm as admin" });
+        await expect(confirm).toBeVisible();
+
+        const lines = await confirm.evaluate((button) => {
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          const tops = new Set<number>();
+
+          for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+
+            for (const rect of range.getClientRects()) tops.add(rect.top);
+          }
+
+          return tops.size;
+        });
+
+        expect(lines).toBeLessThanOrEqual(3);
+        await confirm.press("Enter");
         await expect(
           row.getByRole("button", {
             name: enabled ? "Turn off Google writes" : "Allow Google writes",
@@ -390,7 +408,9 @@ test.describe("Google writes", () => {
       await ready;
       await expect(eventButton(page, titles.series)).toBeVisible();
       await expect(eventButton(page, "Add to Google")).toHaveCount(0);
-      await operator.goto(origin + "/settings");
+      await operator.setViewportSize({ width: 320, height: 790 });
+      await operator.goto(origin + "/settings?density=wall");
+      await operator.addStyleTag({ content: "html { font-size:24px !important }" });
       await change(remoteGoogleId, true);
       await expect(button("Add to Google")).toBeVisible();
       await change(secondGoogleId, true);

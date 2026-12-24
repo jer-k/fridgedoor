@@ -157,7 +157,7 @@ owner before connecting. Google's consent covers more than the selected link.
    `FRIDGEDOOR_GOOGLE_WRITE_PIN` unset. Connect and link each calendar as above.
 2. On a personal device, open **Settings → Calendars**. Match the remote ID
    to the intended calendar in Google. Select **Allow Google writes** and
-   **Confirm as administrator**. Sign in if prompted. Check for **Google writes on**.
+   **Confirm as admin**. Sign in if prompted. Check for **Google writes on**.
    The server checks for writer or owner access and rejects primary calendars.
 3. In Calendar, choose **Add to Google**. If several calendars are writable,
    choose one from the menu. Calendars with the same name show their Google

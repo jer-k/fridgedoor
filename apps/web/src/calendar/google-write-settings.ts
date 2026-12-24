@@ -112,10 +112,8 @@ export const GoogleWriteSettingsNoDeps = Html.component({
           Button(h, {
             key: "change",
             id: h.props.accessId,
-            accessibleLabel: confirm
-              ? `Confirm as administrator · ${remoteId}`
-              : `${label} · ${remoteId}`,
-            label: confirm ? "Confirm as administrator" : label,
+            accessibleLabel: confirm ? `Confirm as admin · ${remoteId}` : `${label} · ${remoteId}`,
+            label: confirm ? "Confirm as admin" : label,
             pending,
             onPress: confirm ? Message.ConfirmedChange() : Message.RequestedChange(),
           }),
