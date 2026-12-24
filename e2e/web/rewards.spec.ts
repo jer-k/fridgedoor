@@ -99,6 +99,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await page.getByLabel("Reward name", { exact: true }).fill(title);
   await page.getByLabel("Star cost", { exact: true }).fill("1");
   await button("Save reward").tap();
+  await expect(page.getByRole("heading", { name: "Reward catalog", exact: true })).toBeFocused();
   const goal = page.getByRole("combobox", { name: "Reward goal" });
   await goal.click();
   await page.getByRole("option", { name: `${title} · 1 star`, exact: true }).click();

@@ -11,6 +11,11 @@ const day = "2032-03-14";
 
 const timeZone = "America/New_York";
 
+/** The panel takes focus just after it opens, which would take it back from a control used sooner. */
+async function panelFocused(page: Page) {
+  await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
+}
+
 async function household(
   request: APIRequestContext,
   origin: string,
@@ -716,6 +721,7 @@ test("keeps a keyboard path after resizing and losing a focused chore point in W
   await page.setViewportSize({ width: 1179, height: 820 });
   await page.goto(url + "&calendarView=week&chores=show");
   await page.getByRole("button", { name: /Open 5 chores/ }).press("Enter");
+  await panelFocused(page);
   const jump = page.getByRole("button", { name: "Take out recycling", exact: true });
   const point = page.getByRole("img", { name: /Take out recycling · Shared · Ada, Sam/ });
   await jump.press("Enter");
@@ -728,6 +734,7 @@ test("keeps a keyboard path after resizing and losing a focused chore point in W
   const open = page.getByRole("button", { name: /Open 5 chores/ });
   await expect(open).toBeFocused();
   await page.keyboard.press("Enter");
+  await panelFocused(page);
   await jump.press("Enter");
   await expect(point).toBeFocused();
   await expect(await request.delete(endpoint, { params: { version: task.version } })).toBeOK();
@@ -766,6 +773,7 @@ test("distinguishes both 1:10 chores on a fall-back day in the list and point @p
 
   await page.goto(emptyHousehold + "/calendar?date=2032-11-07&calendarView=day&chores=show");
   await page.getByRole("button", { name: /Open 2 chores/ }).press("Enter");
+  await panelFocused(page);
 
   const first = page.getByRole("checkbox", {
     name: /Check the door · Up for grabs · 1:10 AM GMT-4/u,
@@ -876,6 +884,7 @@ test("keeps a keyboard path when a peer replaces a timed title with an all-day c
   const task = Schema.decodeUnknownSync(Task)(await (await request.get(endpoint)).json());
   await page.goto(url + "&calendarView=day&chores=show");
   await page.getByRole("button", { name: /Open 5 chores/ }).press("Enter");
+  await panelFocused(page);
   const jump = page.getByRole("button", { name: "Take out recycling", exact: true });
   await jump.focus();
   await expect(
@@ -955,6 +964,7 @@ test("counts a single overdue chore across the Week breakpoint and resumes Today
   await page.setViewportSize({ width: 720, height: 820 });
   await page.goto(emptyHousehold + "/calendar?calendarView=week&chores=show");
   await page.getByRole("button", { name: /Open 1 chore for / }).press("Enter");
+  await panelFocused(page);
   const count = page.getByRole("button", { name: /Hide 1 chore for / });
   const scheduled = page.getByRole("checkbox", { name: /Dust shelves/ });
   const wednesday = page.getByRole("radio", { name: /March 11/ });
@@ -1012,6 +1022,7 @@ test("recovers focus when a peer removes a missed chore with a jump but no compl
   const task = Schema.decodeUnknownSync(Task)(await created.json());
   await page.goto(emptyHousehold + "/calendar?date=2020-03-11&calendarView=day&chores=show");
   await page.getByRole("button", { name: /Open 1 chore for / }).press("Enter");
+  await panelFocused(page);
   const jump = page.getByRole("button", { name: "Evening rounds", exact: true });
   await expect(page.getByRole("checkbox", { name: /Evening rounds.*Missed/ })).toBeDisabled();
   await jump.focus();
