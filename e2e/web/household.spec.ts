@@ -2000,6 +2000,7 @@ test.describe("Calendar time views", () => {
         .toBeLessThanOrEqual(1);
       await slot.focus();
       await expect(slot).toHaveAttribute("tabindex", "0");
+      await expect(slot).toBeInViewport({ ratio: 1 });
       const scroll = await schedule.evaluate((element) => element.scrollTop);
       expect(scroll).toBeGreaterThan(0);
 
