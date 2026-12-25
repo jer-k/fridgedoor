@@ -33,8 +33,15 @@ const closedApi = <M>(h: Html.H<M>, message: M, hinted: View.Element<M, Hints>) 
   Menu(h, { ...options, items, align: "center" });
   // @ts-expect-error: a finished node takes no classes.
   Menu(h, { ...options, items }).class("wide");
-  // @ts-expect-error: there are no checkable items.
+  const choices = { key: "view", title: "View", current: null, choices: [action] };
+
+  Menu(h, { ...options, items: [choices, action] });
+  // @ts-expect-error: an action takes no check of its own.
   Menu(h, { ...options, items: [{ ...action, checked: true }] });
+  // @ts-expect-error: choices need a spoken name.
+  Menu(h, { ...options, items: [{ key: "view", current: null, choices: [action] }] });
+  // @ts-expect-error: the caller says which choice is current.
+  Menu(h, { ...options, items: [{ key: "view", title: "View", choices: [action] }] });
   // @ts-expect-error: there are no submenus.
   Menu(h, { ...options, items: [{ ...action, items }] });
   // @ts-expect-error: groups do not nest.

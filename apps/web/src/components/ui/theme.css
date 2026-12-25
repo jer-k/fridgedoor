@@ -74,6 +74,7 @@
   --radius-pill: calc(infinity * 1px);
 
   --shadow-panel: var(--fd-orchard-panel-shadow);
+  --shadow-popup: var(--fd-orchard-panel-shadow), 0 12px 32px rgb(0 0 0 / 0.28);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 

@@ -51,6 +51,91 @@ describe("Menu with the real kit", () => {
   );
 });
 
+const choice = (name: string) => HtmlLocator.role("menuitemradio", { name });
+
+describe("Menu with a current choice", () => {
+  const open = Effect.gen(function* () {
+    const play = yield* HtmlPlay.fromCase(MenuCases.choices);
+
+    yield* play.click(button("More for Tasks"));
+
+    return play;
+  });
+
+  it.effect("names the group and marks only the current choice", () =>
+    Effect.gen(function* () {
+      const play = yield* open;
+
+      yield* play.expect(HtmlLocator.role("group", { name: "View" })).toExist();
+      yield* play.expect(choice("By person")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(choice("By time of day")).toHaveAttribute("aria-checked", "false");
+      yield* play.expect(item("Add view")).toExist();
+      yield* play.expect(HtmlLocator.role("separator")).toExist();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("sends a new choice once, before it closes, and moves the check", () =>
+    Effect.gen(function* () {
+      const play = yield* open;
+
+      yield* play.click(choice("By time of day"));
+      yield* play.expect(status).toHaveText("Sent: By time of day, closed");
+      yield* play.click(button("More for Tasks"));
+      yield* play.expect(choice("By time of day")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(choice("By person")).toHaveAttribute("aria-checked", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("only closes when the current choice is picked again", () =>
+    Effect.gen(function* () {
+      const play = yield* open;
+
+      yield* play.click(choice("By person"));
+      yield* play.expect(status).toHaveText("Sent: closed");
+      yield* play.expect(button("More for Tasks")).toHaveAttribute("aria-expanded", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("names a group by its visible title, with actions before and after", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(MenuCases.mixed);
+
+      yield* play.click(button("More for Board"));
+      yield* play.expect(HtmlLocator.role("group", { name: "Show tasks" })).toExist();
+      yield* play.expect(item("Add view")).toExist();
+      yield* play.expect(item("Edit view")).toExist();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("keeps a separate check in each of two groups", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(MenuCases.choicePair);
+
+      yield* play.click(button("More for Sorted"));
+      yield* play.click(choice("Oldest"));
+      yield* play.click(button("More for Sorted"));
+      yield* play.expect(choice("Oldest")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(choice("By person")).toHaveAttribute("aria-checked", "true");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("highlights the first item from the keyboard and jumps by typing", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(MenuCases.mixed);
+
+      yield* play.focus(button("More for Board"));
+      yield* play.press("ArrowDown");
+      yield* play.expect(item("Add view")).toHaveAttribute("data-highlighted", "");
+      yield* play.focus(item("Add view"));
+      yield* play.press("b");
+      yield* play.expect(choice("By person")).toHaveAttribute("data-highlighted", "");
+      yield* play.focus(choice("By person"));
+      yield* play.press("Enter");
+      yield* play.expect(status).toHaveText("Sent: closed");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+});
+
 describe("Menu from the keyboard", () => {
   const open = (key: "ArrowDown" | "ArrowUp") =>
     Effect.gen(function* () {

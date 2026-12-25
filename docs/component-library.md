@@ -78,9 +78,37 @@ motion scales are removed. Propose a new token only when no existing one fits.
 | Weight | `font-normal` 400, `font-semibold` 600, `font-heading` 560                                                                                                                                                                                        |
 | Size   | `min-h-target`, `gap-icon` (0.45em), `px-inset` (1.05em), `min-w-label`                                                                                                                                                                           |
 | Radius | `rounded-inner` 8px, `rounded-control` 12px, `rounded-card` 20px, `rounded-pill`                                                                                                                                                                  |
-| Shadow | `shadow-panel`                                                                                                                                                                                                                                    |
+| Shadow | `shadow-panel`, `shadow-popup`                                                                                                                                                                                                                    |
 
 `inner` is concentric inside a `control` corner with 4px of padding.
+
+## Popups
+
+A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` opens a popup 8px
+from its trigger, with `shadow-popup`: the panel shadow and a deeper one, so it
+stands off a card of its own color. `Dialog`, `ConfirmDialog`, `Sheet` and
+`Toast` keep `shadow-panel`.
+
+A `Menu` can show which of a few values is current, beside its actions. The
+`title` names the group, and `titleHidden` keeps it from being drawn. The
+current choice has a check at its end, and picking it again only closes the
+menu.
+
+```ts
+items: [
+  {
+    key: "view",
+    title: "View",
+    titleHidden: true,
+    current: model.view,
+    choices: [
+      { key: "person", label: "By person", onPress: PickedView({ view: "person" }) },
+      { key: "time", label: "By time of day", onPress: PickedView({ view: "time" }) },
+    ],
+  },
+  { key: "add", label: "Add view", onPress: ClickedAddView() },
+];
+```
 
 ## Density
 

@@ -1,4 +1,3 @@
-import { overlaySurface } from "./dialog-panel.ts";
 import "./popup-look.css";
 
 /**
@@ -16,12 +15,13 @@ export const popupPositioner = "m-0 overflow-visible border-0 bg-transparent p-0
 /**
  * The look of a popup anchored to a trigger: surface, shadow, motion from the
  * trigger's corner, and a size that stays on screen and scrolls. Add the
- * corner and padding.
+ * corner and padding. The surface is `overlaySurface` with a deeper shadow,
+ * since a popup often lies on a card of its own color.
  */
-export const popupSurface = `fd-popup fd-overlay-motion origin-(--transform-origin) outline-none ease-out duration-menu data-ending-style:duration-menu-exit data-instant:duration-0 ${overlaySurface}`;
+export const popupSurface = `fd-popup fd-overlay-motion origin-(--transform-origin) outline-none ease-out duration-menu data-ending-style:duration-menu-exit data-instant:duration-0 box-border border border-solid border-line bg-surface font-sans text-body text-ink shadow-popup`;
 
 /** The space, in pixels, from the trigger and from the screen's edges. */
-export const popupSpacing = { sideOffset: 4, collisionPadding: 8 } as const;
+export const popupSpacing = { sideOffset: 8, collisionPadding: 8 } as const;
 
 /**
  * Marks `root` while the last input inside it was a key, which turns its
