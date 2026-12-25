@@ -50,7 +50,9 @@ app.
 - **Time is wall-clock plus zone.** A timed event stores its local start time
   and IANA time zone, never only an instant. All-day events are dates, not
   midnights. Temporal is the date engine (native in Node 26). The browser
-  gets expanded occurrences from the server, so it doesn't need Temporal.
+  gets expanded occurrences from the server, but uses Temporal for local
+  dates. The web app loads `temporal-polyfill` where the browser lacks it,
+  as Safari did before 27.3.
 - **Recurrence is expanded on the server.** Clients ask for the occurrences
   in a range. Only the server reasons about rules and exceptions.
 - **Every phase proves itself.** Each one adds to `pnpm verify` (see phase 0)

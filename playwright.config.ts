@@ -75,6 +75,7 @@ const appSpecs = [
   "meal-groceries.spec.ts",
   "weekly-groceries.spec.ts",
   "wall-text.spec.ts",
+  "temporal-fallback.spec.ts",
 ];
 
 const suites = ["all", "components", "app", "cloudflare", "calendar"] as const;
