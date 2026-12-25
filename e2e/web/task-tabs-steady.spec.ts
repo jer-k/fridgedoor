@@ -133,14 +133,14 @@ for (const answer of [180, 1000]) {
     const undo = page.getByRole("button", { name: `Undo ${first} for Ada` });
     await expect(mark).toBeEnabled();
 
-    for (const { button, settled } of [
-      { button: mark, settled: undo },
-      { button: undo, settled: mark },
+    for (const { step, button, settled } of [
+      { step: "check-off", button: mark, settled: undo },
+      { step: "undo", button: undo, settled: mark },
     ]) {
       await record(page);
       await button.tap();
       await expect(settled).toBeEnabled();
-      expect(await faded(page, pending)).toEqual({});
+      expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
     }
   });
 
@@ -159,14 +159,14 @@ for (const answer of [180, 1000]) {
     const undo = routine.getByRole("button", { name: new RegExp(`^Undo ${first}`, "u") });
     await expect(mark).toBeEnabled();
 
-    for (const { button, settled } of [
-      { button: mark, settled: undo },
-      { button: undo, settled: mark },
+    for (const { step, button, settled } of [
+      { step: "check-off", button: mark, settled: undo },
+      { step: "undo", button: undo, settled: mark },
     ]) {
       await record(page);
       await button.tap();
       await expect(settled).toBeEnabled();
-      expect(await faded(page, pending)).toEqual({});
+      expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
     }
   });
 }
