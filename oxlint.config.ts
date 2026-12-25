@@ -62,11 +62,7 @@ export const kitControlFiles = [
  * action. Remove a file when its extra buttons move into the content. A test
  * fails for an entry that no longer violates, so the list only shrinks.
  */
-export const dialogFooterFiles = [
-  "apps/web/src/household/recognition-settings.ts",
-  "apps/web/src/lists/list-templates-dialog.ts",
-  "apps/web/src/meals/weekly-groceries.ts",
-];
+export const dialogFooterFiles: Array<string> = [];
 
 export default defineConfig({
   categories: {
