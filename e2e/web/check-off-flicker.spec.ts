@@ -11,6 +11,9 @@ const member = { id: "ada", name: "Ada", colour: "#27634c" };
 
 const first = "Make the bed";
 
+/** Has a step of their own and no reward goal. */
+const other = { id: "ben", name: "Ben", colour: "#3979a8" };
+
 const reward = { id: "film", name: "Pick a film", starCost: 3 };
 
 /** What one animation frame showed of a part of the page. */
@@ -51,6 +54,21 @@ async function seed(request: APIRequestContext, origin: string) {
       }),
     ).toBeOK();
 
+  await expect(await request.post(`${origin}/api/members`, { data: other })).toBeOK();
+  await expect(
+    await request.post(`${origin}/api/tasks`, {
+      data: {
+        id: "ben-step",
+        title: "Water the plants",
+        assignees: [other.id],
+        completion: "each",
+        position: 3,
+        partsOfDay: [],
+        schedule: OnceSchedule.make({}),
+      },
+    }),
+  ).toBeOK();
+
   const created = await request.post(`${origin}/api/rewards`, { data: reward });
   await expect(created).toBeOK();
   const account = `${origin}/api/member-rewards/${member.id}`;
@@ -71,14 +89,16 @@ async function seed(request: APIRequestContext, origin: string) {
 }
 
 /** Delay every API answer, and count the ones still on their way. */
-async function slowAnswers(page: Page) {
+async function slowAnswers(page: Page, delay: (path: string) => number = () => 180) {
   const pending = { count: 0 };
 
   await page.route("**/api/**", async (route) => {
-    if (new URL(route.request().url()).pathname === "/api/changes") return route.continue();
+    const { pathname } = new URL(route.request().url());
+
+    if (pathname === "/api/changes") return route.continue();
     pending.count += 1;
 
-    await new Promise((resolve) => setTimeout(resolve, 180));
+    await new Promise((resolve) => setTimeout(resolve, delay(pathname)));
 
     try {
       await route.fulfill({ response: await route.fetch() });
@@ -118,7 +138,7 @@ async function record(page: Page, parts: Readonly<Record<string, string>>) {
           Object.entries(selectors).map(([name, selector]) => {
             const element = document.querySelector(selector);
 
-            if (element === null) return [name, null];
+            if (element === null || !element.checkVisibility()) return [name, null];
             const { top, height } = element.getBoundingClientRect();
 
             return [
@@ -315,3 +335,100 @@ test("Streaks update in place after a check-off on another device @phone", async
     for (const value of text) expect(value).toContain("Current");
   }
 });
+
+/** Which of the routine's three reads a path belongs to. */
+const readOf = (path: string) =>
+  path === "/api/task-routine"
+    ? "routine"
+    : path === "/api/task-streaks"
+      ? "streaks"
+      : path.startsWith("/api/member-rewards/")
+        ? "rewards"
+        : undefined;
+
+for (const last of ["routine", "streaks", "rewards"] as const)
+  for (const { person, goal } of [
+    { person: member, goal: true },
+    { person: other, goal: false },
+  ])
+    test(`My routine cards appear where they stay, ${last} read last, ${goal ? "with" : "without"} a goal @phone`, async ({
+      page,
+      request,
+      emptyHousehold: origin,
+    }) => {
+      await seed(request, origin);
+
+      const pending = await slowAnswers(page, (path) => {
+        const read = readOf(path);
+
+        return read === undefined ? 100 : read === last ? 900 : 300;
+      });
+
+      const sent = new Set<string>();
+      const sentBeforeRoutine: Array<string> = [];
+
+      page.on("request", (made) => {
+        const read = readOf(new URL(made.url()).pathname);
+
+        if (read !== undefined) sent.add(read);
+      });
+      page.on("response", (answer) => {
+        if (new URL(answer.url()).pathname === "/api/task-routine") sentBeforeRoutine.push(...sent);
+      });
+
+      await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+      await page.getByRole("tab", { name: "My routine" }).click();
+      const routine = page.getByRole("tabpanel", { name: "My routine" });
+      const pick = routine.getByRole("button", { name: person.name, exact: true });
+      await expect(pick).toBeEnabled();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await record(page, { streaks: ".task-streaks", rewards: ".rewards-progress" });
+      await pick.press("Enter");
+
+      await expect(routine.getByRole("region", { name: "Chore streak" })).toContainText("Not yet");
+      await expect(routine.getByRole("region", { name: "Rewards progress" })).toContainText(
+        goal ? "3 stars to go" : "You don’t have a reward goal yet.",
+      );
+      const frames = await recorded(page, pending);
+      await expect(routine.getByRole("button", { name: "Change person" })).toBeFocused();
+
+      expect(new Set(sentBeforeRoutine), "the reads do not wait for each other").toEqual(
+        new Set(["routine", "streaks", "rewards"]),
+      );
+
+      for (const part of ["streaks", "rewards"]) {
+        expect(changes(frames, part, "top"), `${part} appears once, in place`).toHaveLength(2);
+        expect(changes(frames, part, "top")[0]).toBeNull();
+      }
+
+      expect(changes(frames, "streaks", "height"), "streaks keep their size").toHaveLength(2);
+      const heights = frames.flatMap((frame) => frame["rewards"]?.height ?? []);
+      expect(heights, "rewards only grow at their lower end").toEqual(
+        heights.toSorted((a, b) => a - b),
+      );
+
+      if (!goal) expect(changes(frames, "rewards", "height")).toHaveLength(2);
+    });
+
+for (const failure of ["the routine read fails", "the display is offline"] as const)
+  test(`My routine still shows both cards when ${failure} @phone`, async ({
+    page,
+    context,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    await seed(request, origin);
+    await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+    await page.getByRole("tab", { name: "My routine" }).click();
+    const routine = page.getByRole("tabpanel", { name: "My routine" });
+    const pick = routine.getByRole("button", { name: member.name, exact: true });
+    await expect(pick).toBeEnabled();
+
+    if (failure === "the display is offline") await context.setOffline(true);
+    else await page.route("**/api/task-routine?*", (route) => route.abort());
+
+    await pick.click();
+    await expect(routine.getByText("Couldn’t load your routine.")).toBeVisible();
+    await expect(routine.getByRole("region", { name: /^Chore streak/u })).toBeVisible();
+    await expect(routine.getByRole("region", { name: "Rewards progress" })).toBeVisible();
+  });

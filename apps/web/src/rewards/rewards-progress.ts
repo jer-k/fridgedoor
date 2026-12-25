@@ -317,10 +317,24 @@ export const RewardsProgressNoDeps = Html.component({
       if (memberId === null)
         return h.p("Choose a person in the Today filter to see their rewards progress.");
 
-      if (account === undefined)
-        return AsyncResult.isFailure(accountRead)
-          ? retry("account", "Refresh rewards")
-          : h.p(online ? "Checking your stars…" : "You’re offline. Connect to see your stars.");
+      if (account === undefined) {
+        if (AsyncResult.isFailure(accountRead)) return retry("account", "Refresh rewards");
+        if (!online) return h.p("You’re offline. Connect to see your stars.");
+        const line = h.p("Checking your stars…");
+
+        return mode === "routine"
+          ? h.div.class("rewards-progress-loading").children(
+              h.div
+                .class("rewards-progress-account")
+                .attr("aria-hidden", "true")
+                .children(
+                  h.p(h.strong(stars(0), " available")),
+                  h.p("You don’t have a reward goal yet."),
+                ),
+              line,
+            )
+          : line;
+      }
 
       const starsTowardGoal =
         goal == null ? 0 : Math.min(account.balance.available, goal.reward.starCost);

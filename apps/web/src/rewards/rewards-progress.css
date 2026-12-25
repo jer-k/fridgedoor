@@ -41,6 +41,18 @@
   gap: 0.45em;
 }
 
+.rewards-progress-loading {
+  display: grid;
+}
+
+.rewards-progress-loading > * {
+  grid-area: 1 / 1;
+}
+
+.rewards-progress-loading > [aria-hidden] {
+  visibility: hidden;
+}
+
 .rewards-progress-read {
   position: relative;
 }
