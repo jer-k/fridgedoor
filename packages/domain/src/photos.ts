@@ -40,7 +40,8 @@ const playback = { ...credentials, ...grant };
 
 const media = Schema.Struct({ jpeg });
 
-const library = Schema.Struct({
+/** Protected administrator snapshot with album membership and active grants. */
+export const PhotoLibrary = Schema.Struct({
   revision,
   photos: Schema.Array(id),
   albums: Schema.Array(
@@ -57,9 +58,10 @@ const library = Schema.Struct({
 });
 
 /** Metadata for the protected administrator, without any photo bytes or proofs. */
-export type PhotoLibrary = typeof library.Type;
+export type PhotoLibrary = typeof PhotoLibrary.Type;
 
-const change = Schema.Union([
+/** Album and membership changes require the last reviewed revision. */
+export const PhotoChange = Schema.Union([
   Schema.Struct({ action: Schema.Literal("create"), name }),
   Schema.Struct({ action: Schema.Literal("edit"), ...album, name, shuffle: Schema.Boolean }),
   Schema.Struct({ action: Schema.Literal("deleteAlbum"), ...album }),
@@ -70,7 +72,7 @@ const change = Schema.Union([
 ]);
 
 /** A single reviewed change. A new assignment always invalidates any earlier grant. */
-export type PhotoChange = typeof change.Type;
+export type PhotoChange = typeof PhotoChange.Type;
 
 /** An immutable upload attempt based on the last reviewed library revision. */
 export const PhotoUpload = Schema.Struct({ revision, ...album, jpeg });
@@ -113,11 +115,11 @@ export class PhotoLibraryGroup extends HttpApiGroup.make("photoLibrary")
   .add(
     HttpApiEndpoint.post("library", "/api/admin/photos/library", {
       payload: Schema.Struct({}),
-      success: library,
+      success: PhotoLibrary,
       error: errors,
     }),
     HttpApiEndpoint.post("change", "/api/admin/photos/change", {
-      payload: Schema.Struct({ revision, change }),
+      payload: Schema.Struct({ revision, change: PhotoChange }),
       success: Schema.Struct({ revision, code: Schema.NullOr(code) }),
       error: errors,
     }),

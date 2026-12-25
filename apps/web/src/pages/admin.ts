@@ -15,6 +15,7 @@ import { SetupProgress, SetupStep } from "../household/setup-progress.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { HouseholdTimeZoneSettings } from "../household/household-time-zone-settings.ts";
 import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.ts";
+import { LibraryAdmin } from "../photos/library-admin.ts";
 import { NamedDisplays } from "../household/named-displays.ts";
 import { AdminApi } from "../services/api.ts";
 import "./settings.css";
@@ -487,7 +488,10 @@ export const AdminPageNoDeps = Html.component({
               h.div
                 .key("displays")
                 .attr("hidden", authorized && guide === null ? undefined : "")
-                .children(NamedDisplays(h, {})),
+                .children(
+                  NamedDisplays(h, {}),
+                  authorized && mode === "protected" && LibraryAdmin(h, {}),
+                ),
             authorized &&
               step !== null &&
               h.div
