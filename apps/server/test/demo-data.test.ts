@@ -40,7 +40,12 @@ const isolatedDatabase = (pg: string | undefined) =>
     return yield* isolatedPostgresUrl(pg);
   });
 
-const server = (url: string, demo?: "true" | "false" | "skip", timeZone?: string) => {
+const server = (
+  url: string,
+  demo?: "true" | "false" | "skip",
+  timeZone?: string,
+  preview?: "true",
+) => {
   const initialization = demo === "skip" ? Layer.empty : DemoInitialization;
 
   return HttpRouter.serve(apiLayer(NodeSyncScheduler), {
@@ -54,6 +59,7 @@ const server = (url: string, demo?: "true" | "false" | "skip", timeZone?: string
         ConfigProvider.fromUnknown({
           FRIDGEDOOR_DEMO_DATA: demo === "skip" ? undefined : demo,
           FRIDGEDOOR_DEMO_TIME_ZONE: timeZone,
+          FRIDGEDOOR_PREVIEW_CALENDAR: preview,
         }),
       ),
     ),
@@ -92,6 +98,90 @@ describe.each(
         ["pg", pgUrl],
       ] as const),
 )("%s demo data", (_, pg) => {
+  it.effect("copies the public schedule once without a Google connection or write access", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      const params = { calendarId: "demo-google-preview" };
+
+      const read = Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const calendar = yield* client.calendars.get({ params });
+        assert.deepEqual(calendar, {
+          value: {
+            id: params.calendarId,
+            name: "Google test · snapshot",
+            timeZone: today.timeZone,
+            colour: "#087c82",
+          },
+          ownerId: null,
+          source: "google",
+          version: calendar.version,
+        });
+        const events = yield* client.events.list({ params });
+        assert.lengthOf(events, 61);
+        const [first] = events;
+        assert.isDefined(first);
+
+        const occurrences = yield* client.events.occurrences({
+          query: {
+            from: "2026-12-25T08:00:00Z",
+            to: "2027-04-30T07:00:00Z",
+            timeZone: today.timeZone,
+            calendars: [params.calendarId],
+          },
+        });
+
+        assert.lengthOf(occurrences, 792);
+        const camp = occurrences.find(({ event }) => event.title === "Stargazing campout");
+        assert.include(camp, {
+          startInstant: "2027-03-14T03:00:00Z",
+          endInstant: "2027-03-14T15:00:00Z",
+        });
+        const trip = occurrences.find(({ event }) => event.title === "Spring break");
+        assert.equal(trip?.start.value, "2027-03-29");
+        assert.equal(trip?.end.value, "2027-04-03");
+        assert.isFalse(occurrences.some(({ event }) => event.title === "FD E2E Test"));
+        const write = yield* Effect.flip(client.events.create({ params, payload: first.value }));
+        assert.equal(write._tag, "ReadOnlyCalendar");
+
+        const rename = yield* Effect.flip(
+          client.calendars.update({
+            params,
+            payload: { ...calendar, value: { ...calendar.value, name: "Renamed" } },
+          }),
+        );
+
+        assert.equal(rename._tag, "InvalidCalendarRequest");
+        const refresh = yield* Effect.flip(client.calendars.refresh({ params }));
+        assert.equal(refresh._tag, "InvalidCalendarRequest");
+
+        const removal = yield* Effect.flip(
+          client.calendars.remove({ params, query: { version: calendar.version } }),
+        );
+
+        assert.equal(removal._tag, "InvalidCalendarRequest");
+
+        return calendar.version;
+      });
+
+      const start = () => read.pipe(Effect.provide(server(url, "true", "Asia/Tokyo", "true")));
+      const version = yield* start();
+      assert.equal(yield* start(), version);
+    }),
+  );
+
+  it.effect("keeps a non-demo household empty even if the snapshot flag is present", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+
+      const household = yield* readHousehold.pipe(
+        Effect.provide(server(url, "false", undefined, "true")),
+      );
+
+      assert.isEmpty(household.calendars);
+    }),
+  );
+
   it.effect("seeds once, reads today's occurrences, and never restores removed seed data", () =>
     Effect.gen(function* () {
       const url = yield* isolatedDatabase(pg);
