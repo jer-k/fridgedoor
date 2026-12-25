@@ -20,7 +20,8 @@
     "@fridgedoor/calendar": "workspace:*",
     "@fridgedoor/components": "workspace:*",
     "@fridgedoor/domain": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "temporal-polyfill": "0.3.2"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
