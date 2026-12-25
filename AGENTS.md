@@ -95,11 +95,14 @@ pnpm storybook:destroy --stage pr-42
 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
 
-**Preview verification**: before a PR is ready for review or merge, check
-every change it makes on its Previews and attach the evidence to the PR.
-Open the PR as a draft, and wait until the Preview comment names the head
-commit. Capture screenshots of changed screens at each affected size and a
-short MP4 of each changed flow. Use the Storybook Preview for components,
+**Preview verification**: open the PR as a draft and check every change on
+local servers first. Drafts get no Preview. When the work is finished, mark
+the PR ready for review, wait until the Preview comment names the head
+commit, and check each change there once before merge. Previews share
+Cloudflare's free daily limits with the public demo, so keep that check
+short and close every browser when it ends. PRs that change only tests or
+docs get no Preview. Capture screenshots of changed screens at each affected
+size and a short MP4 of each changed flow. Use the Storybook Preview for components,
 and request and response transcripts for API and MCP changes. Put the
 evidence in a `## Verification` section of the PR description, uploaded
 with `gh pr edit --body-file ... --attach ...` (GitHub CLI 2.99 or later).
@@ -116,8 +119,9 @@ and tests both workerd stores. Nightly and manual E2E runs exercise every
 combination. Local Playwright defaults to the full matrix. See
 [CI coverage](docs/ci.md) for project selection and local commands.
 `deploy-main.yml` deploys the app, MCP and Storybook base Workers from `main`.
-`preview.yml` deploys and cleans up the named Previews for same-repository
-PRs and links them in one PR comment. The workflows publish public URLs.
+`preview.yml` deploys the named Previews for same-repository PRs that are
+ready for review, links them in one PR comment and removes them when the PR
+closes. It skips drafts and PRs that change only tests or docs. The workflows publish public URLs.
 App PR Previews start with demo data.
 Set `E2E_SUITE=components` or `E2E_SUITE=app` to run one group locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
@@ -330,8 +334,9 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 ## Visual review for UI changes
 
-Before marking a PR ready, open the Preview screenshots at actual size and
-watch the changed flows. A control can fit its box and still look crowded.
+Before marking a PR ready, open screenshots from a local server at actual
+size and watch the changed flows. Look again at the Preview screenshots
+before merge. A control can fit its box and still look crowded.
 Review the component in its story when available **and** in the app. A
 page override can squeeze a well-spaced picker, and a tablet card can be
 narrower than a phone screen.

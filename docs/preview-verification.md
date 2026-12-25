@@ -1,16 +1,34 @@
 # Preview verification
 
-Every same-repository PR gets an app Preview, an MCP Preview and a Storybook
-Preview from `preview.yml`. Before a PR is ready for review or merge, check
+A same-repository PR gets an app Preview, an MCP Preview and a Storybook
+Preview from `preview.yml` when it is ready for review. Before merge, check
 each change on those Previews and attach the evidence to the PR. Tests prove
 the code. The Previews show the change working on a real deployment, and the
 evidence lets a reviewer see it without checking out the branch.
 
+## Work locally first
+
+Previews and the public demo share Cloudflare's free daily limits, which
+reset at midnight UTC. An open app tab keeps a live connection, and that
+keeps its Durable Object running. Drafts get no Preview, so:
+
+1. Open the PR as a draft.
+2. Check every change on a local server, such as `pnpm dev`,
+   `pnpm dev:cloudflare` or `pnpm storybook`. Compare with `main` there too.
+3. When the work is finished, mark the PR ready for review. This deploys the
+   Previews.
+4. Check each change on the Previews once, capture the evidence and close
+   every browser.
+
+PRs that change only tests or docs get no Preview.
+[Which PRs get a Preview](ci.md#which-prs-get-a-preview) has the exact rule.
+Say in the PR that nothing changes at runtime.
+
 ## When the Previews are ready
 
 The Preview comment on the PR links each Preview and names the commit it
-deployed. Wait until it shows the PR's head commit. Previews also deploy
-for draft PRs, so open the PR as a draft, verify, then mark it ready.
+deployed. Wait until it shows the PR's head commit. Every push to a PR that
+is ready for review deploys again, so push finished work.
 
 ```sh
 gh pr view --json headRefOid --jq '.headRefOid[0:7]'
@@ -24,6 +42,8 @@ gh pr view --json comments --jq '.comments[] | select(.author.login == "github-a
 | Storybook | `https://pr-42-fridgedoor-storybook.<subdomain>.workers.dev` |
 
 If a later push changes behavior, verify again and replace the evidence.
+For a larger rework, convert the PR back to a draft first. Its Previews stay
+as they are until you mark it ready again or close it.
 If a Preview failed to deploy, fix it or say why in the PR. A PR from a fork
 gets no Previews. Verify it against `pnpm dev:cloudflare` and say so.
 

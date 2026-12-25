@@ -7,7 +7,9 @@ at `https://pr-<number>-fridgedoor.<subdomain>.workers.dev`. A Preview has its
 own code, SPA assets, variables, and household Durable Object namespace.
 Redeploying a Preview keeps its data. Deleting it removes its Durable Object
 storage. GitHub publishes the app, MCP and Storybook Preview URLs and the commit
-in one PR comment and updates it after cleanup.
+in one PR comment and updates it after cleanup. Previews deploy once a PR is
+ready for review. Drafts and PRs that change only tests or docs
+[get none](ci.md#which-prs-get-a-preview).
 
 Storybook uses an assets-only Worker in the `fridgedoor-storybook` Alchemy
 stack. The base serves `https://fridgedoor-storybook.<subdomain>.workers.dev`.
