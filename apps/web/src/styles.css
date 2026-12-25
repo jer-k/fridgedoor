@@ -467,46 +467,6 @@ body {
   visibility: hidden;
 }
 
-[data-task-board] .task-view-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65em;
-  max-inline-size: 100%;
-  min-block-size: var(--fd-orchard-target-size);
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-  text-align: start;
-  white-space: normal;
-}
-
-.task-view-chevron {
-  flex: none;
-  inline-size: 0.45em;
-  block-size: 0.45em;
-  margin-inline-end: 0.15em;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateY(-0.12em) rotate(45deg);
-}
-
-.task-view-picker [role="menuitemradio"] {
-  gap: 0.5em;
-}
-
-.task-view-check {
-  color: var(--fd-orchard-accent);
-  visibility: hidden;
-}
-
-[data-checked] .task-view-check {
-  visibility: visible;
-}
-
-.task-view-separator {
-  margin-block: 0.25em;
-  border-block-start: 1px solid var(--fd-orchard-line);
-}
-
 [data-part="task-sections"] {
   display: grid;
   gap: var(--task-gap);
