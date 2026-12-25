@@ -27,6 +27,59 @@ other memberships intact. Deleting an album stops its grants and preserves
 the photos. Deleting a photo removes it from every album. Adding a photo
 puts it last in membership order. Shuffle is an album setting.
 
+## From a phone to a wall
+
+1. Sign in at `/admin` on the phone or desktop. In **Household photos**,
+   choose **Manage photos**, name an album and choose **Create album**.
+2. Choose **Upload photos** and select JPEGs. The browser prepares one
+   at a time, corrects orientation and sends smaller display copies without
+   the original metadata. Keep the page open. The limit per original is
+   12 MiB, 24 megapixels and 8192 pixels on either edge. Export HEIC and
+   other formats as JPEG first. For a mixed batch, check the numbered
+   errors and pick only the failed files again. If the connection breaks,
+   refresh the library before retrying. A submitted photo may have arrived.
+3. Use **Display pairing** in Settings on the wall and **Manage displays**
+   on the phone to link it. On the wall enable the photo screensaver and
+   save the idle time and slide interval. Keep Settings open.
+4. On the phone refresh the library, choose the album, then choose
+   **Assign to** for that wall and confirm. Share the separate photo code
+   only with someone at the intended display. Repeat for each wall.
+5. On that wall choose **Check for album** under **Household album** in
+   Settings. Enter the photo code, choose whether to allow offline playback
+   and choose **Approve album**. The wall needs no admin sign-in.
+   Leave Settings and open a wall page. The album plays at screensaver
+   time. An empty or unavailable album falls back to the separately
+   approved local collection or the built-in slideshow.
+
+Changing the name, shuffle setting or membership updates all walls that
+approved that album. A wall checks about every five seconds while the app
+is running. Save the name and shuffle setting with **Save album**.
+Assigning another album ends the old server grant immediately. Check for
+the new album and approve it on the wall. The same trusted pairing can
+do this without another code. If screensaver settings change, check and
+approve again for the new settings. Another browser needs its own pairing
+and approval, even at the same URL.
+
+## Offline playback and removal
+
+By default the wall needs a connection. A failed check hides household
+photos. **Keep offline copies for 15 minutes** lets the open app cache
+up to the first 32 slides in this browser (at most 16 MiB). Availability
+depends on browser storage and completed downloads. The app itself still
+needs a connection to load. The offline window ends 15 minutes after the
+last successful check. On wake or reconnect the wall checks again. A
+sleeping or closed browser cannot erase its data until it runs again.
+Expiry clears cached slides but leaves the approval for a later online check.
+
+Use **Revoke access** on the phone, **Stop album** on the
+wall or unlink the display to end access. Connected walls clear their
+household copies on the next check. Offline walls can continue to show
+removed or revoked photos until the window ends. Stopping on the wall
+clears its approval and cached slides locally first. If the request cannot
+reach the server, revoke there too before assigning again. Clearing site
+data removes the browser's pairing and local collections. Stopping household
+photos alone leaves the separate browser-only collection intact.
+
 ## Private HTTP contract
 
 All operations use same-origin JSON POST with `X-Fridgedoor-Admin: 1` and
