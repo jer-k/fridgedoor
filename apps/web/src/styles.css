@@ -130,11 +130,7 @@ body {
   font-family: var(--fd-orchard-font);
 }
 
-:is(
-  .onboarding h2,
-  [data-part="task-section-title"],
-  .editor-panel h2
-) {
+:is(.onboarding h2, [data-part="task-section-title"], .editor-panel h2) {
   font-family: var(--fd-orchard-heading-font);
   font-weight: 610;
   letter-spacing: var(--fd-orchard-heading-spacing);

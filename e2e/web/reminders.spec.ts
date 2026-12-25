@@ -575,7 +575,9 @@ async function unselectedTabAt(page: Page, point: { x: number; y: number }) {
     ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="tab"]')?.textContent ?? "",
     point,
   );
+
   expect(["My routine", "Streaks"]).toContain(name);
+
   return page.getByRole("tab", { name, exact: true });
 }
 
@@ -753,6 +755,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   if (box === null) throw new Error("Expected dismiss target");
   const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
   const input = await page.context().newCDPSession(page);
+
   try {
     await freezePressClock(page);
     await page.touchscreen.tap(point.x, point.y);
