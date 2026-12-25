@@ -225,7 +225,7 @@ describe.each(databases)("Admin gate replay on $dialect", ({ database }) => {
 
           assert.isTrue(observed.logs.some((entry) => entry.includes("Sent HTTP response")));
           assert.isFalse(observed.logs.some(exposed), "Administrator credentials appeared in logs");
-          yield* Effect.promise(() => checkTrace("Gate", trace, 2, { cached: true }));
+          yield* Effect.promise(() => checkTrace("Gate", trace, 2, { cached: true }, 1));
         }).pipe(Effect.provide(server(url, env, observed)));
       }),
     );
