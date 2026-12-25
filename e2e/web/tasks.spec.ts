@@ -770,10 +770,11 @@ test("runs today's ordered personal steps with safe completion and live undo", a
     await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
     await expect.poll(() => writes).toBe(1);
     await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
-    await expect(board).toHaveAttribute("aria-disabled", "true");
     await board.press("Enter");
     await expect(routine).toBeVisible();
-    await expect(routine.getByRole("button", { name: "Change person" })).toBeDisabled();
+    await expect(routine.getByRole("status").getByText("Opening Board once")).toBeAttached();
+    await routineTab.press("Enter");
+    await expect(routine.getByRole("status").getByText("Opening Board once")).toHaveCount(0);
   } finally {
     letWriteFinish.resolve();
   }

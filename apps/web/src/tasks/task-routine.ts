@@ -22,7 +22,7 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router, Subscription, UiSchema, View } from "effect/ui";
+import { Command, Component, Mount, Router, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
 import {
@@ -81,13 +81,33 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   SettledRoutine: {},
 });
 
-const RoutineEvents = UiSchema.TaggedEnum({
-  ChangedPending: { pending: Schema.Boolean },
+/** What the routine tells the board around it. */
+export const TaskRoutineEvents = UiSchema.TaggedEnum({
+  ChangedPending: { pending: Schema.Boolean, saved: Schema.Boolean },
+  SupersededTabRequest: {},
 });
 
 const PickerHeading = Html.ref("RoutinePickerHeading", "h3");
 
 const ChangePersonButton = Html.ref("RoutineChangePersonButton", "button");
+
+/**
+ * Focuses the person picker after a change that waited for a save, unless the
+ * person has since moved to something outside the routine.
+ */
+export const TakeFocusFromRoutine = Mount.make(
+  "TakeFocusFromRoutine",
+  {},
+  (heading: HTMLHeadingElement) =>
+    Effect.sync(() => {
+      const { activeElement, body } = heading.ownerDocument;
+
+      if (activeElement === body || heading.closest(".routine-panel")?.contains(activeElement))
+        heading.focus();
+
+      return Component.noop;
+    }),
+);
 
 const finished = ({ slot }: RoutineStep) => slot.status === "done" || slot.status === "skipped";
 
@@ -219,17 +239,20 @@ const Routine = Html.component({
     zoneReview: Schema.optional(ZoneReview),
     timeZone: TaskRoutineQuery.fields.timeZone,
     density: Schema.optional(Schema.Literal("wall")),
+    opening: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
     memberId: Schema.NullOr(Id),
     pending: Schema.NullOr(PendingWrite),
     retrying: Schema.Boolean,
+    changing: Schema.Boolean,
+    takeFocus: Schema.Boolean,
     settled: Schema.NullOr(Id),
     error: Schema.NullOr(ScopedIssue),
     rejectedTimeZone: Schema.NullOr(RejectedZone),
   }),
   message: TaskRoutineMessage,
-  events: RoutineEvents,
+  events: TaskRoutineEvents,
   restore: false,
   queries: {
     members: {
@@ -270,6 +293,8 @@ export const TaskRoutineNoDeps = Routine.make({
       memberId: null,
       pending: null,
       retrying: false,
+      changing: false,
+      takeFocus: false,
       settled: null,
       error: null,
       rejectedTimeZone: null,
@@ -280,19 +305,32 @@ export const TaskRoutineNoDeps = Routine.make({
       $.model.pending ||
       !shownReadValue($.queries.members)?.some(({ id }) => id === memberId)
         ? $.model
-        : $.evolve({ memberId, error: null }).run(
+        : $.evolve({ memberId, takeFocus: false, error: null }).run(
             HtmlCommand.focus(ChangePersonButton, () => Component.noop),
           ),
-    ClickedChangeMember: ($) =>
-      $.model.pending
-        ? $.model
-        : $.evolve({ memberId: null, settled: null, error: null, rejectedTimeZone: null }).run(
-            HtmlCommand.focus(PickerHeading, () => Component.noop),
-          ),
+    ClickedChangeMember: ($) => {
+      if ($.model.pending === null)
+        return $.evolve({
+          memberId: null,
+          takeFocus: false,
+          settled: null,
+          error: null,
+          rejectedTimeZone: null,
+        }).run(HtmlCommand.focus(PickerHeading, () => Component.noop));
+
+      return $.evolve({ changing: true }).emit(TaskRoutineEvents.SupersededTabRequest());
+    },
     LoadedMembers: ($, { ids }) =>
       $.model.memberId === null || ids.includes($.model.memberId)
         ? $.model
-        : $.evolve({ memberId: null, settled: null, error: null, rejectedTimeZone: null }),
+        : $.evolve({
+            memberId: null,
+            changing: false,
+            takeFocus: false,
+            settled: null,
+            error: null,
+            rejectedTimeZone: null,
+          }).emit(TaskRoutineEvents.SupersededTabRequest()),
     ClickedStepAction: ($, { _tag, ...action }) => {
       const { now, timeZone } = $.props;
       const { memberId, pending, rejectedTimeZone } = $.model;
@@ -325,7 +363,7 @@ export const TaskRoutineNoDeps = Routine.make({
         error: null,
         rejectedTimeZone: null,
       })
-        .emit(RoutineEvents.ChangedPending({ pending: true }))
+        .emit(TaskRoutineEvents.ChangedPending({ pending: true, saved: false }))
         .run(
           WriteRoutineStep.make(action).pipe(
             Command.match({
@@ -348,11 +386,15 @@ export const TaskRoutineNoDeps = Routine.make({
         now !== null &&
         localDay(now, timeZone) === day;
 
+      const changed = $.model.changing && issue === null;
+
       return $.evolve({
         pending: null,
+        changing: false,
         error: sameRoutine && issue !== null ? { memberId, day, issue } : null,
+        ...(changed && { memberId: null, takeFocus: true, settled: null, rejectedTimeZone: null }),
       })
-        .emit(RoutineEvents.ChangedPending({ pending: false }))
+        .emit(TaskRoutineEvents.ChangedPending({ pending: false, saved: issue === null }))
         .run(RefreshRewardsProgress.make());
     },
     RejectedWriteTimeZone: ($, message) =>
@@ -360,12 +402,13 @@ export const TaskRoutineNoDeps = Routine.make({
         ? $.model
         : $.evolve({
             pending: null,
+            changing: false,
             rejectedTimeZone:
               message.memberId === $.model.memberId
                 ? { timeZone: message.timeZone, version: message.version }
                 : null,
           })
-            .emit(RoutineEvents.ChangedPending({ pending: false }))
+            .emit(TaskRoutineEvents.ChangedPending({ pending: false, saved: false }))
             .run(
               RefreshHouseholdTimeZone.make().pipe(Command.asNoop),
               RefreshRoutine.make(),
@@ -524,11 +567,28 @@ export const TaskRoutineNoDeps = Routine.make({
       return View.build(wrapper, [button]);
     };
 
+    const pickerHeading = () => {
+      const heading = h.h3.ref(PickerHeading).attr("tabindex", "-1");
+
+      return (
+        model.takeFocus
+          ? heading.onMount(TakeFocusFromRoutine().pipe(Mount.map(() => Component.noop)))
+          : heading
+      ).children("Whose routine?");
+    };
+
+    const waiting = () => {
+      if (h.props.opening !== undefined)
+        return `Opening ${h.props.opening} once your step is saved.`;
+
+      return model.changing ? "Changing person once your step is saved." : "Saving your step…";
+    };
+
     const personPicker = () =>
       memberList.length === 0
         ? h.p("Add a household member in Settings to start a routine.")
         : h.div.class("routine-members").children(
-            h.h3.ref(PickerHeading).attr("tabindex", "-1").children("Whose routine?"),
+            pickerHeading(),
             h.div.class("routine-picker").children(
               List(h, {
                 children: memberList.map((member) =>
@@ -675,7 +735,6 @@ export const TaskRoutineNoDeps = Routine.make({
               Button(h, {
                 label: "Change person",
                 ref: ChangePersonButton,
-                disabled: model.pending !== null,
                 onPress: TaskRoutineMessage.ClickedChangeMember(),
               }),
             ),
@@ -686,7 +745,7 @@ export const TaskRoutineNoDeps = Routine.make({
           .attr("role", "status")
           .children(
             model.pending !== null
-              ? "Saving your step…"
+              ? waiting()
               : unavailable && model.retrying
                 ? "Retrying routine…"
                 : null,
