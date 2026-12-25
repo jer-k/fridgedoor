@@ -415,10 +415,10 @@ async function privatePhotoFixture(page: Page, info: TestInfo, origin: string) {
 
   const recheck = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
 
-  const localApproval = () =>
+  const localPhotos = () =>
     page.evaluate(
       () =>
-        new Promise<number | null | undefined>((resolve, reject) => {
+        new Promise<{ approval?: number | null; selection?: string }>((resolve, reject) => {
           const open = indexedDB.open("fridgedoor-private-photos", 1);
           open.onerror = () => reject(open.error);
           open.onsuccess = () => {
@@ -427,7 +427,10 @@ async function privatePhotoFixture(page: Page, info: TestInfo, origin: string) {
             const stored = transaction.objectStore("screensaver").get("photos");
             transaction.oncomplete = () => {
               database.close();
-              resolve(stored.result?.approvedVersion);
+              resolve({
+                approval: stored.result?.approvedVersion,
+                selection: stored.result?.selection,
+              });
             };
 
             transaction.onabort = () => {
@@ -437,6 +440,9 @@ async function privatePhotoFixture(page: Page, info: TestInfo, origin: string) {
           };
         }),
     );
+
+  const localApproval = async () => (await localPhotos()).approval;
+  const localSelection = async () => (await localPhotos()).selection;
 
   return {
     panel,
@@ -450,6 +456,7 @@ async function privatePhotoFixture(page: Page, info: TestInfo, origin: string) {
     goIdle,
     recheck,
     localApproval,
+    localSelection,
     outgoingWrites,
     outgoingMediaUrls,
   };
@@ -665,6 +672,7 @@ test("removes private photos offline and requires fresh approval after replaceme
     select,
     recheck,
     localApproval,
+    localSelection,
     outgoingWrites,
     outgoingMediaUrls,
   } = await privatePhotoFixture(page, info, origin);
@@ -760,10 +768,12 @@ test("removes private photos offline and requires fresh approval after replaceme
     const peerApprove = remote.getByRole("button", { name: "Approve playback on this browser" });
 
     const replacement = async () => {
+      const previous = await localSelection();
       await expect(replace).toBeEnabled();
       const picked = other.waitForEvent("filechooser");
       await replace.click();
       await (await picked).setFiles(path);
+      await expect.poll(localSelection).not.toBe(previous);
       await expect(peerApprove).toBeEnabled();
       await page.bringToFront();
       await recheck();
@@ -779,6 +789,7 @@ test("removes private photos offline and requires fresh approval after replaceme
     await page.keyboard.up("Space");
     await expect(panel.getByRole("alert")).toContainText("Review the photos");
     expect(await localApproval()).toBeNull();
+    await expect(approve).toBeEnabled();
     await approve.press("Space");
     await expect.poll(localApproval).toBe(reportedVersion);
     await replacement();
