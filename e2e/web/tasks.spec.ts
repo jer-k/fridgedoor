@@ -1953,7 +1953,7 @@ test("returns focus near the edited task and leaves it where the person moved on
   await editor.getByRole("button", { name: "Cancel" }).press("Enter");
   await board.focus();
   await expect(editor).toHaveCount(0);
-  await page.evaluate(() => new Promise((resolve) => window.setTimeout(resolve, 600)));
+  await drawn(page);
   await expect(board).toBeFocused();
 
   await page.reload();
