@@ -666,9 +666,17 @@ export const TaskRoutineNoDeps = Routine.make({
               }),
             ),
         h.div.class(problem !== undefined && "routine-problem").children(problemAlert),
-        model.pending !== null ? h.p.attr("role", "status").children("Saving your step…") : null,
         h.div.class(unavailable && "routine-problem").children(loadAlert),
-        unavailable && model.retrying && h.p.attr("role", "status").children("Retrying routine…"),
+        h.p
+          .class("routine-announcement")
+          .attr("role", "status")
+          .children(
+            model.pending !== null
+              ? "Saving your step…"
+              : unavailable && model.retrying
+                ? "Retrying routine…"
+                : null,
+          ),
         !unavailable && (loading || (selected !== undefined && day === undefined))
           ? h.p.attr("role", "status").children("Loading your routine…")
           : selected === undefined

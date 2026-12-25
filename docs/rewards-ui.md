@@ -16,10 +16,11 @@ including displays with an existing layout. The widget shows the selected
 person’s balance and goal status. Both views load current progress from the
 server and hide the numbers when they cannot confirm them.
 
-While a refresh is in progress, the balance and open catalog keep their
-space so you can stay on the same routine step. The latest stars and
-prices appear when the refresh finishes. A celebration can finish during
-that refresh. Routine steps can finish saving while rewards update.
+While a refresh is in progress, the balance and open catalog stay on screen,
+and the latest stars and prices replace them in place. A refresh that takes
+more than a second hides them behind **Checking your stars…** or **Loading
+rewards…**, in the same space, until it finishes. A celebration can finish
+during that refresh. Routine steps can finish saving while rewards update.
 If a read fails, use **Refresh rewards** for the balance or **Retry rewards
 catalog** for the open catalog.
 

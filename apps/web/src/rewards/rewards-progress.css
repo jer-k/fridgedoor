@@ -45,8 +45,8 @@
   position: relative;
 }
 
-.rewards-progress-reading[aria-hidden="true"] {
-  visibility: hidden;
+.rewards-progress-read[aria-busy="true"] .rewards-progress-reading {
+  animation: rewards-progress-conceal 0s 1s forwards;
 }
 
 .rewards-progress-reading [data-celebrating] {
@@ -57,6 +57,20 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
+  visibility: hidden;
+  animation: rewards-progress-reveal 0s 1s forwards;
+}
+
+@keyframes rewards-progress-conceal {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes rewards-progress-reveal {
+  to {
+    visibility: visible;
+  }
 }
 
 .rewards-progress-toggle {

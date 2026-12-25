@@ -293,7 +293,6 @@ export const RewardsProgressNoDeps = Html.component({
         .children(
           h.div
             .class("rewards-progress-reading")
-            .attr("aria-hidden", readWaiting(catalogRead) ? "true" : undefined)
             .children(
               available.length === 0
                 ? h.p("There are no rewards available yet.")
@@ -332,7 +331,6 @@ export const RewardsProgressNoDeps = Html.component({
         .children(
           h.div
             .class("rewards-progress-account", "rewards-progress-reading")
-            .attr("aria-hidden", readWaiting(accountRead) ? "true" : undefined)
             .children(
               mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
               h.p(h.strong(`${stars(account.balance.available)} available`)),
