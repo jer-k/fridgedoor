@@ -1,3 +1,4 @@
+import { WallSettings } from "../photos/wall-settings.ts";
 import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
 import { GetAdminAccess } from "#queries/get-admin-access";
@@ -378,6 +379,9 @@ export const SettingsPageNoDeps = Html.component({
               unavailable: h.props.appearanceUnavailable === true,
             },
           }),
+          mode === "protected" &&
+            h.props.displayId &&
+            WallSettings(h, { key: h.props.displayId, props: { id: h.props.displayId } }),
           (mode === "demo" || mode === "protected") &&
             (h.props.displayId
               ? PairingSettings(h, {

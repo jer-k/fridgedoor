@@ -12,6 +12,7 @@ import {
 } from "./display/display-appearance-scope.ts";
 import { DisplayClient } from "./display/display-preferences.ts";
 import { DisplayScreensaverClient } from "./display/display-screensaver.ts";
+import { WallAccess } from "./photos/wall-access.ts";
 import { PrivatePhotoCapability } from "./display/private-photo-access.ts";
 import {
   HouseholdTimeZoneScope,
@@ -143,5 +144,6 @@ export const App = AppNoDeps.pipe(
     DisplayClient.layer,
     DisplayScreensaverClient.layer,
     PrivatePhotoCapability.layer,
+    WallAccess.layer,
   ]),
 );

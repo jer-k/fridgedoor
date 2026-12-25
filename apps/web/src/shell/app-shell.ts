@@ -26,6 +26,7 @@ import {
 import { ReadOutageNotice, ReadOutageReport } from "../components/read-outage-notice.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
 import { outageProbes } from "./outage-probe.ts";
+import { MonitorAlbum } from "../photos/wall-playback.ts";
 import { DemoScreensaver } from "../display/demo-screensaver.ts";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { ReminderCenter } from "../reminders/reminder-center.ts";
@@ -242,6 +243,7 @@ export const AppShellNoDeps = Html.component({
         return (wall ? idle.screensaverShell(h.div) : h.div).children(
           appearance !== undefined &&
             h.span.attr("hidden", "").onMount(DocumentAppearance(appearance)),
+          displayId && h.span.attr("hidden", "").onMount(MonitorAlbum({ id: displayId })),
           (idle.enabled ? idle.zone(app) : app).children(
             nav,
             (today || tasks ? main.onMount(GuardCompletionPress({})) : main).children(
