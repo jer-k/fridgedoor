@@ -22,6 +22,9 @@ export const menuKinds = [
   "danger",
   "disabled",
   "groups",
+  "choices",
+  "mixed",
+  "choicePair",
   "twenty",
   "long",
   "edge",
@@ -37,6 +40,8 @@ type Kind = typeof Kind.Type;
 const Message = UiSchema.TaggedEnum({
   OpenedMenu: { id: Schema.String },
   ClosedMenu: {},
+  PickedView: { name: Schema.String },
+  PickedSort: { name: Schema.String },
   PickedAction: { name: Schema.String },
   DeletedChore: { id: Schema.String },
   RenamedChore: {},
@@ -52,11 +57,21 @@ const model = Schema.Struct({
   removed: Schema.Array(Schema.String),
   dialog: Schema.Boolean,
   name: Schema.String,
+  view: Schema.String,
+  sort: Schema.String,
 });
 
 type Model = typeof model.Type;
 
-const init = (): Model => ({ open: null, sent: [], removed: [], dialog: false, name: "" });
+const init = (): Model => ({
+  open: null,
+  sent: [],
+  removed: [],
+  dialog: false,
+  name: "",
+  view: "By person",
+  sort: "Newest",
+});
 
 const chores = [
   { id: "cat", title: "Feed the cat", detail: "Kit · Morning" },
@@ -74,7 +89,53 @@ const act = (key: string, label: string) => ({
 
 const basics: Items = [act("edit", "Edit"), act("skip", "Skip today"), act("copy", "Duplicate")];
 
-const items: Record<Exclude<Kind, "rows" | "dialog" | "remove">, Items> = {
+const views = (names: ReadonlyArray<string>) =>
+  names.map((label) => ({ key: label, label, onPress: Message.PickedView({ name: label }) }));
+
+const viewChoices = (state: Model): Items[number] => ({
+  key: "view",
+  title: "View",
+  titleHidden: true,
+  current: state.view,
+  choices: views(["By person", "By time of day"]),
+});
+
+/** The menus whose items follow the model. */
+const choiceItems: Record<"choices" | "mixed" | "choicePair", (state: Model) => Items> = {
+  choices: (state) => [viewChoices(state), act("add", "Add view"), act("edit", "Edit view")],
+  mixed: (state) => [
+    { ...act("add", "Add view"), icon: pencil },
+    {
+      key: "view",
+      title: "Show tasks",
+      current: state.view,
+      choices: views([
+        "By person",
+        "Everything the grown-ups still have to do before the weekend",
+        "Donaudampfschifffahrtsgesellschaftskapitänskajüte",
+      ]),
+    },
+    act("edit", "Edit view"),
+  ],
+  choicePair: (state) => [
+    viewChoices(state),
+    {
+      key: "sort",
+      title: "Sort",
+      current: state.sort,
+      choices: ["Newest", "Oldest"].map((label) => ({
+        key: label,
+        label,
+        onPress: Message.PickedSort({ name: label }),
+      })),
+    },
+  ],
+};
+
+const items: Record<
+  Exclude<Kind, "rows" | "dialog" | "remove" | keyof typeof choiceItems>,
+  Items
+> = {
   plain: basics,
   icons: [
     { ...act("edit", "Edit"), icon: pencil },
@@ -106,6 +167,9 @@ const names: Record<Kind, string> = {
   danger: "List",
   disabled: "Routine",
   groups: "Laundry",
+  choices: "Tasks",
+  mixed: "Board",
+  choicePair: "Sorted",
   twenty: "Calendar",
   long: "Long labels",
   edge: "Edge",
@@ -143,6 +207,13 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
   const id = `menu-${kind}`;
 
   switch (kind) {
+    case "choices":
+    case "mixed":
+    case "choicePair":
+      return h.div
+        .key(kind)
+        .class("contents")
+        .children(menu(h, state, id, name, choiceItems[kind](state)));
     case "rows":
     case "remove":
       return h.div
@@ -232,6 +303,8 @@ export const MenuExample = Html.component({
     OpenedMenu: ($, { id }) => $.evolve({ open: id }),
     ClosedMenu: ($) => $.evolve({ open: null, sent: [...$.model.sent, "closed"] }),
     PickedAction: ($, { name }) => $.evolve({ sent: [...$.model.sent, name] }),
+    PickedView: ($, { name }) => $.evolve({ view: name, sent: [...$.model.sent, name] }),
+    PickedSort: ($, { name }) => $.evolve({ sort: name, sent: [...$.model.sent, name] }),
     DeletedChore: ($, { id }) =>
       $.evolve({ removed: [...$.model.removed, id], sent: [...$.model.sent, "Delete"] }),
     RenamedChore: ($) => $.evolve({ dialog: true, name: "", sent: [...$.model.sent, "Rename…"] }),
@@ -249,6 +322,7 @@ export const MenuExample = Html.component({
           .children(
             ShowcaseRow(h, "Actions", one("plain"), one("icons"), one("danger"), one("disabled")),
             ShowcaseRow(h, "Groups and long lists", one("groups"), one("twenty"), one("long")),
+            ShowcaseRow(h, "A current choice", one("choices"), one("mixed"), one("choicePair")),
             ShowcaseRow(h, "Aligned to the end", one("edge")),
             ShowcaseRow(h, "In a list", one("rows")),
             ShowcaseRow(h, "Opens a dialog, removes its row", one("dialog"), one("remove")),
@@ -268,6 +342,9 @@ export const menuExamples = {
   danger: { props: { kind: "danger" } },
   disabled: { props: { kind: "disabled" } },
   groups: { props: { kind: "groups" } },
+  choices: { props: { kind: "choices" } },
+  mixed: { props: { kind: "mixed" } },
+  choicePair: { props: { kind: "choicePair" } },
   twenty: { props: { kind: "twenty" } },
   long: { props: { kind: "long" } },
   edge: { props: { kind: "edge" } },
