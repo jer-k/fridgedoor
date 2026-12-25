@@ -985,6 +985,16 @@ const returnLostFocus = (header: HTMLElement, targetId: string) =>
     queueMicrotask(attempt);
   });
 
+/**
+ * Reads the time between a new board's first render and the frame the browser shows, so the date is
+ * there with the heading. The clock Subscription starts too late for that frame.
+ */
+export const ReadFirstBoardTime = Mount.make(
+  "ReadFirstBoardTime",
+  { beforeCommit: true },
+  () => Clock.currentTimeMillis,
+);
+
 /** Mounted on the board's header, which outlasts every editor. */
 export const ReturnEditorFocus = Mount.make(
   "ReturnEditorFocus",
@@ -1711,52 +1721,55 @@ export const TaskBoardNoDeps = Board.make({
           Settled: () => undefined,
         },
         view: (menu) =>
-          h.div.class("task-view-picker").children(
-            menu
-              .trigger({ element: h.button.class("editor-button task-view-trigger") })
-              .attr("aria-label", view === undefined ? "Board view" : `Board view: ${view.name}`)
-              .children(
-                h.span.attr("dir", "auto").children(view?.name ?? "Board view"),
-                h.span.class("task-view-chevron").attr("aria-hidden", "true"),
-              ),
-            menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
+          h.div
+            .class("task-view-picker")
+            .attr("data-unnamed", AsyncResult.isInitial(views) ? "" : undefined)
+            .children(
               menu
-                .popup(h.div)
-                .attr("data-part", "task-menu")
+                .trigger({ element: h.button.class("editor-button task-view-trigger") })
+                .attr("aria-label", view === undefined ? "Board view" : `Board view: ${view.name}`)
                 .children(
-                  viewItems.length === 0
-                    ? null
-                    : [
-                        menu
-                          .radioGroup(h.div.attr("aria-label", "Saved views"))
-                          .children(
-                            viewItems.map(({ value, label }) =>
-                              menu
-                                .radioItem({ element: h.div, value, closeOnClick: true })
-                                .attr("data-part", "task-menu-item")
-                                .children(
-                                  h.span
-                                    .class("task-view-check")
-                                    .attr("aria-hidden", "true")
-                                    .children("✓"),
-                                  h.span.attr("dir", "auto").children(label),
-                                ),
-                            ),
-                          ),
-                        menu.separator(h.div.class("task-view-separator")),
-                      ],
-                  viewActions.map(({ value, label, disabled }) =>
-                    menu
-                      .item({ element: h.div, value })
-                      .attrs({
-                        "data-part": "task-menu-item",
-                        "aria-disabled": disabled ? "true" : undefined,
-                      })
-                      .children(label),
-                  ),
+                  h.span.attr("dir", "auto").children(view?.name ?? "Board view"),
+                  h.span.class("task-view-chevron").attr("aria-hidden", "true"),
                 ),
+              menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
+                menu
+                  .popup(h.div)
+                  .attr("data-part", "task-menu")
+                  .children(
+                    viewItems.length === 0
+                      ? null
+                      : [
+                          menu
+                            .radioGroup(h.div.attr("aria-label", "Saved views"))
+                            .children(
+                              viewItems.map(({ value, label }) =>
+                                menu
+                                  .radioItem({ element: h.div, value, closeOnClick: true })
+                                  .attr("data-part", "task-menu-item")
+                                  .children(
+                                    h.span
+                                      .class("task-view-check")
+                                      .attr("aria-hidden", "true")
+                                      .children("✓"),
+                                    h.span.attr("dir", "auto").children(label),
+                                  ),
+                              ),
+                            ),
+                          menu.separator(h.div.class("task-view-separator")),
+                        ],
+                    viewActions.map(({ value, label, disabled }) =>
+                      menu
+                        .item({ element: h.div, value })
+                        .attrs({
+                          "data-part": "task-menu-item",
+                          "aria-disabled": disabled ? "true" : undefined,
+                        })
+                        .children(label),
+                    ),
+                  ),
+              ),
             ),
-          ),
       });
 
     const addTask = Button(h, {
@@ -1876,7 +1889,19 @@ export const TaskBoardNoDeps = Board.make({
             Mount.map(() => Component.noop),
           ),
         )
-        .children(header),
+        .children(
+          header,
+          model.live && model.now === null
+            ? h.span
+                .key("first-time")
+                .attr("hidden", "")
+                .onMount(
+                  ReadFirstBoardTime().pipe(
+                    Mount.map((now) => TaskBoardMessage.ReadBoardClock({ now })),
+                  ),
+                )
+            : null,
+        ),
       h.props.settingsHref !== undefined &&
         memberList.length === 0 &&
         AsyncResult.isSuccess(members)

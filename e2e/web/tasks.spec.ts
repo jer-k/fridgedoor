@@ -1969,3 +1969,211 @@ test("returns focus near the edited task and leaves it where the person moved on
     await expect(next).toBeFocused();
   }
 });
+
+/** What the top of the task board shows in one frame. Positions are in whole pixels. */
+interface BoardFrame {
+  readonly heading: number;
+  readonly date: string | null;
+  readonly dateTop: number | null;
+  readonly tabs: number | null;
+  readonly picker: number | null;
+  readonly pickerName: string | null;
+  readonly content: number | null;
+}
+
+declare global {
+  interface Window {
+    boardFrames: Array<BoardFrame>;
+  }
+}
+
+/** Records every frame that shows the board's heading, from before the page's code runs. */
+const recordBoardFrames = () => {
+  window.boardFrames = [];
+
+  const top = (element: Element | null | undefined) =>
+    element ? Math.round(element.getBoundingClientRect().top + window.scrollY) : null;
+
+  const read = () => {
+    const heading = [...document.querySelectorAll("main h1")].find(
+      (h) => h.textContent === "Tasks",
+    );
+
+    if (heading) {
+      const date = document.querySelector('[data-part="task-header"] p');
+      const picker = document.querySelector(".task-view-picker button");
+
+      const loading = [...document.querySelectorAll('main p[role="status"]')].find(
+        (line) => line.textContent === "Loading tasks…",
+      );
+
+      window.boardFrames.push({
+        heading: top(heading)!,
+        date: date?.textContent ?? null,
+        dateTop: top(date),
+        tabs: top(document.querySelector('main [role="tablist"]')),
+        picker: top(picker),
+        pickerName:
+          picker && getComputedStyle(picker).visibility !== "hidden" ? picker.textContent : null,
+        content: top(loading ?? document.querySelector('[data-part="task-sections"]')),
+      });
+    }
+
+    requestAnimationFrame(read);
+  };
+
+  requestAnimationFrame(read);
+};
+
+/** Waits until the browser has drawn what is on the page now. */
+const drawn = (page: Page) =>
+  page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+const boardReads = [
+  /\/api\/task-views(?:\?|$)/u,
+  /\/api\/members(?:\?|$)/u,
+  /\/api\/tasks(?:\?|$)/u,
+  /\/api\/task-occurrences\?/u,
+];
+
+/** Holds the board's reads so that each stage of loading is drawn before the next one. */
+const holdBoardReads = async (page: Page) => {
+  await page.unrouteAll({ behavior: "wait" });
+
+  const holds = boardReads.map(() => ({
+    gate: Promise.withResolvers<void>(),
+    answered: Promise.withResolvers<void>(),
+    asked: false,
+  }));
+
+  for (const [index, pattern] of boardReads.entries())
+    await page.route(pattern, async (route) => {
+      const hold = holds[index]!;
+      hold.asked = true;
+      await hold.gate.promise;
+      await route.fulfill({ response: await route.fetch() });
+      hold.answered.resolve();
+    });
+
+  return async () => {
+    for (const hold of holds) {
+      await drawn(page);
+      hold.gate.resolve();
+
+      if (hold.asked) await hold.answered.promise;
+    }
+  };
+};
+
+const onlyValues = <A>(values: ReadonlyArray<A | null>) => [
+  ...new Set(values.filter((value) => value !== null)),
+];
+
+/** Nothing in the recorded frames changed its place, and the picker never showed a made-up name. */
+const expectStillBoard = (frames: ReadonlyArray<BoardFrame>, viewName: string) => {
+  expect(frames.filter((frame) => frame.date === null)).toEqual([]);
+
+  for (const part of ["heading", "dateTop", "tabs", "picker", "content"] as const)
+    expect({ part, positions: onlyValues(frames.map((frame) => frame[part])) }).toEqual({
+      part,
+      positions: [expect.any(Number)],
+    });
+
+  expect(onlyValues(frames.map((frame) => frame.pickerName))).toEqual([viewName]);
+};
+
+for (const [device, size, search] of [
+  ["phone", { width: 390, height: 844 }, ""],
+  ["wall", { width: 1920, height: 1080 }, "?density=wall"],
+] as const)
+  for (const range of ["day", "week"] as const)
+    test(`keeps the ${range} board still from its first frame on a ${device}`, async ({
+      page,
+      request,
+      emptyHousehold: origin,
+    }) => {
+      await page.setViewportSize(size);
+      await addHouseholdMember(request, origin);
+      await expect(
+        await request.post(origin + "/api/tasks", {
+          data: {
+            id: "herbs",
+            title: "Water herbs",
+            position: 0,
+            assignees: [],
+            completion: "each",
+            schedule: OnceSchedule.make({}),
+            partsOfDay: [],
+          },
+        }),
+      ).toBeOK();
+
+      await expect(
+        await request.post(origin + "/api/task-views", {
+          data: {
+            id: "shown",
+            name: "Ours",
+            groupBy: "member",
+            layout: "columns",
+            filter: {
+              members: null,
+              includeUnassigned: true,
+              partsOfDay: null,
+              showCompleted: true,
+              showSkipped: false,
+            },
+            sort: "manual",
+            range: range === "day" ? "today" : "week",
+            position: 9,
+          },
+        }),
+      ).toBeOK();
+
+      const path = `${search}${search ? "&" : "?"}view=shown`;
+      await page.addInitScript(recordBoardFrames);
+      const task = page.getByRole("button", { name: "Water herbs", exact: true });
+      const reads: Array<string> = [];
+
+      page.on("request", (sent) => {
+        if (sent.url().includes("/api/task-occurrences?")) reads.push(sent.url());
+      });
+
+      const settle = async (release: () => Promise<void>) => {
+        await release();
+        await expect(task).toBeVisible();
+        await drawn(page);
+
+        return page.evaluate(() => window.boardFrames);
+      };
+
+      let release = await holdBoardReads(page);
+      await page.goto(origin + "/tasks" + path);
+      expectStillBoard(await settle(release), "Ours");
+      expect(reads).toHaveLength(1);
+
+      await page.goto(origin + "/settings" + path);
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+      release = await holdBoardReads(page);
+      await page.evaluate(() => (window.boardFrames = []));
+      await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
+      expectStillBoard(await settle(release), "Ours");
+
+      const before = await page.evaluate(() => window.boardFrames.at(-1)!.date);
+      await page.getByRole("navigation").getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+      await page.evaluate(() => {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + 7 * 86_400_000;
+        window.boardFrames = [];
+      });
+      await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
+      await expect(task).toBeVisible();
+      await drawn(page);
+      const returned = await page.evaluate(() => window.boardFrames);
+      expect(returned.map((frame) => frame.date)).not.toContain(before);
+      expect(returned.map((frame) => frame.date)).not.toContain(null);
+    });

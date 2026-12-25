@@ -438,9 +438,32 @@ body {
   line-height: normal;
 }
 
+/* The line shown while loading starts where the board will. */
+.task-panel > p {
+  margin-block: 0;
+}
+
+/*
+ * The picker takes the same room whatever the view is called, so the tabs' row wraps the same way
+ * before the name is known and after: a row of its own on a phone, and the row's end elsewhere.
+ */
 .task-view-picker {
+  display: flex;
+  inline-size: 100vw;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+@media (width >= 37.5rem) {
+  .task-view-picker {
+    justify-content: flex-end;
+    inline-size: 14em;
+  }
+}
+
+/* Holds the picker's place until the saved view's name is known. */
+.task-view-picker[data-unnamed] {
+  visibility: hidden;
 }
 
 [data-task-board] .task-view-trigger {
