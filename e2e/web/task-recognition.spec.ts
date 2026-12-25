@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { Member } from "../../packages/domain/src/members.ts";
 import { TaskRecognition } from "../../packages/domain/src/task-recognition.ts";
 import { OnceSchedule, type TaskDetails } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 const member = { id: "ada", name: "Ada", colour: "#27634c" };
@@ -149,6 +150,7 @@ test("opens on demand, reviews on a 320px display and retries the same explicit 
   const after = (await read(request, collection)).find(({ taskId }) => taskId === target.taskId);
   expect(after?.starredAt).toBeNull();
   expect(after?.completionVersion).toBe(starred?.completionVersion);
+  await dialog.getByRole("button", { name: "Back", exact: true }).press("Enter");
   await dialog.getByRole("button", { name: "Close" }).press("Enter");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -256,4 +258,52 @@ test("sets no star when Review is double-clicked on a tablet", async ({
   await expect(dialog.getByRole("button", { name: "Award 1 star" })).toBeEnabled();
   const stars = await read(request, `${origin}/api/task-recognition`);
   expect(stars.map(({ starredAt }) => starredAt)).toEqual([null, null]);
+});
+
+test("keeps focus on the action when a chosen completion's load fails and recovers", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const completions = `${origin}/api/task-completions?timeZone=${encodeURIComponent(timeZone)}`;
+  await expect(await request.post(`${origin}/api/members`, { data: member })).toBeOK();
+  await createTask(request, origin, "dishes", "Put dishes away", "evening");
+  await expect(await request.put(completions, { data: { ...target, status: "done" } })).toBeOK();
+  let failRead = false;
+  await page.route(`${origin}/api/task-recognition`, (route) =>
+    failRead ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`${origin}/settings`);
+  await page.getByRole("button", { name: "Review stars" }).click();
+  const dialog = page.getByRole("dialog", { name: "Household stars" });
+  const refresh = dialog.getByRole("button", { name: "Refresh" });
+  const award = dialog.getByRole("button", { name: "Award 1 star" });
+  const back = dialog.getByRole("button", { name: "Back", exact: true });
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+  await dialog.getByRole("button", { name: /^Review / }).click();
+  await expect(close).toHaveCount(0);
+  await expect(refresh).toHaveCount(0);
+  await award.focus();
+
+  failRead = true;
+  await createTask(request, origin, "table", "Set the table", "afternoon");
+  await expect(dialog.getByRole("alert")).toContainText("Couldn’t load");
+  await expect(refresh).toBeFocused();
+  await expect(award).toBeDisabled();
+
+  await failReadsUntilNextClick(page, "/api/task-recognition");
+  failRead = false;
+  await refresh.press("Enter");
+  await expect(award).toBeFocused();
+  await expect(award).toBeEnabled();
+  await expect(refresh).toHaveCount(0);
+
+  await back.press("Enter");
+  await expect(close).toBeVisible();
+  await expect(refresh).toBeVisible();
+  await close.press("Enter");
+  await expect(dialog).toBeHidden();
 });
