@@ -42,7 +42,8 @@ On a narrow display, every widget takes the full row. The first custom save
 switches Today to a grid for this browser profile in both standard and wall
 mode.
 
-**Restore defaults** stages the original arrangement. Choose **Save layout**
+**Restore defaults**, below the widget list, stages the original arrangement.
+Choose **Save layout**
 to apply it, or **Discard and close** to leave the saved layout as it was.
 If another tab or a direct client saves while you are editing, choose **Use
 saved layout** to start over or **Keep my edits** to review and save your draft

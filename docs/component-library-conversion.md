@@ -37,7 +37,7 @@ rules select by element, so they can reach library elements:
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
 - `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
-- `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor:has(.today-layout-footer > :first-child:not(.today-layout-status)) .today-layout-header p`
+- `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor .today-layout-defaults p`, `.today-layout-defaults p[data-resting="false"]`, `.today-layout-defaults button`, `.today-layout-unreadable span`
 - `lists/lists.css`: `.lists-page h2`, `.lists-page p`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`, `.lists-aisle h3`, `.lists-shopping :is(p, li, label)`
 - `meals/meals.css`: `.meals-day h3`, `.meals-day p`
 - `meals/recipes.css`: `.recipe-card h3`, `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`, `.meals-review :is(h3, p)`, `.recipe-content :is(h3, h4, p)`, `.recipe-step-fields legend`

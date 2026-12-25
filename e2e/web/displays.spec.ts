@@ -755,15 +755,23 @@ isolatedTest(
     }
 
     await tonight.uncheck();
-    await page.setViewportSize({ width: 390, height: 844 });
-    const restoreBounds = await restore.boundingBox();
-    const discardBounds = await discard.boundingBox();
-    const saveBounds = await save.boundingBox();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const footer = dialog.locator("footer");
+    await expect(footer.getByRole("button")).toHaveText(["Discard and close", "Save layout"]);
+    await expect(footer.getByRole("button", { name: "Restore defaults" })).toHaveCount(0);
+    expect((await discard.boundingBox())?.y).toBe((await save.boundingBox())?.y);
 
-    if (restoreBounds === null || discardBounds === null || saveBounds === null)
-      throw new Error("Expected the layout actions");
-    expect(restoreBounds.y + restoreBounds.height).toBeLessThan(discardBounds.y);
-    expect(discardBounds.y).toBe(saveBounds.y);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await restore.scrollIntoViewIfNeeded();
+    await expect(restore).toBeInViewport({ ratio: 1 });
+    const firstRow = dialog.getByRole("listitem").first();
+
+    const positions = async () => [
+      (await firstRow.boundingBox())?.y,
+      (await save.boundingBox())?.y,
+    ];
+
+    const beforeMessage = await positions();
 
     await expect(
       await request.put(endpoint, {
@@ -775,6 +783,7 @@ isolatedTest(
     ).toBeOK();
 
     await expect(dialog.getByRole("alert")).toHaveText(/saved layout changed elsewhere/u);
+    expect(await positions()).toEqual(beforeMessage);
     await expect(tonight).not.toBeChecked();
     await expect(chores).toBeChecked();
     await expect(save).toBeDisabled();
