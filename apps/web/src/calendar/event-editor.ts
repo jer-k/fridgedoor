@@ -843,7 +843,10 @@ function removalConfirmation(
     cancelLabel: "Back to edit",
     onCancel: Message.ClosedRemovalConfirmation(),
     pending: saving,
-    error: failure === null ? undefined : removalError(failure),
+    error:
+      failure === null || freezesSave(failure) || destinationLost
+        ? undefined
+        : removalError(failure),
     triggerId: saving
       ? afterRemovalId
       : h.id(
