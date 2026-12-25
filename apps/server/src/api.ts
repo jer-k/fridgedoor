@@ -1,3 +1,6 @@
+import { PhotoLibraryHandlers, WallPhotosHandlers } from "./photos/api.ts";
+import { PhotoLibraryStore } from "./photos/store.ts";
+import { PhotoGateLive } from "./photos/access.ts";
 import type { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Layer } from "effect";
@@ -87,6 +90,8 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     DinnersHandlers,
     MealsHandlers,
     DisplaysHandlers,
+    PhotoLibraryHandlers,
+    WallPhotosHandlers,
     DisplayPairingHandlers,
     NamedDisplaysHandlers,
     CountdownsHandlers,
@@ -96,6 +101,8 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     HttpServer.layerServices,
   ]),
   Layer.provide([
+    PhotoGateLive,
+    PhotoLibraryStore.layer,
     PairingGateLive,
     DisplayPairingStore.layer,
     AdminGateLive,

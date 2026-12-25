@@ -50,6 +50,10 @@ it("matches the gated endpoint inventory in FridgedoorApi", () => {
     "namedDisplays POST /api/admin/displays/approve",
     "namedDisplays POST /api/admin/displays/unlink",
     "namedDisplays PUT /api/admin/displays",
+    "photoLibrary POST /api/admin/photos/change",
+    "photoLibrary POST /api/admin/photos/library",
+    "photoLibrary POST /api/admin/photos/thumbnail",
+    "photoLibrary POST /api/admin/photos/upload",
   ]);
 });
 

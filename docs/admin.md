@@ -76,6 +76,12 @@ only sample data seeding. It grants no access. Public PR Previews use the
 open demo flag and synthetic data. Never use either real credentials or
 private data there. See [Worker deployment](cloudflare.md).
 
+The optional [household photo library](household-photos.md) requires
+protected administration on private Node. Its four management POSTs under
+`/api/admin/photos/` require credentials and the deliberate-write header.
+A paired browser needs a separate photo grant and local acceptance for
+`/api/wall-photos/`. It never needs an administrator sign-in.
+
 ## What remains open
 
 Anyone who can reach the server can load the app and read the members,

@@ -58,7 +58,9 @@ mismatching line.
 - Gate uses absent, valid and invalid credential settings. It partitions
   intent by the first invalid dimension. It models authorization, with
   admitted writes free to reach domain validation. The API inventory is
-  compared with an explicit list of all eleven endpoints using `AdminGate`.
+  compared with an explicit list of all fifteen endpoints using `AdminGate`.
+  The separate private Node photo gate and wall key are exercised directly
+  in `apps/server/test/photos/api.test.ts`, outside these models.
   The Google grant replay checks the protected-only handler after the gate.
   An authorized request for an absent link reaches the 404 domain result.
   Actual grants and their use are covered by [verify-calendar](../verify-calendar/SKILL.md).
@@ -110,4 +112,4 @@ Covered paths and normalized contents are hashed in
 `apps/server/test/admin/admin-spec.ts`. Review changes to these paths
 and rerun the models and replays before refreshing the hash.
 
-**Covered fingerprint:** `sha256:42e2b16948d1db4092c7125381c27398c4c70aa2e00e656b5f22d446fa29f2b8`
+**Covered fingerprint:** `sha256:347559fb87b204399329234363bfdc484c86246b3c989c3a83122b1147364d6a`

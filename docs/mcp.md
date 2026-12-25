@@ -215,6 +215,8 @@ administrator. Never give a code, browser token or login to an MCP client.
 | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `admin.access`, `admin.get`, `admin.update`                                                                                | Installation administration and credentials         |
 | `displayPairing.start`, `displayPairing.status`, `displayPairing.unlink`                                                   | Browser proof and pairing codes                     |
+| `photoLibrary.library`, `photoLibrary.change`, `photoLibrary.upload`, `photoLibrary.thumbnail`                             | Administrator credentials and private files         |
+| `wallPhotos.offer`, `wallPhotos.accept`, `wallPhotos.album`, `wallPhotos.slide`, `wallPhotos.stop`                         | Display proofs and private files                    |
 | `namedDisplays.list`, `namedDisplays.approve`, `namedDisplays.update`, `namedDisplays.unlink`                              | Administrator credentials and display links         |
 | `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials    |
 | `calendars.setGoogleWrites`                                                                                                | Protected administrator approval or revocation only |

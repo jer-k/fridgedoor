@@ -1,3 +1,4 @@
+import { migratePhotos } from "../photos/migration.ts";
 import { migrateDisplayPairing } from "../displays/pairing-migration.ts";
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
@@ -617,4 +618,5 @@ export const migrations = {
         WHERE namespace = ${row.namespace} AND calendar_id = ${row.calendar_id} AND link_id IS NULL`;
     }
   }),
+  "38_photo_library": migratePhotos,
 };

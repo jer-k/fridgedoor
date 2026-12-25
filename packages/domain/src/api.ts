@@ -1,3 +1,4 @@
+import { PhotoLibraryGroup, WallPhotosGroup } from "./photos.ts";
 import { HttpApi } from "effect/http-api";
 import { AdminGroup } from "./admin.ts";
 import { AllowancesGroup } from "./allowances.ts";
@@ -46,6 +47,8 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   DinnersGroup,
   MealsGroup,
   DisplaysGroup,
+  PhotoLibraryGroup,
+  WallPhotosGroup,
   DisplayPairingGroup,
   NamedDisplaysGroup,
   RemindersGroup,
