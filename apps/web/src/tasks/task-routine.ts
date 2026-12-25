@@ -78,6 +78,7 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   ClickedRetryRead: {},
   FinishedRetryRead: {},
   IgnoredRepeat: {},
+  SettledRoutine: {},
 });
 
 const RoutineEvents = UiSchema.TaggedEnum({
@@ -223,6 +224,7 @@ const Routine = Html.component({
     memberId: Schema.NullOr(Id),
     pending: Schema.NullOr(PendingWrite),
     retrying: Schema.Boolean,
+    settled: Schema.NullOr(Id),
     error: Schema.NullOr(ScopedIssue),
     rejectedTimeZone: Schema.NullOr(RejectedZone),
   }),
@@ -256,6 +258,8 @@ const Routine = Html.component({
           zoneVersion: props.zoneReview?.version,
         };
       },
+      onChange: (result) =>
+        AsyncResult.isInitial(result) ? undefined : TaskRoutineMessage.SettledRoutine(),
     },
   },
 });
@@ -266,6 +270,7 @@ export const TaskRoutineNoDeps = Routine.make({
       memberId: null,
       pending: null,
       retrying: false,
+      settled: null,
       error: null,
       rejectedTimeZone: null,
     }).run(RefreshRoutine.make()),
@@ -281,13 +286,13 @@ export const TaskRoutineNoDeps = Routine.make({
     ClickedChangeMember: ($) =>
       $.model.pending
         ? $.model
-        : $.evolve({ memberId: null, error: null, rejectedTimeZone: null }).run(
+        : $.evolve({ memberId: null, settled: null, error: null, rejectedTimeZone: null }).run(
             HtmlCommand.focus(PickerHeading, () => Component.noop),
           ),
     LoadedMembers: ($, { ids }) =>
       $.model.memberId === null || ids.includes($.model.memberId)
         ? $.model
-        : $.evolve({ memberId: null, error: null, rejectedTimeZone: null }),
+        : $.evolve({ memberId: null, settled: null, error: null, rejectedTimeZone: null }),
     ClickedStepAction: ($, { _tag, ...action }) => {
       const { now, timeZone } = $.props;
       const { memberId, pending, rejectedTimeZone } = $.model;
@@ -385,6 +390,10 @@ export const TaskRoutineNoDeps = Routine.make({
     FinishedRetryRead: ($) => $.evolve({ retrying: false }),
     RequestedRefresh: ($) => $.run(RefreshRoutine.make()),
     IgnoredRepeat: ($) => $.model,
+    SettledRoutine: ($) =>
+      presentRead($.queries.routine).state === "loading"
+        ? $.model
+        : $.evolve({ settled: $.model.memberId }),
   },
   subscriptions: ({ model }) => [
     model.pending !== null && protectRoutineWrite,
@@ -411,6 +420,11 @@ export const TaskRoutineNoDeps = Routine.make({
       zoneReviewBlocked(model.rejectedTimeZone, h.props) || currentResult(routine) === undefined;
 
     const stepBlocked = busy || timeZoneBlocked || currentResult(members) === undefined;
+
+    const cardsHidden =
+      selected !== undefined &&
+      model.settled !== selected.id &&
+      presentRead(routine).state === "loading";
 
     const data = shownReadValue(routine);
     const current = data?.current ?? null;
@@ -666,9 +680,17 @@ export const TaskRoutineNoDeps = Routine.make({
               }),
             ),
         h.div.class(problem !== undefined && "routine-problem").children(problemAlert),
-        model.pending !== null ? h.p.attr("role", "status").children("Saving your step…") : null,
         h.div.class(unavailable && "routine-problem").children(loadAlert),
-        unavailable && model.retrying && h.p.attr("role", "status").children("Retrying routine…"),
+        h.p
+          .class("routine-announcement")
+          .attr("role", "status")
+          .children(
+            model.pending !== null
+              ? "Saving your step…"
+              : unavailable && model.retrying
+                ? "Retrying routine…"
+                : null,
+          ),
         !unavailable && (loading || (selected !== undefined && day === undefined))
           ? h.p.attr("role", "status").children("Loading your routine…")
           : selected === undefined
@@ -678,24 +700,26 @@ export const TaskRoutineNoDeps = Routine.make({
             : data === undefined
               ? null
               : renderRoutine(),
-        selected !== undefined &&
-          TaskStreaksNoDeps(h, {
-            props: {
-              target: TaskStreakAudience.Personal({
-                memberId: selected.id,
-                version: selected.version,
-              }),
-              timeZone,
-              day: day ?? null,
-              zoneVersion: h.props.zoneReview?.version,
-              density,
-            },
-          }),
-        selected !== undefined &&
-          RewardsProgressNoDeps(h, {
-            key: JSON.stringify([selected.id, selected.version]),
-            props: { memberId: selected.id, mode: "routine", density },
-          }),
+        h.div.attr("hidden", cardsHidden ? "" : undefined).children(
+          selected !== undefined &&
+            TaskStreaksNoDeps(h, {
+              props: {
+                target: TaskStreakAudience.Personal({
+                  memberId: selected.id,
+                  version: selected.version,
+                }),
+                timeZone,
+                day: day ?? null,
+                zoneVersion: h.props.zoneReview?.version,
+                density,
+              },
+            }),
+          selected !== undefined &&
+            RewardsProgressNoDeps(h, {
+              key: JSON.stringify([selected.id, selected.version]),
+              props: { memberId: selected.id, mode: "routine", density },
+            }),
+        ),
       );
   },
 });

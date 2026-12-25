@@ -30,6 +30,18 @@
   color: var(--fd-orchard-muted);
 }
 
+.task-streak-loading {
+  display: grid;
+}
+
+.task-streak-loading > * {
+  grid-area: 1 / 1;
+}
+
+.task-streak-loading > [aria-hidden] {
+  visibility: hidden;
+}
+
 .task-streak-counts {
   display: flex;
   flex-wrap: wrap;

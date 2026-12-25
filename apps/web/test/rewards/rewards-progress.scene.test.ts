@@ -32,7 +32,9 @@ it.effect("celebrates a live goal crossing once and keeps an already reached goa
     });
     scene.expect(Locator.text("3 stars to go")).toExist();
     scene.loaded("account", progressAccount, { waiting: true });
-    scene.expect(progress).toBeAbsent();
+    scene.expect(Locator.attr("aria-busy", "true")).toExist();
+    scene.expect(progress).toHaveAttribute("aria-valuenow", "2");
+    scene.expect(Locator.text("3 stars to go")).toExist();
 
     scene.loaded("account", reachedAccount);
     scene.expect(celebrating).toExist();
@@ -85,7 +87,8 @@ it.effect("shows archived goals and shortfalls while browsing only active catalo
     scene.expect(HtmlLocator.role("button", { name: /spend|set goal|redeem/iu })).toBeAbsent();
 
     scene.loaded("catalog", [longReward, retiredReward], { waiting: true });
-    scene.expect(catalog).toBeAbsent();
+    scene.expect(Locator.attr("aria-busy", "true")).toExist();
+    scene.expect(Locator.inside(catalog, Locator.text(longReward.name))).toExist();
     scene.loaded("catalog", [retiredReward]);
     scene.expect(Locator.text("There are no rewards available yet.")).toExist();
   }),

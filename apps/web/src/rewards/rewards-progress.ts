@@ -293,7 +293,6 @@ export const RewardsProgressNoDeps = Html.component({
         .children(
           h.div
             .class("rewards-progress-reading")
-            .attr("aria-hidden", readWaiting(catalogRead) ? "true" : undefined)
             .children(
               available.length === 0
                 ? h.p("There are no rewards available yet.")
@@ -318,10 +317,26 @@ export const RewardsProgressNoDeps = Html.component({
       if (memberId === null)
         return h.p("Choose a person in the Today filter to see their rewards progress.");
 
-      if (account === undefined)
-        return AsyncResult.isFailure(accountRead)
-          ? retry("account", "Refresh rewards")
-          : h.p(online ? "Checking your stars…" : "You’re offline. Connect to see your stars.");
+      if (account === undefined) {
+        if (AsyncResult.isFailure(accountRead)) return retry("account", "Refresh rewards");
+
+        if (!online) return h.p("You’re offline. Connect to see your stars.");
+
+        const line = h.p("Checking your stars…");
+
+        return mode === "routine"
+          ? h.div.class("rewards-progress-loading").children(
+              h.div
+                .class("rewards-progress-account")
+                .attr("aria-hidden", "true")
+                .children(
+                  h.p(h.strong(stars(0), " available")),
+                  h.p("You don’t have a reward goal yet."),
+                ),
+              line,
+            )
+          : line;
+      }
 
       const starsTowardGoal =
         goal == null ? 0 : Math.min(account.balance.available, goal.reward.starCost);
@@ -330,41 +345,38 @@ export const RewardsProgressNoDeps = Html.component({
         .class("rewards-progress-read")
         .attr("aria-busy", readWaiting(accountRead) ? "true" : undefined)
         .children(
-          h.div
-            .class("rewards-progress-account", "rewards-progress-reading")
-            .attr("aria-hidden", readWaiting(accountRead) ? "true" : undefined)
-            .children(
-              mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
-              h.p(h.strong(`${stars(account.balance.available)} available`)),
-              account.balance.shortfall > 0 &&
-                h.p(`Your next ${stars(account.balance.shortfall)} will cover the shortfall.`),
-              goal == null
-                ? h.p("You don’t have a reward goal yet.")
-                : h.div.class("rewards-progress-goal").children(
-                    h.p("Goal · ", h.strong.attr("dir", "auto").children(goal.reward.name)),
-                    goal.reward.archived
-                      ? h.p("This reward is no longer available.")
-                      : [
-                          Progress(h, {
-                            key: "rewards-goal",
-                            label: "Stars toward your reward goal",
-                            labelHidden: true,
-                            value: starsTowardGoal,
-                            max: goal.reward.starCost,
-                            valueText: `${starsTowardGoal} of ${stars(goal.reward.starCost)}`,
-                          }),
-                          reached
-                            ? h.p
-                                .class("rewards-progress-reached")
-                                .attr("data-celebrating", showCelebration ? "" : undefined)
-                                .children(
-                                  h.span.attr("aria-hidden", "true").children("★"),
-                                  " Goal reached!",
-                                )
-                            : h.p(`${stars(goal.starsToGo)} to go`),
-                        ],
-                  ),
-            ),
+          h.div.class("rewards-progress-account", "rewards-progress-reading").children(
+            mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
+            h.p(h.strong(`${stars(account.balance.available)} available`)),
+            account.balance.shortfall > 0 &&
+              h.p(`Your next ${stars(account.balance.shortfall)} will cover the shortfall.`),
+            goal == null
+              ? h.p("You don’t have a reward goal yet.")
+              : h.div.class("rewards-progress-goal").children(
+                  h.p("Goal · ", h.strong.attr("dir", "auto").children(goal.reward.name)),
+                  goal.reward.archived
+                    ? h.p("This reward is no longer available.")
+                    : [
+                        Progress(h, {
+                          key: "rewards-goal",
+                          label: "Stars toward your reward goal",
+                          labelHidden: true,
+                          value: starsTowardGoal,
+                          max: goal.reward.starCost,
+                          valueText: `${starsTowardGoal} of ${stars(goal.reward.starCost)}`,
+                        }),
+                        reached
+                          ? h.p
+                              .class("rewards-progress-reached")
+                              .attr("data-celebrating", showCelebration ? "" : undefined)
+                              .children(
+                                h.span.attr("aria-hidden", "true").children("★"),
+                                " Goal reached!",
+                              )
+                          : h.p(`${stars(goal.starsToGo)} to go`),
+                      ],
+                ),
+          ),
           readWaiting(accountRead) && refreshing("Checking your stars…"),
         );
     };
