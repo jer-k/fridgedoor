@@ -33,7 +33,7 @@ import {
 import { Id, Version } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -738,6 +738,35 @@ function removalError(failure: EditorFailure) {
   return saveError(failure, true);
 }
 
+/**
+ * Starts the editor in its first field, whether a box or a list, by touch too. The sheet first
+ * focuses its close button, so this moves focus on once the sheet has taken it.
+ */
+const StartInFirstField = Mount.makeStream("StartInFirstField", {}, (field: HTMLElement) =>
+  Stream.callback<never>(() =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listeners = new AbortController();
+        const sheet = field.closest("[role=dialog]");
+
+        const start = () => {
+          const control = field.querySelector<HTMLElement>("[role=combobox], input");
+
+          control?.focus();
+
+          if (control !== null) control.scrollLeft = 0;
+        };
+
+        if (sheet?.contains(field.ownerDocument.activeElement) === true) start();
+        else sheet?.addEventListener("focusin", start, { once: true, signal: listeners.signal });
+
+        return listeners;
+      }),
+      (listeners) => Effect.sync(() => listeners.abort()),
+    ),
+  ),
+);
+
 /** Brings a new message into view, since the editor's buttons stay put while its content scrolls. */
 const RevealMessage = Mount.make(
   "RevealEventEditorMessage",
@@ -1419,7 +1448,17 @@ export const LocalEventEditorNoDeps = Html.component({
         .class("event-editor-context")
         .children(scopeDescription(scope, original.value.event.start, recurrenceId));
 
-    const title = textField(h, draft, "title", "Title", fieldsLocked);
+    const first = (key: string, leads: boolean, field: View.Input<typeof Message.Type>) => {
+      const wrapper = h.div.key(key);
+
+      return (leads ? wrapper.onMount(StartInFirstField()) : wrapper).children(field);
+    };
+
+    const title = first(
+      "title-field",
+      recurrenceId === undefined && (editing || google),
+      textField(h, draft, "title", "Title", fieldsLocked),
+    );
 
     const allDay = Field(h, {
       key: "all-day",
@@ -1536,6 +1575,7 @@ export const LocalEventEditorNoDeps = Html.component({
     return Sheet(h, {
       id: h.id("event-editor"),
       open: editorOpen,
+      focusTitle: false,
       title: editing ? "Edit event" : "Add event",
       triggerId:
         saving && (replacesTrigger || confirmingRemoval) ? (addTriggerId ?? triggerId) : triggerId,
@@ -1544,8 +1584,8 @@ export const LocalEventEditorNoDeps = Html.component({
       onSubmit: Message.SubmittedEvent(),
       children: [
         context,
-        calendarField,
-        scopePicker,
+        calendarField !== false && first("calendar-field", true, calendarField),
+        scopePicker !== false && first("scope-field", true, scopePicker),
         onlyThis,
         explanation,
         ...fields,
