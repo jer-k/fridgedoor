@@ -71,8 +71,8 @@
 
   .fd-ui-chip-dot {
     flex: none;
-    inline-size: 0.65em;
-    block-size: 0.65em;
+    inline-size: round(0.625em, 1px);
+    block-size: round(0.625em, 1px);
     border-radius: 50%;
     background-color: var(--fd-ui-chip-dot);
     forced-color-adjust: none;
