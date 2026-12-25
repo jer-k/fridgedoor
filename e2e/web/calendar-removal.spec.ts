@@ -167,6 +167,7 @@ test("cancels the selected moved occurrence with its original key", async ({
 
   await expect(confirm.getByText("Moved bike ride", { exact: false })).toBeVisible();
   await expect(back).toBeFocused();
+  await settledSheet(confirm);
 
   for (const action of [back, remove]) {
     const bounds = await action.boundingBox();
