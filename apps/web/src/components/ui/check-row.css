@@ -1,0 +1,6 @@
+@layer utilities {
+  .fd-check-row:focus-visible .fd-checkbox,
+  .fd-check-row:focus-visible .fd-checkbox-mark {
+    transition-duration: 0s;
+  }
+}
