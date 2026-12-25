@@ -36,6 +36,20 @@ enough time for a failure report.
   all workbench sizes and both workerd stores. Use it before releases and
   for broad changes to storage, input handling or responsive layout.
 
+## Which PRs get a Preview
+
+`preview.yml` deploys the app, MCP and Storybook Previews when a
+same-repository PR is ready for review, and again on each push after that.
+It skips drafts, forks and PRs that change only tests or docs, because
+Previews share Cloudflare's daily limits with the public demo. Tests and
+docs are Markdown files, `*.test.ts` files and everything under `docs/`,
+`e2e/`, `.agents/` or a `test/` directory. A changed `*.stories.ts` file
+still gets a Preview, since it changes the deployed Storybook.
+
+Closing a PR always runs the cleanup, even if it never had a Preview.
+Converting a PR back to a draft keeps its Preview until the PR closes, but
+later pushes don't update it. See [Preview verification](preview-verification.md).
+
 ## Storybook accessibility
 
 Run `pnpm test:storybook` to build the static Storybook and check every story

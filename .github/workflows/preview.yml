@@ -2,7 +2,7 @@ name: Worker Preview
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
 
 defaults:
   run:
@@ -14,7 +14,10 @@ permissions:
 
 jobs:
   preview:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Drafts get no Preview. Cleanup runs for every closed PR, whether or not it had one.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     # Serialize Cloudflare changes and comment updates across deploys and cleanups.
     concurrency:
@@ -35,6 +38,15 @@ jobs:
           if [[ "$PR_ACTION" == closed ]]; then
             jq -r '"current=\(.state != "OPEN")"' <<< "$pr" >> "$GITHUB_OUTPUT"
           else
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            # Tests and docs change nothing that is deployed. Stories do, on the Storybook Preview.
+            if ! grep -qvE '^(docs|e2e|\.agents)/|(^|/)test/|\.test\.ts$|\.md$' <<< "$files" &&
+              ! grep -qE '\.stories\.ts$' <<< "$files"; then
+              echo "::notice::No Preview: this PR changes only tests or docs."
+              echo "current=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             jq -r --arg head "$PR_HEAD" '"current=\(.state == "OPEN" and .headRefOid == $head)"' \
               <<< "$pr" >> "$GITHUB_OUTPUT"
           fi
