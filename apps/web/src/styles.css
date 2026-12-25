@@ -130,19 +130,10 @@ body {
   font-family: var(--fd-orchard-font);
 }
 
-:is(
-  .onboarding h2,
-  [data-part="task-header"] h1,
-  [data-part="task-section-title"],
-  .editor-panel h2
-) {
+:is(.onboarding h2, [data-part="task-section-title"], .editor-panel h2) {
   font-family: var(--fd-orchard-heading-font);
   font-weight: 610;
   letter-spacing: var(--fd-orchard-heading-spacing);
-}
-
-[data-part="task-header"] h1 {
-  font-weight: 560;
 }
 
 .onboarding h2 {
@@ -438,33 +429,42 @@ body {
 }
 
 [data-part="task-header"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
   margin-block-end: 0.65em;
 }
 
-.task-heading {
-  min-inline-size: 0;
+.task-panel {
+  font-family: var(--fd-orchard-font);
+  font-size: var(--task-font);
+  line-height: normal;
 }
 
-[data-part="task-header"] h1 {
-  margin: 0;
-  font-size: 2em;
-  line-height: 1.05;
+/* The line shown while loading starts where the board will. */
+.task-panel > p {
+  margin-block: 0;
 }
 
-[data-part="task-date"] {
-  margin: 0.25em 0 0;
-  overflow-wrap: anywhere;
-  color: var(--fd-orchard-muted);
-}
-
+/*
+ * The picker takes the same room for any name that fits in it, so the tabs' row wraps the same way
+ * before the name is known and after: a row of its own on a phone, and the row's end elsewhere.
+ */
 .task-view-picker {
+  display: flex;
+  inline-size: 100vw;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+@media (width >= 37.5rem) {
+  .task-view-picker {
+    justify-content: flex-end;
+    inline-size: auto;
+    min-inline-size: 14em;
+  }
+}
+
+/* Holds the picker's place until the saved view's name is known. */
+.task-view-picker[data-unnamed] {
+  visibility: hidden;
 }
 
 [data-task-board] .task-view-trigger {
@@ -817,8 +817,7 @@ body {
   opacity: 0.6;
 }
 
-[data-part="task-menu-trigger"],
-[data-part="task-toast"] button {
+[data-part="task-menu-trigger"] {
   min-inline-size: 44px;
   min-block-size: 44px;
   border: 1px solid var(--fd-orchard-line);
@@ -890,21 +889,14 @@ body {
   z-index: 1;
   inset-inline-end: 1rem;
   inset-block-end: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 2rem);
-  padding: 0.6em 0.8em;
-  border: 1px solid var(--fd-orchard-warning);
-  border-radius: 0.7rem;
-  background: var(--fd-orchard-surface);
+  border-radius: 12px;
   box-shadow: var(--fd-orchard-panel-shadow);
 }
 
-[data-part="task-toast"] p {
-  margin: 0;
+[data-part="task-toast"][data-empty] {
+  box-shadow: none;
 }
 
 @media (max-width: 600px) and (orientation: portrait) {

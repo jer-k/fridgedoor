@@ -1566,7 +1566,7 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
 
   await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).tap();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person${density}`);
-  await expect(page.getByRole("heading", { name: "Add your first task", level: 2 })).toBeVisible();
+  await expect(page.getByText("Add your first task", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add first task" }).tap();
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(drawer);
@@ -2909,7 +2909,13 @@ test.describe("Wall idle return", () => {
     const basil = page.getByRole("button", { name: "Water the basil", exact: true });
 
     await expect(basil).toBeVisible();
-    await expect(drawer).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+
+        return drawer.count();
+      })
+      .toBe(0);
     await page.clock.runFor(500);
     await expect(basil).toBeFocused();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);

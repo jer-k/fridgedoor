@@ -350,6 +350,10 @@ function ScheduleFields(
 }
 
 const TaskEditorProps = Schema.Struct({
+  /** Set to false to close the editor. Keep it mounted, so it closes with its content. */
+  open: Schema.optionalKey(Schema.Boolean),
+  /** The control to focus after closing. */
+  triggerId: Schema.optional(Schema.String),
   readOnly: Schema.optionalKey(Schema.Boolean),
   task: Schema.Union([Task, Schema.Null, EditorItemStatus]),
   members: Schema.Array(Member),
@@ -375,6 +379,8 @@ const TaskEditorModel = Schema.Struct({
   deleted: Schema.Boolean,
   busy: Schema.Boolean,
   confirming: Schema.Boolean,
+  /** The name of the task this editor is deleting, so it stays shown while closing. */
+  removing: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
 });
 
@@ -405,6 +411,7 @@ export const TaskEditorNoDeps = Html.component({
       deleted: false,
       busy: false,
       confirming: false,
+      removing: null,
       error: null,
     };
   },
@@ -505,7 +512,7 @@ export const TaskEditorNoDeps = Html.component({
 
       const version = conflictVersion === null ? (initialVersion ?? task.version) : task.version;
 
-      return $.evolve({ busy: true, confirming: false, error: null }).run(
+      return $.evolve({ busy: true, confirming: false, removing: task.title, error: null }).run(
         DeleteTask.make({ id: task.id, version }).pipe(
           Command.match({
             onSuccess: () => TaskEditorMessage.SucceededDeleteTask(),
@@ -519,14 +526,15 @@ export const TaskEditorNoDeps = Html.component({
     SucceededDeleteTask: ($) => $.emit(TaskEditorEvents.RequestedClose()),
     FailedTaskWrite: ($, { error, version }) =>
       Match.valueTags(error, {
-        Conflict: () => $.evolve({ busy: false, conflictVersion: version }),
-        Deleted: () => $.evolve({ busy: false, deleted: true }),
+        Conflict: () => $.evolve({ busy: false, removing: null, conflictVersion: version }),
+        Deleted: () => $.evolve({ busy: false, removing: null, deleted: true }),
         Rejected: ({ reason, allowanceMemberId }) => {
           const name =
             $.props.members.find(({ id }) => id === allowanceMemberId)?.name ?? allowanceMemberId;
 
           return $.evolve({
             busy: false,
+            removing: null,
             error:
               name === undefined ? reason : `Review ${name} in Settings → Allowances. ${reason}`,
           });
@@ -550,7 +558,8 @@ export const TaskEditorNoDeps = Html.component({
     } = model;
 
     const task = isItemStatus(current) ? null : current;
-    const deleted = model.deleted || current === "deleted";
+    const { removing } = model;
+    const deleted = model.deleted || (current === "deleted" && removing === null);
 
     const writeDisabled =
       busy ||
@@ -632,13 +641,15 @@ export const TaskEditorNoDeps = Html.component({
 
     const scheduleFields = ScheduleFields(h, draft, customSchedule?.schedule, h.props.today, busy);
 
+    const removedName = task?.title ?? removing;
+
     const deleteDialog =
       !deleted &&
-      task !== null &&
+      removedName !== null &&
       ConfirmDialog(h, {
-        open: confirming,
+        open: confirming && h.props.open !== false,
         title: "Delete task?",
-        message: `“${task.title}” will be removed from the household board.`,
+        message: `“${removedName}” will be removed from the household board.`,
         confirm: { label: "Confirm delete", onPress: TaskEditorMessage.ConfirmedDelete() },
         onCancel: TaskEditorMessage.RequestedCloseDeleteDialog(),
         onOpen: TaskEditorMessage.RequestedOpenDeleteDialog(),
@@ -651,7 +662,8 @@ export const TaskEditorNoDeps = Html.component({
       Alert(h, { tone: "danger", live: true, message: "This task was deleted on another device." });
 
     return Sheet(h, {
-      open: true,
+      open: h.props.open !== false,
+      triggerId: h.props.triggerId,
       title: current === null ? "Add task" : "Edit task",
       focusTitle: false,
       onClose: TaskEditorMessage.RequestedCloseDrawer(),
