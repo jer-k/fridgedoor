@@ -1185,7 +1185,7 @@ export const LocalEventEditorNoDeps = Html.component({
 
       return $.evolve({
         saving: false,
-        removal: { ...removal, open: !freezesSave(failure), failure },
+        removal: { ...removal, failure },
         failure: freezesSave(failure) ? failure : $.model.failure,
       });
     },
@@ -1322,11 +1322,8 @@ export const LocalEventEditorNoDeps = Html.component({
   subscriptions: ({ model, props }) => [
     model.removal?.open === true &&
       !model.saving &&
-      lostDestination(props, model.draft) &&
-      Subscription.make(
-        "lost-removal-destination",
-        Stream.succeed(Message.ClosedRemovalConfirmation()),
-      ),
+      (freezesSave(model.removal.failure) || lostDestination(props, model.draft)) &&
+      Subscription.make("refused-removal", Stream.succeed(Message.ClosedRemovalConfirmation())),
   ],
   view: (h, { draft, scope, uid, saving, validation, failure, removal }) => {
     const { calendars, original, recurrenceId, triggerId, zone, initial, addTriggerId } = h.props;
