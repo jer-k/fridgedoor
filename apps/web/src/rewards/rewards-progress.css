@@ -1,7 +1,12 @@
+/*
+ * The card shrinks when a failed read recovers. Were the browser to hold a line of the card in
+ * place then, WebKit would drop the scroll that brings the focused heading back into view.
+ */
 .rewards-progress {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
+  overflow-anchor: none;
 }
 
 .rewards-progress-body {
