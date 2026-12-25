@@ -1713,6 +1713,7 @@ export const TaskBoardNoDeps = Board.make({
             open: model.viewsMenuOpen,
             onOpen: TaskBoardMessage.RequestedOpenViewsMenu(),
             onClose: TaskBoardMessage.RequestedCloseViewsMenu(),
+            align: density === "wall" ? "end" : "start",
             trigger: (part) =>
               Button(h, {
                 label: view?.name ?? "Board view",
