@@ -173,8 +173,7 @@ function changes(frames: ReadonlyArray<Frame>, part: string, key: keyof Shown) {
   return values.filter((value, index) => index === 0 || value !== values[index - 1]);
 }
 
-const wallQuery = (page: Page) =>
-  (page.viewportSize()?.width ?? 0) >= 1280 ? "density=wall" : "";
+const wallQuery = (page: Page) => ((page.viewportSize()?.width ?? 0) >= 1280 ? "density=wall" : "");
 
 test("My routine changes only what a check-off changes @phone", async ({
   page,
