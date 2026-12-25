@@ -8,6 +8,8 @@ import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { EmptyState } from "#components/ui/empty-state";
 import { IconButton } from "#components/ui/icon-button";
+import { Menu } from "#components/ui/menu";
+import { chevronDown } from "#components/ui/icons/chevron-down";
 import { x } from "#components/ui/icons/x";
 import { PageHeader } from "#components/ui/page-header";
 import { Tabs } from "#components/ui/tabs";
@@ -21,7 +23,7 @@ import {
 } from "#queries/task-board";
 import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { Menu } from "effect/ui/kit";
+import { Menu as KitMenu } from "effect/ui/kit";
 import { Placement } from "@fridgedoor/components/dnd";
 import { DragArea } from "#components/drag-area";
 import type { Member } from "@fridgedoor/domain/members";
@@ -873,7 +875,7 @@ const SlotControls = (
         ),
       menuItems.length === 0
         ? null
-        : Menu(h, {
+        : KitMenu(h, {
             key: menuId,
             props: {
               open: menuOpen,
@@ -1674,103 +1676,68 @@ export const TaskBoardNoDeps = Board.make({
       );
     }
 
-    const viewItems = saved.map(({ id, name }) => ({
-      id,
-      value: `view:${id}`,
-      label: name,
-      checked: id === view?.id,
-    }));
-
     const canEditViews = AsyncResult.isSuccess(views) && AsyncResult.isSuccess(members);
 
+    const viewChoices = saved.map(({ id, name }) => ({
+      key: `view:${id}`,
+      label: name,
+      onPress: TaskBoardMessage.PickedBoardView({ viewId: id }),
+    }));
+
     const viewActions = [
-      { value: "add", label: "Add view", disabled: !canEditViews },
+      {
+        key: "add",
+        label: "Add view",
+        disabled: !canEditViews,
+        onPress: TaskBoardMessage.ClickedAddView(),
+      },
       ...(view === undefined
         ? []
-        : [{ value: "edit", label: "Edit view", disabled: !canEditViews }]),
+        : [
+            {
+              key: "edit",
+              label: "Edit view",
+              disabled: !canEditViews,
+              onPress: TaskBoardMessage.ClickedEditView({ viewId: view.id }),
+            },
+          ]),
     ];
 
     const viewPicker = () =>
-      Menu(h, {
-        key: "views",
-        props: {
-          open: model.viewsMenuOpen,
-          items: [...viewItems, ...viewActions],
-          disabled: shownReadValue(views) === undefined || shownReadValue(members) === undefined,
-          align: "start",
-        },
-        onEmit: {
-          RequestedOpen: () => TaskBoardMessage.RequestedOpenViewsMenu(),
-          RequestedClose: () => TaskBoardMessage.RequestedCloseViewsMenu(),
-          Picked: ({ value }) => {
-            if (!canEditViews && (value === "add" || value === "edit")) return undefined;
-
-            if (value === "add") return TaskBoardMessage.ClickedAddView();
-
-            if (value === "edit" && view !== undefined)
-              return TaskBoardMessage.ClickedEditView({ viewId: view.id });
-
-            const picked = viewItems.find((item) => item.value === value);
-
-            return picked === undefined || picked.checked
-              ? TaskBoardMessage.RequestedCloseViewsMenu()
-              : TaskBoardMessage.PickedBoardView({ viewId: picked.id });
-          },
-          Highlighted: () => undefined,
-          RequestedQuery: () => undefined,
-          Settled: () => undefined,
-        },
-        view: (menu) =>
-          h.div
-            .class("task-view-picker")
-            .attr("data-unnamed", AsyncResult.isInitial(views) ? "" : undefined)
-            .children(
-              menu
-                .trigger({ element: h.button.class("editor-button task-view-trigger") })
-                .attr("aria-label", view === undefined ? "Board view" : `Board view: ${view.name}`)
-                .children(
-                  h.span.attr("dir", "auto").children(view?.name ?? "Board view"),
-                  h.span.class("task-view-chevron").attr("aria-hidden", "true"),
-                ),
-              menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
-                menu
-                  .popup(h.div)
-                  .attr("data-part", "task-menu")
-                  .children(
-                    viewItems.length === 0
-                      ? null
-                      : [
-                          menu
-                            .radioGroup(h.div.attr("aria-label", "Saved views"))
-                            .children(
-                              viewItems.map(({ value, label }) =>
-                                menu
-                                  .radioItem({ element: h.div, value, closeOnClick: true })
-                                  .attr("data-part", "task-menu-item")
-                                  .children(
-                                    h.span
-                                      .class("task-view-check")
-                                      .attr("aria-hidden", "true")
-                                      .children("✓"),
-                                    h.span.attr("dir", "auto").children(label),
-                                  ),
-                              ),
-                            ),
-                          menu.separator(h.div.class("task-view-separator")),
-                        ],
-                    viewActions.map(({ value, label, disabled }) =>
-                      menu
-                        .item({ element: h.div, value })
-                        .attrs({
-                          "data-part": "task-menu-item",
-                          "aria-disabled": disabled ? "true" : undefined,
-                        })
-                        .children(label),
-                    ),
-                  ),
-              ),
-            ),
-      });
+      h.div
+        .class("task-view-picker")
+        .attr("data-unnamed", AsyncResult.isInitial(views) ? "" : undefined)
+        .children(
+          Menu(h, {
+            id: h.id("views"),
+            open: model.viewsMenuOpen,
+            onOpen: TaskBoardMessage.RequestedOpenViewsMenu(),
+            onClose: TaskBoardMessage.RequestedCloseViewsMenu(),
+            trigger: (part) =>
+              Button(h, {
+                label: view?.name ?? "Board view",
+                accessibleLabel: view === undefined ? undefined : `Board view: ${view.name}`,
+                trailingIcon: chevronDown,
+                disabled:
+                  shownReadValue(views) === undefined || shownReadValue(members) === undefined,
+                part,
+              }),
+            items: [
+              ...(viewChoices.length === 0
+                ? []
+                : [
+                    {
+                      key: "views",
+                      title: "Saved views",
+                      titleHidden: true,
+                      current: view === undefined ? null : `view:${view.id}`,
+                      choices: viewChoices,
+                    },
+                  ]),
+              ...viewActions,
+            ],
+          }),
+        );
 
     const addTask = Button(h, {
       id: addTaskId(h),
