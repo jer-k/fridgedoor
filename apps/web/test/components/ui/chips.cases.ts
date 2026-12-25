@@ -30,7 +30,18 @@ const family = [
   person("Grandma Jo", "#265640"),
 ];
 
+const dotted = (name: string, color: string): ChipOption<string> => ({
+  value: name,
+  label: name,
+  dot: color,
+});
+
 const sets = {
+  dots: [
+    dotted("Jules", "#3978a8"),
+    dotted("Kit", "rgb(188 93 71)"),
+    dotted("Robin", "var(--fd-orchard-accent)"),
+  ],
   weekdays: [
     ["Mon", "Monday"],
     ["Tue", "Tuesday"],
@@ -78,6 +89,7 @@ const setNames = [
   "parts",
   "icons",
   "people",
+  "dots",
   "filter",
   "emoji",
   "twelve",
@@ -203,6 +215,16 @@ export const chipsExamples = {
   filter: {
     props: { set: "filter", label: "Whose chores", values: ["Everyone"], list: true },
   },
+  dots: { props: { ...people, set: "dots", values: ["Robin"], multiple: true } },
+  dotsDisabled: {
+    props: {
+      ...people,
+      set: "dots",
+      values: ["Robin"],
+      multiple: true,
+      disabled: true,
+    },
+  },
   emoji: { props: { set: "emoji", label: "Job", values: ["dog"] } },
   nothing: { props: { ...weekdays, values: [] } },
   oneDisabled: { props: { ...people, values: ["Kit"], disabledValue: "Sam" } },
@@ -242,6 +264,7 @@ export const ChipsShowcase = Html.component({
         ShowcaseRow(h, "Pick several, in 320px", show("weekdays")),
         ShowcaseRow(h, "Pick one", show("parts"), show("icons"), show("emoji")),
         ShowcaseRow(h, "People", show("person"), show("persons"), show("twelve")),
+        ShowcaseRow(h, "People as color dots", show("dots"), show("dotsDisabled")),
         ShowcaseRow(h, "A filter above a list", show("filter")),
         ShowcaseRow(
           h,

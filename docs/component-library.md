@@ -97,6 +97,18 @@ up to 1280px wide and reaches its second at 1920px. Standard type doesn't.
 | Standard | 14      | 16    | 20      | 24       | 36    | 56      |
 | Wall     | 18–23   | 22–28 | 28–36   | 34–43    | 48–61 | 76–97   |
 
+`Chips` and `MultiChips` are the exception in size and type. On a wall a chip
+is 44px tall with 20px text at every width, its avatar is 36px, and it takes
+taps in a 56px tall area. Wrapped rows are 12px apart, so those areas don't
+overlap. Leave at least 6px between a set of chips and a control above or
+below it.
+
+A chip for a person can draw their color as a `dot` in place of an `avatar`:
+
+```ts
+{ value: member.id, label: member.name, dot: member.color }
+```
+
 ## Motion
 
 | Token                             | Value                                |

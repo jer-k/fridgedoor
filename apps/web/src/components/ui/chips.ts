@@ -27,10 +27,22 @@ export type ChipOption<Value extends string> = {
       /** The person this chip stands for, drawn before the label as decoration. */
       readonly avatar?: Pick<AvatarOptions, "name" | "color"> | undefined;
       readonly icon?: never;
+      readonly dot?: never;
     }
   | {
       readonly icon?: IconGlyph | undefined;
       readonly avatar?: never;
+      readonly dot?: never;
+    }
+  | {
+      /**
+       * The CSS color of the person this chip stands for, drawn as a small
+       * round dot before the label as decoration. Use it where the label is
+       * the person's name and initials would only repeat it.
+       */
+      readonly dot?: string | undefined;
+      readonly avatar?: never;
+      readonly icon?: never;
     }
 );
 
@@ -113,16 +125,17 @@ const contents = <M, Value extends string>(
   h: Html.H<M>,
   option: ChipOption<Value>,
 ): View.Element<M> => {
-  const { avatar, icon, label } = option;
+  const { avatar, dot, icon, label } = option;
+  const centered = avatar === undefined && icon === undefined && dot === undefined;
 
   return View.build(h.span.class("contents"), [
     avatar !== undefined &&
       Avatar(h, { name: avatar.name, color: avatar.color, size: "small", decorative: true }),
     icon !== undefined && Icon(h, { icon }),
+    dot !== undefined &&
+      h.span.class("fd-ui-chip-dot").attr("aria-hidden", "true").style({ "--fd-ui-chip-dot": dot }),
     h.span
-      .class(
-        `min-w-0 ${avatar === undefined && icon === undefined ? "text-center" : "text-start"} ${wrapping(label)}`,
-      )
+      .class(`min-w-0 ${centered ? "text-center" : "text-start"} ${wrapping(label)}`)
       .attr("dir", "auto")
       .children(label),
   ]);
