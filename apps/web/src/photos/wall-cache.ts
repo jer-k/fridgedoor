@@ -130,6 +130,30 @@ function transaction<A>(
 
 export const trust = (signal: AbortSignal) => transaction(signal, (current) => () => current);
 
+/** A confirmed shutdown retires the approval even if a network refresh is stuck.
+ * Keep the separate wall key until the browser forgets it or the pairing ends. */
+export async function disableAlbum(signal: AbortSignal) {
+  const changed = await transaction(signal, (current, metadata, slides) => {
+    if (!current?.grantId) return () => false;
+    slides.clear();
+    metadata.put(withoutAlbum(current), "wall");
+
+    return () => true;
+  });
+
+  if (changed) notify();
+}
+
+export const withoutAlbum = (record: Trust): Trust => ({
+  ...record,
+  epoch: freshKey(),
+  manifest: null,
+  grantId: null,
+  checked: 0,
+  offline: false,
+  pendingUntil: 0,
+});
+
 /** Change the epoch on every ownership or membership change. Old downloads can never refill a cleared cache. */
 export async function replaceTrust(
   signal: AbortSignal,

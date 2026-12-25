@@ -231,7 +231,17 @@ export const LibraryAdminNoDeps = Html.component({
             : ""
           : $.model.selected;
 
-      return $.evolve({ phase: "ready", data, ...albumFields(data, id) });
+      const last = Math.max(
+        0,
+        Math.ceil(Redacted.value(data).library.photos.length / groupSize) - 1,
+      );
+
+      return $.evolve({
+        phase: "ready",
+        data,
+        ...albumFields(data, id),
+        page: Math.min($.model.page, last),
+      });
     },
     FailedLibrary: ($, { feedback }) =>
       $.evolve({ phase: "failed", data: null, pending: null, feedback }),
@@ -254,7 +264,7 @@ export const LibraryAdminNoDeps = Html.component({
 
       return $.evolve({
         phase: "writing",
-        pending,
+        pending: null,
         feedback: "",
         code: null,
         problems: [],
@@ -448,6 +458,24 @@ function albumEditor(
 ) {
   const { library, displays } = data;
   const album = library.albums.find((a) => a.id === model.selected);
+
+  const labelFor = (item: PhotoLibrary["albums"][number]) => {
+    const peers = library.albums.filter(
+      (other) => other.name === item.name && other.id !== item.id,
+    );
+
+    if (!peers.length) return item.name;
+    let length = 6;
+
+    while (
+      length < item.id.length &&
+      peers.some((other) => other.id.slice(0, length) === item.id.slice(0, length))
+    )
+      length++;
+
+    return item.name + " · " + item.id.slice(0, length);
+  };
+
   const disabled = model.phase !== "ready";
   const select = (id: string) => Message.SelectedAlbum({ id });
 
@@ -465,7 +493,7 @@ function albumEditor(
       library.albums.map((a) =>
         Button(h, {
           key: a.id,
-          label: a.name + " (" + a.photos.length + ")",
+          label: labelFor(a) + " (" + a.photos.length + ")",
           disabled,
           variant: a.id === album?.id ? "primary" : "secondary",
           onPress: select(a.id),
@@ -515,13 +543,13 @@ function albumEditor(
           disabled,
           onPress: request(
             { action: "deleteAlbum", albumId: album.id },
-            "Delete " + album.name + " and stop it on every wall? Photos stay in the library.",
+            "Delete " + labelFor(album) + " and stop it on every wall? Photos stay in the library.",
           ),
         }),
     ),
     album &&
       h.div.class("album-section").children(
-        h.h3("Walls for " + album.name),
+        h.h3("Walls for " + labelFor(album)),
         h.p
           .class("settings-card-note")
           .children(
@@ -541,7 +569,7 @@ function albumEditor(
               h.p(
                 label +
                   " — " +
-                  (current && grant ? current.name + " · " + grant.state : "No album"),
+                  (current && grant ? labelFor(current) + " · " + grant.state : "No album"),
               ),
               h.div.class("album-actions").children(
                 Button(h, {
@@ -550,7 +578,7 @@ function albumEditor(
                   onPress: request(
                     { action: "assign", albumId: album.id, linkId: d.linkId },
                     "Show " +
-                      album.name +
+                      labelFor(album) +
                       " on " +
                       label +
                       " after local approval? This stops any previous album now. Offline copies may play for up to 15 minutes.",
@@ -572,7 +600,7 @@ function albumEditor(
               ),
             );
         }),
-        h.h3("Upload to " + album.name),
+        h.h3("Upload to " + labelFor(album)),
         h.p
           .class("settings-card-note")
           .children(
@@ -585,59 +613,65 @@ function albumEditor(
       ),
     h.h3("Photo library · " + library.photos.length + " of 200"),
     !album && h.p.class("settings-card-note").children("Create or select an album to add photos."),
-    h.div.class("album-gallery").children(
-      visible.map((id, i) => {
-        const number = start + i + 1;
-        const label = "Photo " + number;
-        const member = album?.photos.includes(id);
+    h.div
+      .key("gallery")
+      .class("album-gallery")
+      .children(
+        visible.map((id, i) => {
+          const number = start + i + 1;
+          const label = "Photo " + number;
+          const member = album?.photos.includes(id);
 
-        return h.div
-          .key(id)
-          .class("album-item")
-          .children(
-            h.canvas
-              .attrs({ role: "img", "aria-label": label })
-              .onMount(ShowThumbnail({ id }).pipe(Mount.map(() => Message.FailedThumbnail()))),
-            h.p(label),
-            album &&
-              Button(h, {
-                label: member ? "Remove from album" : "Add to album",
-                accessibleLabel: member
-                  ? `Remove from album · ${label}`
-                  : `Add to album · ${label}`,
-                disabled,
-                onPress: request({
-                  action: member ? "remove" : "add",
-                  albumId: album.id,
-                  photoId: id,
+          return h.div
+            .key(id)
+            .class("album-item")
+            .children(
+              h.canvas
+                .attrs({ role: "img", "aria-label": label })
+                .onMount(ShowThumbnail({ id }).pipe(Mount.map(() => Message.FailedThumbnail()))),
+              h.p(label),
+              album &&
+                Button(h, {
+                  label: member ? "Remove from album" : "Add to album",
+                  accessibleLabel: member
+                    ? `Remove from album · ${label}`
+                    : `Add to album · ${label}`,
+                  disabled,
+                  onPress: request({
+                    action: member ? "remove" : "add",
+                    albumId: album.id,
+                    photoId: id,
+                  }),
                 }),
+              Button(h, {
+                label: "Delete photo",
+                accessibleLabel: `Delete photo · ${label}`,
+                variant: "danger",
+                disabled,
+                onPress: request(
+                  { action: "deletePhoto", photoId: id },
+                  "Delete " + label + " from this library and every album? This cannot be undone.",
+                ),
               }),
-            Button(h, {
-              label: "Delete photo",
-              accessibleLabel: `Delete photo · ${label}`,
-              variant: "danger",
-              disabled,
-              onPress: request(
-                { action: "deletePhoto", photoId: id },
-                "Delete " + label + " from this library and every album? This cannot be undone.",
-              ),
-            }),
-          );
-      }),
-    ),
-    h.div.class("album-actions").children(
-      start > 0 &&
-        Button(h, {
-          label: "Previous photos",
-          disabled,
-          onPress: Message.ChangedPage({ page: model.page - 1 }),
+            );
         }),
-      start + visible.length < library.photos.length &&
-        Button(h, {
-          label: "More photos",
-          disabled,
-          onPress: Message.ChangedPage({ page: model.page + 1 }),
-        }),
-    ),
+      ),
+    h.div
+      .key("paging")
+      .class("album-actions")
+      .children(
+        start > 0 &&
+          Button(h, {
+            label: "Previous photos",
+            disabled,
+            onPress: Message.ChangedPage({ page: model.page - 1 }),
+          }),
+        start + visible.length < library.photos.length &&
+          Button(h, {
+            label: "More photos",
+            disabled,
+            onPress: Message.ChangedPage({ page: model.page + 1 }),
+          }),
+      ),
   );
 }

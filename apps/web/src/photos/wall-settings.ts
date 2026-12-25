@@ -10,7 +10,7 @@ import { Input } from "#components/ui/input";
 import { KeepPanelFocus } from "../components/keep-panel-focus.ts";
 import { Offer, WallAccess, wallFailure } from "./wall-access.ts";
 import { guardConfirmationPress } from "../components/confirmation-press.ts";
-import { observeCache, trust } from "./wall-cache.ts";
+import { disableAlbum, observeCache, trust, type Trust } from "./wall-cache.ts";
 
 const secret = Schema.Redacted(Schema.String);
 
@@ -18,17 +18,25 @@ const offered = Schema.Redacted(Offer);
 
 const empty = Redacted.make("");
 
+const availability = Schema.Literals(["unknown", "disabled", "enabled"]);
+
+const approval = Schema.NullOr(Schema.Struct({ epoch: Schema.String, active: Schema.Boolean }));
+
+const summary = (record: Trust | null, id: string) =>
+  record?.id === id ? { epoch: record.epoch, active: record.grantId !== null } : null;
+
 const Model = Schema.Struct({
   offer: Schema.NullOr(offered),
-  saved: Schema.NullOr(DisplayId),
+  saved: approval,
   code: secret,
   offline: Schema.Boolean,
   busy: Schema.Boolean,
   feedback: Schema.String,
+  stopResult: Schema.Boolean,
 });
 
 const Message = UiSchema.TaggedEnum({
-  CacheChanged: { grantId: Schema.NullOr(DisplayId) },
+  CacheChanged: { saved: approval },
   IgnoredPress: {},
   RequestedOffer: {},
   EnteredCode: { code: secret },
@@ -37,8 +45,9 @@ const Message = UiSchema.TaggedEnum({
   StoppedAlbum: {},
   ReadAlbum: {
     offer: Schema.NullOr(offered),
-    saved: Schema.NullOr(DisplayId),
+    saved: approval,
     feedback: Schema.String,
+    stopResult: Schema.Boolean,
   },
 });
 
@@ -50,29 +59,28 @@ const action = Schema.Union([
     code: secret,
     offline: Schema.Boolean,
   }),
-  Schema.Struct({ type: Schema.Literal("stop"), grantId: DisplayId }),
+  Schema.Struct({ type: Schema.Literal("stop"), epoch: Schema.String }),
 ]);
 
 const watch = Mount.makeStream(
   "HouseholdApproval",
-  { args: { id: DisplayId } },
-  (_root: HTMLElement, { id }) =>
+  { args: { id: DisplayId, disabled: Schema.Boolean } },
+  (_root: HTMLElement, { id, disabled }) =>
     Stream.callback<typeof Message.Type>((queue) =>
       Effect.callback<never>((_, signal) => {
         const update = () => {
           void trust(signal)
             .then((record) => {
               if (!signal.aborted)
-                Queue.offerUnsafe(
-                  queue,
-                  Message.CacheChanged({ grantId: record?.id === id ? record.grantId : null }),
-                );
+                Queue.offerUnsafe(queue, Message.CacheChanged({ saved: summary(record, id) }));
             })
             .catch(() => undefined);
         };
 
         observeCache(signal, update);
-        update();
+
+        if (disabled) void disableAlbum(signal).then(update, update);
+        else update();
       }),
     ),
 );
@@ -102,20 +110,22 @@ class ManageAlbum extends Command.Service<ManageAlbum>()("photos/ManageAlbum", {
             onSuccess: (record) =>
               Message.ReadAlbum({
                 offer: offer && Redacted.make(offer),
-                saved: record?.id === id ? record.grantId : null,
+                saved: summary(record, id),
+                stopResult: action.type === "stop",
                 feedback,
               }),
             onFailure: () =>
               Message.ReadAlbum({
                 offer: null,
                 saved: null,
+                stopResult: action.type === "stop",
                 feedback: "Allow browser storage to use household photos.",
               }),
           }),
         );
 
       const request = Effect.gen(function* () {
-        if (action.type === "stop") return yield* Effect.as(access.stop(id, action.grantId), null);
+        if (action.type === "stop") return yield* Effect.as(access.stop(id, action.epoch), null);
 
         if (action.type === "check") return yield* access.inspect(id);
         const offer = Redacted.value(action.offer);
@@ -146,31 +156,32 @@ const initial = {
   offline: false,
   busy: false,
   feedback: "",
+  stopResult: false,
 };
 
 export const WallSettingsNoDeps = Html.component({
   name: "WallSettings",
-  props: Schema.Struct({ id: DisplayId }),
+  props: Schema.Struct({ id: DisplayId, availability }),
   model: Model,
   message: Message,
   restore: false,
 }).make({
   init: () => initial,
   update: {
-    CacheChanged: ($, { grantId }) => {
-      if ($.model.busy || $.model.saved === grantId) return $.model;
+    CacheChanged: ($, { saved }) => {
+      if ($.model.busy || $.model.saved?.epoch === saved?.epoch) return $.model;
 
       return $.evolve({
         ...initial,
-        saved: grantId,
-        feedback: grantId
+        saved,
+        feedback: saved?.active
           ? "An album is approved on this browser. Check for details."
           : "The household album is no longer available here.",
       });
     },
     IgnoredPress: ($) => $.evolve({ feedback: "Review the album and press Approve again." }),
     RequestedOffer: ($) =>
-      $.model.busy
+      $.model.busy || $.props.availability !== "enabled"
         ? $.model
         : $.evolve({ ...initial, busy: true }).run(
             ManageAlbum.make({ id: $.props.id, action: { type: "check" } }),
@@ -180,7 +191,8 @@ export const WallSettingsNoDeps = Html.component({
     ApprovedAlbum: ($) => {
       const { offer, busy, offline, code } = $.model;
 
-      if (!offer || busy || Redacted.value(offer).active) return $.model;
+      if (!offer || $.props.availability !== "enabled" || busy || Redacted.value(offer).active)
+        return $.model;
 
       return $.evolve({ busy: true, code: empty }).run(
         ManageAlbum.make({ id: $.props.id, action: { type: "approve", offer, code, offline } }),
@@ -189,26 +201,36 @@ export const WallSettingsNoDeps = Html.component({
     StoppedAlbum: ($) =>
       $.model.saved && !$.model.busy
         ? $.evolve({ ...initial, busy: true }).run(
-            ManageAlbum.make({ id: $.props.id, action: { type: "stop", grantId: $.model.saved } }),
+            ManageAlbum.make({
+              id: $.props.id,
+              action: { type: "stop", epoch: $.model.saved.epoch },
+            }),
           )
         : $.model,
-    ReadAlbum: ($, { offer, saved, feedback }) =>
+    ReadAlbum: ($, { offer, saved, feedback, stopResult }) =>
       $.evolve({
         ...initial,
         offer,
         saved,
         feedback,
+        stopResult,
         offline: offer ? Redacted.value(offer).offline : false,
       }),
   },
-  view: (h, model) => wallPanel(h, model, h.props.id),
+  view: (h, model) => wallPanel(h, model, h.props.id, h.props.availability),
 });
 
 export const WallSettings = WallSettingsNoDeps.pipe(
   Component.provide([ManageAlbum.layer.pipe(Layer.provide(WallAccess.layer))]),
 );
 
-function wallPanel(h: Html.H<typeof Message.Type>, model: typeof Model.Type, id: string) {
+function wallPanel(
+  h: Html.H<typeof Message.Type>,
+  model: typeof Model.Type,
+  id: string,
+  status: typeof availability.Type,
+) {
+  const enabled = status === "enabled";
   const { busy, saved, feedback } = model;
   const offer = model.offer && Redacted.value(model.offer);
   const code = Redacted.value(model.code);
@@ -266,44 +288,59 @@ function wallPanel(h: Html.H<typeof Message.Type>, model: typeof Model.Type, id:
         ),
     );
 
-  const controls = h.div
-    .class("album-section")
-    .onMount(watch({ id }))
-    .children(
+  const controls = h.div.class("album-section").children(
+    enabled &&
       h.p
         .class("settings-card-note")
         .children(
           "Ask an administrator to assign an album to this linked display. Photos saved only in this browser stay separate.",
         ),
+    enabled &&
       Button(h, { label: "Check for album", pending: busy, onPress: Message.RequestedOffer() }),
-      h.p
-        .attr("role", "status")
-        .children(
-          feedback,
+    h.p
+      .attr("role", "status")
+      .children(
+        enabled || model.stopResult
+          ? feedback
+          : status === "disabled"
+            ? "The household photo library is off. You can forget the photo key on this browser."
+            : "Couldn’t check library access. You can still remove local access.",
+        enabled &&
           offer?.active &&
-            "Showing " +
-              offer.name +
-              " when the screensaver starts. " +
-              (offer.offline
-                ? "Offline copies expire after 15 minutes without a check."
-                : "Requires a connection."),
-        ),
-      approve,
-      saved !== null &&
-        Button(h, {
-          label: "Stop album",
-          disabled: busy,
-          onPress: Message.StoppedAlbum(),
-        }),
-    );
+          "Showing " +
+            offer.name +
+            " when the screensaver starts. " +
+            (offer.offline
+              ? "Offline copies expire after 15 minutes without a check."
+              : "Requires a connection."),
+      ),
+    enabled && approve,
+    saved !== null &&
+      Button(h, {
+        label: saved.active ? "Stop album" : "Forget photo access",
+        disabled: busy,
+        onPress: Message.StoppedAlbum(),
+      }),
+  );
 
+  const show = enabled || saved !== null || model.stopResult;
   const card = Card(h, { title: "Household album", children: [controls] });
+
+  const observer = h.span
+    .key(status)
+    .attr("hidden", "")
+    .onMount(watch({ id, disabled: status === "disabled" }));
 
   return View.build(
     h.div
       .class("settings-card")
+      .attr("hidden", show ? undefined : "")
       .attr("tabindex", "-1")
-      .onMount(KeepPanelFocus({ controls: [String(busy), saved ?? "", offer?.grantId ?? ""] })),
-    [card],
+      .onMount(
+        KeepPanelFocus({
+          controls: [status, String(busy), saved?.epoch ?? "", offer?.grantId ?? ""],
+        }),
+      ),
+    [observer, show && card],
   );
 }

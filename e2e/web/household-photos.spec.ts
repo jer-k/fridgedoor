@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 import { syntheticCameraPhoto, syntheticSlide } from "../../apps/server/test/photos/sample.ts";
 
@@ -207,20 +207,21 @@ test("the linked wall approves an album separately and follows edits and revocat
   );
 });
 
-async function copies(wall: Page) {
+async function copies(wall: Page, store: "trust" | "slides" = "slides") {
   return wall.evaluate(
-    () =>
+    (store) =>
       new Promise<number>((resolve, reject) => {
         const request = indexedDB.open("fridgedoor-household-album");
         request.onerror = () => reject(new Error("Storage unavailable"));
         request.onsuccess = () => {
           const db = request.result;
-          const count = db.transaction("slides").objectStore("slides").count();
+          const count = db.transaction(store).objectStore(store).count();
           count.onsuccess = () => resolve(count.result);
           count.onerror = () => reject(new Error("Could not count"));
           db.close();
         };
       }),
+    store,
   );
 }
 
@@ -368,6 +369,8 @@ test("a late approved slide cannot return after a revocation, and browser-only p
         await stale;
         await button(wall, "Check for album").click();
         await expect(wall.getByText(/No album is waiting/u)).toBeVisible();
+        await button(wall, "Forget photo access").press("Enter");
+        await expect.poll(() => copies(wall, "trust")).toBe(0);
         release.resolve();
         await finished.promise;
         expect(await copies(wall)).toBe(0);
@@ -436,3 +439,258 @@ test("an interrupted approval reconciles once and a replacement link never inher
     { householdPhotos: true, adminCredentials },
   );
 });
+
+const adminPhone = (browser: Browser) =>
+  browser.newPage({
+    viewport: { width: 320, height: 790 },
+    httpCredentials: { username: adminCredentials.email, password: adminCredentials.password },
+  });
+
+test("hides household controls when protected with only browser photos enabled @phone @pg", async ({
+  page: wall,
+  browser,
+}) => {
+  const phone = await adminPhone(browser);
+  await isolatedHousehold(
+    wall,
+    async (origin) => {
+      try {
+        await phone.goto(origin + "/admin");
+        await expect(button(phone, "Manage displays")).toBeEnabled();
+        await expect(button(phone, "Manage photos")).toHaveCount(0);
+        await wall.route("**/screensaver/capability", async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            json: { ...(await response.json()), privatePhotosAllowed: true },
+          });
+        });
+        await wall.goto(origin + "/settings");
+        await expect(button(wall, "Get pairing code")).toBeEnabled();
+        await expect(
+          wall.getByText("Private photos on this browser", { exact: true }),
+        ).toBeVisible();
+        await expect(button(wall, "Check for album")).toHaveCount(0);
+        await expect(wall.getByText("Household album", { exact: true })).toHaveCount(0);
+      } finally {
+        await phone.close();
+      }
+    },
+    { adminCredentials },
+  );
+});
+
+test("keeps the gallery page and keyboard focus through membership changes and clamps when emptied @phone @pg", async ({
+  page,
+  browser,
+}) => {
+  const phone = await adminPhone(browser);
+  await isolatedHousehold(
+    page,
+    async (origin) => {
+      try {
+        await openLibrary(phone, origin);
+        const jpeg = await syntheticSlide();
+        await upload(
+          phone,
+          Array.from({ length: 9 }, () => jpeg),
+        );
+        await expect(button(phone, "Garden (9)")).toBeEnabled();
+        await button(phone, "More photos").click();
+        await button(phone, "Remove from album · Photo 9").press("Enter");
+        const add = button(phone, "Add to album · Photo 9");
+        await expect(add).toBeEnabled();
+        await expect(add).toBeFocused();
+        await add.press("Enter");
+        await expect(button(phone, "Remove from album · Photo 9")).toBeFocused();
+        await expect(button(phone, "Garden (9)")).toBeEnabled();
+        await button(phone, "Refresh library").press("Enter");
+        await expect(button(phone, "Remove from album · Photo 9")).toBeEnabled();
+        await expect(button(phone, "Refresh library")).toBeFocused();
+        await button(phone, "Delete photo · Photo 9").click();
+        await button(phone, "Confirm").press("Enter");
+        await expect(button(phone, "Garden (8)")).toBeEnabled();
+        await expect(button(phone, "Delete photo · Photo 8")).toBeVisible();
+        await expect(button(phone, "Previous photos")).toHaveCount(0);
+        await expect(button(phone, "More photos")).toHaveCount(0);
+      } finally {
+        await phone.close();
+      }
+    },
+    { householdPhotos: true, adminCredentials },
+  );
+});
+
+test("a stale code tab cannot replace a working album approval @phone @pg", async ({
+  page: wall,
+  browser,
+}) => {
+  const phone = await adminPhone(browser);
+  const stale = await wall.context().newPage();
+  await stale.addInitScript(() => {
+    Object.defineProperty(window, "BroadcastChannel", { value: undefined });
+  });
+  await isolatedHousehold(
+    wall,
+    async (origin) => {
+      try {
+        await link(phone, wall, origin);
+        await openLibrary(phone, origin);
+        await upload(phone, [await syntheticSlide()]);
+        await expect(button(phone, "Garden (1)")).toBeEnabled();
+        await assign(phone);
+        await stale.goto(origin + "/settings");
+        const code = await phone.locator(".photo-code").innerText();
+
+        for (const tab of [stale, wall]) {
+          await button(tab, "Check for album").click();
+          await tab.getByRole("textbox", { name: "Photo code" }).fill(code);
+        }
+
+        await wall.getByRole("checkbox", { name: "Keep offline copies for 15 minutes" }).click();
+        await button(wall, "Approve album").click();
+        await expect.poll(() => copies(wall), { timeout: 10000 }).toBe(1);
+        let attempts = 0;
+        stale.on("request", (request) => {
+          if (request.url().endsWith("/wall-photos/accept")) attempts++;
+        });
+        await button(stale, "Approve album").press("Enter");
+        await expect(stale.getByText(/assignment or display changed/u)).toBeVisible();
+        expect(attempts).toBe(0);
+        await button(wall, "Check for album").click();
+        await expect(wall.getByText(/Showing Garden when the screensaver/u)).toBeVisible();
+        expect(await copies(wall)).toBe(1);
+      } finally {
+        await stale.close();
+        await phone.close();
+      }
+    },
+    { householdPhotos: true, adminCredentials },
+  );
+});
+
+test("distinguishes equal albums in selection, assignment and deletion @phone @pg", async ({
+  page: wall,
+  browser,
+}) => {
+  const phone = await adminPhone(browser);
+  await isolatedHousehold(
+    wall,
+    async (origin) => {
+      try {
+        await link(phone, wall, origin);
+        await openLibrary(phone, origin);
+        await button(phone, "New album").click();
+        await phone.getByRole("textbox", { name: "Album name" }).fill("Garden");
+        await button(phone, "Create album").click();
+        const choices = button(phone, /^Garden · [0-9a-f-]+ \(0\)$/u);
+        await expect(choices).toHaveCount(2);
+        const labels = await choices.allTextContents();
+        expect(new Set(labels).size).toBe(2);
+
+        for (const text of labels) {
+          const name = text.replace(" (0)", "");
+          await button(phone, text).click();
+          await expect(phone.getByRole("heading", { name: "Walls for " + name })).toBeVisible();
+          await expect(phone.getByRole("textbox", { name: "Album name" })).toHaveValue("Garden");
+          await button(phone, /^Assign to Kitchen · /u).click();
+          await expect(phone.getByText("Show " + name + " on Kitchen")).toBeVisible();
+          await button(phone, "Cancel").click();
+          await button(phone, "Delete album").click();
+          await expect(phone.getByText("Delete " + name + " and stop")).toBeVisible();
+          await button(phone, "Cancel").click();
+        }
+      } finally {
+        await phone.close();
+      }
+    },
+    { householdPhotos: true, adminCredentials },
+  );
+});
+
+for (const stop of [true, false]) {
+  test(
+    (stop
+      ? "Stop during a failed access check"
+      : "A confirmed shutdown after a failed access check") +
+      " removes offline photos despite an outstanding album read @phone @pg",
+    async ({ page: wall, browser }) => {
+      const phone = await adminPhone(browser);
+      const held = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      await isolatedHousehold(
+        wall,
+        async (origin) => {
+          try {
+            await startAlbum(phone, wall, origin, true);
+            await expect.poll(() => copies(wall), { timeout: 10000 }).toBe(1);
+            const prompts: string[] = [];
+            wall.on("request", (request) => {
+              const path = new URL(request.url()).pathname;
+
+              if (path === "/api/admin" || path.startsWith("/api/admin/photos")) prompts.push(path);
+            });
+            await wall.route("**/api/admin/access", (route) => route.abort());
+            await wall.reload();
+            await expect(wall.getByText(/Couldn’t check library access/u)).toBeVisible();
+            await expect(button(wall, "Stop album")).toBeEnabled();
+            expect(await copies(wall)).toBe(1);
+
+            await wall.route("**/wall-photos/album", async (route) => {
+              const response = await route.fetch();
+              expect(response.status()).toBe(200);
+              held.resolve();
+              await release.promise;
+              await route.fulfill({ response });
+            });
+
+            if (!stop) {
+              await wall.route("**/api/admin/access", async (route) => {
+                await held.promise;
+                await route.fulfill({ json: { mode: "protected" } });
+              });
+            }
+
+            await wall.reload();
+            await held.promise;
+            await expect(button(wall, "Check for album")).toHaveCount(0);
+
+            if (stop) {
+              await expect(wall.getByText(/Couldn’t check library access/u)).toBeVisible();
+              expect(await copies(wall)).toBe(1);
+              await button(wall, "Stop album").press("Enter");
+            } else {
+              await expect(button(wall, "Forget photo access")).toBeEnabled();
+              expect(await copies(wall)).toBe(0);
+              expect(await copies(wall, "trust")).toBe(1);
+              await button(wall, "Forget photo access").press("Enter");
+            }
+
+            await expect(
+              wall.getByText("Household photos removed from this browser."),
+            ).toBeVisible();
+            expect(await copies(wall, "trust")).toBe(0);
+
+            const reply = wall.waitForResponse(
+              (response) =>
+                response.url().endsWith("/wall-photos/album") && response.status() === 200,
+            );
+
+            release.resolve();
+            expect(await (await reply).finished()).toBeNull();
+            await wall.unroute("**/api/admin/access");
+            await wall.reload();
+            await expect(button(wall, "Check for album")).toBeEnabled();
+            expect(await copies(wall, "trust")).toBe(0);
+            expect(await copies(wall)).toBe(0);
+            expect(prompts).toEqual([]);
+          } finally {
+            release.resolve();
+            await phone.close();
+          }
+        },
+        { householdPhotos: true, adminCredentials },
+      );
+    },
+  );
+}

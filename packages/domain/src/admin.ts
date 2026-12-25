@@ -11,6 +11,7 @@ import { Conflict, DatabaseUnavailable } from "./shared.ts";
 /** Public installation mode. Only demo deliberately allows open administration. */
 export const AdminAccess = Schema.Struct({
   mode: Schema.Literals(["disabled", "misconfigured", "protected", "demo"]),
+  householdPhotos: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** Decoded access mode without any administrator identity or credentials. */

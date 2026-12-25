@@ -379,9 +379,18 @@ export const SettingsPageNoDeps = Html.component({
               unavailable: h.props.appearanceUnavailable === true,
             },
           }),
-          mode === "protected" &&
-            h.props.displayId &&
-            WallSettings(h, { key: h.props.displayId, props: { id: h.props.displayId } }),
+          h.props.displayId &&
+            WallSettings(h, {
+              key: h.props.displayId,
+              props: {
+                id: h.props.displayId,
+                availability: !AsyncResult.isSuccess(access)
+                  ? "unknown"
+                  : access.value.mode === "protected" && access.value.householdPhotos === true
+                    ? "enabled"
+                    : "disabled",
+              },
+            }),
           (mode === "demo" || mode === "protected") &&
             (h.props.displayId
               ? PairingSettings(h, {

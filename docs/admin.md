@@ -101,8 +101,11 @@ must remain private even when administration is enabled.
 
 ## HTTP contract
 
-- `GET /api/admin/access` returns only `mode`, one of `disabled`, `protected`,
-  `misconfigured` or `demo`. This is safe to call from ordinary screens.
+- `GET /api/admin/access` returns `mode`, one of `disabled`, `protected`,
+  `misconfigured` or `demo`. Only protected private Node installs with the household
+  library enabled also return `householdPhotos: true`. This installation
+  flag carries no album, grant, pairing or media information. The response
+  never challenges the browser and is not cached.
 - `GET /api/admin` returns `{"name":null,"version":0}` before the first save.
   Only a protected read here challenges the browser with HTTP Basic.
 - `PUT /api/admin` accepts a trimmed name of 1–100 characters and the last

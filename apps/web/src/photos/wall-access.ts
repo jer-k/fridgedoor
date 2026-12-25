@@ -4,6 +4,7 @@ import { PairingProofStore } from "../display/pairing-proof.ts";
 import { readDisplayId } from "../display/display-preferences.ts";
 import {
   cachedSlide,
+  withoutAlbum,
   fresh,
   freshKey,
   offlineLimit,
@@ -14,6 +15,7 @@ import {
 
 export const Offer = Schema.Struct({
   linkId: Schema.String,
+  epoch: Schema.NullOr(Schema.String),
   grantId: Schema.String,
   requiresCode: Schema.Boolean,
   name: Schema.NullOr(Schema.String),
@@ -52,15 +54,7 @@ const make = Effect.gen(function* () {
     token,
   });
 
-  const discard = (record: Trust) =>
-    save(record, {
-      ...record,
-      epoch: freshKey(),
-      manifest: null,
-      grantId: null,
-      checked: 0,
-      offline: false,
-    });
+  const discard = (record: Trust) => save(record, withoutAlbum(record));
 
   const current = Effect.fnUntraced(function* (id: string) {
     const record = yield* read;
@@ -159,6 +153,7 @@ const make = Effect.gen(function* () {
       return {
         linkId,
         grantId: accepted.grantId,
+        epoch: accepted.epoch,
         requiresCode: false,
         name: accepted.manifest.name,
         version: settings.version,
@@ -176,7 +171,14 @@ const make = Effect.gen(function* () {
 
     if (!offer) return yield* Effect.fail(denied);
 
-    return { ...offer, linkId, version: settings.version, active: false, offline: false };
+    return {
+      ...offer,
+      epoch: record?.epoch ?? null,
+      linkId,
+      version: settings.version,
+      active: false,
+      offline: false,
+    };
   });
 
   const accept = Effect.fnUntraced(function* (
@@ -186,6 +188,8 @@ const make = Effect.gen(function* () {
     allowOffline: boolean,
   ) {
     const previous = yield* read;
+
+    if ((previous?.epoch ?? null) !== offer.epoch) return yield* Effect.fail(changed);
     const pair = yield* proof(id);
 
     if (!pair || readDisplayId() !== id) return yield* Effect.fail(pairFirst);
@@ -232,18 +236,21 @@ const make = Effect.gen(function* () {
     return {
       ...offer,
       name: renewed.manifest.name,
+      epoch: renewed.epoch,
       active: true,
       offline: allowOffline,
       requiresCode: false,
     };
   });
 
-  const stop = Effect.fnUntraced(function* (id: string, grantId: string) {
+  const stop = Effect.fnUntraced(function* (id: string, epoch: string) {
     const record = yield* read;
 
-    if (!record || record.id !== id || record.grantId !== grantId)
-      return yield* Effect.fail(changed);
+    if (!record || record.id !== id || record.epoch !== epoch) return yield* Effect.fail(changed);
     yield* save(record, null);
+    const grantId = record.grantId;
+
+    if (!grantId) return;
     const pair = yield* proof(id);
 
     if (pair && pair.generation === record.generation)

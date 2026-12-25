@@ -12,6 +12,11 @@ data off. The library is off by default and unavailable on Workers, demo
 boards and ordinary CI and test installations. The independent
 `FRIDGEDOOR_PRIVATE_PHOTOS_ENABLED` setting controls only the browser
 collection. Neither flag grants a wall access to a household album.
+Settings and administration show library controls only when the installation
+reports support through [the access check](admin.md#http-contract).
+A failed access check leaves existing offline approval subject to its expiry.
+A successful check in Settings with the library off clears household slides
+and ends playback even if a previous album request is still outstanding.
 
 Keep the database, volumes, logs and backups private. Do not record request
 or response bodies at a proxy. The SQL database holds the display copies,
@@ -25,7 +30,8 @@ The library holds up to 200 photos across 32 albums. A photo can belong to
 several albums. Removing a photo from an album leaves the library copy and
 other memberships intact. Deleting an album stops its grants and preserves
 the photos. Deleting a photo removes it from every album. Adding a photo
-puts it last in membership order. Shuffle is an album setting.
+puts it last in membership order. When albums have the same name, use the
+short identifier beside the name to check which one you are changing. Shuffle is an album setting.
 
 ## From a phone to a wall
 
@@ -79,6 +85,12 @@ clears its approval and cached slides locally first. If the request cannot
 reach the server, revoke there too before assigning again. Clearing site
 data removes the browser's pairing and local collections. Stopping household
 photos alone leaves the separate browser-only collection intact.
+
+After a refusal, the browser retains a separate photo key so an administrator
+can reassign an album without another code. No album plays until you approve
+again. Choose **Forget photo access** to remove this key locally. If the
+server still holds the previous assignment, have the administrator revoke
+it before issuing a new code.
 
 ## Private HTTP contract
 

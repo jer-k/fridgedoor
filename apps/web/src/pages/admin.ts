@@ -45,7 +45,11 @@ const Message = UiSchema.TaggedEnum({
   ChoseGuideStep: { step: Guide },
   ClosedGuide: {},
   UnavailableAccess: { mode: Schema.Literals(["disabled", "misconfigured"]) },
-  LoadedHousehold: { mode: Schema.Literals(["protected", "demo"]), household: AdminHousehold },
+  LoadedHousehold: {
+    mode: Schema.Literals(["protected", "demo"]),
+    household: AdminHousehold,
+    photos: Schema.Boolean,
+  },
   FailedAccess: { signIn: Schema.Boolean },
   UpdatedName: { name: Schema.String },
   SubmittedName: {},
@@ -67,13 +71,15 @@ export class LoadAdmin extends Command.Service<LoadAdmin>()("admin/LoadAdmin", {
       ({ admin }) =>
         () =>
           Effect.gen(function* () {
-            const { mode } = yield* admin.access().pipe(Effect.timeout("6 seconds"));
+            const { mode, householdPhotos } = yield* admin
+              .access()
+              .pipe(Effect.timeout("6 seconds"));
 
             if (mode === "disabled" || mode === "misconfigured")
               return Message.UnavailableAccess({ mode });
             const household = yield* admin.get();
 
-            return Message.LoadedHousehold({ mode, household });
+            return Message.LoadedHousehold({ mode, household, photos: householdPhotos === true });
           }).pipe(
             Effect.catch((error) =>
               Effect.succeed(
@@ -138,6 +144,7 @@ const nameRule = "Use 1–100 characters, excluding leading and trailing spaces.
 const AdminPageModel = Schema.Struct({
   guide: Schema.NullOr(Guide),
   mode: Schema.NullOr(AdminAccess.fields.mode),
+  photos: Schema.Boolean,
   saved: Schema.NullOr(AdminHousehold),
   draft: Schema.NullOr(
     Schema.Struct({ name: Schema.String, version: AdminHousehold.fields.version }),
@@ -167,9 +174,14 @@ export const AdminPageNoDeps = Html.component({
   message: Message,
 }).make({
   init: ($) =>
-    $.set({ guide: null, mode: null, saved: null, draft: null, phase: "loading" }).run(
-      LoadAdmin.make(),
-    ),
+    $.set({
+      guide: null,
+      photos: false,
+      mode: null,
+      saved: null,
+      draft: null,
+      phase: "loading",
+    }).run(LoadAdmin.make()),
   head: () => [Head.title("Household administration · fridgedoor")],
   update: {
     ChoseGuideStep: ($, { step }) =>
@@ -182,12 +194,13 @@ export const AdminPageNoDeps = Html.component({
         : $.evolve({ phase: "loading" }).run(LoadAdmin.make()),
     UnavailableAccess: ($, { mode }) => $.evolve({ mode, saved: null, phase: "editing" }),
     FailedAccess: ($, { signIn }) => $.evolve({ phase: signIn ? "signIn" : "unavailable" }),
-    LoadedHousehold: ($, { mode, household }) => {
+    LoadedHousehold: ($, { mode, household, photos }) => {
       const { draft } = $.model;
       const keep = draft !== null && draft.name.trim() !== (household.name ?? "");
 
       return $.evolve({
         mode,
+        photos,
         saved: household,
         draft: keep ? draft : null,
         phase: keep && draft.version !== household.version ? "review" : "editing",
@@ -490,7 +503,7 @@ export const AdminPageNoDeps = Html.component({
                 .attr("hidden", authorized && guide === null ? undefined : "")
                 .children(
                   NamedDisplays(h, {}),
-                  authorized && mode === "protected" && LibraryAdmin(h, {}),
+                  authorized && mode === "protected" && model.photos && LibraryAdmin(h, {}),
                 ),
             authorized &&
               step !== null &&
