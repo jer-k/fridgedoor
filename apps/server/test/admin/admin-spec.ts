@@ -46,11 +46,17 @@ export function recordedFingerprints() {
   );
 }
 
+/**
+ * Checks that the model allows the recorded trace, and rejects it once `line` is altered.
+ * When only one state of the model can fit each line, pass a `limit` of 1. The checker then
+ * skips a search for hints about the altered line, which can take over a second.
+ */
 export async function checkTrace(
   name: (typeof configs)[number],
   trace: Observation[],
   line: number,
   corrupt: NonNullable<Observation["state"]>,
+  limit = 100_000,
 ) {
   await init();
   const spec = adminSpec(name);
@@ -62,7 +68,7 @@ export async function checkTrace(
     index === line - 1 ? { ...entry, state: { ...entry.state, ...corrupt } } : entry,
   );
 
-  const mismatch = conform({ ...spec, trace: altered });
+  const mismatch = conform({ ...spec, trace: altered, limit });
   expect(mismatch.status, JSON.stringify(mismatch)).toBe("mismatch");
   expect(mismatch.line).toBe(line);
 }
