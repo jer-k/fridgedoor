@@ -86,8 +86,13 @@ it.effect.each(["manual", "SSE", "timer"] as const)(
         const browse = HtmlLocator.role("button", { name: "Hide rewards" });
         const heading = HtmlLocator.role("heading", { name: "Rewards progress" });
         const alert = HtmlLocator.role("alert");
-        const accountError = Locator.and(alert, Locator.text("Couldn’t check your stars."));
-        const catalogError = Locator.and(alert, Locator.text("Couldn’t load available rewards."));
+        const accountError = Locator.inside(alert, Locator.text("Couldn’t check your stars."));
+
+        const catalogError = Locator.inside(
+          alert,
+          Locator.text("Couldn’t load available rewards."),
+        );
+
         const reconnected = Queue.offer(changes, "ready").pipe(Effect.andThen(TestHost.settle));
         const automatic = retry === "SSE" ? reconnected : TestClock.adjust("5 seconds");
         const requested = Locator.text("Refreshing rewards…", { exact: true });
@@ -106,7 +111,7 @@ it.effect.each(["manual", "SSE", "timer"] as const)(
         yield* retry === "manual"
           ? play.expect(requested).toExist()
           : play.expect(requested).toBeAbsent();
-        yield* play.expect(Locator.and(alert, Locator.text("Loading rewards…"))).toBeAbsent();
+        yield* play.expect(Locator.inside(alert, Locator.text("Loading rewards…"))).toBeAbsent();
         yield* Deferred.succeed(catalogReady, undefined);
         yield* play.expect(catalogRetry).toBeAbsent();
         yield* play.expect(browse).toBeFocused();

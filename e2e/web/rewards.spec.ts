@@ -193,7 +193,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await expect(today).toContainText(title);
   await expect(
     today.getByRole("progressbar", { name: "Stars toward your reward goal" }),
-  ).toHaveAttribute("value", "0");
+  ).toHaveAttribute("aria-valuenow", "0");
   await expect(today.getByRole("button", { name: "Browse rewards" })).toHaveCount(0);
 
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
@@ -207,7 +207,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await expect(progress).toContainText("0 stars available");
   await expect(
     progress.getByRole("progressbar", { name: "Stars toward your reward goal" }),
-  ).toHaveAttribute("value", "0");
+  ).toHaveAttribute("aria-valuenow", "0");
 });
 
 test("keeps Mark done in place while the open rewards panel refreshes", async ({
@@ -374,7 +374,7 @@ test("returns focus inside the short routine panel when both rewards reads recov
     await failReadsUntilNextClick(page, `/api/member-rewards/${member.id}`, "/api/rewards");
     fail = false;
     await retry.press("Enter");
-    await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "1");
+    await expect(progress.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
     await expect(progress.getByRole("list")).toContainText(goal.name);
 
     if (name === "Refresh rewards") {

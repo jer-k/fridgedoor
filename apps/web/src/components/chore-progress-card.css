@@ -1,14 +1,11 @@
 .chore-progress-card {
-  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  padding: clamp(0.875rem, 3vw, 1.5rem);
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  background: var(--fd-orchard-surface);
-  box-shadow: var(--fd-orchard-panel-shadow);
-  color: var(--fd-orchard-ink);
-  font-family: var(--fd-orchard-font);
-  font-size: var(--fd-orchard-text-size);
+}
+
+.chore-progress-body {
+  min-inline-size: 0;
   line-height: 1.35;
 }
 
@@ -25,6 +22,11 @@
   margin: 0;
   font: 610 1.4em / 1.15 var(--fd-orchard-heading-font);
   letter-spacing: var(--fd-orchard-heading-spacing);
+}
+
+[data-density="wall"] .chore-progress-header h2,
+.app[data-wall] .chore-progress-header h2 {
+  font-size: max(1.925rem, var(--fd-ui-text-heading));
 }
 
 .chore-progress-count {
@@ -149,18 +151,11 @@
 }
 
 .chore-progress-link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--fd-orchard-target-size);
+  display: flex;
   margin-block-start: 0.25em;
-  padding-inline: 0.25em;
-  border-radius: var(--fd-orchard-control-radius);
-  color: var(--fd-orchard-accent);
-  font-weight: 650;
-  text-underline-offset: 0.18em;
 }
 
-.chore-progress-card :is(.chore-progress-toggle, .chore-progress-link):focus-visible {
+.chore-progress-toggle:focus-visible {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: -3px;
 }

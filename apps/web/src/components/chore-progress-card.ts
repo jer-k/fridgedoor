@@ -1,3 +1,5 @@
+import { Card } from "#components/ui/card";
+import { LinkButton } from "#components/ui/link-button";
 import type { Member } from "@fridgedoor/domain/members";
 import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/tasks";
 import type { View } from "effect/ui";
@@ -133,35 +135,40 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
   const done = ordered.filter(([, { slot }]) => slot.status === "done").length;
   const summary = `${done} of ${total} done`;
 
-  return h.section
-    .class("chore-progress-card")
-    .attr("aria-label", "Chores")
-    .children(
-      h.header
-        .class("chore-progress-header")
-        .children(
-          h.h2.children("Chores"),
-          h.span.class("chore-progress-count").attr("role", "status").children(summary),
-        ),
-      feedback,
-      total === 0
-        ? h.p.class("chore-progress-empty").children("No chores to show.")
-        : [
-            Progress(h, {
-              key: "chore-progress",
-              props: { value: done, max: total, valueText: summary },
-              view: (progress) =>
-                progress
-                  .root(h.div.class("chore-progress-track"))
-                  .children(
-                    progress.label(h.span.attr("hidden", "")).children("Chore progress"),
-                    progress.indicator(h.div.class("chore-progress-fill")),
-                  ),
-            }),
-            h.ul.key("chore-rows").class("chore-progress-list").attr("role", "list").children(rows),
-          ],
-      taskBoardHref === undefined
-        ? null
-        : h.a.class("chore-progress-link").attr("href", taskBoardHref).children("Open task board"),
-    );
+  const link =
+    taskBoardHref !== undefined &&
+    h.div
+      .class("chore-progress-link")
+      .children(LinkButton(h, { label: "Open task board", href: taskBoardHref }));
+
+  const body = h.div.class("chore-progress-body").children(
+    h.header
+      .class("chore-progress-header")
+      .children(
+        h.h2.children("Chores"),
+        h.span.class("chore-progress-count").attr("role", "status").children(summary),
+      ),
+    feedback,
+    total === 0
+      ? h.p.class("chore-progress-empty").children("No chores to show.")
+      : [
+          Progress(h, {
+            key: "chore-progress",
+            props: { value: done, max: total, valueText: summary },
+            view: (progress) =>
+              progress
+                .root(h.div.class("chore-progress-track"))
+                .children(
+                  progress.label(h.span.attr("hidden", "")).children("Chore progress"),
+                  progress.indicator(h.div.class("chore-progress-fill")),
+                ),
+          }),
+          h.ul.key("chore-rows").class("chore-progress-list").attr("role", "list").children(rows),
+        ],
+    link,
+  );
+
+  const card = Card(h, { children: [body] });
+
+  return h.section.class("chore-progress-card").attr("aria-label", "Chores").children(card);
 }
