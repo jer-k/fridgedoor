@@ -25,6 +25,7 @@ import {
   requireSameId,
 } from "./errors.ts";
 import { GoogleCalendars } from "../feeds/google-calendars.ts";
+import { previewCalendarId } from "../preview-calendar.ts";
 import { HouseholdCalendarStore } from "./store.ts";
 import { IcsSubscriptions } from "../feeds/ics-subscriptions.ts";
 import { SyncScheduler } from "../feeds/sync-scheduler.ts";
@@ -40,6 +41,16 @@ const makeCalendarService = Effect.gen(function* () {
   const google = yield* GoogleCalendars;
   const caldav = yield* CalDavCalendars;
   const scheduler = yield* SyncScheduler;
+
+  const requireMutableCalendar = Effect.fnUntraced(function* (id: string) {
+    if (id !== previewCalendarId) return;
+
+    const calendar = yield* householdCalendars.get(id);
+
+    if (calendar.source === "google" && !calendar.google) {
+      return yield* new InvalidCalendarRequest({ message: "The Preview snapshot is read-only." });
+    }
+  });
 
   const createCalendar = (payload: typeof CalendarWrite.Type) => {
     if (payload.source === "ics") return subscriptions.save(payload).pipe(mapSubscriptionErrors);
@@ -67,6 +78,7 @@ const makeCalendarService = Effect.gen(function* () {
   ) {
     const { value, source, ownerId, version } = payload;
     yield* requireSameId(value.id, calendarId);
+    yield* requireMutableCalendar(calendarId).pipe(mapStoreErrors);
 
     if (source === "ics")
       return yield* subscriptions.save(payload, version).pipe(mapSubscriptionErrors);
@@ -101,6 +113,7 @@ const makeCalendarService = Effect.gen(function* () {
     sql
       .withTransaction(
         Effect.gen(function* () {
+          yield* requireMutableCalendar(calendarId);
           yield* store.deleteCalendar(calendarId, version);
           yield* householdCalendars.removeOwner(calendarId);
           yield* sql.afterCommit(scheduler.reschedule);
@@ -111,6 +124,7 @@ const makeCalendarService = Effect.gen(function* () {
   const refreshCalendar = Effect.fn("CalendarService.refreshCalendar")(function* (
     calendarId: string,
   ) {
+    yield* requireMutableCalendar(calendarId).pipe(mapStoreErrors);
     const current = yield* householdCalendars.get(calendarId).pipe(mapStoreErrors);
 
     if (current.source === "google")

@@ -143,6 +143,8 @@ table names.
 `demo-data.ts` seeds a sample household through `MemberStore`,
 `HouseholdCalendarStore` and `TaskStore`
 and records initialization in `fridgedoor_demo_initialization`.
+Fresh PR demos include a [read-only snapshot](cloudflare.md#google-test-calendar-in-pr-previews)
+from `preview-calendar.ts`. It has no Google connection or poll schedule.
 
 ### Web data layer
 

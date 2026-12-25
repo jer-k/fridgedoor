@@ -4,7 +4,10 @@ import { Config, ConfigProvider, Effect, Layer, Option, Redacted } from "effect"
 
 import { adminBindings, workerConfig } from "./apps/server/src/cloudflare/admin-bindings.ts";
 import { appStage } from "./apps/server/src/cloudflare/app-stage.ts";
-import { demoDataForStage } from "./apps/server/src/cloudflare/demo-stage.ts";
+import {
+  demoDataForStage,
+  previewCalendarForStage,
+} from "./apps/server/src/cloudflare/demo-stage.ts";
 
 const configBindings = Effect.gen(function* () {
   const names = [
@@ -124,6 +127,7 @@ export default Alchemy.Stack(
         ...admin,
         FRIDGEDOOR_STORE: store,
         FRIDGEDOOR_DEMO_DATA: demo ? "true" : "false",
+        FRIDGEDOOR_PREVIEW_CALENDAR: previewCalendarForStage(stage, dev, demo) ? "true" : "false",
         HOUSEHOLD: Cloudflare.DurableObject("Household", { storage: "sqlite" }),
         ...storageBindings,
       },

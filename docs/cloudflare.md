@@ -258,3 +258,23 @@ Set `FRIDGEDOOR_DEMO_TIME_ZONE` to choose the IANA time zone used for sample
 dates, timed chores and calendar events. It defaults to `America/Los_Angeles`. The first
 startup records the decision in the database, and subsequent startups keep
 its household data.
+
+### Google test calendar in PR Previews
+
+A fresh deployed `pr-<number>` demo also gets **Google test · snapshot**.
+The copy contains 43 weekly series and 18 single events, or 792 occurrences
+from December 25, 2026 through April 29, 2027. Times follow Los Angeles,
+including the March clock change. Open the sample week at
+`/calendar?date=2027-03-13&calendarView=week`
+on the Preview host to see the overnight campout.
+
+The Preview, API and MCP tools are public. The seed contains only reviewed
+fictional titles, locations, times and weekly counts. It uses local IDs.
+There is no Google account, refresh token, live polling or write access.
+Changes on Google stay private until someone reviews and updates the sample
+in `apps/server/src/preview-calendar.ts`. Keep account, organizer, attendee,
+link and provider IDs out of that file. Existing databases keep their data.
+
+For a local comparison, run Node against an empty disposable database with
+`FRIDGEDOOR_DEMO_DATA=true` and `FRIDGEDOOR_PREVIEW_CALENDAR=true`.
+The base Worker, local Worker and smoke test omit the copy.

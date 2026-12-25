@@ -23,6 +23,7 @@ import {
   demoInitializationTable,
   googleAccountsTable,
 } from "./migrations/index.ts";
+import { previewCalendar } from "./preview-calendar.ts";
 import { TaskStore } from "./tasks/store.ts";
 
 export const DemoDataEnabled = Config.Literals(["true", "false"], "FRIDGEDOOR_DEMO_DATA");
@@ -134,6 +135,18 @@ const seedCalendars = Effect.fnUntraced(function* (date: typeof DateValue.Type, 
     for (const event of events) {
       yield* store.createEvent({ event: { ...event, calendarId: calendar.id }, overrides: [] });
     }
+  }
+
+  const preview = yield* Config.Literals(["true", "false"], "FRIDGEDOOR_PREVIEW_CALENDAR").pipe(
+    Config.withDefault("false"),
+  );
+
+  if (preview === "true") {
+    const { calendar, events } = previewCalendar();
+    yield* store.createCalendar(calendar);
+    yield* householdCalendars.setOwner(calendar.id, null, "google");
+
+    for (const event of events) yield* store.createEvent({ event, overrides: [] });
   }
 });
 

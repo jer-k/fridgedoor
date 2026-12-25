@@ -26,6 +26,7 @@ interface Env {
   readonly FRIDGEDOOR_ADMIN_EMAIL?: string;
   readonly FRIDGEDOOR_ADMIN_PASSWORD?: string;
   readonly FRIDGEDOOR_STORE: "do-sqlite" | "hyperdrive";
+  readonly FRIDGEDOOR_PREVIEW_CALENDAR?: "true" | "false";
   readonly FRIDGEDOOR_DEMO_DATA?: "true" | "false";
   readonly FRIDGEDOOR_DEMO_TIME_ZONE?: string;
 }

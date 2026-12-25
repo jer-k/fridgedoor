@@ -151,4 +151,6 @@ Covered paths and normalized contents are hashed in
 `apps/server/test/departure-preparation/departure-spec.ts`. Review changes
 to these paths and update the models and replays before refreshing the hash.
 
-**Covered fingerprint:** `sha256:e104acaae74d3a601a8e4071aa1dd9a7cde5919c2a15d32328284d94c89ca88c`
+A rejected Preview snapshot removal exits before calendar cleanup. No departure link, chore or version changes.
+
+**Covered fingerprint:** `sha256:f8bd445a8eda2af525c73d1b13cb72f620e8ee602d0ecf07da8cced5fa6bea70`
