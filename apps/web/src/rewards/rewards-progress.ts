@@ -319,7 +319,9 @@ export const RewardsProgressNoDeps = Html.component({
 
       if (account === undefined) {
         if (AsyncResult.isFailure(accountRead)) return retry("account", "Refresh rewards");
+
         if (!online) return h.p("You’re offline. Connect to see your stars.");
+
         const line = h.p("Checking your stars…");
 
         return mode === "routine"
