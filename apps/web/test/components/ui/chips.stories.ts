@@ -15,7 +15,17 @@ const meta: Meta = {
   argTypes: {
     set: {
       control: "select",
-      options: ["weekdays", "parts", "icons", "people", "filter", "emoji", "twelve", "names"],
+      options: [
+        "weekdays",
+        "parts",
+        "icons",
+        "people",
+        "dots",
+        "filter",
+        "emoji",
+        "twelve",
+        "names",
+      ],
     },
     label: { control: "text" },
     values: { control: "object" },

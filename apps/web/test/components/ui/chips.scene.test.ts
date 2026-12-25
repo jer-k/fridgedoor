@@ -2,6 +2,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import type { Html } from "effect/ui/html";
 import { Chips, MultiChips } from "../../../src/components/ui/chips.ts";
 import type { FieldGroupControl } from "../../../src/components/ui/field.ts";
@@ -55,6 +56,18 @@ const closedApi = <M>(h: Html.H<M>, field: FieldGroupControl, message: M) => {
     field,
     // @ts-expect-error: an avatar and an icon can't both be given.
     options: [{ value: "mon", label: "Mon", icon: calendar, avatar: { name: "Kit" } }],
+  });
+  Chips(h, {
+    ...one,
+    field,
+    // @ts-expect-error: a dot and an avatar can't both be given.
+    options: [{ value: "mon", label: "Mon", dot: "red", avatar: { name: "Kit" } }],
+  });
+  Chips(h, {
+    ...one,
+    field,
+    // @ts-expect-error: a dot and an icon can't both be given.
+    options: [{ value: "mon", label: "Mon", dot: "red", icon: calendar }],
   });
   // @ts-expect-error: there is no class option.
   Chips(h, { ...one, field, class: "wide" });
@@ -111,6 +124,22 @@ describe("Chips", () => {
         .toHaveAttribute("aria-checked", "true")
         .expect(box("Tuesday"))
         .toHaveAttribute("aria-checked", "false");
+    }),
+  );
+
+  it.effect("draws a person's dot as decoration that leaves the name alone", () =>
+    Effect.gen(function* () {
+      const scene = yield* make("dots");
+
+      scene
+        .expect(box("Jules"))
+        .toExist()
+        .expect(Locator.className("fd-ui-chip-dot"))
+        .toHaveCount(3)
+        .expect(
+          Locator.and(Locator.className("fd-ui-chip-dot"), Locator.attr("aria-hidden", "true")),
+        )
+        .toHaveCount(3);
     }),
   );
 

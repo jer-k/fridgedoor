@@ -34,21 +34,19 @@ for (const id of ["parts", "person", "icons"]) {
         radius: Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
       }));
 
-    for (const [density, radius] of [
-      ["standard", 22],
-      ["wall", 28],
-    ] as const) {
-      for (const root of ["100%", "200%"]) {
-        await setText(page, density, wallText[0], root);
-        expect((await look()).radius).toBe(radius);
-      }
+    for (const root of ["100%", "200%"]) {
+      await setText(page, "standard", wallText[0], root);
+      expect((await look()).radius).toBe(22);
     }
 
-    await setText(page, "wall", wallText[1]);
-    const { height, radius } = await look();
-
-    expect(height).toBeGreaterThan(60);
-    expect(radius).toBeGreaterThanOrEqual(height / 2 - 0.1);
-    expect(radius).toBeLessThan(35);
+    for (const text of wallText) {
+      for (const [root, size] of [
+        ["100%", 44],
+        ["200%", 88],
+      ] as const) {
+        await setText(page, "wall", text, root);
+        expect(await look()).toEqual({ height: size, radius: size / 2 });
+      }
+    }
   });
 }

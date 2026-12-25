@@ -1,9 +1,85 @@
+@layer theme {
+  :where(:root, [data-density="standard"]) {
+    --fd-ui-chip-wall-avatar: initial;
+    --fd-ui-chip-wall-avatar-pad: initial;
+    --fd-ui-chip-wall-height: initial;
+    --fd-ui-chip-wall-hit: initial;
+    --fd-ui-chip-wall-initials: initial;
+    --fd-ui-chip-wall-pad: initial;
+    --fd-ui-chip-wall-position: initial;
+    --fd-ui-chip-wall-radius: initial;
+    --fd-ui-chip-wall-row-gap: initial;
+    --fd-ui-chip-wall-text: initial;
+  }
+
+  :where([data-density="wall"], .app[data-wall]) {
+    --fd-ui-chip-wall-avatar: 2.25rem;
+    --fd-ui-chip-wall-avatar-pad: 0.1875rem;
+    --fd-ui-chip-wall-height: 2.75rem;
+    --fd-ui-chip-wall-hit: "";
+    --fd-ui-chip-wall-initials: 1rem;
+    --fd-ui-chip-wall-pad: 0.375rem;
+    --fd-ui-chip-wall-position: relative;
+    --fd-ui-chip-wall-radius: 1.375rem;
+    --fd-ui-chip-wall-row-gap: 0.75rem;
+    --fd-ui-chip-wall-text: 1.25rem;
+  }
+}
+
 @layer utilities {
+  .fd-ui-chips.fd-ui-chips {
+    row-gap: var(--fd-ui-chip-wall-row-gap, calc(var(--fd-ui-spacing) * 2));
+  }
+
   .fd-ui-chip {
-    border-radius: calc(
-      var(--fd-orchard-target-size) / 2 + max(0px, 1.2 * (var(--fd-ui-text-caption) - 1.125rem))
+    border-radius: var(
+      --fd-ui-chip-wall-radius,
+      calc(
+        var(--fd-orchard-target-size) / 2 + max(0px, 1.2 * (var(--fd-ui-text-caption) - 1.125rem))
+      )
     );
     transition-property: scale, background-color, border-color, color;
+  }
+
+  .fd-ui-chips .fd-ui-chip {
+    position: var(--fd-ui-chip-wall-position, static);
+    min-height: var(--fd-ui-chip-wall-height, var(--fd-orchard-target-size));
+    padding-block: var(--fd-ui-chip-wall-pad, calc(var(--fd-ui-spacing) * 2));
+    font-size: var(--fd-ui-chip-wall-text, var(--fd-ui-text-body));
+  }
+
+  .fd-ui-chips .fd-ui-chip:has(.fd-ui-avatar) {
+    padding-block: var(--fd-ui-chip-wall-avatar-pad, var(--fd-ui-spacing));
+    padding-inline-start: var(--fd-ui-chip-wall-avatar-pad, var(--fd-ui-spacing));
+  }
+
+  .fd-ui-chip::after {
+    content: var(--fd-ui-chip-wall-hit, none);
+    position: absolute;
+    inset-block: min(0px, calc(50% - var(--fd-orchard-target-size) / 2));
+    inset-inline: -1px;
+  }
+
+  .fd-ui-chip .fd-ui-avatar {
+    inline-size: var(--fd-ui-chip-wall-avatar, max(1.75em, 2.4 * var(--fd-ui-text-caption)));
+    block-size: var(--fd-ui-chip-wall-avatar, max(1.75em, 2.4 * var(--fd-ui-text-caption)));
+  }
+
+  .fd-ui-chip .fd-ui-avatar > span {
+    font-size: var(--fd-ui-chip-wall-initials, var(--fd-ui-text-caption));
+  }
+
+  .fd-ui-chip-dot {
+    flex: none;
+    inline-size: round(0.625em, 1px);
+    block-size: round(0.625em, 1px);
+    border-radius: 50%;
+    background-color: var(--fd-ui-chip-dot);
+    forced-color-adjust: none;
+  }
+
+  .fd-ui-chip[aria-checked="true"] .fd-ui-chip-dot {
+    box-shadow: 0 0 0 0.125em currentcolor;
   }
 
   .fd-ui-chips:has(:focus-visible) .fd-ui-chip {
