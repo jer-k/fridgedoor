@@ -17,6 +17,7 @@ import {
 } from "../../packages/domain/src/tasks.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
   const id = randomUUID();
@@ -372,6 +373,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await page.getByRole("button", { name: "Add task", exact: true }).tap();
 
   const task = page.getByRole("dialog", { name: "Add task" });
+  await settledSheet(task);
   await task.getByRole("button", { name: "Save task" }).tap();
   await expect(task.getByRole("alert")).toHaveText("Enter a title.");
   await task.getByRole("textbox", { name: "Title" }).fill(title);
@@ -388,11 +390,13 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
 
   await page.getByRole("button", { name: title, exact: true }).tap();
   const edit = page.getByRole("dialog", { name: "Edit task" });
+  await settledSheet(edit);
   await expect(edit.getByRole("combobox", { name: "Repeat" })).toHaveText("Daily");
   await expect(edit.getByRole("checkbox", { name: "Evening" })).toBeChecked();
   await edit.getByRole("textbox", { name: "Title" }).fill(updated);
   await edit.getByRole("button", { name: "Save task" }).tap();
   await page.getByRole("button", { name: updated, exact: true }).tap();
+  await settledSheet(edit);
   await edit.getByRole("button", { name: "Delete task" }).tap();
   const confirm = page.getByRole("alertdialog", { name: "Delete task?" });
 
@@ -410,6 +414,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Add view" }).tap();
   const add = page.getByRole("dialog", { name: "Add view" });
+  await settledSheet(add);
   await add.getByRole("textbox", { name: "View name" }).fill(name);
 
   for (const [field, choice] of [
@@ -442,6 +447,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
+  await settledSheet(settings);
   await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveText("This week");
   await settings.getByRole("textbox", { name: "View name" }).fill(renamed);
   await settings.getByRole("button", { name: "Save view" }).tap();
@@ -450,6 +456,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   ).toBeVisible();
   await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Edit view" }).tap();
+  await settledSheet(settings);
   await settings.getByRole("button", { name: "Delete view" }).tap();
   const deleteView = page.getByRole("alertdialog", { name: "Delete view?" });
 
@@ -491,6 +498,7 @@ test("saves the draft on retry after another device edits the task", async ({
   await page.goto(`${emptyHousehold}/tasks?view=by-person`);
   await page.getByRole("button", { name: title, exact: true }).tap();
   const editor = page.getByRole("dialog", { name: "Edit task" });
+  await settledSheet(editor);
   const input = editor.getByRole("textbox", { name: "Title" });
   await input.fill(draft);
 
@@ -511,7 +519,7 @@ test("saves the draft on retry after another device edits the task", async ({
   await expect(editor).toHaveCount(0);
 
   await page.getByRole("button", { name: draft, exact: true }).tap();
-  await expect(editor).toBeVisible();
+  await settledSheet(editor);
   await expect(input).toHaveValue(draft);
   const saved = await request.get(tasksUrl);
   expect(saved.ok()).toBe(true);
@@ -608,6 +616,7 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   await expectMenuWithoutNativeChrome(viewsMenu);
   await viewsMenu.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
+  await settledSheet(settings);
   await settings.getByRole("checkbox", { name: "Settle checked-off chores" }).check();
   await expect(settings.getByRole("checkbox", { name: "Show completed tasks" })).toBeChecked();
   await settings.getByRole("button", { name: "Save view" }).tap();
