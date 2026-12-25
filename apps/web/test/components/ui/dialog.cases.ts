@@ -272,15 +272,16 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
             .class("fd-dialog-text")
             .attr("role", "status")
             .children(state.refused > 0 ? "Save or discard your changes first." : ""),
+          h.div.key("discard").children(
+            Button(h, {
+              label: "Discard",
+              variant: "danger",
+              onPress: Message.DiscardedChanges(),
+            }),
+          ),
         ],
         actions: (close) => [
           Button(h, { key: "cancel", label: "Cancel", part: close }),
-          Button(h, {
-            key: "discard",
-            label: "Discard",
-            variant: "danger",
-            onPress: Message.DiscardedChanges(),
-          }),
           Button(h, { key: "save", label: "Save", variant: "primary", type: "submit" }),
         ],
       });

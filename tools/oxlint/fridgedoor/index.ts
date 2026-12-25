@@ -1,5 +1,6 @@
 import { eslintCompatPlugin } from "@oxlint/plugins";
 
+import { dialogFooterButtonsRule } from "./rules/dialog-footer-buttons.ts";
 import { noArbitraryTailwindRule } from "./rules/no-arbitrary-tailwind.ts";
 import { noInlineCommentsRule } from "./rules/no-inline-comments.ts";
 import { noKitControlsRule } from "./rules/no-kit-controls.ts";
@@ -12,6 +13,7 @@ import { requireExportJsdocRule } from "./rules/require-export-jsdoc.ts";
 export default eslintCompatPlugin({
   meta: { name: "fridgedoor" },
   rules: {
+    "dialog-footer-buttons": dialogFooterButtonsRule,
     "no-arbitrary-tailwind": noArbitraryTailwindRule,
     "no-inline-comments": noInlineCommentsRule,
     "no-kit-controls": noKitControlsRule,
