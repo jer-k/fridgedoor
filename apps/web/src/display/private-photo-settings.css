@@ -7,3 +7,20 @@
 .private-photo-actions[hidden] {
   display: none;
 }
+
+.private-photo-actions > [hidden] {
+  display: none;
+}
+
+.private-photo-actions > [data-private-photo-action="previews"]:not([hidden]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+  place-items: center;
+  max-block-size: min(36vh, 22rem);
+  overflow: auto;
+  gap: 0.5rem;
+}
+
+.private-photo-actions canvas {
+  max-width: 100%;
+  height: auto;
+}

@@ -7,7 +7,11 @@ import {
   privatePhotoRequests,
 } from "./private-photo-access.ts";
 import { decodePhoto } from "./private-photo-images.ts";
-import { withPhotoApproval, type PrivatePhotoCollection } from "./private-photo-store.ts";
+import {
+  readSlide,
+  withPhotoApproval,
+  type PrivatePhotoCollection,
+} from "./private-photo-store.ts";
 
 const playbackArgs = Schema.Struct({
   id: DisplayId,
@@ -85,14 +89,7 @@ function playPrivatePhotos(
             version,
           );
 
-          const photo = approved?.photos[slide % approved.photos.length];
-
-          if (
-            checking ||
-            approved === null ||
-            photo === undefined ||
-            !allowsPrivatePhotos(capability, id, version)
-          ) {
+          if (checking || approved === null || !allowsPrivatePhotos(capability, id, version)) {
             nextPicture = undefined;
             clear();
 
@@ -103,6 +100,18 @@ function playPrivatePhotos(
 
           nextPicture = async () => {
             try {
+              const photo = await readSlide(
+                AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+                approved,
+                slide,
+              );
+
+              if (photo === undefined) {
+                if (!signal.aborted) clear();
+
+                return;
+              }
+
               const image = await decodePhoto(photo, signal, true);
 
               try {

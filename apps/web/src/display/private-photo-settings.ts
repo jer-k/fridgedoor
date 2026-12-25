@@ -13,7 +13,12 @@ import {
   type PhotoAccess,
 } from "./private-photo-access.ts";
 import { photoLimit, preparePhotos } from "./private-photo-images.ts";
-import { removePhotos, replacePhotos, setPhotoApproval } from "./private-photo-store.ts";
+import {
+  photoCount,
+  removePhotos,
+  replacePhotos,
+  setPhotoApproval,
+} from "./private-photo-store.ts";
 import "./private-photo-settings.css";
 
 /** What the card shows. The mount that guards the photos reports it. */
@@ -24,7 +29,10 @@ const Shown = Schema.Struct({
   error: Schema.String,
   chooseDisabled: Schema.Boolean,
   approveDisabled: Schema.Boolean,
-  running: Schema.NullOr(Schema.Literals(["choose", "approve", "remove"])),
+  folderSupported: Schema.Boolean,
+  review: Schema.Boolean,
+  replacing: Schema.Boolean,
+  running: Schema.NullOr(Schema.Literals(["folder", "choose", "save", "approve", "remove"])),
 });
 
 const Message = UiSchema.TaggedEnum({ ReportedPhotos: Shown.fields });
@@ -53,7 +61,15 @@ const ManagePrivatePhotos = Mount.makeStream(
         input.multiple = true;
         input.hidden = true;
 
-        const wrapper = (action: Action) => {
+        const directory = document.createElement("input");
+        const folderSupported = "webkitdirectory" in directory;
+        directory.type = "file";
+        directory.multiple = true;
+
+        if (folderSupported) directory.webkitdirectory = true;
+        directory.hidden = true;
+
+        const wrapper = (action: Action | "cancel" | "previews") => {
           const element = panel.querySelector<HTMLElement>(
             `[data-private-photo-action="${action}"]`,
           );
@@ -63,14 +79,33 @@ const ManagePrivatePhotos = Mount.makeStream(
           return element;
         };
 
+        const previews = wrapper("previews");
+        const save = wrapper("save");
+        const cancel = wrapper("cancel");
         const choose = wrapper("choose");
         const approve = wrapper("approve");
         const remove = wrapper("remove");
 
         const operations = privatePhotoRequests();
         let running: Action | null = null;
-        let failure = "";
-        let picker: { readonly version: number; readonly revision: string | null } | undefined;
+
+        type Failure = { readonly message: string; readonly importHelp?: string };
+
+        let failure: Failure | undefined;
+
+        type Selection = { readonly version: number; readonly revision: string | null };
+
+        let picker: (Selection & { readonly input: HTMLInputElement }) | undefined;
+        let preparing: Selection | undefined;
+        let staged: (Selection & { readonly photos: readonly ArrayBuffer[] }) | undefined;
+        let progress = "";
+
+        const discard = () => {
+          preparing = undefined;
+          staged = undefined;
+          previews.replaceChildren();
+        };
+
         let removed = false;
 
         let state: PhotoAccess = {
@@ -93,19 +128,23 @@ const ManagePrivatePhotos = Mount.makeStream(
 
           const feedback = storageUnavailable
             ? "Couldn’t access this browser’s photo storage."
-            : busy
-              ? "Updating private photos…"
-              : removed
-                ? "Private photos were removed from this browser."
-                : !allowed
-                  ? "Private playback is unavailable. You can remove local photos here."
-                  : !capability.enabled
-                    ? "Save the slideshow as enabled before choosing or approving photos."
-                    : approved
-                      ? "Private playback is approved for the current screensaver settings."
-                      : matching
-                        ? "Photos are stored here. Approve playback to display them with the current settings."
-                        : "Choose photos to use on this display.";
+            : running === "folder" || running === "choose"
+              ? progress
+              : busy
+                ? "Updating private photos…"
+                : staged !== undefined
+                  ? `Review your selection (${staged.photos.length}). Saving replaces any saved photos. Approve playback separately.`
+                  : removed
+                    ? "Private photos were removed from this browser."
+                    : !allowed
+                      ? "Private playback is unavailable. You can remove local photos here."
+                      : !capability.enabled
+                        ? "Save the slideshow as enabled before choosing or approving photos."
+                        : approved
+                          ? `Private playback is approved for the current screensaver settings. Photos saved here (${photoCount(collection)}).`
+                          : matching
+                            ? `Photos saved here (${photoCount(collection)}). Approve playback to display them with the current settings.`
+                            : "Only resized copies are saved in this browser.";
 
           Queue.offerUnsafe(
             queue,
@@ -114,28 +153,57 @@ const ManagePrivatePhotos = Mount.makeStream(
                 !allowed && local === null && picker === undefined && !busy && !removed && !failure,
               actions: allowed || local !== null || picker !== undefined || busy,
               status:
-                checking && !busy && !removed && !allowed && collection !== null
-                  ? "Checking playback permission. You can remove local photos here."
-                  : feedback,
-              error: failure,
+                failure?.importHelp !== undefined
+                  ? failure.importHelp + " " + feedback
+                  : checking && !busy && !removed && !allowed && collection !== null
+                    ? "Checking playback permission. You can remove local photos here."
+                    : feedback,
+              error: failure?.message ?? "",
+              folderSupported,
+              review: staged !== undefined,
+              replacing: local !== null,
               chooseDisabled: blocked,
-              approveDisabled: blocked || !matching || approved,
+              approveDisabled: blocked || staged !== undefined || !matching || approved,
               running,
             }),
           );
         };
 
-        document.body.append(input);
+        document.body.append(input, directory);
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             operations.invalidate();
             input.value = "";
             input.remove();
+            directory.value = "";
+            directory.remove();
+            discard();
           }),
         );
 
         const access = yield* observePrivatePhotos(panel, id, true, (next) => {
           state = next;
+
+          const pending = staged ?? preparing;
+
+          if (
+            pending !== undefined &&
+            (document.visibilityState !== "visible" ||
+              (!next.checking &&
+                (id === null ||
+                  !allowsPrivatePhotos(next.capability, id, pending.version) ||
+                  next.storage?.revision !== pending.revision)))
+          ) {
+            operations.invalidate();
+            running = null;
+            discard();
+            failure = {
+              message: "No new copy.",
+              importHelp:
+                "Couldn’t save these photos. Check the selection and access, then try again.",
+            };
+          }
+
           render();
         });
 
@@ -144,12 +212,12 @@ const ManagePrivatePhotos = Mount.makeStream(
         const run = (
           action: Action,
           operation: (signal: AbortSignal) => Promise<void>,
-          problem: string,
+          problem: Failure,
         ) => {
           const signal = AbortSignal.any([operations.start(), access.signal]);
           running = action;
           removed = false;
-          failure = "";
+          failure = undefined;
           render();
 
           void operation(signal)
@@ -212,74 +280,207 @@ const ManagePrivatePhotos = Mount.makeStream(
 
         const options = { signal: access.signal };
 
-        choose.addEventListener(
+        const prepare = async (
+          selection: Selection,
+          files: readonly File[],
+          signal: AbortSignal,
+        ) => {
+          const { version, revision } = selection;
+
+          const check = async () => {
+            access.refresh();
+            await waitForPermission(
+              version,
+              AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+            );
+
+            if (state.storage?.revision !== revision) throw new Error("Selection changed");
+          };
+
+          await check();
+
+          const prepared = await preparePhotos(document, files, signal, (count) => {
+            progress = `Preparing photo ${count} of ${files.length}…`;
+            render();
+          });
+
+          await check();
+          signal.throwIfAborted();
+          preparing = undefined;
+          staged = { version, revision, photos: prepared.photos };
+          previews.replaceChildren(...prepared.previews);
+          previews.scrollTop = 0;
+        };
+
+        const attachPicker = (action: "choose" | "folder", source: HTMLInputElement) => {
+          wrapper(action).addEventListener(
+            "click",
+            (event) => {
+              const capability = access.current();
+
+              if (
+                !event.isTrusted ||
+                !onButton(event) ||
+                running !== null ||
+                staged !== undefined ||
+                id === null ||
+                state.storage === null ||
+                capability?.enabled !== true ||
+                !capability.privatePhotosAllowed ||
+                (action === "folder" && !folderSupported)
+              )
+                return;
+
+              picker = {
+                version: capability.version,
+                revision: state.storage.revision,
+                input: source,
+              };
+              source.click();
+            },
+            options,
+          );
+
+          source.addEventListener(
+            "cancel",
+            () => {
+              if (picker?.input === source) picker = undefined;
+              source.value = "";
+              render();
+            },
+            options,
+          );
+
+          source.addEventListener(
+            "change",
+            (event) => {
+              const selection = picker;
+              picker = undefined;
+
+              const count = source.files?.length ?? 0;
+
+              const files =
+                event.isTrusted && source.files !== null && count <= photoLimit
+                  ? Array.from(source.files)
+                  : [];
+
+              source.value = "";
+
+              if (
+                selection?.input !== source ||
+                running !== null ||
+                staged !== undefined ||
+                !event.isTrusted ||
+                count === 0
+              ) {
+                render();
+
+                return;
+              }
+
+              if (
+                count > photoLimit ||
+                (action === "folder" &&
+                  files.some((file) => file.webkitRelativePath.split("/").length !== 2))
+              ) {
+                failure = {
+                  message: "No new copy.",
+                  importHelp:
+                    count > photoLimit
+                      ? `Choose up to ${photoLimit} JPEGs at once.`
+                      : "Use one folder with no nested folders.",
+                };
+                render();
+
+                return;
+              }
+
+              const signal = AbortSignal.any([operations.start(), access.signal]);
+              preparing = selection;
+              running = action;
+              progress = `Preparing ${count} photos…`;
+              failure = undefined;
+              removed = false;
+              render();
+
+              void prepare(selection, files, signal)
+                .catch(() => {
+                  if (signal.aborted) return;
+                  discard();
+                  failure = {
+                    message: "No new copy.",
+                    importHelp:
+                      "Export HEIC and other formats as JPEG. Check size limits and try again.",
+                  };
+                })
+                .finally(() => {
+                  if (signal.aborted) return;
+                  running = null;
+                  render();
+                });
+            },
+            options,
+          );
+        };
+
+        attachPicker("choose", input);
+        attachPicker("folder", directory);
+
+        const cancelImport = () => {
+          if (running !== "choose" && running !== "folder" && staged === undefined) return;
+
+          operations.invalidate();
+          running = null;
+          discard();
+          render();
+        };
+
+        document.addEventListener(
+          "visibilitychange",
+          () => {
+            if (document.visibilityState !== "visible") cancelImport();
+          },
+          options,
+        );
+
+        cancel.addEventListener(
           "click",
           (event) => {
-            const capability = access.current();
+            if (!event.isTrusted || !onButton(event)) return;
+            cancelImport();
+            choose.querySelector("button")?.focus();
+          },
+          options,
+        );
+
+        save.addEventListener(
+          "click",
+          (event) => {
+            const selection = staged;
 
             if (
               !event.isTrusted ||
               !onButton(event) ||
+              selection === undefined ||
               running !== null ||
               id === null ||
-              state.storage === null ||
-              capability?.enabled !== true ||
-              !capability.privatePhotosAllowed
+              !allowsPrivatePhotos(access.current(), id, selection.version)
             )
               return;
 
-            picker = { version: capability.version, revision: state.storage.revision };
-            input.click();
-          },
-          options,
-        );
-
-        input.addEventListener(
-          "cancel",
-          () => {
-            picker = undefined;
-            input.value = "";
-            render();
-          },
-          options,
-        );
-
-        input.addEventListener(
-          "change",
-          (event) => {
-            const selection = picker;
-            picker = undefined;
-
-            const count = input.files?.length ?? 0;
-
-            const files =
-              event.isTrusted && input.files !== null && input.files.length <= photoLimit
-                ? Array.from(input.files)
-                : [];
-
-            input.value = "";
-
-            if (selection === undefined || running !== null || !event.isTrusted || count === 0) {
-              render();
-
-              return;
-            }
-
+            discard();
+            approve.querySelector("button")?.focus();
             run(
-              "choose",
+              "save",
               async (signal) => {
-                const { version, revision } = selection;
-                access.refresh();
-                await waitForPermission(
-                  version,
-                  AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-                );
-                const photos = await preparePhotos(document, files, signal);
-                await writeAuthorized(version, signal, (displayId, bounded, allowed) =>
-                  replacePhotos(bounded, displayId, photos, revision, allowed),
+                await writeAuthorized(selection.version, signal, (displayId, bounded, allowed) =>
+                  replacePhotos(bounded, displayId, selection.photos, selection.revision, allowed),
                 );
               },
-              "Couldn’t save these photos. Choose up to six JPEGs within the size limits, and check that private playback is allowed.",
+              {
+                message: "No new copy.",
+                importHelp: "Check browser storage and access, then try again.",
+              },
             );
           },
           options,
@@ -291,6 +492,7 @@ const ManagePrivatePhotos = Mount.makeStream(
 
           if (
             running !== null ||
+            staged !== undefined ||
             access.checking() ||
             id === null ||
             collection === "invalid" ||
@@ -320,7 +522,7 @@ const ManagePrivatePhotos = Mount.makeStream(
           )
             return true;
 
-          failure = "Review the photos and settings, then approve playback again.";
+          failure = { message: "Review the photos and settings, then approve playback again." };
           render();
 
           return false;
@@ -396,7 +598,10 @@ const ManagePrivatePhotos = Mount.makeStream(
                     : Promise.resolve(false);
                 });
               },
-              "Couldn’t approve private playback. Review the current settings and try again.",
+              {
+                message:
+                  "Couldn’t approve private playback. Review the current settings and try again.",
+              },
             );
           },
           options,
@@ -408,12 +613,13 @@ const ManagePrivatePhotos = Mount.makeStream(
             if (!event.isTrusted || !onButton(event) || running === "remove") return;
 
             picker = undefined;
+            discard();
+            directory.value = "";
             input.value = "";
-            run(
-              "remove",
-              () => removePhotos(AbortSignal.timeout(5000)),
-              "Couldn’t remove photos from browser storage. Try again or clear this site’s browser data.",
-            );
+            run("remove", () => removePhotos(AbortSignal.timeout(5000)), {
+              message:
+                "Couldn’t remove photos from browser storage. Try again or clear this site’s browser data.",
+            });
           },
           options,
         );
@@ -435,13 +641,13 @@ export const PrivatePhotoSettings = Html.component({
     error: "",
     chooseDisabled: true,
     approveDisabled: true,
+    folderSupported: false,
+    review: false,
+    replacing: false,
     running: null,
   }),
   update: {
-    ReportedPhotos: (
-      $,
-      { hidden, actions, status, error, chooseDisabled, approveDisabled, running },
-    ) => $.evolve({ hidden, actions, status, error, chooseDisabled, approveDisabled, running }),
+    ReportedPhotos: ($, { _tag, ...shown }) => $.evolve(shown),
   },
   view: (h, shown) => {
     const { running } = shown;
@@ -449,8 +655,9 @@ export const PrivatePhotoSettings = Html.component({
     const chooseButton = Button(h, {
       key: "choose",
       label: "Choose private photos",
+      variant: shown.folderSupported ? "secondary" : "primary",
       pending: running === "choose",
-      disabled: shown.chooseDisabled,
+      disabled: shown.chooseDisabled || shown.review,
     });
 
     const approveButton = Button(h, {
@@ -472,8 +679,11 @@ export const PrivatePhotoSettings = Html.component({
       message: shown.error === "" ? undefined : shown.error,
     });
 
-    const slot = (action: Action, button: typeof chooseButton) =>
-      h.div.attr("data-private-photo-action", action).children(button);
+    const slot = (action: Action | "cancel", button: typeof chooseButton, visible = true) =>
+      h.div
+        .attr("data-private-photo-action", action)
+        .attr("hidden", visible ? undefined : "")
+        .children(button);
 
     return h.div
       .class("settings-card private-photo-settings")
@@ -486,18 +696,58 @@ export const PrivatePhotoSettings = Html.component({
             h.p
               .class("settings-card-note")
               .children(
-                "Your server operator must allow private photos. Choose up to six JPEGs (12 MiB each), then approve playback in this browser. Only resized copies are stored here.",
+                shown.folderSupported
+                  ? "Export a Google Photos or iCloud Photos album to one folder of JPEGs. Unzip it first. No subfolders."
+                  : "No folder picker here. Choose the JPEGs from an exported Google Photos or iCloud Photos album.",
               ),
+            h.p
+              .class("settings-card-note")
+              .children(
+                `One-time copy in this browser only. No sync. Your device controls available sources. Up to ${photoLimit} JPEGs, 12 MiB and 24 MP each, 64 MiB total after resizing.`,
+              ),
+            h.p.class("settings-card-note").attr("role", "status").children(shown.status),
+            errorAlert,
             h.div
               .class("private-photo-actions")
               .attr("hidden", shown.actions ? undefined : "")
               .children(
+                slot(
+                  "folder",
+                  Button(h, {
+                    label: "Choose album folder",
+                    variant: "primary",
+                    disabled: shown.chooseDisabled || shown.review,
+                    pending: running === "folder",
+                  }),
+                  shown.folderSupported,
+                ),
                 slot("choose", chooseButton),
+                h.div
+                  .attrs({
+                    "data-private-photo-action": "previews",
+                    tabindex: "0",
+                    role: "group",
+                    "aria-label": "Review selected photos",
+                  })
+                  .attr("hidden", shown.review ? undefined : ""),
+                slot(
+                  "save",
+                  Button(h, {
+                    label: shown.replacing ? "Replace saved photos" : "Save photos here",
+                    variant: "primary",
+                    pending: running === "save",
+                    disabled: shown.chooseDisabled,
+                  }),
+                  shown.review || running === "save",
+                ),
+                slot(
+                  "cancel",
+                  Button(h, { label: "Cancel import" }),
+                  shown.review || running === "folder" || running === "choose",
+                ),
                 slot("approve", approveButton),
                 slot("remove", removeButton),
               ),
-            h.p.class("settings-card-note").attr("role", "status").children(shown.status),
-            errorAlert,
           ],
         }),
       );
