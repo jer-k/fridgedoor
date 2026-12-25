@@ -31,11 +31,21 @@ import {
   StoredEvent,
 } from "@fridgedoor/domain/calendar";
 import { Id, Version } from "@fridgedoor/domain/shared";
-import { Effect, Layer, Match, Predicate, Result, Schema } from "effect";
+import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema, View } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Button, Dialog, Drawer } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
+import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import { DateInput } from "#components/ui/date-input";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Select } from "#components/ui/select";
+import { Sheet } from "#components/ui/sheet";
+import { Textarea } from "#components/ui/textarea";
+import { TimeInput } from "#components/ui/time-input";
 import { CalendarApi } from "../services/api.ts";
 import {
   buildEvent,
@@ -208,12 +218,11 @@ export const EditLocalEventActionNoDeps = Html.component({
     if (editTarget(h.props, stored, checked) === undefined) return h.span();
 
     return Button(h, {
-      props: { disabled: readWaiting(stored) || readWaiting(checked), focusableWhenDisabled: true },
+      label: "Edit event",
+      opensDialog: true,
+      disabled: readWaiting(stored) || readWaiting(checked),
       onPress: EditActionMessage.PressedEdit(),
-    })
-      .class("calendar-action")
-      .attr("aria-haspopup", "dialog")
-      .children("Edit event");
+    });
   },
 });
 
@@ -556,6 +565,8 @@ export const LocalEventEditorEvents = UiSchema.TaggedEnum({ Closed: {} });
 
 const EditorProps = Schema.Struct({
   ...OpenEventEditor.fields,
+  open: Schema.optionalKey(Schema.Boolean),
+  today: Schema.optional(Schema.String),
   addTriggerId: Schema.optionalKey(Schema.String),
   calendars: Schema.Array(StoredCalendar),
 });
@@ -616,6 +627,16 @@ function matchesDestination(
 }
 
 const unavailable = "This calendar is no longer available for editing.";
+
+function lostDestination(
+  { calendars, googleLinkId }: typeof EditorProps.Type,
+  { calendarId }: EventDraft,
+) {
+  return (
+    googleLinkId !== undefined &&
+    !calendars.some((calendar) => matchesDestination(calendar, calendarId, googleLinkId))
+  );
+}
 
 function saveError(failure: EditorFailure, editing: boolean) {
   switch (failure) {
@@ -717,10 +738,24 @@ function removalError(failure: EditorFailure) {
   return saveError(failure, true);
 }
 
+/** Brings a new message into view, since the editor's buttons stay put while its content scrolls. */
+const RevealMessage = Mount.make(
+  "RevealEventEditorMessage",
+  { args: { message: Schema.NullOr(Schema.String) } },
+  (region: HTMLElement, _, changes) =>
+    Stream.runForEach(changes, ({ message }) =>
+      Effect.sync(() => {
+        if (message !== null) region.scrollIntoView({ block: "nearest" });
+      }),
+    ).pipe(Effect.as(Component.noop)),
+);
+
 /**
- * Let the dialog finish closing so the kit can restore focus to the marked editor control.
- * A removal closes this dialog and the editor together, in either order. Whichever releases the
- * page last can focus it, so both return focus to `afterRemovalId`.
+ * The delete question. It shows only while the deletion can be tried. Once it can't, the
+ * question closes and the editor gives the reason. Focus returns to the pressed button, to
+ * "Cancel" once that button is off, and to `afterRemovalId` when the deletion closes the
+ * editor. The editor returns focus to the same element then, since whichever releases the
+ * page last can focus it.
  */
 function removalConfirmation(
   h: Html.H<typeof Message.Type>,
@@ -728,20 +763,13 @@ function removalConfirmation(
   original: typeof StoredEvent.Type,
   initial: EventDraft,
   zone: string,
+  editorOpen: boolean,
   saving: boolean,
   google: boolean,
   destinationLost: boolean,
   afterRemovalId: string,
 ) {
   const { scope, open, failure } = removal;
-
-  const warning = destinationLost
-    ? uncertain(failure)
-      ? removalError("retry-failed")
-      : unavailable
-    : failure === null
-      ? null
-      : removalError(failure);
 
   const copy =
     !google || scope !== "one-off"
@@ -766,138 +794,168 @@ function removalConfirmation(
 
   const changed = overrides.length - cancelled;
 
-  return Dialog(h, {
-    props: {
-      open,
-      id: h.id("event-removal-confirmation"),
-      triggerId: saving
-        ? afterRemovalId
-        : h.id(
-            destinationLost || freezesSave(failure)
-              ? "close-event-editor"
-              : `remove-event-${scope}`,
-          ),
-      disablePointerDismissal: true,
-      forceRenderBackdrop: true,
-    },
-    onEmit: {
-      RequestedOpen: () => undefined,
-      RequestedClose: () => Message.ClosedRemovalConfirmation(),
-      Settled: () => undefined,
-    },
-    view: (dialog) =>
-      dialog.portal(h.div)?.children(
-        dialog.backdrop(h.div.class("calendar-backdrop")),
-        dialog.viewport(h.div.class("calendar-viewport")).children(
-          dialog.popup(h.div.class("calendar-details event-removal-confirmation")).children(
-            dialog.title(h.h2).children(copy.title),
-            dialog
-              .description(h.p)
-              .children(
-                target,
-                h.br,
-                google && scope !== "one-off" && "This changes Google Calendar. ",
-                copy.effect,
-                scope === "series" && [
-                  h.br,
-                  `Saved exceptions include ${changed} individual ${changed === 1 ? "edit" : "edits"} and ${cancelled} ${cancelled === 1 ? "cancellation" : "cancellations"}.`,
-                ],
-              ),
-            warning !== null &&
-              h.p.class("event-editor-error").attr("role", "alert").children(warning),
-            h.div.class("editor-confirm-actions").children(
-              dialog
-                .initialFocus(dialog.close(h.button.class("calendar-action")))
-                .disabled(saving)
-                .children("Back to edit"),
-              h.button
-                .class("calendar-action event-editor-remove")
-                .attr("type", "button")
-                .on("click", Message.ConfirmedRemoval())
-                .disabled(saving || destinationLost || freezesSave(failure))
-                .children(saving ? "Removing…" : copy.confirm),
-            ),
-          ),
-        ),
-      ) ?? View.text(""),
-  });
-}
+  const message = [
+    `${target}.`,
+    google && scope !== "one-off" ? "This changes Google Calendar." : undefined,
+    copy.effect,
+    scope === "series"
+      ? `Saved exceptions include ${changed} individual ${changed === 1 ? "edit" : "edits"} and ${cancelled} ${cancelled === 1 ? "cancellation" : "cancellations"}.`
+      : undefined,
+  ]
+    .filter((sentence) => sentence !== undefined)
+    .join(" ");
 
-function eventField(
-  h: Html.H<typeof Message.Type>,
-  draft: EventDraft,
-  field: typeof TextField.Type,
-  label: string,
-  type: "text" | "date" | "time",
-) {
-  return h.label.class("event-editor-field").children(
-    label,
-    h.input
-      .attrs({
-        type,
-        required: field === "location" ? undefined : "",
-        step: type === "time" ? "1" : undefined,
-        dir: field === "location" ? "auto" : undefined,
-      })
-      .value(draft[field])
-      .on("input", ({ value }) => Message.ChangedField({ field, value })),
-  );
+  return ConfirmDialog(h, {
+    id: h.id("event-removal-confirmation"),
+    open: editorOpen && open,
+    title: copy.title,
+    message,
+    confirm: { label: copy.confirm, onPress: Message.ConfirmedRemoval() },
+    cancelLabel: "Back to edit",
+    onCancel: Message.ClosedRemovalConfirmation(),
+    pending: saving,
+    error: failure === null ? undefined : removalError(failure),
+    triggerId: saving
+      ? afterRemovalId
+      : h.id(
+          destinationLost || freezesSave(failure) ? "close-event-editor" : `remove-event-${scope}`,
+        ),
+  });
 }
 
 const isDate = Schema.is(DateString);
 
 const isRepeatFrequency = Schema.is(RepeatFrequency);
 
-function eventRepeatField(h: Html.H<typeof Message.Type>, draft: EventDraft, creating: boolean) {
+const isSeriesScope = Schema.is(SeriesEditScope);
+
+function textField(
+  h: Html.H<typeof Message.Type>,
+  draft: EventDraft,
+  field: "title" | "location",
+  label: string,
+  locked: boolean,
+) {
+  return Field(h, {
+    key: field,
+    label,
+    control: (control) =>
+      Input(h, {
+        field: control,
+        value: draft[field],
+        required: field === "title",
+        readOnly: locked,
+        onInput: (value) => Message.ChangedField({ field, value }),
+      }),
+  });
+}
+
+function dateField(
+  h: Html.H<typeof Message.Type>,
+  draft: EventDraft,
+  field: "startDate" | "endDate",
+  label: string,
+  today: string,
+  locked: boolean,
+) {
+  return Field(h, {
+    key: field,
+    label,
+    kind: "popup",
+    disabled: locked,
+    control: (control) =>
+      DateInput(h, {
+        field: control,
+        value: draft[field] === "" ? null : draft[field],
+        today,
+        required: true,
+        onChange: (value) => Message.ChangedField({ field, value: value ?? "" }),
+      }),
+  });
+}
+
+function timeField(
+  h: Html.H<typeof Message.Type>,
+  draft: EventDraft,
+  field: "startTime" | "endTime",
+  label: string,
+  locked: boolean,
+) {
+  return Field(h, {
+    key: field,
+    label,
+    kind: "popup",
+    disabled: locked,
+    control: (control) =>
+      TimeInput(h, {
+        field: control,
+        value: draft[field] === "" ? null : draft[field],
+        onChange: (value) => Message.ChangedField({ field, value: value ?? "" }),
+      }),
+  });
+}
+
+function repeatField(
+  h: Html.H<typeof Message.Type>,
+  draft: EventDraft,
+  creating: boolean,
+  locked: boolean,
+) {
   const date = isDate(draft.startDate) ? Temporal.PlainDate.from(draft.startDate) : undefined;
   const weekday = date?.toLocaleString("en-US", { weekday: "long" });
   const anniversary = date?.toLocaleString("en-US", { month: "long", day: "numeric" });
 
-  return h.label.class("event-editor-field").children(
-    "Repeat",
-    h.select
-      .value(draft.repeat ?? "")
-      .on("change", ({ value }) => {
-        if (value === "") return Message.ChangedRepeat({ repeat: null });
+  return Field(h, {
+    key: "repeat",
+    label: "Repeat",
+    kind: "popup",
+    disabled: locked,
+    control: (control) =>
+      Select(h, {
+        field: control,
+        value: draft.repeat ?? (creating ? "" : null),
+        options: [
+          ...(creating ? [{ value: "", label: "Does not repeat" }] : []),
+          { value: "DAILY", label: "Daily" },
+          { value: "WEEKLY", label: weekday ? `Weekly on ${weekday}` : "Weekly" },
+          { value: "MONTHLY", label: date ? `Monthly on day ${date.day}` : "Monthly" },
+          { value: "YEARLY", label: anniversary ? `Yearly on ${anniversary}` : "Yearly" },
+        ],
+        onSelect: (value) => {
+          if (value === "") return Message.ChangedRepeat({ repeat: null });
 
-        if (isRepeatFrequency(value)) return Message.ChangedRepeat({ repeat: value });
-      })
-      .children(
-        creating && h.option.attr("value", "").children("Does not repeat"),
-        h.option.attr("value", "DAILY").children("Daily"),
-        h.option.attr("value", "WEEKLY").children(weekday ? `Weekly on ${weekday}` : "Weekly"),
-        h.option.attr("value", "MONTHLY").children(date ? `Monthly on day ${date.day}` : "Monthly"),
-        h.option
-          .attr("value", "YEARLY")
-          .children(anniversary ? `Yearly on ${anniversary}` : "Yearly"),
-      ),
-  );
+          return isRepeatFrequency(value) ? Message.ChangedRepeat({ repeat: value }) : undefined;
+        },
+      }),
+  });
 }
 
-const isSeriesScope = Schema.is(SeriesEditScope);
-
-function eventScopeField(
+function scopeField(
   h: Html.H<typeof Message.Type>,
   scope: SeriesEditScope | null,
-  frozen: boolean,
+  locked: boolean,
   google: boolean,
   whole: boolean,
 ) {
-  return h.label.class("event-editor-field").children(
-    "Apply changes to",
-    h.select
-      .value(scope ?? "")
-      .disabled(frozen)
-      .on("change", ({ value }) =>
-        isSeriesScope(value) ? Message.ChoseScope({ scope: value }) : undefined,
-      )
-      .children(
-        h.option.attr("value", "").disabled(true).children("Choose which events to edit"),
-        h.option.attr("value", "this").children("This event"),
-        !google && h.option.attr("value", "following").children("This and following"),
-        whole && h.option.attr("value", "all").children("All events"),
-      ),
-  );
+  return Field(h, {
+    key: "scope",
+    label: "Apply changes to",
+    kind: "popup",
+    disabled: locked,
+    control: (control) =>
+      Select(h, {
+        field: control,
+        value: scope,
+        placeholder: "Choose which events to edit",
+        options: [
+          { value: "this", label: "This event" },
+          ...(google ? [] : [{ value: "following", label: "This and following" }]),
+          ...(whole ? [{ value: "all", label: "All events" }] : []),
+        ],
+        onSelect: (value) =>
+          isSeriesScope(value) ? Message.ChoseScope({ scope: value }) : undefined,
+      }),
+  });
 }
 
 function splitsSeries(first: TimeValue, selected: TimeValue) {
@@ -1098,7 +1156,7 @@ export const LocalEventEditorNoDeps = Html.component({
 
       return $.evolve({
         saving: false,
-        removal: { ...removal, failure },
+        removal: { ...removal, open: !freezesSave(failure), failure },
         failure: freezesSave(failure) ? failure : $.model.failure,
       });
     },
@@ -1232,6 +1290,15 @@ export const LocalEventEditorNoDeps = Html.component({
     },
     RejectedSeriesEdit: ($, { message }) => $.evolve({ saving: false, validation: message }),
   },
+  subscriptions: ({ model, props }) => [
+    model.removal?.open === true &&
+      !model.saving &&
+      lostDestination(props, model.draft) &&
+      Subscription.make(
+        "lost-removal-destination",
+        Stream.succeed(Message.ClosedRemovalConfirmation()),
+      ),
+  ],
   view: (h, { draft, scope, uid, saving, validation, failure, removal }) => {
     const { calendars, original, recurrenceId, triggerId, zone, initial, addTriggerId } = h.props;
 
@@ -1270,9 +1337,7 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const choosingScope = recurrenceId !== undefined && scope === null;
     const confirmingRemoval = removal?.open === true;
-    const removalFocusId = h.id("event-removal-confirmation");
-    const destinationLost = google && calendar === undefined;
-    const focusEditorClose = removal !== null && (destinationLost || freezesSave(removal.failure));
+    const destinationLost = lostDestination(h.props, draft);
     const uncertainRemoval = uncertain(removal?.failure) ? removal.failure : null;
     const fieldsLocked = saving || uncertain(failure) || uncertainRemoval !== null;
 
@@ -1288,214 +1353,234 @@ export const LocalEventEditorNoDeps = Html.component({
         ? removalError(destinationLost ? "retry-failed" : uncertainRemoval)
         : (validation ?? saveNotice ?? (calendar === undefined ? unavailable : null));
 
-    return Drawer(h, {
-      props: {
-        open: true,
-        triggerId:
-          saving && (replacesTrigger || confirmingRemoval)
-            ? (addTriggerId ?? triggerId)
-            : triggerId,
-        virtualKeyboard: true,
-        disablePointerDismissal: true,
-      },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: ({ reason }) =>
-          reason === "close-press" || reason === "escape-key"
-            ? Message.RequestedClose()
-            : undefined,
-        Snapped: () => undefined,
-        Settled: () => undefined,
-      },
-      view: (drawer) =>
-        drawer.portal(h.div)?.children(
-          drawer.backdrop(h.div.class("calendar-backdrop event-editor-backdrop")),
-          drawer.viewport(h.div.class("calendar-viewport event-editor-viewport")).children(
-            drawer.popup(h.div.class("calendar-details event-editor")).children(
-              drawer.title(h.h2).children(editing ? "Edit event" : "Add event"),
-              drawer.content(h.div).children(
-                h.form
-                  .attr("novalidate", "")
-                  .on("submit", Message.SubmittedEvent())
-                  .children(
-                    h.fieldset.disabled(fieldsLocked).children(
-                      editing || google
-                        ? h.p
-                            .class("event-editor-context")
-                            .children(
-                              google ? "Google Calendar · " : "",
-                              calendar?.value.name ?? draft.calendarId,
-                              google && calendar?.google && " · " + calendar.google.calendarId,
-                            )
-                        : h.label.class("event-editor-field").children(
-                            "Calendar",
-                            h.select
-                              .value(draft.calendarId)
-                              .on("change", ({ value }) =>
-                                Message.ChangedCalendar({ calendarId: value }),
-                              )
-                              .children(
-                                calendar === undefined &&
-                                  h.option
-                                    .attr("value", draft.calendarId)
-                                    .children("Calendar unavailable"),
-                                localCalendars.map(({ value }) =>
-                                  h.option
-                                    .key(value.id)
-                                    .attr("value", value.id)
-                                    .children(value.name),
-                                ),
-                              ),
-                          ),
-                      recurrenceId !== undefined &&
-                        eventScopeField(
-                          h,
-                          scope,
-                          fieldsLocked || freezesSave(failure),
-                          google,
-                          !google || (original !== null && canChangeGoogleSeries(original)),
-                        ),
-                      google &&
-                        recurrenceId !== undefined &&
-                        original !== null &&
-                        !canChangeGoogleSeries(original) &&
-                        h.p
-                          .class("event-editor-context")
-                          .children(
-                            "Only this event can change here. Review the full schedule and any exceptions in Google Calendar.",
-                          ),
-                      original !== null &&
-                        recurrenceId !== undefined &&
-                        scope !== null &&
-                        h.p
-                          .class("event-editor-context")
-                          .children(
-                            scopeDescription(scope, original.value.event.start, recurrenceId),
-                          ),
-                      !choosingScope && [
-                        eventField(h, draft, "title", "Title", "text"),
-                        h.label.class("event-editor-checkbox").children(
-                          h.input
-                            .attr("type", "checkbox")
-                            .checked(draft.allDay)
-                            .on("change", ({ checked }) =>
-                              Message.ToggledAllDay({ allDay: checked }),
-                            ),
-                          "All day",
-                        ),
-                        !draft.allDay &&
-                          h.p.class("event-editor-context").children(`Time zone: ${zone}`),
-                        h.div
-                          .class("event-editor-dates")
-                          .children(
-                            eventField(h, draft, "startDate", "Start date", "date"),
-                            !draft.allDay &&
-                              eventField(h, draft, "startTime", "Start time", "time"),
-                            eventField(
-                              h,
-                              draft,
-                              "endDate",
-                              draft.allDay ? "Last day" : "End date",
-                              "date",
-                            ),
-                            !draft.allDay && eventField(h, draft, "endTime", "End time", "time"),
-                          ),
-                        (!editing || scope === "following" || scope === "all") &&
-                          eventRepeatField(h, draft, !editing),
-                        eventField(h, draft, "location", "Location", "text"),
-                        h.label.class("event-editor-field").children(
-                          "Notes",
-                          h.textarea
-                            .attrs({ dir: "auto", rows: "3" })
-                            .value(draft.description)
-                            .on("input", ({ value }) =>
-                              Message.ChangedField({ field: "description", value }),
-                            ),
-                        ),
-                      ],
-                    ),
-                    !confirmingRemoval &&
-                      notice !== null &&
-                      h.p.class("event-editor-error").attr("role", "alert").children(notice),
-                    h.div.class("editor-action-groups").children(
-                      removalOptions.length > 0 &&
-                        h.div.class("editor-destructive-actions").children(
-                          removalOptions.map((option) =>
-                            h.button
-                              .class("calendar-action event-editor-remove")
-                              .attrs({
-                                id: h.id(`remove-event-${option}`),
-                                type: "button",
-                                "aria-haspopup": "dialog",
-                                "data-final-focus":
-                                  removal?.scope === option && !focusEditorClose
-                                    ? removalFocusId
-                                    : undefined,
-                              })
-                              .disabled(
-                                saving ||
-                                  freezesSave(failure) ||
-                                  uncertain(failure) ||
-                                  (uncertainRemoval !== null && removal?.scope !== option),
-                              )
-                              .on("click", Message.ChoseRemoval({ scope: option }))
-                              .children(
-                                google && option === "one-off"
-                                  ? "Delete from Google"
-                                  : removalCopy[option].action,
-                              ),
-                          ),
-                        ),
-                      h.div.class("editor-action-pair").children(
-                        drawer
-                          .close(h.button.class("calendar-action"))
-                          .attrs({
-                            id: h.id("close-event-editor"),
-                            "data-final-focus": focusEditorClose ? removalFocusId : undefined,
-                          })
-                          .disabled(saving)
-                          .children("Cancel"),
-                        h.button
-                          .ref(SaveAppointment)
-                          .class("calendar-action event-editor-save")
-                          .attr("type", "submit")
-                          .disabled(
-                            saving ||
-                              uncertainRemoval !== null ||
-                              choosingScope ||
-                              uid === null ||
-                              calendar === undefined ||
-                              freezesSave(failure),
-                          )
-                          .children(
-                            saving && !confirmingRemoval
-                              ? "Saving…"
-                              : uncertain(failure)
-                                ? "Retry Google save"
-                                : google
-                                  ? "Save to Google"
-                                  : "Save event",
-                          ),
-                      ),
-                    ),
-                  ),
-              ),
-              removal !== null &&
-                original !== null &&
-                removalConfirmation(
-                  h,
-                  removal,
-                  original,
-                  initial,
-                  zone,
-                  saving,
-                  google,
-                  destinationLost,
-                  addTriggerId ?? triggerId,
-                ),
-            ),
+    const editorOpen = h.props.open !== false;
+    const today = h.props.today ?? initial.startDate;
+
+    const context =
+      (editing || google) &&
+      h.p
+        .key("context")
+        .class("event-editor-context")
+        .children(
+          google ? "Google Calendar · " : "",
+          calendar?.value.name ?? draft.calendarId,
+          google && calendar?.google && " · " + calendar.google.calendarId,
+        );
+
+    const calendarField =
+      !(editing || google) &&
+      Field(h, {
+        key: "calendar",
+        label: "Calendar",
+        kind: "popup",
+        disabled: fieldsLocked,
+        control: (control) =>
+          Select(h, {
+            field: control,
+            value: draft.calendarId,
+            options: [
+              ...(calendar === undefined
+                ? [{ value: draft.calendarId, label: "Calendar unavailable" }]
+                : []),
+              ...localCalendars.map(({ value }) => ({ value: value.id, label: value.name })),
+            ],
+            onSelect: (calendarId) => Message.ChangedCalendar({ calendarId }),
+          }),
+      });
+
+    const scopePicker =
+      recurrenceId !== undefined &&
+      scopeField(
+        h,
+        scope,
+        fieldsLocked || freezesSave(failure),
+        google,
+        !google || (original !== null && canChangeGoogleSeries(original)),
+      );
+
+    const onlyThis =
+      google &&
+      recurrenceId !== undefined &&
+      original !== null &&
+      !canChangeGoogleSeries(original) &&
+      h.p
+        .key("only-this")
+        .class("event-editor-context")
+        .children(
+          "Only this event can change here. Review the full schedule and any exceptions in Google Calendar.",
+        );
+
+    const explanation =
+      original !== null &&
+      recurrenceId !== undefined &&
+      scope !== null &&
+      h.p
+        .key("explanation")
+        .class("event-editor-context")
+        .children(scopeDescription(scope, original.value.event.start, recurrenceId));
+
+    const title = textField(h, draft, "title", "Title", fieldsLocked);
+
+    const allDay = Field(h, {
+      key: "all-day",
+      label: "All day",
+      kind: "checkbox",
+      disabled: fieldsLocked,
+      control: (field) =>
+        Checkbox(h, {
+          field,
+          checked: draft.allDay,
+          onToggle: (allDay) => Message.ToggledAllDay({ allDay }),
+        }),
+    });
+
+    const zoneNote =
+      !draft.allDay && h.p.key("zone").class("event-editor-context").children(`Time zone: ${zone}`);
+
+    const startDate = dateField(h, draft, "startDate", "Start date", today, fieldsLocked);
+
+    const startTime = !draft.allDay && timeField(h, draft, "startTime", "Start time", fieldsLocked);
+
+    const endDate = dateField(
+      h,
+      draft,
+      "endDate",
+      draft.allDay ? "Last day" : "End date",
+      today,
+      fieldsLocked,
+    );
+
+    const endTime = !draft.allDay && timeField(h, draft, "endTime", "End time", fieldsLocked);
+
+    const dates = h.div
+      .key("dates")
+      .class("event-editor-dates")
+      .children(startDate, startTime, endDate, endTime);
+
+    const repeat =
+      (!editing || scope === "following" || scope === "all") &&
+      repeatField(h, draft, !editing, fieldsLocked);
+
+    const location = textField(h, draft, "location", "Location", fieldsLocked);
+
+    const notes = Field(h, {
+      key: "notes",
+      label: "Notes",
+      control: (field) =>
+        Textarea(h, {
+          field,
+          value: draft.description,
+          readOnly: fieldsLocked,
+          onInput: (value) => Message.ChangedField({ field: "description", value }),
+        }),
+    });
+
+    const fields = choosingScope ? [] : [title, allDay, zoneNote, dates, repeat, location, notes];
+
+    const shownNotice = confirmingRemoval ? null : notice;
+    const progress = saving && !confirmingRemoval;
+
+    const messages = h.div
+      .key("messages")
+      .class(shownNotice === null && !progress ? "event-editor-quiet" : "")
+      .onMount(RevealMessage({ message: shownNotice }))
+      .children(
+        Alert(h, { tone: "danger", live: true, message: shownNotice ?? undefined }),
+        h.p
+          .class("event-editor-context")
+          .attr("role", "status")
+          .children(progress ? "Saving…" : ""),
+      );
+
+    const removalButtons = removalOptions.map((option) =>
+      Button(h, {
+        key: option,
+        id: h.id(`remove-event-${option}`),
+        label: google && option === "one-off" ? "Delete from Google" : removalCopy[option].action,
+        variant: "danger",
+        opensDialog: true,
+        disabled:
+          saving ||
+          freezesSave(failure) ||
+          uncertain(failure) ||
+          (uncertainRemoval !== null && removal?.scope !== option),
+        onPress: Message.ChoseRemoval({ scope: option }),
+      }),
+    );
+
+    const removals =
+      removalOptions.length > 0 &&
+      h.div.key("removals").class("event-editor-removals").children(removalButtons);
+
+    const question =
+      removal !== null &&
+      original !== null &&
+      h.div
+        .key("question")
+        .class("event-editor-question")
+        .children(
+          removalConfirmation(
+            h,
+            removal,
+            original,
+            initial,
+            zone,
+            editorOpen,
+            saving,
+            google,
+            destinationLost,
+            addTriggerId ?? triggerId,
           ),
-        ) ?? View.text(""),
+        );
+
+    return Sheet(h, {
+      id: h.id("event-editor"),
+      open: editorOpen,
+      title: editing ? "Edit event" : "Add event",
+      triggerId:
+        saving && (replacesTrigger || confirmingRemoval) ? (addTriggerId ?? triggerId) : triggerId,
+      keepOpenOnOutsidePress: true,
+      onClose: Message.RequestedClose(),
+      onSubmit: Message.SubmittedEvent(),
+      children: [
+        context,
+        calendarField,
+        scopePicker,
+        onlyThis,
+        explanation,
+        ...fields,
+        messages,
+        removals,
+        question,
+      ],
+      actions: (close) => [
+        Button(h, {
+          key: "cancel",
+          id: h.id("close-event-editor"),
+          label: "Cancel",
+          disabled: saving,
+          part: close,
+        }),
+        Button(h, {
+          key: "save",
+          label: uncertain(failure)
+            ? "Retry Google save"
+            : google
+              ? "Save to Google"
+              : "Save event",
+          variant: "primary",
+          type: "submit",
+          ref: SaveAppointment,
+          pending: saving && !confirmingRemoval,
+          disabled:
+            saving ||
+            uncertainRemoval !== null ||
+            choosingScope ||
+            uid === null ||
+            calendar === undefined ||
+            freezesSave(failure),
+        }),
+      ],
     });
   },
 });
