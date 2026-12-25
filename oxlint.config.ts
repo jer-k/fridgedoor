@@ -61,6 +61,19 @@ export const kitControlFiles = [
   "apps/web/src/components/view-switcher.ts",
 ];
 
+/**
+ * Files with a dialog whose footer holds more than a way out and one main
+ * action. Remove a file when its extra buttons move into the content. A test
+ * fails for an entry that no longer violates, so the list only shrinks.
+ */
+export const dialogFooterFiles = [
+  "apps/web/src/calendar/event-editor.ts",
+  "apps/web/src/display/today-layout-editor.ts",
+  "apps/web/src/household/recognition-settings.ts",
+  "apps/web/src/lists/list-templates-dialog.ts",
+  "apps/web/src/meals/weekly-groceries.ts",
+];
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -95,6 +108,12 @@ export default defineConfig({
     },
   ],
   overrides: [
+    {
+      files: dialogFooterFiles,
+      rules: {
+        "fridgedoor/dialog-footer-buttons": "off",
+      },
+    },
     {
       files: rawControlFiles,
       rules: {
@@ -251,6 +270,7 @@ export default defineConfig({
     },
   ],
   rules: {
+    "fridgedoor/dialog-footer-buttons": "error",
     "fridgedoor/no-arbitrary-tailwind": "error",
     "fridgedoor/no-inline-comments": "error",
     "fridgedoor/no-kit-controls": "error",

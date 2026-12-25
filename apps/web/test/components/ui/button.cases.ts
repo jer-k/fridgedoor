@@ -317,7 +317,7 @@ export const ButtonDisabledExample = Html.component({
         children: [],
         actions: (close) => [
           Button(h, { label: "Cancel", disabled, part: close }),
-          Button(h, { label: "Leave", part: close }),
+          Button(h, { label: "Leave", variant: "primary", part: close }),
         ],
       }),
       output,

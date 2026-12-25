@@ -175,6 +175,13 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   inside `part`, no new `IconGlyph`, and no imports from
   `components/ui/internal/`, which holds what library components share.
 
+- `fridgedoor/dialog-footer-buttons`: a `Dialog` or `Sheet` ends with at most
+  two buttons: one way out, such as "Cancel", "Close" or "Back", and one
+  `primary` or `danger` action. Any other button, such as "Restore defaults"
+  or "Refresh", goes in the content. The rule also reads dialogs built
+  straight on the kit. Older files are listed in `dialogFooterFiles`, which
+  works like `rawControlFiles`.
+
 ## Old CSS sits below the library
 
 [`legacy-layer.ts`](../apps/web/legacy-layer.ts) puts every stylesheet outside
