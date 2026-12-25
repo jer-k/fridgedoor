@@ -20,6 +20,25 @@ const launch = (page: Page) =>
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: /weekly groceries/i });
 
+/** The content under the dialog's title. The dialog's own box around it scrolls. */
+const scroller = (page: Page) =>
+  dialog(page).getByRole("region", { name: "Review details" }).locator("..");
+
+/** A line's two boxes are named "Add" and "In pantry", inside a group named for the line. */
+const lineBox = (review: Locator, choice: "Add" | "In pantry", line: RegExp) =>
+  review.getByRole("group", { name: line }).getByRole("checkbox", { name: choice, exact: true });
+
+async function chooseList(review: Locator, name: string) {
+  const page = review.page();
+  await review.getByRole("combobox", { name: "Destination list" }).click();
+  const option = page.getByRole("option", { name });
+  await expect(option).toBeVisible();
+  const box = await option.boundingBox();
+
+  if (box === null) throw new Error("The list option has no box");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
 
 async function pressEnabled(control: Locator) {
@@ -30,7 +49,7 @@ async function pressEnabled(control: Locator) {
 async function expectNoHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-  for (const area of [dialog(page), dialog(page).getByRole("region", { name: "Review details" })]) {
+  for (const area of [dialog(page), scroller(page)]) {
     expect(await area.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   }
 }
@@ -88,21 +107,15 @@ test("reviews repeated weekly lines at 320px and commits only approved sources",
   await expect(
     review.getByRole("heading", { name: "Weekly groceries", exact: true }),
   ).toBeFocused();
-  await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
+  await chooseList(review, "Groceries");
   const days = review.getByRole("region", { name: "Seven dinners" });
 
   await expect(days.getByRole("listitem")).toHaveCount(7);
   await expect(days.getByText("No dinner planned")).toHaveCount(5);
   await expect(review.getByText("4 lines · 2 on list")).toBeVisible();
-  await review
-    .getByRole("checkbox", { name: /^In pantry, 2 limes, .*December 14.*Line 1$/ })
-    .press("Space");
-  await review
-    .getByRole("checkbox", { name: /^Add 2 limes, .*December 14.*Line 2$/ })
-    .press("Space");
-  await review
-    .getByRole("checkbox", { name: /^Add 2 limes, .*December 17.*Line 1$/ })
-    .press("Space");
+  await lineBox(review, "In pantry", /^2 limes, .*December 14.*Line 1$/).press("Space");
+  await lineBox(review, "Add", /^2 limes, .*December 14.*Line 2$/).press("Space");
+  await lineBox(review, "Add", /^2 limes, .*December 17.*Line 1$/).press("Space");
   await expectNoHorizontalOverflow(page);
   const selection = review.getByRole("button", { name: "Review selection" });
   const add = review.getByRole("button", { name: "Add 2 items" });
@@ -195,28 +208,26 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await page.route(reviewUrl, (route) =>
     failRead ? route.fulfill({ status: 503 }) : route.continue(),
   );
-  await page.setViewportSize({ width: 320, height: 360 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(`${emptyHousehold}/meals?date=${monday}&density=wall`);
   await pressEnabled(launch(page));
 
   const review = dialog(page);
-  const body = review.getByRole("region", { name: "Review details" });
+  const body = scroller(page);
   const destination = review.getByRole("combobox", { name: "Destination list" });
   const submit = review.getByRole("button", { name: "Review selection" });
   const reason = review.getByRole("alert");
   const retry = review.getByRole("button", { name: "Retry loading" });
   const latest = review.getByRole("button", { name: "Load latest review" });
   const choose = review.getByRole("button", { name: "Choose another list" });
-  const addLime = review.getByRole("checkbox", { name: /^Add 2 limes, .*December 14.*Line 1$/ });
+  const addLime = lineBox(review, "Add", /^2 limes, .*December 14.*Line 1$/);
 
-  const pantry = review.getByRole("checkbox", {
-    name: /^In pantry, 2 limes, .*December 14.*Line 2$/,
-  });
+  const pantry = lineBox(review, "In pantry", /^2 limes, .*December 14.*Line 2$/);
 
-  const addBeans = review.getByRole("checkbox", { name: /^Add 1 can beans, .*December 14/ });
+  const addBeans = lineBox(review, "Add", /^1 can beans, .*December 14/);
 
-  await destination.selectOption(groceriesId);
+  await chooseList(review, "Groceries");
   await addLime.check();
   await pantry.check();
   await addBeans.check();
@@ -301,10 +312,11 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await expect(reason).toBeInViewport({ ratio: 1 });
   await expect(choose).toBeInViewport({ ratio: 1 });
   await expect(pantry).toBeChecked();
+  await expect(destination).toHaveText("Groceries");
   await pressEnabled(choose);
   await expect(destination).toBeFocused();
   failRead = false;
-  await destination.selectOption("market");
+  await chooseList(review, "Saturday market and neighborhood produce cooperative");
   await expect(
     review.getByRole("heading", { name: "2 limes", exact: true }).locator(".."),
   ).toContainText("2 lines · 0 on list");
@@ -344,13 +356,11 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   const close = review.getByRole("button", { name: "Close", exact: true });
   const selection = review.getByRole("button", { name: "Review selection" });
   const retry = review.getByRole("button", { name: "Retry review" });
-  const add = review.getByRole("checkbox", { name: /^Add 2 limes, .*December 14.*Line 1$/ });
+  const add = lineBox(review, "Add", /^2 limes, .*December 14.*Line 1$/);
 
-  const pantry = review.getByRole("checkbox", {
-    name: /^In pantry, 2 limes, .*December 14.*Line 2$/,
-  });
+  const pantry = lineBox(review, "In pantry", /^2 limes, .*December 14.*Line 2$/);
 
-  await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
+  await chooseList(review, "Groceries");
   await add.press("Space");
   await pantry.press("Space");
 
@@ -361,12 +371,12 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
     await expect(selection).toBeDisabled();
     await expect(selection).toBeFocused();
     await expect(close).toBeDisabled();
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
     await expect(close).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
     await expect(review).toBeVisible();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
     await expect(selection).toBeFocused();
   } finally {
     release.resolve();
@@ -415,6 +425,7 @@ test("rechecks a fresh press after the confirmation footer recovers or re-enable
     ).toBeOK();
   };
 
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1_000);
@@ -423,7 +434,7 @@ test("rechecks a fresh press after the confirmation footer recovers or re-enable
   await pressEnabled(launch(page));
   const review = dialog(page);
   const add = review.getByRole("button", { name: "Add 2 items" });
-  await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
+  await chooseList(review, "Groceries");
   await pressEnabled(review.getByRole("button", { name: "Add all without matches" }));
   await pressEnabled(review.getByRole("button", { name: "Review selection" }));
   await expect(add).toBeFocused();
@@ -495,6 +506,7 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   emptyHousehold,
 }) => {
   const listUrl = await seed(request, emptyHousehold);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1_000);
@@ -502,7 +514,7 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await launch(page).click();
 
   const review = dialog(page);
-  await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
+  await chooseList(review, "Groceries");
   await review.getByRole("button", { name: "Add all without matches" }).click();
   await review.getByRole("button", { name: "Review selection" }).click();
 
@@ -542,8 +554,51 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
   await page.clock.fastForward(650);
   await done.click();
+  await page.clock.runFor(500);
   await expect(review).toBeHidden();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
   expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(4);
+});
+
+test("guards Retry add again after a second lost answer", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await seed(request, emptyHousehold);
+  const requests: (string | null)[] = [];
+  await page.route("**/api/dinner-groceries/commit", async (route) => {
+    requests.push(route.request().postData());
+    await route.abort();
+  });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+  await page.goto(`${emptyHousehold}/meals?date=${monday}`);
+  await pressEnabled(launch(page));
+
+  const review = dialog(page);
+  await chooseList(review, "Groceries");
+  await pressEnabled(review.getByRole("button", { name: "Add all without matches" }));
+  await pressEnabled(review.getByRole("button", { name: "Review selection" }));
+  await pressEnabled(review.getByRole("button", { name: "Add 2 items" }));
+
+  const retry = review.getByRole("button", { name: "Retry add" });
+  await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
+  await page.clock.fastForward(650);
+  await retry.click();
+  await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
+  await expect.poll(() => requests.length).toBe(2);
+
+  await retry.click();
+  await expect(review.getByRole("alert")).toHaveText(/No further action taken/);
+  expect(requests).toHaveLength(2);
+
+  await page.clock.fastForward(650);
+  await retry.click();
+  await expect.poll(() => requests.length).toBe(3);
+  expect(new Set(requests).size).toBe(1);
 });

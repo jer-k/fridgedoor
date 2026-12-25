@@ -14,17 +14,22 @@ import {
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-const check = (name: RegExp) => HtmlLocator.role("checkbox", { name });
-
 const open = button("Review week’s groceries");
 
 const list = HtmlLocator.role("combobox", { name: "Destination list" });
 
-const first = check(/^Add 2 limes, .*December 14.*Line 1$/);
+const option = HtmlLocator.role("option", { name: "Groceries" });
 
-const secondPantry = check(/^In pantry, 2 limes, .*December 14.*Line 2$/);
+const box = (choice: "Add" | "In pantry", line: RegExp) =>
+  HtmlLocator.role("checkbox", { name: choice }).pipe(
+    Locator.inside(HtmlLocator.role("group", { name: line })),
+  );
 
-const soup = check(/^Add 2 limes, .*December 17.*Line 1$/);
+const first = box("Add", /^2 limes, .*December 14.*Line 1$/);
+
+const secondPantry = box("In pantry", /^2 limes, .*December 14.*Line 2$/);
+
+const soup = box("Add", /^2 limes, .*December 17.*Line 1$/);
 
 it.effect(
   "sends two dated occurrences despite active matches and retries the identical request",
@@ -36,7 +41,8 @@ it.effect(
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
         yield* play.click(open);
-        yield* play.change(list, "groceries");
+        yield* play.click(list);
+        yield* play.click(option);
         yield* play.click(first);
         yield* play.click(secondPantry);
         yield* play.click(soup);
@@ -74,7 +80,8 @@ it.effect("requires a fresh selection after a commit conflict reorders a recipe"
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
       yield* play.click(open);
-      yield* play.change(list, "groceries");
+      yield* play.click(list);
+      yield* play.click(option);
       yield* play.click(first);
       yield* play.click(secondPantry);
       yield* play.click(soup);
@@ -128,7 +135,8 @@ it.effect(
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
         yield* play.click(open);
-        yield* play.change(list, "groceries");
+        yield* play.click(list);
+        yield* play.click(option);
         yield* play.click(first);
         yield* play.click(secondPantry);
 
@@ -154,7 +162,8 @@ it.effect(
         yield* play.expect(dialog).toBeAbsent();
 
         yield* play.click(open);
-        yield* play.change(list, "groceries");
+        yield* play.click(list);
+        yield* play.click(option);
         yield* play.expect(button("Retry add")).toBeAbsent();
         yield* play.expect(selection).toHaveAttribute("aria-disabled", "true");
         expect(commits).toHaveLength(1);
@@ -186,7 +195,8 @@ it.effect("declines a pantry review from a different list snapshot before confir
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
       yield* play.click(open);
-      yield* play.change(list, "groceries");
+      yield* play.click(list);
+      yield* play.click(option);
       yield* play.click(first);
       yield* play.click(secondPantry);
 

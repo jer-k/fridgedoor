@@ -1,3 +1,9 @@
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
+import { Dialog, type DialogPart } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Select } from "#components/ui/select";
 import { readWaiting } from "#queries/retry-failed-read";
 import { DateString } from "@fridgedoor/calendar/model";
 import {
@@ -12,12 +18,12 @@ import { GetGroupedList, GetSharedList, ListSharedLists } from "#queries/lists";
 import { GetWeekGroceries } from "#queries/week-groceries";
 import { Effect, Layer, Option, Predicate, Queue, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Subscription, UiSchema, View } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { AppRoute } from "../routes.ts";
 import { ListsApi, MealsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { ForwardToSelect } from "../components/forward-to-select.ts";
 import "./weekly-groceries.css";
 
 const sourceIds = WeekGroceriesCommit.fields.pantryExcludedIds;
@@ -31,7 +37,7 @@ const Phase = UiSchema.TaggedEnum({
     payload: WeekGroceriesCommit,
     repeatedPress: Schema.Boolean,
   },
-  Sending: { payload: WeekGroceriesCommit },
+  Sending: { payload: WeekGroceriesCommit, retry: Schema.Boolean },
   Unconfirmed: { payload: WeekGroceriesCommit, repeatedPress: Schema.Boolean },
   Sent: { receipt: WeekGroceriesReceipt },
 });
@@ -291,77 +297,116 @@ function reviewProblem(
  * A release can be retargeted after a review or retry is replaced by Add.
  * Only accept a press begun on the enabled action, including across live reads.
  * Keyboard and assistive clicks have no pointer and need no delay.
+ *
+ * Library buttons take no listeners, so this listens around the one button in
+ * `wrapper`. While `busy`, the button shows a spinner and stays in place, so the
+ * delay starts again once it is enabled.
  */
-const GuardWeeklyPress = Mount.makeStream("GuardWeeklyPress", {}, (button: HTMLButtonElement) =>
-  Stream.callback<Message>((queue) =>
-    Effect.callback<never>((_, signal) => {
-      const view = button.ownerDocument.defaultView;
+const GuardWeeklyPress = Mount.makeStream(
+  "GuardWeeklyPress",
+  { args: { busy: Schema.Boolean } },
+  (wrapper: HTMLElement, _, changes) =>
+    Stream.callback<Message>((queue) =>
+      Effect.gen(function* () {
+        const view = wrapper.ownerDocument.defaultView;
 
-      if (!view) return;
+        if (!view) return;
 
-      const options = { capture: true, signal };
-      const readyAt = performance.now() + confirmationPressDelayMs;
-      const enabled = () => button.getAttribute("aria-disabled") !== "true";
-      let pointer = false;
-      let space = false;
+        const listening = yield* Effect.acquireRelease(
+          Effect.sync(() => new AbortController()),
+          (controller) => Effect.sync(() => controller.abort()),
+        );
 
-      view.addEventListener(
-        "pointerdown",
-        (event) => {
-          if (event.isPrimary)
-            pointer = event.target === button && enabled() && performance.now() >= readyAt;
-        },
-        options,
-      );
-      view.addEventListener(
-        "pointercancel",
-        () => {
-          pointer = false;
-        },
-        options,
-      );
-      view.addEventListener(
-        "click",
-        (event) => {
-          if (event.target !== button || event.detail === 0) return;
-          const startedHere = pointer;
-          pointer = false;
+        const options = { capture: true, signal: listening.signal };
 
-          if (startedHere) return;
+        const enabled = () =>
+          wrapper.querySelector("button")?.getAttribute("aria-disabled") !== "true";
 
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          Queue.offerUnsafe(queue, Message.RepeatedPress());
-        },
-        options,
-      );
-      button.addEventListener(
-        "keydown",
-        (event) => {
-          if (event.key !== " " && event.key !== "Enter") return;
+        const onButton = (event: Event) => {
+          const button = wrapper.querySelector("button");
 
-          if (event.repeat || !enabled()) event.preventDefault();
+          return button !== null && event.composedPath().includes(button);
+        };
 
-          if (event.key === " " && !event.repeat) space = enabled();
-        },
-        options,
-      );
-      button.addEventListener(
-        "keyup",
-        (event) => {
-          if (event.key !== " ") return;
+        let readyAt = performance.now() + confirmationPressDelayMs;
+        let pointer = false;
+        let space = false;
+        let wasBusy = false;
 
-          if (!space) event.preventDefault();
-          space = false;
-        },
-        options,
-      );
-    }),
-  ),
+        view.addEventListener(
+          "pointerdown",
+          (event) => {
+            if (event.isPrimary)
+              pointer = onButton(event) && enabled() && performance.now() >= readyAt;
+          },
+          options,
+        );
+        view.addEventListener(
+          "pointercancel",
+          () => {
+            pointer = false;
+          },
+          options,
+        );
+        view.addEventListener(
+          "click",
+          (event) => {
+            if (!onButton(event) || event.detail === 0) return;
+            const startedHere = pointer;
+            pointer = false;
+
+            if (startedHere) return;
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            Queue.offerUnsafe(queue, Message.RepeatedPress());
+          },
+          options,
+        );
+        wrapper.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key !== " " && event.key !== "Enter") return;
+
+            if (event.repeat || !enabled()) event.preventDefault();
+
+            if (event.key === " " && !event.repeat) space = enabled();
+          },
+          options,
+        );
+        wrapper.addEventListener(
+          "keyup",
+          (event) => {
+            if (event.key !== " ") return;
+
+            if (!space) event.preventDefault();
+            space = false;
+          },
+          options,
+        );
+
+        yield* Stream.runForEach(changes, ({ busy }) =>
+          Effect.sync(() => {
+            if (wasBusy && !busy) {
+              readyAt = performance.now() + confirmationPressDelayMs;
+              pointer = false;
+              space = false;
+            }
+
+            wasBusy = busy;
+          }),
+        );
+      }),
+    ),
 );
 
-const FocusReviewHeading = Mount.make(
-  "FocusWeeklyGroceriesHeading",
+/**
+ * Moves focus as the dialog's steps change, on the labelled content under its
+ * title, and shows that content from the top. Also scrolls a control focused
+ * with the keyboard out from under the status that stays at the bottom.
+ */
+const FocusReviewContent = Mount.make(
+  "FocusWeeklyGroceriesContent",
   {
     args: {
       step: Schema.String,
@@ -369,46 +414,72 @@ const FocusReviewHeading = Mount.make(
       preparing: Schema.Boolean,
       confirming: Schema.Boolean,
       recovering: Schema.Boolean,
+      sending: Schema.Boolean,
     },
   },
-  (heading: HTMLElement, _, changes) => {
+  (content: HTMLElement, _, changes) => {
+    let opening = true;
     let wasPreparing = false;
     let wasConfirming = false;
 
-    return Stream.runForEach(changes, ({ destination, preparing, confirming }) =>
+    const reveal = (event: FocusEvent) => {
+      const target = content.ownerDocument.activeElement;
+      const status = content.querySelector(".weekly-groceries-status");
+
+      if (!target || status === null || status.contains(target) || event.target !== target) return;
+
+      if (!target.matches(":focus-visible")) return;
+
+      const bounds = target.getBoundingClientRect();
+      const cover = status.getBoundingClientRect();
+
+      if (bounds.bottom > cover.top && bounds.top < cover.bottom) {
+        target.scrollIntoView({ block: "center" });
+      }
+    };
+
+    const move = Stream.runForEach(changes, ({ destination, preparing, confirming, sending }) =>
       Effect.sync(() => {
+        const first = opening;
         const finishedPreparing = wasPreparing && !preparing;
         const sameConfirmation = wasConfirming && confirming;
+        opening = false;
         wasPreparing = preparing;
         wasConfirming = confirming;
 
-        if (preparing) return;
+        if (first || preparing) return;
 
-        const panel = heading.closest(".weekly-groceries");
+        const popup = content.closest('[role="dialog"]');
+        const { activeElement, body } = content.ownerDocument;
+        const onAction = activeElement?.closest("[data-weekly-action]") != null;
 
         if (finishedPreparing || confirming) {
-          const footer = panel?.querySelector(".weekly-groceries-footer");
-
-          const { activeElement, body } = heading.ownerDocument;
-
           if (
-            !footer?.contains(activeElement) &&
-            (!sameConfirmation || activeElement === panel || activeElement === body)
+            !onAction &&
+            (!sameConfirmation || activeElement === popup || activeElement === body)
           ) {
-            footer
-              ?.querySelector<HTMLButtonElement>("[data-review-action]")
+            popup
+              ?.querySelector<HTMLButtonElement>("[data-review-action] button")
               ?.focus({ preventScroll: true });
           }
 
           if (!confirming || sameConfirmation) return;
-        } else {
-          const select = destination ? panel?.querySelector("select") : undefined;
-          (select ?? heading).focus();
+        } else if (!(sending && onAction)) {
+          const list = destination
+            ? content.querySelector<HTMLElement>("[data-destination]")
+            : null;
+
+          (list ?? content).focus();
         }
 
-        panel?.querySelector(".weekly-groceries-body")?.scrollTo(0, 0);
+        content.scrollIntoView({ block: "start" });
       }),
-    ).pipe(Effect.as(Component.noop));
+    );
+
+    return Effect.acquireRelease(
+      Effect.sync(() => content.addEventListener("focusin", reveal)),
+      () => Effect.sync(() => content.removeEventListener("focusin", reveal)),
+    ).pipe(Effect.andThen(move), Effect.as(Component.noop));
   },
 );
 
@@ -422,19 +493,6 @@ const problemText: Record<typeof Problem.Type | "read", string> = {
 
 function countLabel(count: number, unit: string) {
   return `${count} ${unit}${count === 1 ? "" : "s"}`;
-}
-
-function action(
-  h: Html.H<Message>,
-  label: string,
-  message: Message,
-  options: { primary?: boolean; disabled?: boolean } = {},
-) {
-  return h.button
-    .attrs({ type: "button", "aria-disabled": options.disabled ? "true" : undefined })
-    .class(options.primary ? "editor-button editor-primary" : "editor-button")
-    .on("click", () => (options.disabled ? undefined : message))
-    .children(label);
 }
 
 function dinnerLabel(dinner: WeekGroceriesReview["days"][number]["dinner"]) {
@@ -526,37 +584,44 @@ function ingredientGroups(
               const detail = `${day?.date ?? date} · ${day?.name ?? ""} · Line ${line}`;
               const haveIt = pantry.has(id);
 
+              const add = Field(h, {
+                key: `add-${id}`,
+                kind: "checkbox",
+                label: "Add",
+                disabled: locked,
+                control: (field) =>
+                  Checkbox(h, {
+                    field,
+                    key: `add-${id}`,
+                    checked: selected.has(id),
+                    onToggle: (checked) => Message.ChangedLine({ id, checked, choice: "add" }),
+                  }),
+              });
+
+              const inPantry = Field(h, {
+                key: `pantry-${id}`,
+                kind: "checkbox",
+                label: "In pantry",
+                disabled: locked,
+                control: (field) =>
+                  Checkbox(h, {
+                    field,
+                    key: `pantry-${id}`,
+                    checked: haveIt,
+                    onToggle: (checked) => Message.ChangedLine({ id, checked, choice: "pantry" }),
+                  }),
+              });
+
               return h.li
                 .key(id)
                 .attr("data-pantry", haveIt ? "" : undefined)
                 .children(
                   h.span(detail),
                   !confirming &&
-                    h.div.class("weekly-groceries-line-actions").children(
-                      h.label.class("editor-checkbox").children(
-                        h.input
-                          .attrs({ type: "checkbox", "aria-label": `Add ${text}, ${detail}` })
-                          .checked(selected.has(id))
-                          .disabled(locked)
-                          .on("change", ({ checked }) =>
-                            Message.ChangedLine({ id, checked, choice: "add" }),
-                          ),
-                        "Add",
-                      ),
-                      h.label.class("editor-checkbox").children(
-                        h.input
-                          .attrs({
-                            type: "checkbox",
-                            "aria-label": `In pantry, ${text}, ${detail}`,
-                          })
-                          .checked(haveIt)
-                          .disabled(locked)
-                          .on("change", ({ checked }) =>
-                            Message.ChangedLine({ id, checked, choice: "pantry" }),
-                          ),
-                        "In pantry",
-                      ),
-                    ),
+                    h.div
+                      .class("weekly-groceries-line-actions")
+                      .attrs({ role: "group", "aria-label": `${text}, ${detail}` })
+                      .children(add, inPantry),
                 );
             }),
           ),
@@ -800,7 +865,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
       )
         return $.model;
 
-      return $.evolve({ phase: Phase.Sending({ payload: phase.payload }) }).run(
+      const retry = Phase.guards.Unconfirmed(phase);
+
+      return $.evolve({ phase: Phase.Sending({ payload: phase.payload, retry }) }).run(
         SendWeekGroceries.make({ payload: phase.payload }),
       );
     },
@@ -838,267 +905,375 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const readRecovery =
       problem === "read" || (latest === undefined && !readWaiting(h.queries.week));
 
-    const recovery =
-      problem === "missing"
-        ? action(h, "Choose another list", Message.ClickedChooseList())
-        : problem === "prepare" && !readRecovery
-          ? action(h, "Retry review", Message.ClickedReview(), {
-              primary: true,
-              disabled: !ready || choices.selectedIds.length === 0,
-            })
-          : readRecovery
-            ? action(h, "Retry loading", Message.ClickedReload(), {
-                disabled: !online || readWaiting(h.queries.week) || readWaiting(h.queries.lists),
-              })
-            : action(h, "Load latest review", Message.ClickedLatest(), {
-                disabled: !online || latest === undefined,
-              });
+    const recovery = () => {
+      if (problem === "missing") {
+        return Button(h, {
+          key: "primary",
+          label: "Choose another list",
+          onPress: Message.ClickedChooseList(),
+        });
+      }
 
-    const primaryAction = editing
-      ? action(
-          h,
-          preparing && phase.retry ? "Retry review" : "Review selection",
-          Message.ClickedReview(),
-          {
-            primary: true,
-            disabled: preparing || choices.selectedIds.length === 0 || !ready,
-          },
+      if (problem === "prepare" && !readRecovery) {
+        return Button(h, {
+          key: "primary",
+          label: "Retry review",
+          variant: "primary",
+          disabled: !ready || choices.selectedIds.length === 0,
+          onPress: Message.ClickedReview(),
+        });
+      }
+
+      return readRecovery
+        ? Button(h, {
+            key: "primary",
+            label: "Retry loading",
+            disabled: !online || readWaiting(h.queries.week) || readWaiting(h.queries.lists),
+            onPress: Message.ClickedReload(),
+          })
+        : Button(h, {
+            key: "primary",
+            label: "Load latest review",
+            disabled: !online || latest === undefined,
+            onPress: Message.ClickedLatest(),
+          });
+    };
+
+    const recovering = problem !== null && !preparing;
+
+    /**
+     * One button in the footer, inside an element of the page's own for listeners.
+     * Recovery and "Review selection" share a key, so focus stays on the button
+     * when one takes the other's place.
+     */
+    const footerButton = (key: string, button: View.Element<Message>) =>
+      h.div
+        .key(key)
+        .class("weekly-groceries-action")
+        .attr("data-weekly-action", "")
+        .children(button);
+
+    const reviewAction = (key: string, button: View.Element<Message>) =>
+      footerButton(key, button).attr("data-review-action", "");
+
+    const primary = () => {
+      if (recovering) return reviewAction("primary", recovery());
+
+      if (editing) {
+        const review = Button(h, {
+          key: "primary",
+          label: preparing && phase.retry ? "Retry review" : "Review selection",
+          variant: "primary",
+          disabled: preparing || choices.selectedIds.length === 0 || !ready,
+          onPress: Message.ClickedReview(),
+        });
+
+        return reviewAction("primary", review);
+      }
+
+      if (confirming) {
+        const add = Button(h, {
+          key: "add",
+          label: `Add ${countLabel(phase.payload.selectedIds.length, "item")}`,
+          variant: "primary",
+          disabled: !ready,
+          onPress: Message.ClickedSend(),
+        });
+
+        return reviewAction("send", add).onMount(GuardWeeklyPress({ busy: false }));
+      }
+
+      return undefined;
+    };
+
+    const actions = (close: DialogPart<Message>) => {
+      if (Phase.guards.Sent(phase)) {
+        const done = Button(h, { key: "done", label: "Done", part: close });
+
+        return [footerButton("done", done).onMount(GuardWeeklyPress({ busy: false }))];
+      }
+
+      if (Phase.guards.Sending(phase)) {
+        const sending = Button(h, {
+          key: "add",
+          label: phase.retry
+            ? "Retry add"
+            : `Add ${countLabel(phase.payload.selectedIds.length, "item")}`,
+          variant: "primary",
+          pending: true,
+        });
+
+        return [
+          reviewAction(phase.retry ? "retry" : "send", sending).onMount(
+            GuardWeeklyPress({ busy: true }),
+          ),
+        ];
+      }
+
+      if (Phase.guards.Unconfirmed(phase)) {
+        const retry = Button(h, {
+          key: "add",
+          label: "Retry add",
+          variant: "primary",
+          disabled: !online,
+          onPress: Message.ClickedSend(),
+        });
+
+        const abandon = Button(h, {
+          key: "abandon",
+          label: "Close without confirming",
+          onPress: Message.ClosedUnconfirmed(),
+        });
+
+        return [
+          reviewAction("retry", retry).onMount(GuardWeeklyPress({ busy: false })),
+          footerButton("close-unconfirmed", abandon).onMount(GuardWeeklyPress({ busy: false })),
+        ];
+      }
+
+      const dismiss = Button(h, {
+        key: "close",
+        label: "Close",
+        part: close,
+        disabled: preparing,
+      });
+
+      const next = primary();
+      const closing = footerButton("close", dismiss);
+
+      return next === undefined ? [closing] : [next, closing];
+    };
+
+    const status = () => {
+      if (problem !== null) {
+        const message = online
+          ? problemText[problem]
+          : `${problemText[problem]} Reconnect to continue.`;
+
+        return Alert(h, { tone: "danger", live: true, message });
+      }
+
+      if (!online && !Phase.guards.Sent(phase)) {
+        return h.p.attr("role", "status").children("You’re offline. Reconnect to continue.");
+      }
+
+      if (preparing) return h.p.attr("role", "status").children("Checking your selection…");
+
+      return (
+        (editing || confirming) &&
+        h.p
+          .attr("aria-live", "polite")
+          .attr("aria-atomic", "true")
+          .children(
+            `${countLabel(choices.selectedIds.length, "line")} to add · ${choices.pantryExcludedIds.length} in pantry`,
+          )
+      );
+    };
+
+    const destination = () => {
+      const chosen =
+        listId !== null && !destinations.some(({ id }) => id === listId)
+          ? [
+              {
+                value: listId,
+                label: priorDestination ? "Unavailable list" : listName || "Unavailable list",
+                disabled: true,
+              },
+            ]
+          : [];
+
+      const field = Field(h, {
+        key: "destination",
+        label: "Destination list",
+        kind: "popup",
+        disabled: preparing,
+        control: (field) =>
+          Select(h, {
+            field,
+            value: listId,
+            placeholder: "Choose a list",
+            options: [
+              ...destinations.map(({ id, name }) => ({ value: id, label: name })),
+              ...chosen,
+            ],
+            onSelect: (listId) => Message.ChangedList({ listId }),
+          }),
+      });
+
+      return h.div
+        .attr("tabindex", "-1")
+        .attr("data-destination", "")
+        .onMount(ForwardToSelect())
+        .children(field);
+    };
+
+    const picking = () => {
+      const selectUnmatched = Button(h, {
+        label: "Add all without matches",
+        disabled: preparing || priorDestination,
+        onPress: Message.SelectedUnmatched(),
+      });
+
+      const clear = Button(h, {
+        label: "Clear selection",
+        disabled: preparing || choices.selectedIds.length === 0,
+        onPress: Message.ClearedSelection(),
+      });
+
+      const openLists = h.a
+        .class("weekly-groceries-list-link")
+        .attr(
+          "href",
+          AppRoute.Lists.href({
+            search: { density: density === "wall" ? "wall" : undefined, view },
+          }),
         )
-      : confirming &&
-        action(
-          h,
-          `Add ${countLabel(phase.payload.selectedIds.length, "item")}`,
-          Message.ClickedSend(),
-          { primary: true, disabled: !ready },
-        ).onMount(GuardWeeklyPress({}));
+        .children("Lists");
 
-    const footerAction = problem !== null && !preparing ? recovery : primaryAction;
-
-    const footerStatus =
-      problem !== null
-        ? h.p
-            .attr("role", "alert")
-            .class("weekly-groceries-notice")
-            .children(problemText[problem], !online && " Reconnect to continue.")
-        : !online && !Phase.guards.Sent(phase)
-          ? h.p.attr("role", "status").children("You’re offline. Reconnect to continue.")
-          : preparing
-            ? h.p.attr("role", "status").children("Checking your selection…")
-            : (editing || confirming) &&
-              h.p
-                .attr("aria-live", "polite")
-                .attr("aria-atomic", "true")
-                .children(
-                  `${countLabel(choices.selectedIds.length, "line")} to add · ${choices.pantryExcludedIds.length} in pantry`,
-                );
-
-    return h.div.class("weekly-groceries-control").children(
-      h.button
-        .class("editor-button editor-primary weekly-groceries-trigger")
-        .attrs({ id: triggerId, type: "button", "aria-haspopup": "dialog" })
-        .on("click", Message.Opened())
-        .children("Review week’s groceries"),
-      start !== null &&
-        Dialog(h, {
-          props: { open: true, triggerId, disablePointerDismissal: true },
-          onEmit: {
-            RequestedOpen: () => undefined,
-            RequestedClose: () => Message.Closed(),
-            Settled: () => undefined,
-          },
-          view: (dialog) =>
-            dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div.class("editor-backdrop")),
-              dialog.viewport(h.div.class("editor-viewport weekly-groceries-viewport")).children(
-                dialog
-                  .popup(h.div.class("editor-panel weekly-groceries"))
-                  .attr("data-density", density)
-                  .children(
-                    h.header.class("weekly-groceries-header").children(
-                      dialog
-                        .initialFocus(
-                          dialog.title(
-                            h.h2.attr("tabindex", "-1").onMount(
-                              FocusReviewHeading({
-                                step: editing
-                                  ? `editing-${model.reviewStep}-${destinationFocus}`
-                                  : phase._tag,
-                                destination: editing && destinationFocus > 0,
-                                preparing,
-                                confirming,
-                                recovering: confirming && problem !== null,
-                              }),
-                            ),
-                          ),
-                        )
-                        .children(confirming ? "Confirm weekly groceries" : "Weekly groceries"),
-                      dialog.description(h.p).children(calendarPeriodLabel(start, 7, locale)),
-                    ),
-                    h.div
-                      .class("weekly-groceries-body")
-                      .attrs({ role: "region", "aria-label": "Review details", tabindex: "0" })
-                      .children(
-                        editing &&
-                          h.div.class("weekly-groceries-edit").children(
-                            h.label.class("editor-field").children(
-                              "Destination list",
-                              h.select
-                                .value(listId ?? "")
-                                .disabled(preparing)
-                                .on("change", ({ value }) =>
-                                  Message.ChangedList({ listId: value || null }),
-                                )
-                                .children(
-                                  h.option.attr("value", "").children("Choose a list"),
-                                  destinations.map(({ id, name }) =>
-                                    h.option.key(id).attr("value", id).children(name),
-                                  ),
-                                  listId !== null &&
-                                    !destinations.some(({ id }) => id === listId) &&
-                                    h.option
-                                      .attr("value", listId)
-                                      .children(
-                                        priorDestination
-                                          ? "Unavailable list"
-                                          : listName || "Unavailable list",
-                                      ),
-                                ),
-                            ),
-                            AsyncResult.isSuccess(h.queries.lists) &&
-                              destinations.length === 0 &&
-                              h.p(
-                                "Create a destination in ",
-                                h.a
-                                  .class("weekly-groceries-list-link")
-                                  .attr(
-                                    "href",
-                                    AppRoute.Lists.href({
-                                      search: {
-                                        density: density === "wall" ? "wall" : undefined,
-                                        view,
-                                      },
-                                    }),
-                                  )
-                                  .children("Lists"),
-                                ".",
-                              ),
-                            observed === null &&
-                              problem === null &&
-                              (readWaiting(h.queries.week) || readWaiting(h.queries.lists)) &&
-                              h.p
-                                .attr("role", "status")
-                                .children("Checking the dinner plan and destination…"),
-                            priorDestination && h.p(`Showing the last review for ${listName}.`),
-                            dropped > 0 &&
-                              h.p
-                                .attr("role", "status")
-                                .children(
-                                  `${countLabel(dropped, "choice")} cleared where recipe lines or list matches changed.`,
-                                ),
-                            observed !== null && weekOverview(h, observed, locale),
-                            observed !== null &&
-                              h.section.children(
-                                h.h3("Ingredient lines"),
-                                observed.ingredients.length === 0
-                                  ? h.p("There are no recipe ingredients in this week’s plan.")
-                                  : h.div(
-                                      h.p(
-                                        "Choose Add for each line you need, or In pantry if you have it. List matches count unchecked items with the same wording.",
-                                      ),
-                                      h.div.class("weekly-groceries-bulk").children(
-                                        action(
-                                          h,
-                                          "Add all without matches",
-                                          Message.SelectedUnmatched(),
-                                          { disabled: preparing || priorDestination },
-                                        ),
-                                        action(h, "Clear selection", Message.ClearedSelection(), {
-                                          disabled: preparing || choices.selectedIds.length === 0,
-                                        }),
-                                      ),
-                                      ingredientGroups(
-                                        h,
-                                        observed,
-                                        choices,
-                                        locale,
-                                        false,
-                                        preparing || priorDestination,
-                                      ),
-                                    ),
-                              ),
-                          ),
-                        confirming &&
-                          observed !== null &&
-                          h.section.children(
-                            h.h3(`Add to ${listName}`),
-                            h.p
-                              .attr("aria-live", "polite")
-                              .children(
-                                phase.repeatedPress
-                                  ? "Review the selected lines, then press Add again."
-                                  : "Each selected line makes a separate list item.",
-                              ),
-                            ingredientGroups(h, observed, phase.payload, locale, true, true),
-                          ),
-                        Phase.guards.Sending(phase) &&
-                          h.p.attr("role", "status").children(`Adding groceries to ${listName}…`),
-                        Phase.guards.Unconfirmed(phase) &&
-                          h.p
-                            .attr("role", "alert")
-                            .children(
-                              phase.repeatedPress
-                                ? `The add to ${listName} is still unconfirmed. No further action taken. Choose Retry add or Close without confirming again.`
-                                : `Couldn’t confirm the add to ${listName}. Items may already be there. Retry the original send, or check the list before adding again.`,
-                            ),
-                        Phase.guards.Sent(phase) &&
-                          h.p
-                            .attr("role", "status")
-                            .children(
-                              `${countLabel(phase.receipt.added.length, "item")} added to ${listName}.`,
-                            ),
-                      ),
-                    h.footer.class("weekly-groceries-footer").children(
-                      footerStatus && footerStatus.key("status"),
-                      confirming &&
-                        action(h, "Back to ingredients", Message.ClickedBack()).key("back"),
-                      h.div
-                        .key("actions")
-                        .class("editor-actions editor-action-pair")
-                        .children(
-                          Phase.guards.Sent(phase)
-                            ? dialog
-                                .close(h.button.class("editor-button"))
-                                .key("done")
-                                .onMount(GuardWeeklyPress({}))
-                                .children("Done")
-                            : (canDismiss(model) || preparing) &&
-                                dialog
-                                  .close(h.button.class("editor-button"))
-                                  .key("close")
-                                  .attr("aria-disabled", preparing ? "true" : undefined)
-                                  .children("Close"),
-                          footerAction &&
-                            footerAction
-                              .key(confirming && problem === null ? "send" : "primary")
-                              .attr("data-review-action", ""),
-                          Phase.guards.Unconfirmed(phase) &&
-                            action(h, "Close without confirming", Message.ClosedUnconfirmed())
-                              .key("close-unconfirmed")
-                              .onMount(GuardWeeklyPress({})),
-                          Phase.guards.Unconfirmed(phase) &&
-                            action(h, "Retry add", Message.ClickedSend(), {
-                              primary: true,
-                              disabled: !online,
-                            })
-                              .key("retry")
-                              .onMount(GuardWeeklyPress({})),
-                        ),
-                    ),
-                  ),
+      return h.div
+        .class("weekly-groceries-section")
+        .children(
+          destination(),
+          AsyncResult.isSuccess(h.queries.lists) &&
+            destinations.length === 0 &&
+            h.p("Create a destination in ", openLists, "."),
+          observed === null &&
+            problem === null &&
+            (readWaiting(h.queries.week) || readWaiting(h.queries.lists)) &&
+            h.p.attr("role", "status").children("Checking the dinner plan and destination…"),
+          priorDestination && h.p(`Showing the last review for ${listName}.`),
+          dropped > 0 &&
+            h.p
+              .attr("role", "status")
+              .children(
+                `${countLabel(dropped, "choice")} cleared where recipe lines or list matches changed.`,
               ),
-            ) ?? View.text(""),
-        }),
-    );
+          observed !== null && weekOverview(h, observed, locale),
+          observed !== null &&
+            h.section
+              .class("weekly-groceries-section")
+              .children(
+                h.h3("Ingredient lines"),
+                observed.ingredients.length === 0
+                  ? h.p("There are no recipe ingredients in this week’s plan.")
+                  : h.div
+                      .class("weekly-groceries-section")
+                      .children(
+                        h.p(
+                          "Choose Add for each line you need, or In pantry if you have it. List matches count unchecked items with the same wording.",
+                        ),
+                        h.div.class("weekly-groceries-bulk").children(selectUnmatched, clear),
+                        ingredientGroups(
+                          h,
+                          observed,
+                          choices,
+                          locale,
+                          false,
+                          preparing || priorDestination,
+                        ),
+                      ),
+              ),
+        );
+    };
+
+    const confirmation = () => {
+      if (!confirming || observed === null) return false;
+
+      const back = Button(h, { label: "Back to ingredients", onPress: Message.ClickedBack() });
+
+      return h.section
+        .class("weekly-groceries-section")
+        .children(
+          h.div.class("weekly-groceries-back").attr("data-weekly-action", "").children(back),
+          h.h3(`Add to ${listName}`),
+          h.p
+            .attr("aria-live", "polite")
+            .children(
+              phase.repeatedPress
+                ? "Review the selected lines, then press Add again."
+                : "Each selected line makes a separate list item.",
+            ),
+          ingredientGroups(h, observed, phase.payload, locale, true, true),
+        );
+    };
+
+    const open = Button(h, {
+      label: "Review week’s groceries",
+      variant: "primary",
+      id: triggerId,
+      opensDialog: true,
+      onPress: Message.Opened(),
+    });
+
+    /** Stays drawn while closed, so the library returns focus as it closes. */
+    const dialog = () => {
+      if (start === null) {
+        return Dialog(h, {
+          open: false,
+          title: "Weekly groceries",
+          triggerId,
+          keepOpenOnOutsidePress: true,
+          focusTitle: true,
+          onClose: Message.Closed(),
+          children: [],
+          actions: () => [],
+        });
+      }
+
+      const statusLine = status();
+
+      const content = h.div
+        .class("weekly-groceries")
+        .attrs({ role: "region", "aria-label": "Review details", tabindex: "-1" })
+        .onMount(
+          FocusReviewContent({
+            step: editing ? `editing-${model.reviewStep}-${destinationFocus}` : phase._tag,
+            destination: editing && destinationFocus > 0,
+            preparing,
+            confirming,
+            recovering: confirming && problem !== null,
+            sending: Phase.guards.Sending(phase),
+          }),
+        )
+        .children(
+          editing && picking(),
+          confirmation(),
+          Phase.guards.Sending(phase) &&
+            h.p.attr("role", "status").children(`Adding groceries to ${listName}…`),
+          Phase.guards.Unconfirmed(phase) &&
+            Alert(h, {
+              tone: "danger",
+              live: true,
+              message: phase.repeatedPress
+                ? `The add to ${listName} is still unconfirmed. No further action taken. Choose Retry add or Close without confirming again.`
+                : `Couldn’t confirm the add to ${listName}. Items may already be there. Retry the original send, or check the list before adding again.`,
+            }),
+          Phase.guards.Sent(phase) &&
+            h.p
+              .attr("role", "status")
+              .children(`${countLabel(phase.receipt.added.length, "item")} added to ${listName}.`),
+          statusLine &&
+            h.div
+              .key("status")
+              .class("weekly-groceries-status")
+              .attr("data-problem", problem === null ? undefined : "")
+              .children(statusLine),
+        );
+
+      return Dialog(h, {
+        open: true,
+        title: confirming ? "Confirm weekly groceries" : "Weekly groceries",
+        description: calendarPeriodLabel(start, 7, locale),
+        triggerId,
+        keepOpenOnOutsidePress: true,
+        focusTitle: true,
+        onClose: Message.Closed(),
+        children: [content],
+        actions,
+      });
+    };
+
+    return h.div.class("weekly-groceries-control").children(open, dialog());
   },
 });
 
