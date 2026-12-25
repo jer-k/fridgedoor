@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Schema } from "effect";
 import { OnceSchedule, Task, type TaskDetails } from "../../packages/domain/src/tasks.ts";
 import { test as base } from "../support/isolated-household.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 async function createTask(request: APIRequestContext, origin: string, id: string, title: string) {
   const response = await request.post(`${origin}/api/tasks`, {
@@ -60,6 +61,7 @@ test("keeps the edit task deletion notice open when the last task is deleted rem
 }) => {
   await page.getByRole("button", { name: lastTask.title, exact: true }).tap();
   const editor = page.getByRole("dialog", { name: "Edit task" });
+  await settledSheet(editor);
   await editor.getByRole("textbox", { name: "Title" }).fill("Wash guest towels");
 
   await deleteTask(request, emptyHousehold, lastTask);
@@ -79,6 +81,7 @@ test("keeps a new task draft open when the last task is deleted remotely", async
 }) => {
   await page.getByRole("button", { name: "Add task", exact: true }).tap();
   const editor = page.getByRole("dialog", { name: "Add task" });
+  await settledSheet(editor);
   const title = editor.getByRole("textbox", { name: "Title" });
   await title.fill("My task draft");
 
@@ -99,6 +102,7 @@ for (const action of ["Add view", "Edit view"]) {
     await page.getByRole("button", { name: /^Board view:/ }).tap();
     await page.getByRole("menuitem", { name: action, exact: true }).tap();
     const editor = page.getByRole("dialog", { name: action });
+    await settledSheet(editor);
     const name = editor.getByRole("textbox", { name: "View name" });
     await name.fill("My view draft");
 

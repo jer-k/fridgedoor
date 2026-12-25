@@ -4,6 +4,7 @@ import { AllowanceChore, AllowanceEntry } from "../../packages/domain/src/allowa
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
 import { viewports } from "../support/viewports.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 test.use({ locale: "en-US", hasTouch: true });
 
@@ -329,6 +330,7 @@ test("explains both blocked removals, then requires fresh confirmation after dec
   const removeChore = async () => {
     await page.goto(origin + "/tasks");
     await button(choreTitle).tap();
+    await settledSheet(editor);
     await editor.getByRole("button", { name: "Delete task" }).tap();
     await button("Confirm delete").tap();
   };

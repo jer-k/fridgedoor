@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { settledSheet } from "../../support/settled-sheet.ts";
 
 test("edits a task in a scrollable phone drawer and cancels deletion", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 });
   await page.goto(`${workbenchURL}TaskEditor/custom-schedule?bare`);
 
   const drawer = page.getByRole("dialog", { name: "Edit task" });
+  await settledSheet(drawer);
   await expect(drawer.getByText(/Custom schedule/)).toBeVisible();
   const size = await drawer.boundingBox();
   expect(size?.height).toBeLessThanOrEqual(640);
@@ -39,6 +41,7 @@ test("changes view filters and keeps the draft after a failed save", async ({ pa
   await page.goto(`${workbenchURL}TaskViewEditor/edit-view?bare`);
 
   const view = page.getByRole("dialog", { name: "Edit view" });
+  await settledSheet(view);
   await view.getByRole("checkbox", { name: "Only selected members" }).check();
   const ada = view.getByRole("button", { name: "Ada" });
   await ada.tap();
@@ -54,6 +57,7 @@ test("keeps the task draft and blocks save until a conflict refreshes the versio
   await page.goto(`${workbenchURL}TaskEditor/conflict?bare`);
 
   const editor = page.getByRole("dialog", { name: "Edit task" });
+  await settledSheet(editor);
   const title = editor.getByRole("textbox", { name: "Title" });
   const save = editor.getByRole("button", { name: "Save task" });
 
@@ -72,11 +76,7 @@ test("toggles the member filter from the edges of its label row", async ({ page 
 
   const filter = page.getByRole("checkbox", { name: "Only selected members" });
   await expect(filter).toBeVisible();
-  const editor = page.getByRole("dialog");
-  await expect(editor).not.toHaveAttribute("data-starting-style");
-  await editor.evaluate((node) =>
-    Promise.all(node.getAnimations().map((animation) => animation.finished)),
-  );
+  await settledSheet(page.getByRole("dialog"));
   const row = filter.locator("../..");
   const size = (await row.boundingBox())!;
   expect(size.width).toBeGreaterThanOrEqual(44);

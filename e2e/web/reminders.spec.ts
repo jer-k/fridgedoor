@@ -6,6 +6,7 @@ import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
 import { settledClock } from "../support/settled-clock.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 test.use({ hasTouch: true, locale: "en-US", timezoneId: "UTC" });
 
@@ -356,7 +357,7 @@ test("distinguishes same-title times and leaves controls reachable on a busy nar
   await add.tap();
   const editor = page.getByRole("dialog", { name: "Add task", exact: true });
 
-  await expect(editor).toBeVisible();
+  await settledSheet(editor);
   await editor.getByRole("button", { name: "Cancel", exact: true }).tap();
   await expect(editor).toHaveCount(0);
 

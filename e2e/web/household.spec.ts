@@ -18,6 +18,7 @@ import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { settledClock } from "../support/settled-clock.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 async function addMember(page: Page, name: string, colour: string) {
   await page.getByRole("button", { name: "Add member" }).tap();
@@ -1568,6 +1569,7 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   await expect(page.getByRole("heading", { name: "Add your first task", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: "Add first task" }).tap();
   const drawer = page.getByRole("dialog", { name: "Add task" });
+  await settledSheet(drawer);
   await drawer.getByRole("textbox", { name: "Title" }).fill("Feed the cat");
   await drawer.getByRole("button", { name: "Robin", exact: true }).tap();
   await expectNoPageOverflow(page);
