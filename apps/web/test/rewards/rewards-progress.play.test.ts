@@ -41,7 +41,8 @@ it.effect("keeps one celebration through a held household refresh and expires it
       beforeRead = Deferred.await(held);
       yield* refresh;
       yield* play.expect(Locator.text("Checking your stars…")).toExist();
-      yield* play.expect(progress).toBeAbsent();
+      yield* play.expect(Locator.attr("aria-busy", "true")).toExist();
+      yield* play.expect(progress).toExist();
       yield* play.expect(celebration).toExist();
       yield* play.expect(announcement).toHaveText(`Goal reached! ${longReward.name}`);
 
