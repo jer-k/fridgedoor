@@ -21,7 +21,7 @@ Remove or narrow a rule when the last raw element it styles converts. These
 rules select by element, so they can reach library elements:
 
 - `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`, `.calendar-jump-header h2`
-- `calendar/event-editor.css`: `.event-editor-field :is(input, select, textarea)`, `.event-editor-field textarea`, `.event-editor-checkbox input`, `.event-editor :is(input, select, textarea):focus-visible`
+- `calendar/event-editor.css`: `.event-editor-field :is(input, select)`, which only the schedule review still uses
 - `calendar/event-preparation-editor.css`: `.event-preparation-editor :is(h3, p)`, `.event-preparation-editor form p`, `.event-preparation-editor select`
 - `calendar/event-travel-editor.css`: `.event-travel-editor :is(h3, p)`, `.event-travel-editor input`, `.event-travel-editor input:focus-visible`
 - `calendar/month-view.css`: `.calendar-month-status p`
