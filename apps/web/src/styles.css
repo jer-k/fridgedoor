@@ -444,7 +444,7 @@ body {
 }
 
 /*
- * The picker takes the same room whatever the view is called, so the tabs' row wraps the same way
+ * The picker takes the same room for any name that fits in it, so the tabs' row wraps the same way
  * before the name is known and after: a row of its own on a phone, and the row's end elsewhere.
  */
 .task-view-picker {
@@ -457,7 +457,8 @@ body {
 @media (width >= 37.5rem) {
   .task-view-picker {
     justify-content: flex-end;
-    inline-size: 14em;
+    inline-size: auto;
+    min-inline-size: 14em;
   }
 }
 
