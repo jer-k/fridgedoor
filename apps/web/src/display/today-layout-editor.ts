@@ -31,15 +31,6 @@ const labels: Readonly<Record<typeof TodayWidgetId.Type, string>> = {
   "rewards-progress": "Rewards progress",
 };
 
-/** The longest progress message, so that its line can be held open before it appears. */
-const longestStatus = `${Object.values(labels).reduce((longest, label) =>
-  label.length > longest.length ? label : longest,
-)} moved to position ${defaultTodayWidgets.length} of ${defaultTodayWidgets.length}. Unsaved changes.`;
-
-/** The longer unreadable-layout message, so that the shorter one takes the same room. */
-const chooseRestore =
-  "The saved layout couldn’t be read. Choose Restore defaults, then Save layout.";
-
 const isSize = Schema.is(TodayWidgetSize);
 
 const isWidgetId = Schema.is(TodayWidgetId);
@@ -332,6 +323,9 @@ export const TodayLayoutEditorNoDeps = Html.component({
 
     const movedIndex = moved === null ? -1 : (widgets?.findIndex(({ id }) => id === moved) ?? -1);
 
+    /** The row, "Discard and close" and "Save layout" already show an unsaved change. */
+    const quiet = !saving && !saved && draft !== null && draft.widgets !== null;
+
     const canSave =
       draft !== null &&
       AsyncResult.isSuccess(result) &&
@@ -497,15 +491,12 @@ export const TodayLayoutEditorNoDeps = Html.component({
                     resetRequired &&
                       !saving &&
                       h.p
-                        .class("today-layout-notice today-layout-unreadable")
+                        .class("today-layout-notice")
                         .attr("role", "alert")
-                        .attr("data-reserve", chooseRestore)
                         .children(
-                          h.span.children(
-                            draft?.widgets === null
-                              ? "Save layout to replace the unreadable layout with defaults."
-                              : chooseRestore,
-                          ),
+                          draft?.widgets === null
+                            ? "Save layout to replace the unreadable layout with defaults."
+                            : "The saved layout couldn’t be read. Choose Restore defaults, then Save layout.",
                         ),
                     conflict &&
                       !saving &&
@@ -547,26 +538,21 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       h.p
                         .attr("role", "status")
                         .children("Save your changes or choose Discard and close."),
-                    h.div
-                      .class("today-layout-progress")
-                      .attr("data-reserve", longestStatus)
+                    h.p
+                      .class(quiet ? "today-layout-status sr-only" : "today-layout-status")
+                      .attr("role", "status")
                       .children(
-                        h.p
-                          .class("today-layout-status")
-                          .attr("role", "status")
-                          .children(
-                            saving
-                              ? "Saving layout…"
-                              : saved
-                                ? "Layout saved for this display."
-                                : draft?.widgets === null
-                                  ? "Default layout ready to save."
-                                  : draft
-                                    ? movedIndex >= 0 && moved !== null
-                                      ? `${labels[moved]} moved to position ${movedIndex + 1} of ${widgets?.length}. Unsaved changes.`
-                                      : "Unsaved changes"
-                                    : null,
-                          ),
+                        saving
+                          ? "Saving layout…"
+                          : saved
+                            ? "Layout saved for this display."
+                            : draft?.widgets === null
+                              ? "Default layout ready to save."
+                              : draft
+                                ? movedIndex >= 0 && moved !== null
+                                  ? `${labels[moved]} moved to position ${movedIndex + 1} of ${widgets?.length}. Unsaved changes.`
+                                  : "Unsaved changes"
+                                : null,
                       ),
                   ),
                   h.footer.class("today-layout-footer").children(

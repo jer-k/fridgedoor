@@ -670,7 +670,9 @@ isolatedTest(
     const announcements = dialog.getByRole("checkbox", { name: "Show Announcements" });
     await announcements.uncheck();
     await page.keyboard.press("Escape");
-    await expect(dialog.getByText("Save your changes or choose Discard and close.")).toBeVisible();
+    await expect(dialog.getByText("Save your changes or choose Discard and close.")).toBeInViewport(
+      { ratio: 0.99 },
+    );
     await save.tap();
     await expect(dialog.getByRole("alert")).toHaveText(/saved layout couldn’t be read/u);
     await expect(dialog.getByRole("button", { name: "Keep my edits" })).toHaveCount(0);
@@ -755,6 +757,8 @@ isolatedTest(
     }
 
     await tonight.uncheck();
+    const status = dialog.getByRole("status").filter({ hasText: "Unsaved changes" });
+    expect((await status.boundingBox())?.height).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 320, height: 568 });
     const footer = dialog.locator("footer");
     await expect(footer.getByRole("button")).toHaveText(["Discard and close", "Save layout"]);
