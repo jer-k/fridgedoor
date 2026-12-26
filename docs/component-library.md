@@ -94,6 +94,11 @@ A `Menu` can show which of a few values is current, beside its actions. The
 current choice has a check at its end, and picking it again only closes the
 menu.
 
+A finger picks the `Menu` item it went down on, even if a live update has moved
+the menu by the time it lifts. Nothing is picked if that item has gone or was
+off. The item is known by its `key`, so a `key` names one action: don't give
+"Undo" the `key` that "Skip" had.
+
 ```ts
 items: [
   {

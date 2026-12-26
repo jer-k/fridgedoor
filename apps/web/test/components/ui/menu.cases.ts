@@ -1,5 +1,5 @@
-import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
@@ -31,6 +31,7 @@ export const menuKinds = [
   "rows",
   "dialog",
   "remove",
+  "live",
 ] as const;
 
 const Kind = Schema.Literals(menuKinds);
@@ -47,6 +48,7 @@ const Message = UiSchema.TaggedEnum({
   RenamedChore: {},
   ClosedDialog: {},
   EditedName: { value: Schema.String },
+  ChangedElsewhere: { change: Schema.String },
 });
 
 type Message = typeof Message.Type;
@@ -59,6 +61,7 @@ const model = Schema.Struct({
   name: Schema.String,
   view: Schema.String,
   sort: Schema.String,
+  changes: Schema.Array(Schema.String),
 });
 
 type Model = typeof model.Type;
@@ -71,6 +74,7 @@ const init = (): Model => ({
   name: "",
   view: "By person",
   sort: "Newest",
+  changes: [],
 });
 
 const chores = [
@@ -133,7 +137,7 @@ const choiceItems: Record<"choices" | "mixed" | "choicePair", (state: Model) => 
 };
 
 const items: Record<
-  Exclude<Kind, "rows" | "dialog" | "remove" | keyof typeof choiceItems>,
+  Exclude<Kind, "rows" | "dialog" | "remove" | "live" | keyof typeof choiceItems>,
   Items
 > = {
   plain: basics,
@@ -161,6 +165,101 @@ const items: Record<
   edge: basics,
 };
 
+/** The window event that changes the "live" case, as news from another device would. */
+export const menuChangeEvent = "menu-case-change";
+
+/**
+ * Passes each change on. A test sends them this way, since pressing anything
+ * would close the open menu.
+ */
+const HearChanges = Mount.makeStream("HearChanges", {}, () =>
+  Stream.callback<Message>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listeners = new AbortController();
+
+        window.addEventListener(
+          menuChangeEvent,
+          (event) => {
+            if (event instanceof CustomEvent)
+              Queue.offerUnsafe(queue, Message.ChangedElsewhere({ change: String(event.detail) }));
+          },
+          { signal: listeners.signal },
+        );
+
+        return listeners;
+      }),
+      (listeners) => Effect.sync(() => listeners.abort()),
+    ),
+  ),
+);
+
+/** A chore's menu after `changes`, with a choice of view below its actions. */
+const liveItems = (state: Model): Items => {
+  const changed = (change: string) => state.changes.includes(change);
+  const done = changed("done");
+
+  return [
+    ...(changed("unskippable")
+      ? []
+      : [
+          {
+            key: done ? "undo" : "skip",
+            label: done ? "Undo" : "Skip",
+            disabled: changed("disabled"),
+            onPress: Message.PickedAction({ name: done ? "Undo" : "Skip" }),
+          },
+        ]),
+    {
+      key: "move",
+      title: "Move to…",
+      items: [
+        ...(changed("person") ? [act("abe", "Move to Abe")] : []),
+        act("kit", "Move to Kit"),
+        act("robin", "Move to Robin"),
+      ],
+    },
+    viewChoices(state),
+  ];
+};
+
+/**
+ * A menu under rows that come and go. "above" adds a row each time it happens,
+ * "below" takes one away, and "gone" removes the menu with its chore.
+ */
+const liveMenu = (h: Html.H<Message>, state: Model) => {
+  const count = (change: string) => state.changes.filter((each) => each === change).length;
+  const rows = 2 + count("above") - count("below");
+
+  return h.div
+    .key("live")
+    .class("fd-menu-frame")
+    .attr("data-changes", String(state.changes.length))
+    .onMount(HearChanges())
+    .children(
+      Array.from({ length: rows }, (_, index) =>
+        h.div.key(`row-${index}`).style({ height: "3rem" }).children("Another chore"),
+      ),
+      h.div
+        .key("menu")
+        .children(
+          count("gone") === 0 && menu(h, state, "menu-live", "Feed the fish", liveItems(state)),
+        ),
+      h.div
+        .key("after")
+        .style({ display: "grid" })
+        .children(
+          Array.from({ length: 12 }, (_, index) =>
+            Button(h, {
+              key: `next-${index}`,
+              label: "Next chore",
+              onPress: Message.PickedAction({ name: "Next chore" }),
+            }),
+          ),
+        ),
+    );
+};
+
 const names: Record<Kind, string> = {
   plain: "Chore",
   icons: "Dinner",
@@ -176,6 +275,7 @@ const names: Record<Kind, string> = {
   rows: "Rows",
   dialog: "Rename",
   remove: "Remove",
+  live: "Live",
 };
 
 const menu = (
@@ -207,6 +307,8 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
   const id = `menu-${kind}`;
 
   switch (kind) {
+    case "live":
+      return liveMenu(h, state);
     case "choices":
     case "mixed":
     case "choicePair":
@@ -310,6 +412,7 @@ export const MenuExample = Html.component({
     RenamedChore: ($) => $.evolve({ dialog: true, name: "", sent: [...$.model.sent, "Rename…"] }),
     ClosedDialog: ($) => $.evolve({ dialog: false }),
     EditedName: ($, { value }) => $.evolve({ name: value }),
+    ChangedElsewhere: ($, { change }) => $.evolve({ changes: [...$.model.changes, change] }),
   },
   view: (h, state) => {
     const { kind } = h.props;
@@ -351,6 +454,7 @@ export const menuExamples = {
   rows: { props: { kind: "rows" } },
   dialog: { props: { kind: "dialog" } },
   remove: { props: { kind: "remove" } },
+  live: { props: { kind: "live" } },
 } as const;
 
 /** Menu states as cases. */
