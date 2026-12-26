@@ -6,6 +6,7 @@ import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import { MultiChips } from "#components/ui/chips";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import { DiscardQuestion } from "#components/discard-question";
 import { Dialog } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
@@ -43,6 +44,9 @@ export const TaskViewEditorMessage = UiSchema.TaggedEnum({
     name: Schema.Literals(["includeUnassigned", "showCompleted", "showSkipped"]),
   },
   RequestedCloseDialog: {},
+  ClickedCancel: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   RequestedOpenDeleteDialog: {},
   RequestedCloseDeleteDialog: {},
   ConfirmedDelete: {},
@@ -141,7 +145,39 @@ const TaskViewEditorModel = Schema.Struct({
   /** The name of the view this editor is deleting, so it stays shown while closing. */
   removing: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
+  /** The draft as the editor opened, to tell whether anything changed. */
+  opened: Schema.String,
+  /** Whether the editor is asking about the changes before it closes. */
+  asking: Schema.Boolean,
 });
+
+/** What a person can change here. The order of choices makes no difference. */
+function draftText({
+  name,
+  groupBy,
+  layout,
+  sort,
+  range,
+  settled,
+  filter,
+}: Pick<
+  typeof TaskViewEditorModel.Type,
+  "name" | "groupBy" | "layout" | "sort" | "range" | "settled" | "filter"
+>) {
+  return JSON.stringify([
+    name,
+    groupBy,
+    layout,
+    sort,
+    range,
+    settled,
+    filter.members?.toSorted() ?? null,
+    filter.partsOfDay?.toSorted() ?? null,
+    filter.includeUnassigned,
+    filter.showCompleted,
+    filter.showSkipped,
+  ]);
+}
 
 type ViewEditorHtml = Html.H<typeof TaskViewEditorMessage.Type>;
 
@@ -197,7 +233,7 @@ export const TaskViewEditorNoDeps = Html.component({
   init: ({ props: { view: current, position } }) => {
     const view = isItemStatus(current) ? null : current;
 
-    return {
+    const fields = {
       name: view?.name ?? "",
       groupBy: view?.groupBy ?? "member",
       layout: view?.layout ?? "columns",
@@ -205,6 +241,12 @@ export const TaskViewEditorNoDeps = Html.component({
       settled: view?.settled ?? false,
       range: view?.range ?? "today",
       filter: view?.filter ?? defaultFilter,
+    };
+
+    return {
+      ...fields,
+      opened: draftText(fields),
+      asking: false,
       position: view?.position ?? position,
       initialVersion: view?.version ?? null,
       conflictVersion: null,
@@ -248,8 +290,19 @@ export const TaskViewEditorNoDeps = Html.component({
         filter: { ...$.model.filter, [name]: !$.model.filter[name] },
         settled: name === "showCompleted" ? false : $.model.settled,
       }),
-    RequestedCloseDialog: ($) =>
-      $.model.busy ? $.model : $.emit(TaskViewEditorEvents.RequestedClose()),
+    RequestedCloseDialog: ($) => {
+      const { busy, deleted, removing } = $.model;
+
+      if (busy) return $.model;
+      const gone = deleted || ($.props.view === "deleted" && removing === null);
+
+      return !gone && draftText($.model) !== $.model.opened
+        ? $.evolve({ asking: true })
+        : $.emit(TaskViewEditorEvents.RequestedClose());
+    },
+    ClickedCancel: ($) => ($.model.busy ? $.model : $.emit(TaskViewEditorEvents.RequestedClose())),
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
+    ClickedDiscard: ($) => $.evolve({ asking: false }).emit(TaskViewEditorEvents.RequestedClose()),
     RequestedOpenDeleteDialog: ($) => $.evolve({ confirming: true }),
     RequestedCloseDeleteDialog: ($) => $.evolve({ confirming: false }),
     SubmittedView: ($) => {
@@ -521,6 +574,12 @@ export const TaskViewEditorNoDeps = Html.component({
       deleted &&
       Alert(h, { tone: "danger", live: true, message: "This view was deleted on another device." });
 
+    const discardQuestion = DiscardQuestion(h, {
+      open: model.asking && h.props.open !== false,
+      onKeep: TaskViewEditorMessage.ClickedKeepEditing(),
+      onDiscard: TaskViewEditorMessage.ClickedDiscard(),
+    });
+
     return Dialog(h, {
       open: h.props.open !== false,
       triggerId: h.props.triggerId,
@@ -528,7 +587,7 @@ export const TaskViewEditorNoDeps = Html.component({
       onClose: TaskViewEditorMessage.RequestedCloseDialog(),
       onSubmit: TaskViewEditorMessage.SubmittedView(),
       children: deleted
-        ? [deletedAlert]
+        ? [deletedAlert, discardQuestion]
         : [
             nameField,
             h.div.class("editor-grid").children(groupField, layoutField, sortField, rangeField),
@@ -536,12 +595,18 @@ export const TaskViewEditorNoDeps = Html.component({
             filters,
             EditorNotice(h, notice, busy),
             ...(deleteDialog === false ? [] : [h.div.key("delete").children(deleteDialog)]),
+            discardQuestion,
           ],
       actions: (close) =>
         deleted
           ? [Button(h, { key: "close", label: "Close", part: close })]
           : [
-              Button(h, { key: "cancel", label: "Cancel", disabled: busy, part: close }),
+              Button(h, {
+                key: "cancel",
+                label: "Cancel",
+                disabled: busy,
+                onPress: TaskViewEditorMessage.ClickedCancel(),
+              }),
               Button(h, {
                 key: "save",
                 label: "Save view",

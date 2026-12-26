@@ -128,3 +128,67 @@ it.effect("rejects filters that cannot match any tasks", () =>
       .emitted(TaskViewEditorEvents.RequestedClose());
   }),
 );
+
+it.effect("closes without asking when the view is as it opened", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(TaskViewEditorNoDeps, { ...viewEditorProps, view: personView });
+
+    story
+      .send(TaskViewEditorMessage.UpdatedName({ name: "Other" }))
+      .send(TaskViewEditorMessage.UpdatedName({ name: personView.name }))
+      .send(TaskViewEditorMessage.ToggledMemberFilter())
+      .send(TaskViewEditorMessage.ToggledMemberFilter())
+      .send(TaskViewEditorMessage.ToggledVisibility({ name: "showSkipped" }))
+      .send(TaskViewEditorMessage.ToggledVisibility({ name: "showSkipped" }))
+      .send(TaskViewEditorMessage.RequestedCloseDialog())
+      .check(({ model }) => expect(model.asking).toBe(false))
+      .emitted(TaskViewEditorEvents.RequestedClose());
+  }),
+);
+
+it.effect("asks before closing once any setting of the view differs", () =>
+  Effect.gen(function* () {
+    const changes = [
+      TaskViewEditorMessage.UpdatedName({ name: "Other" }),
+      TaskViewEditorMessage.PickedGrouping({ groupBy: "due" }),
+      TaskViewEditorMessage.PickedLayout({ layout: "list" }),
+      TaskViewEditorMessage.PickedSort({ sort: "title" }),
+      TaskViewEditorMessage.PickedRange({ range: "week" }),
+      TaskViewEditorMessage.ToggledSettled(),
+      TaskViewEditorMessage.ToggledMemberFilter(),
+      TaskViewEditorMessage.ToggledPartFilter(),
+      TaskViewEditorMessage.ToggledVisibility({ name: "includeUnassigned" }),
+      TaskViewEditorMessage.ToggledVisibility({ name: "showCompleted" }),
+      TaskViewEditorMessage.ToggledVisibility({ name: "showSkipped" }),
+    ];
+
+    for (const change of changes) {
+      const story = yield* Story.make(TaskViewEditorNoDeps, {
+        ...viewEditorProps,
+        view: personView,
+      });
+
+      story
+        .send(change)
+        .send(TaskViewEditorMessage.RequestedCloseDialog())
+        .check(({ model }) => expect(model.asking, change._tag).toBe(true))
+        .send(TaskViewEditorMessage.ClickedKeepEditing())
+        .check(({ model }) => expect(model.asking).toBe(false))
+        .send(TaskViewEditorMessage.RequestedCloseDialog())
+        .send(TaskViewEditorMessage.ClickedDiscard())
+        .emitted(TaskViewEditorEvents.RequestedClose());
+    }
+  }),
+);
+
+it.effect("never asks on Cancel", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(TaskViewEditorNoDeps, viewEditorProps);
+
+    story
+      .send(TaskViewEditorMessage.UpdatedName({ name: "Draft" }))
+      .send(TaskViewEditorMessage.ClickedCancel())
+      .check(({ model }) => expect(model.asking).toBe(false))
+      .emitted(TaskViewEditorEvents.RequestedClose());
+  }),
+);

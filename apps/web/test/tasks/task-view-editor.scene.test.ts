@@ -4,6 +4,7 @@ import { Locator } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
+import { ReturnToEditing } from "../../src/components/discard-question.ts";
 import { TaskViewEditorNoDeps } from "../../src/tasks/task-view-editor.ts";
 import { viewEditorProps } from "./task-view-editor.cases.ts";
 
@@ -36,6 +37,7 @@ it.effect("shows selectable members when the member filter is enabled", () =>
     }
 
     scene
+      .expectMount(ReturnToEditing({ asking: false }))
       .expectMount(libraryMount("TrackOverlayKeyboard")())
       .expectMount(libraryMount("RevealDialogField")())
       .expectMount(libraryMount("TrackOverlayScroll")())
