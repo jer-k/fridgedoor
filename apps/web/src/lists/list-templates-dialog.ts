@@ -563,7 +563,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
           onPress: Message.ClickedCloseUnconfirmed(),
         });
 
-        return [again, abandon];
+        return [abandon, again];
       }
 
       return Panel.match(panel, {
@@ -584,7 +584,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
             onPress: Message.ClickedBack(),
           });
 
-          return [save, back];
+          return [back, save];
         },
         Confirming: () => {
           const cancel = Button(h, {

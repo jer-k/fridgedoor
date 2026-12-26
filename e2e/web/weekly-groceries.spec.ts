@@ -139,7 +139,7 @@ test("reviews repeated weekly lines at 320px and commits only approved sources",
   const point = await selection.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
 
-    return { x: bounds.left + 18, y: bounds.top + bounds.height / 2 };
+    return { x: bounds.right - 18, y: bounds.top + bounds.height / 2 };
   });
 
   try {
@@ -371,12 +371,12 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
     await expect(selection).toBeDisabled();
     await expect(selection).toBeFocused();
     await expect(close).toBeDisabled();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
     await expect(review).toBeVisible();
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
     await expect(selection).toBeFocused();
   } finally {
     release.resolve();
