@@ -407,8 +407,6 @@ body {
 [data-task-board] {
   /* Keep sampled edge points a full CSS pixel inside fractional hit-test bounds. */
   --task-target: 45px;
-  --task-check-size: 34px;
-  --task-check-stroke: 3px;
   --task-gap: 0.85rem;
   --task-column: 17rem;
   --task-font: 1rem;
@@ -421,8 +419,6 @@ body {
 
 [data-task-board][data-density="wall"] {
   --task-target: 64px;
-  --task-check-size: 50px;
-  --task-check-stroke: 4px;
   --task-gap: 1.1rem;
   --task-column: 21rem;
   --task-font: clamp(1.25rem, 2vw, 2rem);
@@ -524,45 +520,166 @@ body {
   padding: 0;
 }
 
+/* Lengths, so the icon's larger text measures the same space and first line as the title. */
+@property --task-space {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --task-first-line {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * The box, the title with its second line, and the menu. The space above the title equals the space
+ * under the second line, and the title's press area overlaps that line so the two read as one.
+ */
 [data-part="task-row"] {
-  --task-utility-target: var(--fd-orchard-target-size);
-  --task-utility-offset: calc((var(--task-target) - var(--task-utility-target)) / 2);
-  --task-grip-stack-offset: calc(var(--task-utility-target) + 0.25rem);
+  --task-line: 1.25em;
+  --task-space: max(0.6em, calc((var(--fd-orchard-target-size) - var(--task-line)) / 2));
+  --task-first-line: calc(var(--task-line) + 2 * var(--task-space));
+  --task-line-gap: 0.125rem;
+  --task-box-size: calc(6 * var(--fd-ui-spacing));
+  /* The box's press area reaches this far past the box, into the card's padding. */
+  --task-box-inset: calc((var(--fd-orchard-target-size) - var(--task-box-size)) / 2);
+  /* The menu takes this much of the row; the rest of it is in the card's padding. */
+  --task-side: calc(var(--fd-orchard-target-size) - var(--task-box-inset));
+  /* The box, which grows with the text, and a space after it that doesn't shrink as it does. */
+  --task-box-side: calc(var(--task-box-size) + max(var(--task-box-inset), calc(14px - 0.25rem)));
   display: grid;
-  grid-template-columns:
-    minmax(0, 1fr) var(--task-target) var(--task-utility-target)
-    var(--task-inline-grip-track,);
+  grid-template-columns: var(--task-box-side) minmax(0, 1fr) var(--task-side);
   align-items: start;
-  column-gap: min(0.5rem, 8px);
-  padding-block: 0.35em;
+  column-gap: 0.25rem;
   border-top: 1px solid var(--fd-orchard-line);
+  font-size: var(--task-font);
 }
 
 [data-part="task-description"] {
   display: grid;
-  grid-area: 1 / 1;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-area: 1 / 2;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+
+/*
+ * A title runs under the menu from its second line on. The first line steps around it, so a long
+ * title in a narrow card takes as few lines as it can.
+ */
+[data-part="task-row"]:not([data-multi-slot]) > [data-part="task-description"] {
+  grid-column: 2 / -1;
+}
+
+[data-part="task-title-text"] {
+  display: flow-root;
+}
+
+[data-part="task-row"]:not([data-multi-slot]) [data-part="task-title-text"]::before {
+  content: "";
+  float: inline-end;
+  inline-size: calc(var(--task-side) + 0.25rem);
+  block-size: 1lh;
+}
+
+[data-part="task-row"]:not([data-multi-slot])
+  > [data-part="task-description"]
+  > [data-part="task-detail"] {
+  padding-inline-end: calc(var(--task-side) + 0.25rem);
+}
+
+/* Where a press-and-hold or a mouse drag picks a task up. */
+[data-part="task-description"][data-task-handle] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+[data-part="task-description"]:has([data-part="task-detail"]) {
+  padding-block-end: var(--task-space);
+}
+
+[data-part="task-description"]:has([data-part="task-detail"]) > [data-part="task-title"] {
+  position: relative;
+  margin-block-end: calc(var(--task-line-gap) - var(--task-space));
 }
 
 [data-multi-slot] > [data-part="task-description"] {
   grid-column-end: -1;
 }
 
-[data-part="task-notes"] {
-  display: contents;
+[data-part="task-description"] > [data-part="task-detail"] {
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
-[data-part="task-notes"] > [data-part="task-detail"] {
-  grid-column: 2;
+[data-part="task-detail"] > * + *::before {
+  content: "· ";
+  color: var(--fd-orchard-muted);
+  font-weight: 400;
+}
+
+[data-part="task-day"],
+[data-part="task-who"] {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-part="task-time"],
+[data-part="task-status"] {
+  flex: none;
+}
+
+[data-part="task-who"] [data-part="task-member-dot"] {
+  display: inline-block;
+  margin-inline-end: 0.35em;
+}
+
+/*
+ * A card too narrow to keep a word whole beside the menu, as at 200% text on a phone, puts the menu
+ * under the title and wraps the second line. Each part keeps to one line, and the line holds room for
+ * all of them, so that the words ticking swaps never change the row's height.
+ */
+@container task-card (inline-size < 9em) {
+  [data-part="task-description"] > [data-part="task-detail"] {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 0;
+    min-block-size: 2lh;
+  }
+
+  [data-part="task-description"] > [data-part="task-detail"]:has([data-part="task-day"]),
+  [data-part="task-description"] > [data-part="task-detail"]:has([data-part="task-time"]) {
+    min-block-size: 3lh;
+  }
+
+  [data-part="task-description"]
+    > [data-part="task-detail"]:has([data-part="task-day"]):has([data-part="task-time"]) {
+    min-block-size: 4lh;
+  }
+
+  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-slot-menu"] {
+    grid-row: 2;
+  }
+
+  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-title-text"]::before {
+    content: none;
+  }
+
+  [data-part="task-row"]:not([data-multi-slot])
+    > [data-part="task-description"]
+    > [data-part="task-detail"] {
+    padding-inline-end: 0;
+  }
 }
 
 [data-part="task-icon"] {
-  display: grid;
-  grid-area: 1 / 1;
-  align-items: center;
-  min-block-size: var(--task-target);
   margin-inline-end: 0.35em;
   font-size: 1.35em;
+  line-height: 0;
 }
 
 [data-layout="columns"] [data-part="task-icon"] {
@@ -573,27 +690,17 @@ body {
   font-size: 1em;
 }
 
-[data-task-board][data-density="wall"] [data-layout="columns"] [data-part="task-title"] {
-  font-size: 0.875em;
+[data-task-board][data-density="wall"] [data-layout="columns"] [data-part="task-row"] {
+  font-size: calc(var(--task-font) * 0.875);
 }
 
 [data-part="task-detail"] {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35em;
-  font-size: var(--task-caption);
+  font-size: calc(var(--task-font) * 0.875);
   color: var(--fd-orchard-muted);
   overflow-wrap: anywhere;
-}
-
-[data-part="task-time"] {
-  white-space: nowrap;
-}
-
-[data-slot-detail] {
-  align-content: center;
-  justify-content: end;
-  min-block-size: var(--task-target);
 }
 
 [data-task-marker="late"] {
@@ -615,193 +722,44 @@ body {
   display: contents;
 }
 
-[data-part="task-slot"] > [data-part="task-toggle"] {
-  grid-area: 1 / 2;
+[data-part="task-box"],
+[data-part="task-slot-menu"] {
+  display: grid;
+  place-items: center;
+  block-size: var(--task-first-line);
 }
 
-[data-part="task-slot"] > [data-part="task-slot-menu"] {
+[data-part="task-box"] {
+  grid-area: 1 / 1;
+  inline-size: var(--fd-orchard-target-size);
+  margin-inline-start: calc(-1 * var(--task-box-inset));
+}
+
+/* Drawn over a title that runs under it. */
+[data-part="task-slot-menu"] {
+  position: relative;
   grid-area: 1 / 3;
+  justify-self: start;
+  inline-size: var(--fd-orchard-target-size);
 }
 
 [data-multi-slot] [data-part="task-slot"] {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  align-items: start;
-  margin-block-start: 0.25rem;
-}
-
-[data-part="task-slot-menu"] {
-  display: grid;
-  justify-items: start;
-  margin-block-start: var(--task-utility-offset);
-}
-
-@container task-card (inline-size >= calc(120px + 7em)) {
-  [data-part="task-slot"]:has(> [data-part="task-slot-menu"]) + [data-task-grip],
-  [data-part="task-slot-menu"] + [data-task-grip] {
-    margin-block-start: calc(var(--task-utility-offset) + var(--task-grip-stack-offset));
-  }
-}
-
-@container task-card (inline-size >= calc(157px + 7em)) {
-  [data-task-board]:not([data-density="wall"]) [data-part="task-row"] {
-    --task-inline-grip-track: var(--task-utility-target);
-    --task-grip-column: 4;
-    --task-grip-stack-offset: 0px;
-  }
-}
-
-@container task-card (inline-size >= calc(200px + 7em)) {
-  [data-task-board][data-density="wall"] [data-part="task-row"] {
-    --task-inline-grip-track: var(--task-utility-target);
-    --task-grip-column: 4;
-    --task-grip-stack-offset: 0px;
-  }
-}
-
-@container task-card (inline-size < calc(120px + 7em)) {
-  [data-part="task-row"] {
-    grid-template-columns: minmax(0, 1fr) var(--task-utility-target) var(--task-target);
-  }
-
-  [data-part="task-description"] {
-    display: contents;
-  }
-
-  [data-part="task-description"] > [data-part="task-title"] {
-    grid-area: 1 / 1 / auto / 3;
-  }
-
-  [data-multi-slot] [data-part="task-description"] > [data-part="task-title"] {
-    grid-column-end: -1;
-  }
-
-  [data-part="task-notes"] {
-    display: flex;
-    grid-area: 2 / 1 / auto / -1;
-    align-items: center;
-  }
-
-  [data-part="task-icon"] {
-    min-block-size: 0;
-  }
-
-  [data-part="task-slot"] > [data-part="task-toggle"] {
-    grid-column: 3;
-  }
-
-  [data-part="task-slot"] > [data-part="task-slot-menu"] {
-    grid-area: 2 / 2;
-  }
-
-  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-slot-menu"] {
-    grid-row: 3;
-  }
-
-  [data-part="task-slots"] > [data-task-grip] {
-    grid-area: 3 / 3;
-  }
-
-  [data-part="task-slot"] > [data-task-grip] {
-    grid-area: 2 / 3;
-  }
-
-  [data-slot-detail] {
-    grid-area: 1 / 1 / auto / 3;
-  }
-}
-
-[data-part="task-member-chip"] {
-  display: inline-flex;
   align-items: center;
-  gap: 0.35em;
-  padding: 0.15em 0.5em;
-  border-radius: 1em;
-  background: var(--fd-orchard-canvas);
 }
 
-[data-part="task-toggle"] {
-  display: grid;
-  place-items: center;
-  inline-size: var(--task-target);
-  block-size: var(--task-target);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fd-orchard-control-border);
-  cursor: pointer;
+[data-multi-slot] [data-part="task-box"],
+[data-multi-slot] [data-part="task-slot-menu"] {
+  block-size: var(--fd-orchard-target-size);
 }
 
-[data-part="task-check"] {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  inline-size: var(--task-check-size);
-  block-size: var(--task-check-size);
-  border: var(--task-check-stroke) solid currentColor;
-  border-radius: 50%;
-}
-
-[data-task-board] [data-part="task-toggle"]:focus-visible {
-  outline: none;
-}
-
-[data-part="task-toggle"]:focus-visible [data-part="task-check"] {
-  outline: 3px solid var(--fd-orchard-accent);
-  outline-offset: 2px;
-}
-
-[data-part="task-toggle"][aria-pressed="true"] [data-part="task-check"] {
-  border-color: var(--fd-orchard-accent);
-  background-color: var(--task-check-fill, var(--fd-orchard-accent));
-}
-
-[data-part="task-toggle"][aria-pressed="true"] [data-part="task-check"]::after {
-  content: "";
-  inline-size: 48%;
-  block-size: 25%;
-  border: solid white;
-  border-width: 0 0 var(--task-check-stroke) var(--task-check-stroke);
-  transform: translateY(-12%) rotate(-45deg);
-  filter: drop-shadow(0 0 1px black) drop-shadow(0 0 1px black);
-}
-
-[data-part="task-slot"][data-state="skipped"] [data-part="task-check"] {
-  color: var(--fd-orchard-muted);
-  border-style: dashed;
-}
-
-[data-part="task-slot"][data-state="missed"] [data-part="task-check"] {
-  color: var(--fd-orchard-muted);
-  opacity: 0.6;
-}
-
-[data-part="task-menu-trigger"] {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: 0.6rem;
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-accent);
-  cursor: pointer;
-}
-
-[data-part="task-menu-trigger"] {
-  min-inline-size: var(--task-utility-target, var(--fd-orchard-target-size));
-  min-block-size: var(--task-utility-target, var(--fd-orchard-target-size));
-  border-color: transparent;
-  color: var(--fd-orchard-muted);
-}
-
-[data-part="task-toggle"]:disabled,
-[data-part="task-menu-trigger"]:disabled {
-  cursor: default;
-}
-
-[data-part="task-toggle"][aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.55;
+[data-slot-detail] {
+  grid-area: 1 / 2;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-inline-size: 0;
 }
 
 [data-part="task-menu-positioner"] {
@@ -866,12 +824,13 @@ body {
 }
 
 [data-part="task-title"] {
-  grid-area: 1 / 2;
+  grid-area: 1 / 1;
   justify-self: start;
   min-inline-size: var(--task-target);
-  min-block-size: var(--task-target);
+  min-block-size: var(--task-first-line);
+  font: inherit;
   max-inline-size: 100%;
-  padding: max(0px, calc((var(--task-target) - 1lh) / 2)) 0;
+  padding: var(--task-space) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -1140,30 +1099,6 @@ body {
 .editor-danger,
 .editor-error {
   color: var(--fd-orchard-warning);
-}
-
-[data-task-grip] {
-  grid-area: 1 / var(--task-grip-column, 3);
-  inline-size: var(--task-utility-target);
-  block-size: var(--task-utility-target);
-  margin-block-start: var(--task-utility-offset);
-  padding: 0;
-  border: 0;
-  border-radius: 0.6rem;
-  background: transparent;
-  color: var(--fd-orchard-muted);
-  cursor: grab;
-  -webkit-touch-callout: none;
-  user-select: none;
-}
-
-[data-task-grip] span {
-  font-size: 1.3em;
-}
-
-[data-task-grip][aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.55;
 }
 
 [data-task-dnd][data-dragging] [data-part="task-sections"] {

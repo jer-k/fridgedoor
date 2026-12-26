@@ -7,6 +7,7 @@ import { day, exampleOccurrence, household, personView, routinesView } from "./b
 const options = {
   today: day,
   days: [day],
+  timeZone: "UTC",
   positions: new Map([
     ["first", 1],
     ["second", 2],

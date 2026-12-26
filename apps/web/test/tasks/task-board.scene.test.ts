@@ -4,7 +4,7 @@ import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { Menu, MenuEvents } from "effect/ui/kit";
+import { Checkbox, CheckboxEvents, Menu, MenuEvents } from "effect/ui/kit";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import {
@@ -17,6 +17,8 @@ import {
 import { TrackMenuRoot } from "../../src/components/ui/menu.ts";
 import { RevealTab } from "../../src/components/ui/tabs.ts";
 import { TrackOpenTabPress } from "../../src/tasks/open-tab-press.ts";
+import { HoldTaskTitle } from "../../src/tasks/task-hold.ts";
+import { KeepTaskMenuFocus } from "../../src/tasks/task-menu-focus.ts";
 import { TrackTaskMenuTouch } from "../../src/tasks/task-menu-touch.ts";
 import {
   boardProps,
@@ -41,9 +43,11 @@ const finished = {
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-const mark = button("Mark Wash dishes done");
+const checkbox = (name: string) => HtmlLocator.role("checkbox", { name });
 
-const undo = button("Undo Wash dishes");
+const mark = checkbox("Mark Wash dishes done");
+
+const undo = checkbox("Undo Wash dishes");
 
 const menu = HtmlLocator.role("button", { name: "Actions for Wash dishes", expanded: true });
 
@@ -64,30 +68,30 @@ const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: str
       .loaded("members", household)
       .loaded("tasks", definitions([occurrence]))
       .loaded("views", savedViews)
-      .loaded("occurrences", [withTaskRevisions(occurrence)]);
+      .loaded("occurrences", [withTaskRevisions(occurrence)])
+      .expectMount(KeepTaskMenuFocus({}))
+      .expectMount(HoldTaskTitle({}));
   });
 
 it.effect("credits Max for a shared completion in each assignee’s column", () =>
   Effect.gen(function* () {
     const board = yield* scene(sharedDone);
     board
-      .expect(button("Undo Set the table for Ada"))
+      .expect(checkbox("Undo Set the table for Ada"))
       .toExist()
       .expect(Locator.text("Done by Max", { exact: true }))
       .toHaveCount(3);
   }),
 );
 
-it.effect("shows the assignees and completion credit beside a shared list toggle", () =>
+it.effect("shows completion credit beside a shared list toggle", () =>
   Effect.gen(function* () {
     const board = yield* scene(sharedDone, routinesView.id);
     board
-      .expect(button("Undo Set the table"))
+      .expect(checkbox("Undo Set the table"))
       .toHaveCount(1)
       .expect(Locator.text("Done by Max", { exact: true }))
-      .toHaveCount(1)
-      .expect(Locator.attr("data-part", "task-member-chip"))
-      .toHaveCount(3);
+      .toHaveCount(1);
   }),
 );
 
@@ -118,13 +122,15 @@ it.effect("shows and names the day of each occurrence in a weekly member column"
       .loaded("tasks", definitions([today]))
       .loaded("views", [{ ...personView, range: "week" }])
       .loaded("occurrences", [today, tomorrow])
+      .expectMount(KeepTaskMenuFocus({}))
+      .expectMount(HoldTaskTitle({}))
       .expect(Locator.text("Today", { exact: true }))
       .toExist()
       .expect(Locator.text("Wed, Dec 2", { exact: true }))
       .toExist()
-      .expect(button("Mark Feed cat done for Rosa today"))
+      .expect(checkbox("Mark Feed cat done for Rosa today"))
       .toExist()
-      .expect(button("Mark Feed cat done for Rosa on Wed, Dec 2"))
+      .expect(checkbox("Mark Feed cat done for Rosa on Wed, Dec 2"))
       .toExist()
       .expect(button("Actions for Feed cat for Rosa today"))
       .toExist()
@@ -137,10 +143,14 @@ it.effect("shows the original toggle and a dismissible error after a failed writ
   Effect.gen(function* () {
     const board = yield* scene(pending);
     board
-      .click(mark)
+      .expect(mark)
+      .toExist()
+      .childEmit(Checkbox, key, CheckboxEvents.Toggled({ checked: true }))
       .expectExact(WriteCompletion)
       .fail(WriteCompletion, "unavailable")
-      .expect(Locator.attr("aria-pressed", "false"))
+      .expectExact(RefreshBoard.make({ all: true }))
+      .resolve(RefreshBoard, Component.noop)
+      .expect(Locator.attr("aria-checked", "false"))
       .toExist()
       .expect(alert)
       .toHaveText("Couldn’t confirm the change. Check its status before trying again.")
@@ -156,12 +166,14 @@ it.effect("refreshes the board and asks for a fresh choice after a completion co
   Effect.gen(function* () {
     const board = yield* scene(finished);
     board
-      .click(undo)
+      .expect(undo)
+      .toExist()
+      .childEmit(Checkbox, key, CheckboxEvents.Toggled({ checked: false }))
       .expectExact(WriteCompletion)
       .fail(WriteCompletion, "conflict")
       .expectExact(RefreshBoard.make({ all: true }))
       .resolve(RefreshBoard, Component.noop)
-      .expect(Locator.attr("aria-pressed", "true"))
+      .expect(Locator.attr("aria-checked", "true"))
       .toExist()
       .expect(alert)
       .toHaveText(
@@ -208,7 +220,7 @@ it.effect(
       board
         .childEmit(Menu, key, MenuEvents.Picked({ value: "member:ada" }))
         .expectExact(WriteTaskOrder)
-        .expect(button("Mark Wash dishes done for Ada"))
+        .expect(checkbox("Mark Wash dishes done for Ada"))
         .toExist()
         .fail(WriteTaskOrder, "Couldn’t move this chore. Try again.")
         .expectExact(RefreshBoard.make({ all: true }))
@@ -338,7 +350,7 @@ it.effect("keeps a task visible through a transient read failure and blocks comp
       .expect(button("Wash dishes"))
       .toExist()
       .expect(mark)
-      .toHaveAttribute("aria-disabled", "true")
+      .toBeDisabled()
       .expect(Locator.text("The task board couldn’t load."))
       .toBeAbsent();
 
@@ -361,5 +373,253 @@ it.effect("does not substitute a saved board for an unknown requested view durin
       .toBeAbsent()
       .expect(Locator.text("The task board couldn’t load."))
       .toExist();
+  }),
+);
+
+const sharedChore = (status: "pending" | "done", completedBy: string | null = null) => ({
+  ...sharedDone,
+  slots: [{ memberId: null, status, completedBy, at: null }],
+});
+
+const who = Locator.attr("data-part", "task-who");
+
+for (const { name, occurrence, words } of [
+  { name: "everyone who can do it", occurrence: sharedChore("pending"), words: "Ada, Max or Sam" },
+  { name: "anyone", occurrence: pending, words: "Anyone" },
+  { name: "a plain Done when nobody was recorded", occurrence: sharedChore("done"), words: "Done" },
+]) {
+  it.effect(`names ${name} on the second line of a shared chore`, () =>
+    Effect.gen(function* () {
+      const board = yield* scene(occurrence, routinesView.id);
+      board.expect(who).toHaveText(words);
+    }),
+  );
+}
+
+const alpha = exampleOccurrence("Alpha", { assignees: ["ada"] });
+
+const bravo = exampleOccurrence("Bravo", { assignees: ["ada"] });
+
+const menuKey = (id: string) => JSON.stringify(["member:ada", JSON.stringify([id, null])]);
+
+const adaColumn = Effect.gen(function* () {
+  const board = yield* scene(alpha);
+
+  return board.loaded("tasks", definitions([alpha, bravo])).loaded("occurrences", [alpha, bravo]);
+});
+
+const menuitem = (name: string) => HtmlLocator.role("menuitem", { name });
+
+const opened = MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null });
+
+it.effect("disables Move up on the first chore and Move down on the last", () =>
+  Effect.gen(function* () {
+    const board = yield* adaColumn;
+    board
+      .childEmit(Menu, menuKey("Alpha"), opened)
+      .expect(menuitem("Move up"))
+      .toHaveAttribute("data-disabled")
+      .expect(menuitem("Move down"))
+      .toHaveAttribute("data-disabled", false)
+      .childEmit(Menu, menuKey("Alpha"), MenuEvents.RequestedClose({ reason: "escape-key" }))
+      .childEmit(Menu, menuKey("Bravo"), opened)
+      .expect(menuitem("Move up"))
+      .toHaveAttribute("data-disabled", false)
+      .expect(menuitem("Move down"))
+      .toHaveAttribute("data-disabled");
+  }),
+);
+
+it.effect("announces the new position after moving a chore down", () =>
+  Effect.gen(function* () {
+    const board = yield* adaColumn;
+    const [first, second] = definitions([alpha, bravo]);
+    board
+      .childEmit(Menu, menuKey("Alpha"), MenuEvents.Picked({ value: "down" }))
+      .expectExact(WriteTaskOrder)
+      .resolve(WriteTaskOrder, undefined)
+      .loaded("tasks", [
+        { ...first!, position: 1, version: "2" },
+        { ...second!, position: 0, version: "2" },
+      ])
+
+      .loaded("occurrences", [alpha, bravo])
+      .expect(Locator.attr("data-part", "task-announcement"))
+      .toHaveText("Alpha is 2 of 2 in Ada.");
+  }),
+);
+
+it.effect("names whoever else finished a task that now has one owner", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(
+      { ...sharedChore("done", "max"), assignees: ["ada"] },
+      routinesView.id,
+    );
+
+    board.expect(Locator.text("Done by Max", { exact: true })).toExist();
+  }),
+);
+
+const charlie = exampleOccurrence("Charlie", { assignees: ["ada"] });
+
+const threeTasks = definitions([alpha, bravo, charlie]);
+
+const up = MenuEvents.Picked({ value: "up" });
+
+/** Charlie asked to move up twice, with the first save still on its way. */
+const twoStepsQueued = Effect.gen(function* () {
+  const board = yield* scene(alpha);
+
+  return board
+    .loaded("tasks", threeTasks)
+    .loaded("occurrences", [alpha, bravo, charlie])
+    .childEmit(Menu, menuKey("Charlie"), up)
+    .keepPending(WriteTaskOrder)
+    .childEmit(Menu, menuKey("Charlie"), up)
+    .keepPending(WriteTaskOrder);
+});
+
+const announcement = Locator.attr("data-part", "task-announcement");
+
+it.effect("frees the board when a queued step has no neighbor left to pass", () =>
+  Effect.gen(function* () {
+    const board = yield* twoStepsQueued;
+    board
+      .loaded("tasks", [threeTasks[1]!, threeTasks[2]!])
+      .keepPending(WriteTaskOrder)
+      .loaded("occurrences", [bravo, charlie])
+      .resolve(WriteTaskOrder, undefined)
+      .loaded("tasks", [
+        { ...threeTasks[1]!, position: 1 },
+        { ...threeTasks[2]!, position: 0 },
+      ])
+      .loaded("occurrences", [bravo, charlie])
+      .expect(checkbox("Mark Bravo done for Ada"))
+      .toBeDisabled(false)
+      .childEmit(Menu, menuKey("Charlie"), opened)
+      .expect(menuitem("Move down"))
+      .toHaveAttribute("data-disabled", false)
+      .expect(announcement)
+      .toHaveText("Charlie is 1 of 2 in Ada.");
+  }),
+);
+
+it.effect("frees the board when the view changes before a queued step runs", () =>
+  Effect.gen(function* () {
+    const board = yield* twoStepsQueued;
+    board
+      .loaded("views", [{ ...personView, id: "another" }])
+      .keepPending(WriteTaskOrder)
+      .resolve(WriteTaskOrder, undefined)
+      .loaded("tasks", threeTasks)
+      .loaded("occurrences", [alpha, bravo, charlie])
+      .expect(checkbox("Mark Bravo done for Ada"))
+      .toBeDisabled(false)
+      .childEmit(Menu, menuKey("Charlie"), opened)
+      .expect(menuitem("Move up"))
+      .toHaveAttribute("data-disabled", false);
+  }),
+);
+
+it.effect("frees the board when the task of a queued step is deleted", () =>
+  Effect.gen(function* () {
+    const board = yield* twoStepsQueued;
+    board
+      .loaded("tasks", [threeTasks[0]!, threeTasks[1]!])
+      .keepPending(WriteTaskOrder)
+      .loaded("occurrences", [alpha, bravo])
+      .resolve(WriteTaskOrder, undefined)
+      .loaded("tasks", [threeTasks[0]!, threeTasks[1]!])
+      .loaded("occurrences", [alpha, bravo])
+      .expect(checkbox("Mark Bravo done for Ada"))
+      .toBeDisabled(false)
+      .childEmit(Menu, menuKey("Alpha"), opened)
+      .expect(menuitem("Move down"))
+      .toHaveAttribute("data-disabled", false);
+  }),
+);
+
+it.effect("leaves every box on while a move is being saved and sends no tick", () =>
+  Effect.gen(function* () {
+    const board = yield* adaColumn;
+    board
+      .childEmit(Menu, menuKey("Alpha"), MenuEvents.Picked({ value: "down" }))
+      .expectExact(WriteTaskOrder)
+      .expect(checkbox("Mark Alpha done for Ada"))
+      .toBeDisabled(false)
+      .expect(checkbox("Mark Bravo done for Ada"))
+      .toBeDisabled(false)
+      .keepPending(WriteTaskOrder)
+      .childEmit(Checkbox, menuKey("Bravo"), CheckboxEvents.Toggled({ checked: true }))
+      .expectExact(WriteTaskOrder)
+      .resolve(WriteTaskOrder, undefined)
+      .loaded("tasks", definitions([alpha, bravo]))
+      .loaded("occurrences", [alpha, bravo]);
+  }),
+);
+
+/** Alpha, Bravo and Charlie in Ada's column, before anything is saved. */
+const threeChores = Effect.gen(function* () {
+  const board = yield* scene(alpha);
+
+  return board.loaded("tasks", threeTasks).loaded("occurrences", [alpha, bravo, charlie]);
+});
+
+const withoutAlpha = [threeTasks[1]!, threeTasks[2]!];
+
+for (const action of ["menu", "drop"] as const) {
+  it.effect(`frees the board when a chore is deleted during its move by ${action}`, () =>
+    Effect.gen(function* () {
+      const board = yield* threeChores;
+
+      if (action === "menu") {
+        board.childEmit(Menu, menuKey("Alpha"), MenuEvents.Picked({ value: "unassigned" }));
+      } else {
+        const item = JSON.stringify({
+          viewId: personView.id,
+          sectionId: "member:ada",
+          rowId: "Alpha",
+          version: "1",
+        });
+
+        board.childEmit(
+          DragArea,
+          personView.id,
+          DragAreaEvents.Dropped({ item, zone: "unassigned", placement: "inside" }),
+        );
+      }
+
+      board
+        .expectExact(WriteTaskOrder)
+        .keepPending(WriteTaskOrder)
+        .loaded("tasks", withoutAlpha)
+        .keepPending(WriteTaskOrder)
+        .loaded("occurrences", [bravo, charlie])
+        .fail(WriteTaskOrder, "The board changed on another device. Try moving the chore again.")
+        .expectExact(RefreshBoard.make({ all: true }))
+        .resolve(RefreshBoard, Component.noop)
+        .childEmit(Menu, menuKey("Bravo"), opened)
+        .expect(menuitem("Move down"))
+        .toHaveAttribute("data-disabled", false);
+    }),
+  );
+}
+
+it.effect("frees the board when a chore is deleted while its tick is being saved", () =>
+  Effect.gen(function* () {
+    const board = yield* threeChores;
+    board
+      .childEmit(Checkbox, menuKey("Alpha"), CheckboxEvents.Toggled({ checked: true }))
+      .expectExact(WriteCompletion)
+      .keepPending(WriteCompletion)
+      .loaded("tasks", withoutAlpha)
+      .keepPending(WriteCompletion)
+      .loaded("occurrences", [bravo, charlie])
+      .fail(WriteCompletion, "unavailable")
+      .expectExact(RefreshBoard.make({ all: true }))
+      .resolve(RefreshBoard, Component.noop)
+      .childEmit(Menu, menuKey("Bravo"), opened)
+      .expect(menuitem("Move down"))
+      .toHaveAttribute("data-disabled", false);
   }),
 );

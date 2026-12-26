@@ -136,6 +136,7 @@ it("keeps the global order when a drop leaves the section order unchanged", () =
   const section = groupBoard(routinesView, items, [], {
     today: day,
     days: [day],
+    timeZone: "UTC",
     positions: new Map([
       ["wash", 0],
       ["feed", 1],
