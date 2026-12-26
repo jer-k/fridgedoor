@@ -13,6 +13,7 @@ services:
     profiles: [app]
     build: .
     environment:
+      FRIDGEDOOR_PHOTO_LIBRARY_ENABLED: "${FRIDGEDOOR_PHOTO_LIBRARY_ENABLED:-false}"
       FRIDGEDOOR_ADMIN_EMAIL:
       FRIDGEDOOR_ADMIN_PASSWORD:
       FRIDGEDOOR_DEMO_DATA: "${FRIDGEDOOR_DEMO_DATA:-false}"

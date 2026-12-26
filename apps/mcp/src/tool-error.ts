@@ -35,6 +35,8 @@ export type ApiFailure =
 
 const advice = new Map(
   Object.entries({
+    PhotoRejected:
+      "Review the private library in administration. Do not send images or photo credentials to MCP.",
     PairingLimited:
       "Wait one minute and retry pairing in the browser. Never request a pairing code or token.",
     AdminRequired:

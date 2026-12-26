@@ -1,3 +1,4 @@
+import { nodePhotoLibrary } from "./photo-library.ts";
 import { ConfigProvider, Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,10 @@ const admin = AdminConfiguration.layer.pipe(
 export const NodeApp = HttpRouter.serve(
   Layer.merge(apiLayer(platform, WeatherProviderNode, admin), assets),
 ).pipe(
-  Layer.provide([DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)), nodePrivatePhotos()]),
+  Layer.provide([
+    DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),
+    nodePrivatePhotos(),
+    nodePhotoLibrary(),
+  ]),
   Layer.provide(NodeIcsFeedAliases),
 );

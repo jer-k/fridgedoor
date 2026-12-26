@@ -42,6 +42,24 @@ export const exclusions = {
   "admin.access": "Installation administrator access configuration.",
   "admin.get": "Installation administration and browser credentials.",
   "admin.update": "Installation administration and browser credentials.",
+  "photoLibrary.library":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "photoLibrary.change":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "photoLibrary.upload":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "photoLibrary.thumbnail":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "wallPhotos.offer":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "wallPhotos.accept":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "wallPhotos.album":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "wallPhotos.slide":
+    "Private household photos require administrator credentials or display-only proofs.",
+  "wallPhotos.stop":
+    "Private household photos require administrator credentials or display-only proofs.",
   "displayPairing.start": "Display pairing requires a browser proof or administrator credentials.",
   "displayPairing.status": "Display pairing requires a browser proof or administrator credentials.",
   "displayPairing.unlink": "Display pairing requires a browser proof or administrator credentials.",
