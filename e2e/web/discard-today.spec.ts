@@ -5,6 +5,7 @@ import { Announcement } from "../../packages/domain/src/announcements.ts";
 import { defaultTodayWidgets } from "../../packages/domain/src/displays.ts";
 import { asked, captureBack, measure, tapOutside } from "../support/discard-question.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 const note = "Bins go out tonight.";
 
@@ -41,6 +42,7 @@ function layout(page: Page) {
   };
 }
 
+/** The browser's display ID, which the page has stored once Today's layout can be customized. */
 const displayId = (page: Page) =>
   page.evaluate(() => window.localStorage.getItem("fridgedoor.display-id") ?? "");
 
@@ -75,6 +77,7 @@ test("a new announcement asks before losing its text, and its buttons never ask 
   await expect(keep).toBeFocused();
   await expect(question).toContainText("You’ll lose what you changed.");
   await expect(card).toHaveAttribute("data-prevent-idle", "");
+  await settledSheet(question);
   await axe(page);
   await keep.tap();
   await expect(question).toHaveCount(0);
@@ -216,6 +219,7 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
   await expect(question).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(question).toContainText("You’ll lose what you changed.");
+  await settledSheet(question);
   await axe(page);
 
   if (browserName === "chromium") {
@@ -260,6 +264,8 @@ test("Customize Today waits for its save, asks after a failed one, and survives 
   const { editor, open, agenda, save } = layout(page);
   const { question, keep, discard } = asked(page);
   await openToday(page, emptyHousehold, testInfo.project.name);
+  await open.tap();
+  await expect(agenda).toBeChecked();
   const id = await displayId(page);
   const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
   const release = Promise.withResolvers<void>();
@@ -270,7 +276,6 @@ test("Customize Today waits for its save, asks after a failed one, and survives 
     await route.abort();
   });
 
-  await open.tap();
   await agenda.uncheck();
   await save.tap();
   await expect(editor.getByText("Saving layout…")).toBeVisible();
