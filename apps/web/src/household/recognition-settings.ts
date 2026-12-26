@@ -11,7 +11,7 @@ import { List, ListRow } from "#components/ui/list-row";
 import { TaskRecognition, TaskRecognitionWrite } from "@fridgedoor/domain/task-recognition";
 import { DateTime, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { MembersApi, TaskRecognitionApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -88,6 +88,55 @@ const ReviewHeading = Html.ref("RecognitionReviewHeading", "h3");
 const ReviewButton = Html.ref("RecognitionReviewButton", "button");
 
 const RefreshButton = Html.ref("RecognitionRefreshButton", "button");
+
+/**
+ * Keeps focus on the action when a completion's load fails or recovers. The
+ * star button stays in the footer, turned off, while Refresh is with the error
+ * in the content, so focus moves from one to the other.
+ */
+const FollowRefresh = Mount.make(
+  "FollowRecognitionRefresh",
+  { args: { chosen: Schema.Boolean, failed: Schema.Boolean } },
+  (content: HTMLElement, _, changes) => {
+    let onRefresh = false;
+    let wasFailed = false;
+
+    const view = content.ownerDocument.defaultView;
+
+    const remember = ({ target }: Event) => {
+      onRefresh =
+        view !== null &&
+        target instanceof view.Element &&
+        target.closest("[data-recognition-refresh]") !== null;
+    };
+
+    const follow = Stream.runForEach(changes, ({ chosen, failed }) =>
+      Effect.sync(() => {
+        const recovered = wasFailed && !failed;
+        const broke = !wasFailed && failed;
+        wasFailed = failed;
+
+        const popup = content.closest('[role="dialog"]');
+        const { activeElement, body } = content.ownerDocument;
+
+        if (!chosen || popup === null) return;
+
+        if (broke && activeElement?.closest("[data-recognition-star]")) {
+          content.querySelector<HTMLElement>("[data-recognition-refresh] button")?.focus();
+        }
+
+        if (recovered && onRefresh && (activeElement === body || activeElement === popup)) {
+          popup.querySelector<HTMLElement>("[data-recognition-star] button")?.focus();
+        }
+      }),
+    );
+
+    return Effect.acquireRelease(
+      Effect.sync(() => content.addEventListener("focusin", remember)),
+      () => Effect.sync(() => content.removeEventListener("focusin", remember)),
+    ).pipe(Effect.andThen(follow), Effect.as(Component.noop));
+  },
+);
 
 type ReviewResult = AsyncResult.AsyncResult<RecognitionReview, RecognitionReadFailed>;
 
@@ -286,6 +335,7 @@ function ReviewList(
   );
 
   return h.div
+    .key("list")
     .class("recognition-list")
     .attr("aria-busy", waiting ? "true" : "false")
     .children(
@@ -338,23 +388,26 @@ function SelectionDetails(
     retry: true,
   });
 
-  return h.div.class("recognition-review").children(
-    h.h3
-      .class("recognition-heading")
-      .ref(ReviewHeading)
-      .attr("tabindex", "-1")
-      .children(payload.starred ? "Award one star?" : "Remove this star?"),
-    CompletionDetails(h, taskTitle, memberName, completedAt, payload.partOfDay, timeZone),
-    current && h.p.class("recognition-credit").children(credit(current)),
-    phase === "saving"
-      ? Status(h, "Saving…")
-      : phase === "confirmed"
-        ? Status(h, payload.starred ? "Star awarded." : "Star removed.")
-        : changed
-          ? changedAlert
-          : unconfirmed && unconfirmedAlert,
-    unconfirmed && h.div.class("recognition-retry").children(retryButton),
-  );
+  return h.div
+    .key("selection")
+    .class("recognition-review")
+    .children(
+      h.h3
+        .class("recognition-heading")
+        .ref(ReviewHeading)
+        .attr("tabindex", "-1")
+        .children(payload.starred ? "Award one star?" : "Remove this star?"),
+      CompletionDetails(h, taskTitle, memberName, completedAt, payload.partOfDay, timeZone),
+      current && h.p.class("recognition-credit").children(credit(current)),
+      phase === "saving"
+        ? Status(h, "Saving…")
+        : phase === "confirmed"
+          ? Status(h, payload.starred ? "Star awarded." : "Star removed.")
+          : changed
+            ? changedAlert
+            : unconfirmed && unconfirmedAlert,
+      unconfirmed && h.div.class("recognition-retry").children(retryButton),
+    );
 }
 
 export const RecognitionSettingsNoDeps = Html.component({
@@ -475,20 +528,15 @@ export const RecognitionSettingsNoDeps = Html.component({
     const selection =
       selected !== null && SelectionDetails(h, selected, phase, review, current, h.props.timeZone);
 
+    const failed = AsyncResult.isFailure(review);
+
     const loadAlert = Alert(h, {
       tone: "danger",
       live: true,
       message: "Couldn’t load completions, tasks, and members.",
     });
 
-    const content = AsyncResult.match(review, {
-      onInitial: () => Status(h, "Loading completions…"),
-      onFailure: () => loadAlert,
-      onSuccess: ({ value, waiting }) =>
-        selected === null
-          ? ReviewList(h, value, waiting, h.props.timeZone)
-          : waiting && !busy && Status(h, "Checking the current completion…"),
-    });
+    const loadError = failed && h.div.key("load-error").children(loadAlert);
 
     const refreshButton = Button(h, {
       label: "Refresh",
@@ -496,26 +544,59 @@ export const RecognitionSettingsNoDeps = Html.component({
       onPress: Message.ClickedRefresh(),
     });
 
-    const footerButton =
-      selected === null || AsyncResult.isFailure(review)
-        ? refreshButton
-        : StarButton(h, selected, {
-            enabled: phase === "reviewing" && canSet(current, selected, phase),
-            pending: busy,
-            retry: false,
-          });
+    const refresh =
+      (selected === null || failed) &&
+      h.div
+        .key("refresh")
+        .class("recognition-refresh")
+        .attr("data-recognition-refresh", "")
+        .children(refreshButton);
 
-    const backButton =
-      selected !== null &&
-      Button(h, { label: "Back", disabled: busy, onPress: Message.ClickedBack() });
+    const status = AsyncResult.match(review, {
+      onInitial: () => Status(h, "Loading completions…").key("status"),
+      onFailure: () => null,
+      onSuccess: ({ waiting }) =>
+        selected !== null && waiting && !busy
+          ? Status(h, "Checking the current completion…").key("status")
+          : null,
+    });
+
+    const list =
+      selected === null &&
+      AsyncResult.isSuccess(review) &&
+      ReviewList(h, review.value, review.waiting, h.props.timeZone);
 
     const description =
       selected === null &&
       h.p
+        .key("description")
         .class("recognition-text recognition-timestamp")
         .children("Personal tasks completed after the household server upgrade appear here.");
 
-    const body = h.div.class("recognition-content").children(description, selection, content);
+    const body = h.div
+      .class("recognition-content")
+      .onMount(FollowRefresh({ chosen: selected !== null, failed }))
+      .children(description, selection, loadError, refresh, status, list);
+
+    /** Both footer buttons are wrapped, so that they share the row equally on a phone. */
+    const footerAction = (key: string, button: View.Element<typeof Message.Type>) =>
+      h.div.key(key).class("recognition-footer-action").children(button);
+
+    const starButton = (selected: Selection) => {
+      const button = StarButton(h, selected, {
+        enabled: phase === "reviewing" && canSet(current, selected, phase),
+        pending: busy,
+        retry: false,
+      });
+
+      return footerAction("star", button).attr("data-recognition-star", "");
+    };
+
+    const backButton = Button(h, {
+      label: "Back",
+      disabled: busy,
+      onPress: Message.ClickedBack(),
+    });
 
     const dialog = Dialog(h, {
       open,
@@ -530,11 +611,10 @@ export const RecognitionSettingsNoDeps = Html.component({
         return Card(h, { title: "Household stars", action: trigger, children: [] });
       },
       children: [body],
-      actions: (close) => [
-        Button(h, { label: "Close", disabled: busy, part: close }),
-        backButton,
-        footerButton,
-      ],
+      actions: (close) =>
+        selected === null
+          ? [Button(h, { label: "Close", key: "close", part: close })]
+          : [footerAction("back", backButton), starButton(selected)],
     });
 
     return h.div.class("settings-card").children(dialog);

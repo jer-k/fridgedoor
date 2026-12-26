@@ -496,10 +496,18 @@ export const ListTemplatesDialogNoDeps = Html.component({
 
       return Panel.match(panel, {
         Closed: () => null,
-        Choosing: () =>
-          h.div
+        Choosing: () => {
+          const save =
+            source !== null &&
+            Button(h, { label: "Save as template", onPress: Message.ClickedSaveAsTemplate() });
+
+          return h.div
             .class("lists-template-fields")
-            .children(chooseTemplate(h, model, h.queries.templates, h.queries.detail)),
+            .children(
+              ...chooseTemplate(h, model, h.queries.templates, h.queries.detail),
+              save && h.div.key("save-as").class("lists-actions").children(save),
+            );
+        },
         Saving: ({ source, name }) => {
           const field = Field(h, {
             key: "template-name",
@@ -560,20 +568,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
 
       return Panel.match(panel, {
         Closed: (): ReadonlyArray<View.Element<typeof Message.Type>> => [],
-        Choosing: () => {
-          const save =
-            source !== null
-              ? Button(h, {
-                  label: "Save as template",
-                  key: "save-as",
-                  onPress: Message.ClickedSaveAsTemplate(),
-                })
-              : null;
-
-          const done = Button(h, { label: "Close", key: "close", part: close });
-
-          return save === null ? [done] : [save, done];
-        },
+        Choosing: () => [Button(h, { label: "Close", key: "close", part: close })],
         Saving: () => {
           const save = Button(h, {
             label: "Save template",

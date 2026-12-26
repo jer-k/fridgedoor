@@ -10,17 +10,29 @@ const collectionKey = "photos";
 
 const revisionKey = "revision";
 
-/** WebKit can reject Blob writes in private browsing. Store only the resized JPEG bytes. */
-const PrivatePhotoCollection = Schema.Struct({
+const Slide = Schema.instanceOf(ArrayBuffer).check(
+  Schema.makeFilter((photo) => photo.byteLength > 0 && photo.byteLength <= storedBytes),
+);
+
+const isSlide = Schema.is(Slide);
+
+const metadata = {
   displayId: DisplayId,
   selection: Schema.String,
   approvedVersion: Schema.NullOr(DisplayVersion),
-  photos: Schema.Array(
-    Schema.instanceOf(ArrayBuffer).check(
-      Schema.makeFilter((photo) => photo.byteLength > 0 && photo.byteLength <= storedBytes),
-    ),
-  ).check(Schema.isMinLength(1), Schema.isMaxLength(photoLimit)),
-});
+};
+
+/** Older selections contain up to six inline JPEGs. Never rewrite them on a read. */
+const PrivatePhotoCollection = Schema.Union([
+  Schema.Struct({
+    ...metadata,
+    count: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: photoLimit })),
+  }),
+  Schema.Struct({
+    ...metadata,
+    photos: Schema.Array(Slide).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
+  }),
+]);
 
 export type PrivatePhotoCollection = typeof PrivatePhotoCollection.Type;
 
@@ -35,10 +47,11 @@ export interface PhotoStorage {
 
 const newRevision = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 
+/** Exclude older tabs whose removal code only deletes the inline collection. */
 function open(signal: AbortSignal) {
   return new Promise<IDBDatabase>((resolve, reject) => {
     signal.throwIfAborted();
-    const request = indexedDB.open(databaseName, 1);
+    const request = indexedDB.open(databaseName, 2);
     let failed = false;
 
     const fail = () => {
@@ -48,7 +61,11 @@ function open(signal: AbortSignal) {
     };
 
     signal.addEventListener("abort", fail, { once: true });
-    request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(storeName))
+        request.result.createObjectStore(storeName);
+    };
+
     request.onblocked = fail;
     request.onerror = fail;
     request.onsuccess = () => {
@@ -96,9 +113,13 @@ async function transactPhotos<A>(
         reject(new Error("Browser photo storage transaction failed"));
       };
 
-      run(transaction.objectStore(storeName), (value) => {
-        result = value;
-      });
+      try {
+        run(transaction.objectStore(storeName), (value) => {
+          result = value;
+        });
+      } catch {
+        abort();
+      }
     });
   } finally {
     database.close();
@@ -121,7 +142,7 @@ export function readPhotos(signal: AbortSignal) {
 
 export function removePhotos(signal: AbortSignal) {
   return transactPhotos<void>(signal, "readwrite", (store) => {
-    store.delete(collectionKey);
+    store.clear();
     store.put(newRevision(), revisionKey);
   });
 }
@@ -138,8 +159,10 @@ export function replacePhotos(
     displayId,
     selection: newRevision(),
     approvedVersion: null,
-    photos,
+    count: photos.length,
   };
+
+  if (!isCollection(collection) || !photos.every(isSlide)) return Promise.resolve(false);
 
   return transactPhotos<boolean>(signal, "readwrite", (store, settle) => {
     const request = store.get(revisionKey);
@@ -152,9 +175,33 @@ export function replacePhotos(
         return;
       }
 
-      store.put(collection, collectionKey);
-      store.put(collection.selection, revisionKey);
-      settle(true);
+      try {
+        store.clear();
+        photos.forEach((photo, index) => store.put(photo, [collection.selection, index]));
+        store.put(collection, collectionKey);
+        store.put(collection.selection, revisionKey);
+        settle(true);
+      } catch {
+        store.transaction.abort();
+      }
+    };
+  });
+}
+
+export const photoCount = (collection: PrivatePhotoCollection) =>
+  "count" in collection ? collection.count : collection.photos.length;
+
+/** A stale selection cannot address a replacement. Check approval again at draw time. */
+export function readSlide(signal: AbortSignal, collection: PrivatePhotoCollection, slide: number) {
+  const index = slide % photoCount(collection);
+
+  if ("photos" in collection) return Promise.resolve(collection.photos[index]);
+
+  return transactPhotos<ArrayBuffer | undefined>(signal, "readonly", (store, settle) => {
+    const request = store.get([collection.selection, index]);
+    request.onsuccess = () => {
+      const value: unknown = request.result;
+      settle(isSlide(value) ? value : undefined);
     };
   });
 }

@@ -18,6 +18,7 @@ import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { settledClock } from "../support/settled-clock.ts";
+import { pickTime } from "../support/pick-controls.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
 
 async function addMember(page: Page, name: string, colour: string) {
@@ -74,6 +75,9 @@ async function expectCompactNavigation(navigation: Locator) {
     }
   }
 }
+
+/** A plain date as a library `DateInput` shows it. */
+const shown = (value: string) => value.replace(/^(\d{4})-(\d{2})-(\d{2})$/u, "$2/$3/$1");
 
 /** Pick one choice from a library `Select`. */
 async function pick(box: Locator, name: string) {
@@ -1566,7 +1570,7 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
 
   await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).tap();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person${density}`);
-  await expect(page.getByRole("heading", { name: "Add your first task", level: 2 })).toBeVisible();
+  await expect(page.getByText("Add your first task", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add first task" }).tap();
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(drawer);
@@ -1996,6 +2000,7 @@ test.describe("Calendar time views", () => {
         .toBeLessThanOrEqual(1);
       await slot.focus();
       await expect(slot).toHaveAttribute("tabindex", "0");
+      await expect(slot).toBeInViewport({ ratio: 1 });
       const scroll = await schedule.evaluate((element) => element.scrollTop);
       expect(scroll).toBeGreaterThan(0);
 
@@ -2909,7 +2914,13 @@ test.describe("Wall idle return", () => {
     const basil = page.getByRole("button", { name: "Water the basil", exact: true });
 
     await expect(basil).toBeVisible();
-    await expect(drawer).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+
+        return drawer.count();
+      })
+      .toBe(0);
     await page.clock.runFor(500);
     await expect(basil).toBeFocused();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
@@ -3517,6 +3528,7 @@ test.describe("Local event editor", () => {
 
     const editor = page.getByRole("dialog", { name: "Edit event" });
     await expect(editor).toBeVisible();
+    await settledSheet(editor);
     await expect(details).toHaveCount(0);
 
     return editor;
@@ -3535,12 +3547,13 @@ test.describe("Local event editor", () => {
     await add.press("Enter");
 
     const editor = page.getByRole("dialog", { name: "Add event" });
-    await expect(editor.getByLabel("Calendar")).toHaveValue("family");
-    await expect(editor.getByLabel("Start date")).toHaveValue(date);
+    await settledSheet(editor);
+    await expect(editor.getByRole("combobox", { name: "Calendar" })).toHaveText("Family");
+    await expect(editor.getByRole("textbox", { name: "Start date" })).toHaveValue(shown(date));
     await expect(editor.getByText(`Time zone: ${timeZone}`)).toBeVisible();
     await editor.getByRole("textbox", { name: "Title" }).fill("Pottery class");
-    await editor.getByLabel("Start time").fill("10:00");
-    await editor.getByLabel("End time").fill("10:45");
+    await pickTime(editor.getByRole("button", { name: /^Start time/u }), "10:00 AM");
+    await pickTime(editor.getByRole("button", { name: /^End time/u }), "10:45 AM");
     await editor.getByRole("button", { name: "Save event" }).click();
     await expect(editor).toHaveCount(0);
     await expect(page).toHaveURL(url(emptyHousehold));
@@ -3556,7 +3569,7 @@ test.describe("Local event editor", () => {
       if (view === "month") await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(url(emptyHousehold, view));
       const edit = await openEdit(page, title);
-      await expect(edit.getByLabel("Start time")).toHaveValue("10:00");
+      await expect(edit.getByRole("button", { name: /^Start time/u })).toHaveText("10:00 AM");
       await edit.getByRole("textbox", { name: "Title" }).fill(newTitle);
       await edit.getByRole("button", { name: "Save event" }).click();
       await expect(edit).toHaveCount(0);
@@ -3652,8 +3665,8 @@ test.describe("Local event editor", () => {
     });
     await page.goto(url(emptyHousehold, "week"));
     const editor = await openEdit(page, "Lunch");
-    await editor.getByLabel("End date").fill("2026-12-19");
-    await editor.getByLabel("Start date").fill("2026-12-19");
+    await editor.getByRole("textbox", { name: "End date" }).fill(shown("2026-12-19"));
+    await editor.getByRole("textbox", { name: "Start date" }).fill(shown("2026-12-19"));
     await editor.getByRole("button", { name: "Save event" }).press("Enter");
     await expect(editor).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Lunch/ })).toHaveCount(0);
@@ -3672,25 +3685,27 @@ test.describe("Local event editor", () => {
     await expect(add).toBeEnabled();
     await add.press("Enter");
     const editor = page.getByRole("dialog", { name: "Add event" });
+    await settledSheet(editor);
     await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(add).toBeFocused();
 
     await add.tap();
+    await settledSheet(editor);
     await editor.getByRole("textbox", { name: "Title" }).fill("School break");
     await editor.getByRole("checkbox", { name: "All day" }).check();
-    await editor.getByLabel("Last day").fill("2026-12-11");
+    await editor.getByRole("textbox", { name: "Last day" }).fill("12/11/2026");
     await editor.getByRole("button", { name: "Save event" }).click();
     await expect(editor.getByRole("alert")).toHaveText(
       "The last day must be on or after the start date.",
     );
-    await editor.getByLabel("Last day").fill(date);
+    await editor.getByRole("textbox", { name: "Last day" }).fill(shown(date));
     await editor.getByRole("button", { name: "Save event" }).click();
     await expect(editor).toHaveCount(0);
 
     const edit = await openEdit(page, "School break");
     await expect(edit.getByRole("checkbox", { name: "All day" })).toBeChecked();
-    await expect(edit.getByLabel("Last day")).toHaveValue(date);
-    await edit.getByLabel("Last day").fill("2026-12-13");
+    await expect(edit.getByRole("textbox", { name: "Last day" })).toHaveValue(shown(date));
+    await edit.getByRole("textbox", { name: "Last day" }).fill("12/13/2026");
     await edit.getByRole("button", { name: "Save event" }).click();
     await expect(edit).toHaveCount(0);
 
@@ -3717,10 +3732,9 @@ test.describe("Local event editor", () => {
     await page.getByRole("button", { name: "Add event" }).click();
 
     const editor = page.getByRole("dialog", { name: "Add event" });
+    await settledSheet(editor);
     await editor.getByRole("textbox", { name: "Title" }).fill("Swimming lesson");
-    await editor
-      .getByRole("combobox", { name: "Repeat", exact: true })
-      .selectOption({ label: "Weekly on Sunday" });
+    await pick(editor.getByRole("combobox", { name: "Repeat", exact: true }), "Weekly on Sunday");
     await editor.getByRole("button", { name: "Save event" }).click();
     await expect(editor).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Swimming lesson/ })).toBeVisible();
@@ -3852,11 +3866,11 @@ test.describe("Local event editor", () => {
     const editor = await openEdit(page, "Makeup lesson");
     const scope = editor.getByRole("combobox", { name: "Apply changes to", exact: true });
     const save = editor.getByRole("button", { name: "Save event" });
-    await expect(scope).toHaveValue("");
+    await expect(scope).toHaveText("Choose which events to edit");
     await expect(save).toBeDisabled();
-    await scope.selectOption({ label: "This event" });
-    await expect(editor.getByLabel("Start date")).toHaveValue(date);
-    await expect(editor.getByLabel("Start time")).toHaveValue("11:00");
+    await pick(scope, "This event");
+    await expect(editor.getByRole("textbox", { name: "Start date" })).toHaveValue(shown(date));
+    await expect(editor.getByRole("button", { name: /^Start time/u })).toHaveText("11:00 AM");
     await expect(editor.getByRole("combobox", { name: "Repeat", exact: true })).toHaveCount(0);
     await editor.getByRole("textbox", { name: "Title" }).fill("Rescheduled lesson");
 
@@ -3913,7 +3927,8 @@ test.describe("Local event editor", () => {
     const edit = await refreshWhileEditing(page, request, emptyHousehold, uid, "Concert");
     await edit.press("Enter");
     const editor = page.getByRole("dialog", { name: "Edit event" });
-    await editor.getByRole("combobox", { name: "Apply changes to" }).selectOption("following");
+    await settledSheet(editor);
+    await pick(editor.getByRole("combobox", { name: "Apply changes to" }), "This and following");
     await expect(editor.getByText(/Earlier occurrences become read-only/)).toBeVisible();
     await editor.getByRole("textbox", { name: "Title" }).fill("Jazz concert");
     await editor.getByRole("button", { name: "Save event" }).press("Enter");
@@ -3921,7 +3936,7 @@ test.describe("Local event editor", () => {
     await expect(page.getByRole("button", { name: /Jazz concert/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add event" })).toBeFocused();
     const next = await openEdit(page, "Jazz concert");
-    await next.getByRole("combobox", { name: "Apply changes to" }).selectOption("following");
+    await pick(next.getByRole("combobox", { name: "Apply changes to" }), "This and following");
     await expect(next.getByText(/Earlier occurrences become read-only/)).toHaveCount(0);
     await next.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.goto(url(emptyHousehold).replace(date, first));
@@ -3969,8 +3984,8 @@ test.describe("Local event editor", () => {
     await page.goto(url(emptyHousehold).replace(date, "2026-12-13"));
     const editor = await openEdit(page, "Moved gathering");
     const scope = editor.getByRole("combobox", { name: "Apply changes to", exact: true });
-    await scope.selectOption({ label: "This and following" });
-    await expect(editor.getByLabel("Start date")).toHaveValue(date);
+    await pick(scope, "This and following");
+    await expect(editor.getByRole("textbox", { name: "Start date" })).toHaveValue(shown(date));
     await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
       "Neighborhood gathering",
     );
@@ -4052,15 +4067,14 @@ test.describe("Local event editor", () => {
 
     await page.goto(url(emptyHousehold));
     const editor = await openEdit(page, "Market weekend");
-    await editor
-      .getByRole("combobox", { name: "Apply changes to", exact: true })
-      .selectOption({ label: "All events" });
-    await expect(editor.getByLabel("Start date")).toHaveValue("2026-12-05");
-    await expect(editor.getByLabel("Last day")).toHaveValue("2026-12-06");
-    await editor.getByLabel("Last day").fill("2026-12-07");
-    await editor
-      .getByRole("combobox", { name: "Repeat", exact: true })
-      .selectOption({ label: "Monthly on day 5" });
+    await pick(
+      editor.getByRole("combobox", { name: "Apply changes to", exact: true }),
+      "All events",
+    );
+    await expect(editor.getByRole("textbox", { name: "Start date" })).toHaveValue("12/05/2026");
+    await expect(editor.getByRole("textbox", { name: "Last day" })).toHaveValue("12/06/2026");
+    await editor.getByRole("textbox", { name: "Last day" }).fill("12/07/2026");
+    await pick(editor.getByRole("combobox", { name: "Repeat", exact: true }), "Monthly on day 5");
     await editor.getByRole("textbox", { name: "Title" }).fill("Monthly market");
     const editUrl = `${eventPath(emptyHousehold)}/${uid}/edit`;
 

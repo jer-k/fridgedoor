@@ -6,52 +6,6 @@
   gap: var(--fd-orchard-gap);
 }
 
-.event-editor-backdrop {
-  opacity: calc(1 - var(--drawer-swipe-progress, 0));
-}
-
-.calendar-viewport.event-editor-viewport {
-  place-items: end center;
-  padding: 0 0 var(--drawer-keyboard-inset, 0px);
-  pointer-events: none;
-}
-
-.calendar-details.event-editor {
-  inline-size: min(100%, 36rem);
-  justify-items: stretch;
-  max-block-size: min(100%, 92dvh);
-  padding-block-end: max(var(--fd-orchard-gap), env(safe-area-inset-bottom));
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-  transform: translateY(var(--drawer-swipe-movement-y, 0px));
-  pointer-events: auto;
-}
-
-.event-editor form,
-.event-editor fieldset {
-  display: grid;
-  gap: var(--fd-orchard-gap);
-}
-
-.event-removal-confirmation {
-  justify-items: stretch;
-}
-
-.calendar-action.event-editor-remove {
-  color: var(--fd-orchard-warning);
-}
-
-.event-removal-confirmation .event-editor-remove {
-  border-color: var(--fd-orchard-warning);
-}
-
-.event-editor fieldset {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
 .event-editor-field {
   display: grid;
   gap: 0.25em;
@@ -59,7 +13,7 @@
   font-weight: 650;
 }
 
-.event-editor-field :is(input, select, textarea) {
+.event-editor-field :is(input, select) {
   box-sizing: border-box;
   min-block-size: var(--fd-orchard-target-size);
   inline-size: 100%;
@@ -73,32 +27,10 @@
   font-weight: 400;
 }
 
-.event-editor-field textarea {
-  padding-block: 0.5em;
-  resize: vertical;
-}
-
-.event-editor-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  min-block-size: var(--fd-orchard-target-size);
-}
-
-.event-editor-checkbox input {
-  inline-size: 1.2em;
-  block-size: 1.2em;
-  accent-color: var(--fd-orchard-accent);
-}
-
-.event-editor :is(input, select, textarea):focus-visible {
-  outline: 3px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
-}
-
 .event-editor-dates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
   gap: var(--fd-orchard-gap);
 }
 
@@ -108,24 +40,30 @@
   }
 }
 
-.event-editor-context,
-.event-editor-error {
+.event-editor-context {
   margin: 0;
   color: var(--fd-orchard-muted);
 }
 
-.event-editor-error {
-  color: var(--fd-orchard-warning);
+.event-editor-question {
+  display: contents;
 }
 
-.calendar-action.event-editor-save {
-  scroll-margin-block: var(--fd-orchard-gap);
-  background: var(--fd-orchard-accent);
-  color: var(--fd-orchard-on-accent);
+.event-editor-removals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fd-orchard-gap);
 }
 
-.calendar-action.calendar-add-event:disabled,
-:is(.event-editor, .event-removal-confirmation) .calendar-action:disabled {
+.event-editor-quiet {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.calendar-action.calendar-add-event:disabled {
   opacity: 0.65;
   cursor: default;
 }

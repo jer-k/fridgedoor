@@ -54,7 +54,8 @@
   padding-block-start: 0.5rem;
 }
 
-.routine-progress-status {
+.routine-progress-status,
+.routine-announcement {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;

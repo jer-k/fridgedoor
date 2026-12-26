@@ -154,6 +154,24 @@ export const TaskStreaksNoDeps = Html.component({
           );
     };
 
+    const loadingLine = () => {
+      const line = h.p("Loading chore streaks…");
+
+      return isPersonal(target)
+        ? h.div.class("task-streak-loading").children(
+            h.div.attr("aria-hidden", "true").children(
+              counts({
+                memberId: target.memberId,
+                current: 0,
+                best: 0,
+                todayQualified: false,
+              }),
+            ),
+            line,
+          )
+        : line;
+    };
+
     const retryButton = Button(h, {
       label: "Retry streaks",
       pending: retrying,
@@ -185,7 +203,7 @@ export const TaskStreaksNoDeps = Html.component({
               (last.today === h.props.day
                 ? rows(last.streaks)
                 : h.p("Waiting for the board and server dates to match…")),
-            AsyncResult.isInitial(streaks) && h.p("Loading chore streaks…"),
+            AsyncResult.isInitial(streaks) && loadingLine(),
             Alert(h, {
               tone: "warning",
               live: true,

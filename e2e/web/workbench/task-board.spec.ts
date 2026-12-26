@@ -339,6 +339,7 @@ test("keeps each tab label intact at 200% text on a 320px screen", async ({ page
   await expect(list.getByRole("tab")).toHaveCount(3);
 
   for (const tab of await list.getByRole("tab").all()) {
+    await tab.evaluate((element) => element.scrollIntoView({ block: "nearest" }));
     await expect(tab).toBeInViewport({ ratio: 0.99 });
     expect(
       await tab.evaluate((element) => {
@@ -357,7 +358,7 @@ test("keeps each tab label intact at 200% text on a 320px screen", async ({ page
   }
 });
 
-test("keeps focus and manual activation when Tasks tabs stack and return to a row", async ({
+test("keeps focus and manual activation when Tasks tabs overflow and fit again", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 844 });
@@ -372,12 +373,10 @@ test("keeps focus and manual activation when Tasks tabs stack and return to a ro
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "32px";
   });
-  await expect(list).toHaveCSS("flex-direction", "column");
-  await expect(list).toHaveAttribute("aria-orientation", "vertical");
   await expect(routine).toBeFocused();
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
   await expect(streaks).toBeFocused();
-  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowLeft");
   await expect(routine).toBeFocused();
   await page.keyboard.press("Home");
   await expect(board).toBeFocused();
@@ -386,10 +385,9 @@ test("keeps focus and manual activation when Tasks tabs stack and return to a ro
   await expect(board).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(streaks).toHaveAttribute("aria-selected", "true");
+  await expect(streaks).toBeInViewport({ ratio: 0.99 });
 
   await page.setViewportSize({ width: 820, height: 844 });
-  await expect(list).toHaveCSS("flex-direction", "row");
-  await expect(list).not.toHaveAttribute("aria-orientation", "vertical");
   await expect(streaks).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(routine).toBeFocused();

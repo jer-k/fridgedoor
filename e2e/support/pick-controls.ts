@@ -1,0 +1,29 @@
+import { expect, type Locator } from "@playwright/test";
+
+/** Picks one choice from a library `Select`. */
+export async function pickOption(box: Locator, name: string | RegExp) {
+  await box.click();
+  await box.page().getByRole("option", { name, exact: true }).click();
+  await expect(box).toHaveAttribute("aria-expanded", "false");
+}
+
+/** Picks a time such as "10:45 AM" in a library `TimeInput`'s popup and closes it. */
+export async function pickTime(box: Locator, time: string) {
+  const [clock = "", period = ""] = time.split(" ");
+  const [hour = "", minute = ""] = clock.split(":");
+  await box.click();
+  const popup = box.page().getByRole("dialog").filter({ hasText: "Done" }).last();
+
+  for (const [column, value] of [
+    ["AM or PM", period],
+    ["Hour", hour],
+    ["Minute", minute],
+  ] as const)
+    await popup
+      .getByRole("radiogroup", { name: column })
+      .getByRole("radio", { name: value, exact: true })
+      .click();
+
+  await popup.getByRole("button", { name: "Done" }).click();
+  await expect(popup).toBeHidden();
+}

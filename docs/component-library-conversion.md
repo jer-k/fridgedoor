@@ -21,7 +21,7 @@ Remove or narrow a rule when the last raw element it styles converts. These
 rules select by element, so they can reach library elements:
 
 - `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`, `.calendar-jump-header h2`
-- `calendar/event-editor.css`: `.event-editor-field :is(input, select, textarea)`, `.event-editor-field textarea`, `.event-editor-checkbox input`, `.event-editor :is(input, select, textarea):focus-visible`
+- `calendar/event-editor.css`: `.event-editor-field :is(input, select)`, which only the schedule review still uses
 - `calendar/event-preparation-editor.css`: `.event-preparation-editor :is(h3, p)`, `.event-preparation-editor form p`, `.event-preparation-editor select`
 - `calendar/event-travel-editor.css`: `.event-travel-editor :is(h3, p)`, `.event-travel-editor input`, `.event-travel-editor input:focus-visible`
 - `calendar/month-view.css`: `.calendar-month-status p`
@@ -37,7 +37,7 @@ rules select by element, so they can reach library elements:
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
 - `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
-- `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor:has(.today-layout-footer > :first-child:not(.today-layout-status)) .today-layout-header p`
+- `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor .today-layout-defaults p`, `.today-layout-defaults p[data-resting="false"]`, `.today-layout-defaults button`, `.today-layout-unreadable span`
 - `lists/lists.css`: `.lists-page h2`, `.lists-page p`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`, `.lists-aisle h3`, `.lists-shopping :is(p, li, label)`
 - `meals/meals.css`: `.meals-day h3`, `.meals-day p`
 - `meals/recipes.css`: `.recipe-card h3`, `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`, `.meals-review :is(h3, p)`, `.recipe-content :is(h3, h4, p)`, `.recipe-step-fields legend`
@@ -45,7 +45,7 @@ rules select by element, so they can reach library elements:
 - `pages/settings.css`: `.admin-page :is(input, button):focus-visible`, `.admin-page button:is(:disabled, [aria-disabled="true"])`, `.setup-choice span`, `.setup-choice span + span`
 - `reminders/reminders.css`: `.reminder-toggle input`
 - `rewards/rewards-progress.css`: `.rewards-progress :is(h2, h3, p, ul)`, `.rewards-progress :is(h2, h3)`, `.rewards-progress-catalog li > span`, `.rewards-progress-reached span`, `.rewards-progress-reached[data-celebrating] span`
-- `styles.css`: `[data-task-board] button`, `[data-task-board] button:focus-visible`, `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.onboarding h2`, `.onboarding p`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`, `.editor-panel :is(button, legend)`, `[data-part="task-header"] h1`, `[data-part="task-toast"] button`, `[data-part="task-toast"] p`, `.editor-panel h2`, `.editor-panel legend`, `.editor-panel p`, `.editor-field input`, `.editor-field select`, `:is( .editor-field, .event-editor-field, .event-preparation-editor ) select:not([multiple], [size])`, `.editor-panel :is(button, input, select):focus-visible`, `.editor-checkbox input`, `[data-task-grip] span`
+- `styles.css`: `[data-task-board] button`, `[data-task-board] button:focus-visible`, `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.onboarding h2`, `.onboarding p`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`, `.editor-panel :is(button, legend)`, `.editor-panel h2`, `.editor-panel legend`, `.editor-panel p`, `.editor-field input`, `.editor-field select`, `:is( .editor-field, .event-editor-field, .event-preparation-editor ) select:not([multiple], [size])`, `.editor-panel :is(button, input, select):focus-visible`, `.editor-checkbox input`, `[data-task-grip] span`
 - `tasks/task-routine.css`: `.routine-person > span`, `.routine-members h3`, `.routine-finished h3`, `.routine-current h3`, `.routine-next p`
 - `tasks/task-streaks.css`: `.task-streaks :is(h2, h3, p, dl, dd)`, `.task-streak-people h3`
 - `today/today-departure.css`: `.today-preparation-details p`, `.today-preparation-details > a`

@@ -5,6 +5,10 @@ the view menu shows the current grouping and holds saved views, Add view, and
 Edit view. A link such as `/tasks?view=by-time-of-day` still opens Board in that
 saved view. Switching tabs keeps the Board selection and URL.
 
+The tabs stay open while the Board saves. While My routine saves a step, a
+press on another tab or on **Change person** is followed once the save
+succeeds. It is forgotten if the save fails.
+
 My routine starts with an explicit choice of one household member each time
 you open the tab. It uses the typed [Tasks and Members API](../packages/domain/src/api.ts), so an
 HTTP client can follow the same flow with no browser state.

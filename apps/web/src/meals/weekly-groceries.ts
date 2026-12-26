@@ -910,6 +910,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
         return Button(h, {
           key: "primary",
           label: "Choose another list",
+          variant: "primary",
           onPress: Message.ClickedChooseList(),
         });
       }
@@ -928,12 +929,14 @@ export const WeeklyGroceriesNoDeps = Html.component({
         ? Button(h, {
             key: "primary",
             label: "Retry loading",
+            variant: "primary",
             disabled: !online || readWaiting(h.queries.week) || readWaiting(h.queries.lists),
             onPress: Message.ClickedReload(),
           })
         : Button(h, {
             key: "primary",
             label: "Load latest review",
+            variant: "primary",
             disabled: !online || latest === undefined,
             onPress: Message.ClickedLatest(),
           });

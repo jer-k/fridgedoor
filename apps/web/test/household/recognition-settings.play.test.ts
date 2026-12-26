@@ -147,6 +147,8 @@ it.effect("queries only during review and retries the exact award after a lost r
       yield* play.expect(Locator.text("1 star", { exact: true })).toExist();
       yield* play.click(review);
       yield* play.expect(button("Remove star")).toExist();
+      yield* play.expect(button("Close")).toBeAbsent();
+      yield* play.click(button("Back"));
       yield* play.click(button("Close"));
 
       const reads = state.reads;

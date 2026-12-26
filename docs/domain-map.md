@@ -80,9 +80,11 @@ The slideshow settings panel uses `display/screensaver-settings.ts` and
 `queries/get-display-screensaver.ts`. The wall idle controller in
 `shell/wall-idle-return.ts` selects when to show `display/demo-screensaver.ts`.
 `display/private-photo-settings.ts` and `display/private-photo-playback.ts`
-own the scoped browser controls and canvas. `display/private-photo-access.ts`
-checks operator permission and `display/private-photo-store.ts` keeps
-sanitized images and revision-specific approval in local IndexedDB.
+own local import, review and playback. `display/private-photo-images.ts`
+prepares bounded, metadata-free JPEGs from a folder snapshot or selected files.
+`display/private-photo-access.ts` checks operator permission and
+`display/private-photo-store.ts` keeps revision-specific approval and
+individual slides in local IndexedDB, with support for older inline collections.
 
 The Today page is not an area. `today/today-dashboard.ts` composes calendars,
 countdowns, meals, tasks, weather, travel and departure preparation.

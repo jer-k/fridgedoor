@@ -46,6 +46,8 @@ const appSpecs = [
   "smoke.spec.ts",
   "tasks.spec.ts",
   "tasks-onboarding.spec.ts",
+  "check-off-flicker.spec.ts",
+  "task-tabs-steady.spec.ts",
   "household.spec.ts",
   "household-time-zone.spec.ts",
   "rewards.spec.ts",

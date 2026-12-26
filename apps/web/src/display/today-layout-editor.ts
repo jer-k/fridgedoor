@@ -323,6 +323,9 @@ export const TodayLayoutEditorNoDeps = Html.component({
 
     const movedIndex = moved === null ? -1 : (widgets?.findIndex(({ id }) => id === moved) ?? -1);
 
+    /** The row, "Discard and close" and "Save layout" already show an unsaved change. */
+    const quiet = !saving && !saved && draft !== null && draft.widgets !== null;
+
     const canSave =
       draft !== null &&
       AsyncResult.isSuccess(result) &&
@@ -449,119 +452,120 @@ export const TodayLayoutEditorNoDeps = Html.component({
                         "Drag or use arrows to reorder. Saving a custom layout switches Today to a grid. Wide spans two columns when space allows.",
                       ),
                   ),
-                h.div
-                  .class("today-layout-scroll")
-                  .children(
-                    widgets === undefined &&
-                      readWaiting(result) &&
-                      h.p.attr("role", "status").children("Loading layout…"),
-                    AsyncResult.isFailure(result) &&
+                h.div.class("today-layout-scroll").children(
+                  widgets === undefined &&
+                    readWaiting(result) &&
+                    h.p.attr("role", "status").children("Loading layout…"),
+                  AsyncResult.isFailure(result) &&
+                    h.div
+                      .class("today-layout-notice")
+                      .children(
+                        h.p.attr("role", "alert").children("Couldn’t load this display’s layout."),
+                        h.button
+                          .class("editor-button")
+                          .disabled(readWaiting(result))
+                          .on("click", Message.ClickedRetry())
+                          .children("Retry loading layout"),
+                      ),
+                  list,
+                  list &&
+                    h.div.class("today-layout-defaults").children(
+                      layout &&
+                        h.p
+                          .attrs({ "data-resting": draft === null ? "true" : "false" })
+                          .children(layout.customized ? "Custom layout" : "Default layout"),
+                      h.button
+                        .class("editor-button")
+                        .attrs({
+                          type: "button",
+                          "aria-disabled": !canReset || saving ? "true" : undefined,
+                        })
+                        .on("click", () =>
+                          canReset ? Message.ClickedRestoreDefaults() : undefined,
+                        )
+                        .children("Restore defaults"),
+                    ),
+                ),
+                h.div.class("today-layout-bottom").children(
+                  h.div.class("today-layout-messages").children(
+                    resetRequired &&
+                      !saving &&
+                      h.p
+                        .class("today-layout-notice")
+                        .attr("role", "alert")
+                        .children(
+                          draft?.widgets === null
+                            ? "Save layout to replace the unreadable layout with defaults."
+                            : "The saved layout couldn’t be read. Choose Restore defaults, then Save layout.",
+                        ),
+                    conflict &&
+                      !saving &&
                       h.div
+                        .key(String(layout?.version ?? "conflict"))
                         .class("today-layout-notice")
                         .children(
                           h.p
                             .attr("role", "alert")
-                            .children("Couldn’t load this display’s layout."),
-                          h.button
-                            .class("editor-button")
-                            .disabled(readWaiting(result))
-                            .on("click", Message.ClickedRetry())
-                            .children("Retry loading layout"),
-                        ),
-                    list,
-                  ),
-                h.footer.class("today-layout-footer").children(
-                  resetRequired &&
-                    !saving &&
-                    h.p
-                      .class("today-layout-notice")
-                      .attr("role", "alert")
-                      .children(
-                        draft?.widgets === null
-                          ? "Save layout to replace the unreadable layout with defaults."
-                          : "The saved layout couldn’t be read. Choose Restore defaults, then Save layout.",
-                      ),
-                  conflict &&
-                    !saving &&
-                    h.div
-                      .key(String(layout?.version ?? "conflict"))
-                      .class("today-layout-notice")
-                      .children(
-                        h.p
-                          .attr("role", "alert")
-                          .children(
-                            differentDisplay
-                              ? "This browser is using a different display ID. Your edits belong to the previous display."
-                              : "The saved layout changed elsewhere.",
-                          ),
-                        h.div.class("editor-choices").children(
-                          h.button
-                            .class("editor-button")
-                            .on("click", Message.ClickedUseSaved())
-                            .children("Use saved layout"),
-                          !differentDisplay &&
-                            layout !== null &&
+                            .children(
+                              differentDisplay
+                                ? "This browser is using a different display ID. Your edits belong to the previous display."
+                                : "The saved layout changed elsewhere.",
+                            ),
+                          h.div.class("editor-choices").children(
                             h.button
                               .class("editor-button")
-                              .disabled(!ready)
-                              .on("click", Message.ClickedKeepDraft({ version: layout.version }))
-                              .children("Keep my edits"),
+                              .on("click", Message.ClickedUseSaved())
+                              .children("Use saved layout"),
+                            !differentDisplay &&
+                              layout !== null &&
+                              h.button
+                                .class("editor-button")
+                                .disabled(!ready)
+                                .on("click", Message.ClickedKeepDraft({ version: layout.version }))
+                                .children("Keep my edits"),
+                          ),
                         ),
-                      ),
-                  !conflict &&
-                    issue === "unconfirmed" &&
+                    !conflict &&
+                      issue === "unconfirmed" &&
+                      h.p
+                        .attr("role", "alert")
+                        .children("Couldn’t confirm the save. Your edits are still here."),
+                    !conflict &&
+                      !resetRequired &&
+                      refusedClose &&
+                      draft !== null &&
+                      !saving &&
+                      h.p
+                        .attr("role", "status")
+                        .children("Save your changes or choose Discard and close."),
                     h.p
-                      .attr("role", "alert")
-                      .children("Couldn’t confirm the save. Your edits are still here."),
-                  !conflict &&
-                    !resetRequired &&
-                    refusedClose &&
-                    draft !== null &&
-                    !saving &&
-                    h.p
+                      .class(quiet ? "today-layout-status sr-only" : "today-layout-status")
                       .attr("role", "status")
-                      .children("Save your changes or choose Discard and close."),
-                  h.p
-                    .class("today-layout-status")
-                    .attr("role", "status")
-                    .children(
-                      saving
-                        ? "Saving layout…"
-                        : saved
-                          ? "Layout saved for this display."
-                          : draft?.widgets === null
-                            ? "Default layout ready to save."
-                            : draft
-                              ? movedIndex >= 0 && moved !== null
-                                ? `${labels[moved]} moved to position ${movedIndex + 1} of ${widgets?.length}. Unsaved changes.`
-                                : "Unsaved changes"
-                              : layout?.customized
-                                ? "Custom layout"
-                                : layout
-                                  ? "Default layout"
-                                  : null,
-                    ),
-                  h.div.class("today-layout-actions").children(
+                      .children(
+                        saving
+                          ? "Saving layout…"
+                          : saved
+                            ? "Layout saved for this display."
+                            : draft?.widgets === null
+                              ? "Default layout ready to save."
+                              : draft
+                                ? movedIndex >= 0 && moved !== null
+                                  ? `${labels[moved]} moved to position ${movedIndex + 1} of ${widgets?.length}. Unsaved changes.`
+                                  : "Unsaved changes"
+                                : null,
+                      ),
+                  ),
+                  h.footer.class("today-layout-footer").children(
                     h.button
-                      .class("editor-button today-layout-reset")
-                      .attrs({
-                        type: "button",
-                        "aria-disabled": !canReset || saving ? "true" : undefined,
-                      })
-                      .on("click", () => (canReset ? Message.ClickedRestoreDefaults() : undefined))
-                      .children("Restore defaults"),
-                    h.div.class("today-layout-save-actions").children(
-                      h.button
-                        .class("editor-button")
-                        .attrs({ type: "button", "aria-disabled": saving ? "true" : undefined })
-                        .on("click", Message.DiscardedAndClosedEditor())
-                        .children(draft ? "Discard and close" : "Close"),
-                      h.button
-                        .class("editor-button editor-primary")
-                        .attrs({ type: "button", "aria-disabled": canSave ? undefined : "true" })
-                        .on("click", () => (canSave ? Message.ClickedSave() : undefined))
-                        .children("Save layout"),
-                    ),
+                      .class("editor-button")
+                      .attrs({ type: "button", "aria-disabled": saving ? "true" : undefined })
+                      .on("click", Message.DiscardedAndClosedEditor())
+                      .children(draft ? "Discard and close" : "Close"),
+                    h.button
+                      .class("editor-button editor-primary")
+                      .attrs({ type: "button", "aria-disabled": canSave ? undefined : "true" })
+                      .on("click", () => (canSave ? Message.ClickedSave() : undefined))
+                      .children("Save layout"),
                   ),
                 ),
               ),

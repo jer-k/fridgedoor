@@ -192,7 +192,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
       const play = yield* HtmlPlay.make(TaskRoutineNoDeps, props);
       yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
       yield* play.click(mark);
-      yield* play.expect(changePerson).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(changePerson).toHaveAttribute("aria-disabled", false);
 
       play.root.setProps({ ...props, now: midnight });
       yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
