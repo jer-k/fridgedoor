@@ -1,6 +1,4 @@
 .lists-page {
-  display: grid;
-  gap: var(--fd-orchard-gap);
   max-inline-size: 54rem;
   margin-inline: auto;
   padding-block-start: clamp(1rem, 4vw, 3rem);
@@ -15,51 +13,6 @@
   letter-spacing: var(--fd-orchard-heading-spacing);
   line-height: 1.05;
   font-size: clamp(1.625rem, 4vw, 2.5rem);
-}
-
-.lists-page p {
-  margin: 0;
-}
-
-.lists-panel-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--fd-orchard-gap);
-}
-
-.lists-card,
-.lists-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-  gap: var(--fd-orchard-gap);
-}
-
-.lists-card {
-  font-size: var(--fd-orchard-text-size);
-  line-height: normal;
-}
-
-.lists-fields {
-  gap: 0.625rem;
-}
-
-.lists-progress {
-  position: absolute;
-  overflow: hidden;
-  inline-size: 1px;
-  block-size: 1px;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.lists-switcher,
-.lists-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .lists-button {
@@ -83,7 +36,7 @@
   cursor: pointer;
 }
 
-.lists-button[aria-current="page"] {
+.lists-button:is([aria-current="page"], [aria-pressed="true"]) {
   border-color: var(--fd-orchard-accent);
   background: var(--fd-orchard-accent-surface);
   color: var(--fd-orchard-accent);
@@ -161,36 +114,6 @@
   cursor: default;
 }
 
-.lists-empty,
-.lists-notice {
-  color: var(--fd-orchard-muted);
-}
-
-.lists-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.lists-template-content,
-.lists-template-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-  gap: var(--fd-orchard-gap);
-}
-
-.lists-template-content {
-  font-size: 1.0625rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.lists-template-content p {
-  margin: 0;
-}
-
 .lists-template-content:focus-visible {
   outline: 3px solid var(--fd-orchard-accent);
   outline-offset: -3px;
@@ -201,41 +124,6 @@
   margin-block: 0.25rem;
   padding-inline-start: 1.5rem;
   overflow: auto;
-}
-
-.lists-shopping,
-.lists-aisle-groups {
-  display: grid;
-  min-inline-size: 0;
-  gap: var(--fd-orchard-gap);
-}
-
-.lists-shopping:empty {
-  display: none;
-}
-
-.lists-shopping [aria-pressed="true"] {
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent-surface);
-  color: var(--fd-orchard-accent);
-}
-
-.lists-aisle {
-  display: grid;
-  min-inline-size: 0;
-  gap: 0.5rem;
-}
-
-.lists-aisle h3 {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--fd-orchard-heading-font);
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
-  font-weight: 600;
-}
-
-.lists-shopping :is(p, li, label) {
-  overflow-wrap: anywhere;
 }
 
 .lists-item-with-aisle {
@@ -254,28 +142,13 @@
   gap: 0.75rem;
 }
 
-.lists-aisle-order .lists-actions {
-  margin-block-start: 0.375rem;
-}
-
-.lists-aisle-editor {
-  padding: 0.75rem;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-}
-
 @media (width >= 1280px) {
-  :where([data-density="wall"], .app[data-wall])
-    :is(.lists-page, .lists-card, .lists-template-content) {
+  :where([data-density="wall"], .app[data-wall]) .lists-page {
     font-size: var(--fd-ui-text-body);
   }
 
   :where([data-density="wall"], .app[data-wall]) .lists-page h2 {
     font-size: max(clamp(1.625rem, 4vw, 2.5rem), var(--fd-ui-text-subtitle));
-  }
-
-  :where([data-density="wall"], .app[data-wall]) .lists-aisle h3 {
-    font-size: var(--fd-ui-text-heading);
   }
 
   :where([data-density="wall"], .app[data-wall]) .lists-template-preview {
