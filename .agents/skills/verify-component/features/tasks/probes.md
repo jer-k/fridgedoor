@@ -33,32 +33,17 @@ retry recipe.
 `TaskBoardExample/portrait-phone` deliberately renders a narrow board with
 horizontally scrolling person columns. `target-clipped` warnings were
 recorded at the edges of the Max, Sam, Rosa and Up for Grabs columns at
-each size. The title and ring move into view as the user scrolls the board
+each size. The title and box move into view as the user scrolls the board
 horizontally. These warnings need no allowlist entry.
 
 The batch's `summary.json` records the checks and evidence paths.
 
-## Completion rings and task titles
+## Completion boxes and task titles
 
-In tablet portrait, temporarily set the ring's inline and block sizes
-and the title's minimum inline and block sizes to `44px`. Run
-`node "$verify/probe.ts" targets TaskBoardExample/all-done`.
-The square mail ring missed all three right-edge samples. In the
-reproduction, its layout box ended at x = 745.78125. Chromium hit the
-adjacent Actions menu at x = 745.28125 (0.5 px inside the ring's box) and
-hit the ring at x = 744.78125. The recycling title had the same issue on
-its bottom edge. Its box ended at y = 363.734375, and the sample at
-y = 363.234375 hit the details immediately below the title. Fractional
-layout bounds and Chromium's pixel-aligned hit testing put these boundary
-samples on the next box.
-
-Adding `border-radius: 50%` to the 44 px button also cut away the corner
-hits. The probe accepts a rounded-corner sample that falls through to an
-ancestor. A neighboring box or its child still causes a miss. The board
-now uses square 45 px tablet hit areas, placing the outer samples a full
-CSS pixel inside an exactly 45 px box. The wall density uses 64 px.
-The circular ring and its keyboard focus outline are drawn on the
-`task-check` child.
+The completion control is the library `Checkbox`. Its box is smaller than
+its press area, so a probe of the element's own rectangle reports less than
+a touch target. `e2e/web/workbench/task-card-layout.spec.ts` measures the
+press area by hit testing outwards from the center of the box.
 
 ## View filter labels
 

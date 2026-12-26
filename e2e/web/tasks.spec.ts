@@ -64,29 +64,36 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
 
   await page.goto(`${emptyHousehold}/tasks?view=by-person${density}`);
 
-  const toggle = page.getByRole("button", {
+  const toggle = page.getByRole("checkbox", {
     name: `Mark ${title} done for ${member}`,
     exact: true,
   });
 
-  const undo = page.getByRole("button", { name: `Undo ${title} for ${member}`, exact: true });
+  const undo = page.getByRole("checkbox", { name: `Undo ${title} for ${member}`, exact: true });
   await expect(toggle).toBeVisible();
   await toggle.tap();
-  await expect(undo).toHaveAttribute("aria-pressed", "true");
+  await expect(undo).toHaveAttribute("aria-checked", "true");
   await expect(undo).toBeEnabled();
 
-  await Promise.all([
+  const [occurrencesRead] = await Promise.all([
     page.waitForRequest((request) => request.url().startsWith(`${api}/task-occurrences?`)),
     page.waitForResponse((response) => response.url() === `${api}/changes` && response.ok()),
     page.reload(),
   ]);
 
   await expect(undo).toBeVisible();
+
   const row = page.getByRole("listitem").filter({ hasText: title });
-  await expect(row.getByText(`Done by ${member}`, { exact: true })).toBeVisible();
+
+  expect(await (await request.get(occurrencesRead.url())).json()).toContainEqual(
+    expect.objectContaining({
+      taskId: task.id,
+      slots: [expect.objectContaining({ status: "done", completedBy: memberId })],
+    }),
+  );
 
   await undo.tap();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.getByRole("button", { name: `Actions for ${title} for ${member}` }).tap();
 
   const skipStartedAt = Temporal.Instant.fromEpochMilliseconds(Date.now());
@@ -154,7 +161,7 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await expect(row.getByText(member, { exact: true })).toBeVisible();
 
   const liveTitle = `Pack lunch ${id.slice(0, 8)}`;
-  const liveTask = page.getByText(liveTitle, { exact: true });
+  const liveTask = page.getByRole("button", { name: liveTitle, exact: true });
   await expect(liveTask).toHaveCount(0);
   expect(
     (
@@ -297,13 +304,13 @@ test.describe("task board read recovery", () => {
       if (recovery === "manual Retry") await retry.tap();
       else await addHouseholdMember(request, emptyHousehold);
 
-      const undo = page.getByRole("button", {
+      const undo = page.getByRole("checkbox", {
         name: `Undo ${task.title} for Ada`,
         exact: true,
         includeHidden: true,
       });
 
-      await expect(undo).toHaveAttribute("aria-pressed", "true");
+      await expect(undo).toHaveAttribute("aria-checked", "true");
       await expect(menu).toHaveCount(0);
       await expect(page.getByRole("button", { name: task.title, exact: true })).toBeVisible();
       await expect(actions).toHaveAttribute("aria-expanded", "false");
@@ -641,10 +648,10 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   await page.keyboard.press("Escape");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const toggle = page.getByRole("button", { name: `Mark ${first} done for ${member}` });
-  const undo = page.getByRole("button", { name: `Undo ${first} for ${member}` });
+  const toggle = page.getByRole("checkbox", { name: `Mark ${first} done for ${member}` });
+  const undo = page.getByRole("checkbox", { name: `Undo ${first} for ${member}` });
   await toggle.tap();
-  await expect(undo).toHaveAttribute("aria-pressed", "true");
+  await expect(undo).toHaveAttribute("aria-checked", "true");
   await expect(titles).toHaveText([second, first]);
   await expect(undo).toBeEnabled();
   await undo.tap();
@@ -1177,7 +1184,9 @@ for (const change of ["roster reflow", "action change", "task removal", "cancell
       await expect(
         page.getByRole("heading", { name: "New housemate", exact: true }),
       ).toBeAttached();
-      await expect(page.getByRole("button", { name: `Mark ${title} done for Ada` })).toBeDisabled();
+      await expect(
+        page.getByRole("checkbox", { name: `Mark ${title} done for Ada` }),
+      ).toBeDisabled();
       await expect(page.getByRole("menu")).toHaveCount(0);
     }
 
@@ -1218,7 +1227,9 @@ for (const change of ["roster reflow", "action change", "task removal", "cancell
       await actions.press("ArrowDown");
       await expect(skip).toBeFocused();
       await skip.press("Enter");
-      await expect(page.getByRole("button", { name: `Mark ${title} done for Ada` })).toBeDisabled();
+      await expect(
+        page.getByRole("checkbox", { name: `Mark ${title} done for Ada` }),
+      ).toBeDisabled();
       await expect(menu).toHaveCount(0);
     }
   });
@@ -1611,11 +1622,11 @@ for (const surface of ["Today", "Tasks"] as const) {
 
     const done = today
       ? checkbox
-      : page.getByRole("button", { name: `Mark ${chore.title} done for Ada`, exact: true });
+      : page.getByRole("checkbox", { name: `Mark ${chore.title} done for Ada`, exact: true });
 
     const undo = today
       ? checkbox
-      : page.getByRole("button", { name: `Undo ${chore.title} for Ada`, exact: true });
+      : page.getByRole("checkbox", { name: `Undo ${chore.title} for Ada`, exact: true });
 
     const writes: string[] = [];
 
@@ -1625,7 +1636,7 @@ for (const surface of ["Today", "Tasks"] as const) {
 
     await holdCompletionTouch(page, done, async () => {
       await chore.markDone("sam");
-      await expect(undo).toHaveAttribute(today ? "aria-checked" : "aria-pressed", "true");
+      await expect(undo).toHaveAttribute("aria-checked", "true");
     });
 
     expect(await chore.persisted()).toMatchObject({ status: "done", completedBy: "sam" });
@@ -1637,7 +1648,7 @@ for (const surface of ["Today", "Tasks"] as const) {
     ]);
 
     expect(saved.status()).toBe(204);
-    await expect(done).toHaveAttribute(today ? "aria-checked" : "aria-pressed", "false");
+    await expect(done).toHaveAttribute("aria-checked", "false");
     expect(await chore.persisted()).toMatchObject({ status: "pending", completedBy: null });
     expect(writes).toEqual(["DELETE"]);
   });

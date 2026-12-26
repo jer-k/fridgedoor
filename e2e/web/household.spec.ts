@@ -1580,8 +1580,8 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   await drawer.getByRole("button", { name: "Save task" }).tap();
   await expect(drawer).toHaveCount(0);
 
-  const done = page.getByRole("button", { name: "Mark Feed the cat done for Robin" });
-  const undo = page.getByRole("button", { name: "Undo Feed the cat for Robin" });
+  const done = page.getByRole("checkbox", { name: "Mark Feed the cat done for Robin" });
+  const undo = page.getByRole("checkbox", { name: "Undo Feed the cat for Robin" });
   await done.tap();
   await expect(undo).toBeEnabled();
   await undo.tap();
@@ -3015,11 +3015,11 @@ test.describe("Wall idle return", () => {
     try {
       await actions.press("Enter");
       await page.getByRole("menuitem", { name: "Skip" }).press("Enter");
-      const toggle = page.getByRole("button", { name: "Mark Water the plants done for Ada" });
+      const toggle = page.getByRole("checkbox", { name: "Mark Water the plants done for Ada" });
       await expect(toggle).toBeDisabled();
       await page.clock.runFor(500);
       await expect(page.getByRole("menuitem", { name: "Skip" })).toHaveCount(0);
-      await advance(idleMs + 1_000);
+      await advance(3_000);
       await expect(page).toHaveURL(tasks);
       await expect(idleZone).toHaveCount(0);
       deadlinesWhileHeld = await readIdleDeadlines(page);

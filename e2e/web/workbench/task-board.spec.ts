@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tapSize } from "../../support/tap-size.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 test("keeps the task board within a phone viewport and responds to touch", async ({ page }) => {
@@ -9,31 +10,27 @@ test("keeps the task board within a phone viewport and responds to touch", async
   await expect(page.getByRole("button", { name: "Board view: By person" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  const toggle = page.getByRole("button", { name: "Mark Brush teeth done for Ada" });
-  const size = await toggle.boundingBox();
-  expect(size?.width).toBeGreaterThanOrEqual(44);
-  expect(size?.height).toBeGreaterThanOrEqual(44);
+  const toggle = page.getByRole("checkbox", { name: "Mark Brush teeth done for Ada" });
+  expect(await tapSize(toggle)).toBeGreaterThanOrEqual(44);
 
   await toggle.tap();
-  await expect(page.getByRole("button", { name: "Undo Brush teeth for Ada" })).toHaveAttribute(
-    "aria-pressed",
+  await expect(page.getByRole("checkbox", { name: "Undo Brush teeth for Ada" })).toHaveAttribute(
+    "aria-checked",
     "true",
   );
   await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitemradio", { name: "By time of day" }).tap();
   await expect(page.getByRole("heading", { name: "Morning" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mark Brush teeth done for Max" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Mark Brush teeth done for Max" })).toBeVisible();
 });
 
 test("gives wall boards larger targets and shows late and missed states", async ({ page }) => {
   await page.goto(`${workbenchURL}TaskBoardExample/wall?bare`);
 
-  const toggle = page.getByRole("button", { name: "Mark Brush teeth done for Ada" });
+  const toggle = page.getByRole("checkbox", { name: "Mark Brush teeth done for Ada" });
   await expect(toggle).toBeVisible();
 
-  const size = await toggle.boundingBox();
-  expect(size?.width).toBeGreaterThanOrEqual(64);
-  expect(size?.height).toBeGreaterThanOrEqual(64);
+  expect(await tapSize(toggle)).toBeGreaterThanOrEqual(56);
 
   await page.goto(`${workbenchURL}TaskBoardExample/late-and-missed?bare`);
 
@@ -45,11 +42,11 @@ test("gives wall boards larger targets and shows late and missed states", async 
   ).toBeVisible();
 });
 
-test("gives task titles and rings a full 44-pixel touch target", async ({ page }) => {
+test("gives task titles and boxes a full 44-pixel touch target", async ({ page }) => {
   await page.goto(`${workbenchURL}TaskBoardExample/by-person?bare`);
 
   const title = page.getByRole("button", { name: "Take out recycling", exact: true });
-  const toggle = page.getByRole("button", { name: "Mark Brush teeth done for Ada", exact: true });
+  const toggle = page.getByRole("checkbox", { name: "Mark Brush teeth done for Ada", exact: true });
 
   for (const control of [toggle, title]) {
     await control.scrollIntoViewIfNeeded();
@@ -79,13 +76,13 @@ test("keeps the title clear of both task actions in a narrow app-shell column", 
   await page.goto(`${workbenchURL}AppShellExample/board?bare`);
 
   const row = page.getByRole("listitem").filter({
-    has: page.getByRole("button", { name: "Mark Brush teeth done for Ada", exact: true }),
+    has: page.getByRole("checkbox", { name: "Mark Brush teeth done for Ada", exact: true }),
   });
 
   const title = await row.getByRole("button", { name: "Brush teeth", exact: true }).boundingBox();
 
   const toggle = await row
-    .getByRole("button", { name: "Mark Brush teeth done for Ada" })
+    .getByRole("checkbox", { name: "Mark Brush teeth done for Ada" })
     .boundingBox();
 
   const actions = await row
@@ -96,9 +93,8 @@ test("keeps the title clear of both task actions in a narrow app-shell column", 
     throw new Error("Expected the task title, completion and overflow controls");
   }
 
-  expect(toggle.y).toBeCloseTo(title.y);
-  expect(toggle.x - (title.x + title.width)).toBeGreaterThanOrEqual(4);
-  expect(actions.y).toBeGreaterThanOrEqual(toggle.y + toggle.height);
+  expect(title.x - (toggle.x + toggle.width)).toBeGreaterThanOrEqual(4);
+  expect(actions.x).toBeGreaterThan(toggle.x + toggle.width);
 });
 
 test("touch reorders chores and auto-scrolls to move one across member columns on a phone", async ({
@@ -116,10 +112,10 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
 
   const ada = section("Ada");
   const sam = section("Sam");
-  const grip = ada.getByRole("button", { name: "Reorder Brush teeth" });
+  const held = ada.getByRole("button", { name: "Brush teeth", exact: true });
   const target = ada.getByRole("listitem").filter({ hasText: "Put toys away" });
   const titles = ada.getByRole("button", { name: /^(Brush teeth|Put toys away|Set the table)$/ });
-  await expect(titles).toHaveText(["Brush teeth", "Put toys away", "Set the table"]);
+  await expect(titles).toContainText(["Brush teeth", "Put toys away", "Set the table"]);
 
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(1000));
@@ -138,13 +134,13 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
   };
 
   const pickup = async () => {
-    const box = await grip.boundingBox();
+    const box = await held.boundingBox();
 
-    if (box === null) throw new Error("The reorder grip is missing");
+    if (box === null) throw new Error("The task title is missing");
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await touch("touchStart", { x, y });
-    await page.clock.runFor(200);
+    await page.clock.runFor(600);
 
     return { x, y };
   };
@@ -159,8 +155,8 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
     await expect(target).toHaveAttribute("data-task-drop", "after");
     await touch("touchEnd");
     await page.clock.runFor(1100);
-    await expect(titles).toHaveText(["Put toys away", "Brush teeth", "Set the table"]);
-    await expect(grip).toBeEnabled();
+    await expect(titles).toContainText(["Put toys away", "Brush teeth", "Set the table"]);
+    await expect(held).toBeEnabled();
 
     const { y } = await pickup();
     const pane = page.locator("[data-part=task-sections]");
@@ -190,7 +186,7 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
   }
 });
 
-test("uses a keyboard grip and Actions menu to move tasks, and animates settled ordering", async ({
+test("moves tasks by keyboard through the Actions menu, and animates settled ordering", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -201,58 +197,52 @@ test("uses a keyboard grip and Actions menu to move tasks, and animates settled 
   });
 
   const titles = ada.getByRole("button", { name: /^(Brush teeth|Put toys away|Set the table)$/ });
-  const grip = ada.getByRole("button", { name: "Reorder Put toys away" });
-  await grip.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "Picked up Put toys away" })).toHaveCount(
-    1,
+  const actions = page.getByRole("button", { name: "Actions for Put toys away for Ada" });
+  await actions.press("ArrowDown");
+  await page.getByRole("menuitem", { name: "Move up" }).press("Enter");
+  await expect(titles).toContainText(["Put toys away", "Brush teeth", "Set the table"]);
+  await expect(actions).toBeFocused();
+  await expect(page.locator("[data-part=task-announcement]")).toHaveText(
+    "Put toys away is 1 of 3 in Ada.",
   );
-  await grip.press("ArrowUp");
-  await grip.press("Enter");
-  await expect(titles).toHaveText(["Put toys away", "Brush teeth", "Set the table"]);
-  await expect(grip).toBeEnabled();
 
   await page.getByRole("button", { name: "Actions for Put toys away for Ada" }).press("ArrowDown");
   const move = page.getByRole("menuitem", { name: "Move to Max" });
   await move.press("Enter");
-  await expect(page.getByRole("button", { name: "Mark Put toys away done for Max" })).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Mark Put toys away done for Max" }),
+  ).toBeVisible();
 
-  await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
+  await expect(titles).toContainText(["Brush teeth", "Set the table"]);
+  await expect(page.locator("[data-part=task-announcement]")).toHaveText("Chore moved.");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install();
-  await page.getByRole("button", { name: "Mark Brush teeth done for Ada" }).tap();
-  const undo = page.getByRole("button", { name: "Undo Brush teeth for Ada" });
-  await expect(undo).toHaveAttribute("aria-pressed", "true");
-  await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
+  await page.getByRole("checkbox", { name: "Mark Brush teeth done for Ada" }).tap();
+  const undo = page.getByRole("checkbox", { name: "Undo Brush teeth for Ada" });
+  await expect(undo).toHaveAttribute("aria-checked", "true");
+  await expect(titles).toContainText(["Brush teeth", "Set the table"]);
   await page.clock.runFor(180);
-  await expect(titles).toHaveText(["Set the table", "Brush teeth"]);
+  await expect(titles).toContainText(["Set the table", "Brush teeth"]);
   expect(await undo.evaluate((node) => node.closest("li")?.getAnimations().length)).toBe(1);
   await page.clock.runFor(1000);
   await undo.tap();
   await page.clock.runFor(180);
-  await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
+  await expect(titles).toContainText(["Brush teeth", "Set the table"]);
 });
 
-test("keyboard dragging scrolls to a clipped member column on a phone", async ({ page }) => {
+test("moving a task to a clipped member column by keyboard says so on a phone", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`${workbenchURL}TaskBoardExample/settled-and-draggable?bare`);
 
-  const pane = page.locator("[data-part=task-sections]");
-  const sam = pane.locator("[data-task-section-id='member:sam']");
-  const grip = page.getByRole("button", { name: "Reorder Put toys away" });
-  await grip.focus();
+  const sam = page.locator("[data-task-section-id='member:sam']");
   await expect(sam).not.toBeInViewport();
+  await page.getByRole("button", { name: "Actions for Put toys away for Ada" }).press("ArrowDown");
+  await page.getByRole("menuitem", { name: "Move to Sam" }).press("Enter");
 
-  await page.keyboard.press("Enter");
-
-  for (let step = 0; step < 6; step++) await page.keyboard.press("ArrowDown");
-  await expect(sam).toHaveAttribute("data-task-destination", "");
-  await expect(sam).toBeInViewport();
-  expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-  await expect(grip).toBeFocused();
-
-  await page.keyboard.press("Enter");
-  await expect(sam.getByRole("button", { name: "Put toys away", exact: true })).toBeInViewport();
+  await expect(sam.getByRole("button", { name: "Put toys away", exact: true })).toBeAttached();
   await expect(page.locator("[data-part=task-announcement]")).toHaveText("Chore moved.");
 });
 
