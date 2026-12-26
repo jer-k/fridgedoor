@@ -481,6 +481,42 @@ test.describe("Google writes", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("offers the deletion again after an unconfirmed one that never landed", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    await studio(calendarHarness, request, false);
+    const before = (await calendarHarness.inventory()).committed;
+    await page.route(/\/google-events\//u, (route) => route.abort(), { times: 1 });
+    await page.goto(calendarHarness.origin + "/calendar?calendarView=agenda&date=" + movedDay);
+    const event = page.getByRole("button", { name: /Open studio/u });
+    const sheet = page.getByRole("dialog", { name: "Edit event" });
+    const removal = page.getByRole("alertdialog", { name: "Delete from Google?" });
+
+    const remove = async () => {
+      await event.click();
+      await page.getByRole("button", { name: "Edit event", exact: true }).click();
+      await settledSheet(sheet);
+      await sheet.getByRole("button", { name: "Delete from Google" }).click();
+      await removal.getByRole("button", { name: "Delete from Google" }).click();
+    };
+
+    await remove();
+    await expect(removal.getByRole("alert")).toContainText("Google deletion unconfirmed");
+    expect((await calendarHarness.inventory()).committed).toBe(before);
+    await removal.getByRole("button", { name: "Back to edit" }).click();
+    await expect(removal).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(asked(page).question).toHaveCount(0);
+
+    await remove();
+    await expect(sheet).toHaveCount(0);
+    await expect(event).toHaveCount(0);
+    expect((await calendarHarness.inventory()).committed).toBe(before + 1);
+  });
+
   test("lets a slow Google resize settle and keeps a lost reply unconfirmed", async ({
     calendarHarness,
     request,

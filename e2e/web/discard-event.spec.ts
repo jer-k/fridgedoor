@@ -288,6 +288,42 @@ test("an event removed elsewhere leaves the question up and the draft in place",
   await expect(question).toHaveCount(0);
 });
 
+test("a change from another device doesn't make an untouched event ask", async ({
+  page,
+  request,
+  calendar,
+}) => {
+  const series = {
+    uid: allocateAppEventUid(),
+    calendarId: calendar.id,
+    title: "Swimming",
+    start: DateValue.make({ value: day }),
+    rrule: { freq: "WEEKLY" as const },
+  };
+
+  const stored = await seed(request, calendar.eventsUrl, { event: series, overrides: [] });
+  const { question } = asked(page);
+  await calendar.open();
+  const sheet = await editEvent(page, "Swimming");
+  await pickOption(sheet.getByRole("combobox", { name: "Apply changes to" }), "All events");
+
+  const changed = await request.put(`${calendar.eventsUrl}/${series.uid}`, {
+    data: {
+      version: stored.version,
+      value: { event: { ...series, title: "Diving" }, overrides: [] },
+    },
+  });
+
+  expect(changed.ok()).toBe(true);
+  await expect(page.getByRole("button", { name: /Diving/u, includeHidden: true })).not.toHaveCount(
+    0,
+  );
+  await expect(sheet.getByRole("textbox", { name: "Title" })).toHaveValue("Swimming");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+});
+
 test.describe("on Android", () => {
   test.use({ userAgent: devices["Pixel 7"].userAgent });
 
