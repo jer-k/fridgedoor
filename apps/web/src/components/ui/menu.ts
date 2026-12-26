@@ -131,9 +131,9 @@ const touchSlop = 10;
  * and presses the item the finger went down on, if that's still there. It
  * listens on that element itself, which gets the finger's later events even
  * once it's off the page. A press still held when the menu goes keeps its
- * listeners until it lifts, so that it presses nothing else. A press
- * from a script would leave a ring on the trigger, so the trigger takes focus
- * first, without one.
+ * listeners until it lifts, so that it presses nothing else. A press from a
+ * script would leave a ring on the trigger, so the trigger takes focus first,
+ * without one.
  */
 function pickWhatWasPressed(root: HTMLElement): () => void {
   const listeners = new AbortController();
@@ -210,8 +210,8 @@ function pickWhatWasPressed(root: HTMLElement): () => void {
 
 /**
  * Makes a keyboard-driven menu instant, keeps a lifted finger on what it
- * pressed, and keeps focus on the page when an
- * action removes the menu. Exported so scene tests can acknowledge it.
+ * pressed, and keeps focus on the page when an action removes the menu.
+ * Exported so scene tests can acknowledge it.
  */
 export const TrackMenuRoot = Mount.makeStream("TrackMenuRoot", {}, (root: HTMLElement) =>
   Stream.callback<never>(() =>
