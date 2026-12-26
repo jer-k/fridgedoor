@@ -600,7 +600,6 @@ body {
 }
 
 [data-part="task-description"]:has([data-part="task-detail"]) > [data-part="task-title"] {
-  position: relative;
   margin-block-end: calc(var(--task-line-gap) - var(--task-space));
 }
 
@@ -608,7 +607,9 @@ body {
   grid-column-end: -1;
 }
 
+/* Drawn over the title's press area, and lets a press through to it. */
 [data-part="task-description"] > [data-part="task-detail"] {
+  pointer-events: none;
   flex-wrap: nowrap;
   min-inline-size: 0;
   line-height: 1.25;
