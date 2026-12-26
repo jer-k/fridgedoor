@@ -78,13 +78,20 @@ export function DiscardQuestion<M>(
     readonly open: boolean;
     readonly onKeep: NoInfer<M>;
     readonly onDiscard: NoInfer<M>;
+    /**
+     * Set when the last save couldn't be confirmed, so closing gives up the
+     * retry. Keep it unchanged while the question closes.
+     */
+    readonly unconfirmed?: boolean;
   },
 ) {
   const question = ConfirmDialog(h, {
     id: h.id("discard-changes"),
     open: options.open,
     title: "Discard your changes?",
-    message: "You’ll lose what you changed.",
+    message: options.unconfirmed
+      ? "This may already be saved. You can’t try again after closing."
+      : "You’ll lose what you changed.",
     cancelLabel: "Keep editing",
     confirm: { label: "Discard", onPress: options.onDiscard },
     onCancel: options.onKeep,

@@ -624,3 +624,132 @@ it.effect("offers editing only when the listed instance matches the stored moved
     }).pipe(Effect.provide(reads));
   }).pipe(Effect.provide(TestHost.layer())),
 );
+
+const close = HtmlLocator.role("button", { name: "Close" });
+
+const asked = HtmlLocator.role("alertdialog", { name: "Discard your changes?" });
+
+const keep = HtmlLocator.role("button", { name: "Keep editing" });
+
+const discard = HtmlLocator.role("button", { name: "Discard" });
+
+const noWrites = Layer.mergeAll(
+  SaveLocalEvent.toLayer(() => Effect.die("Unexpected one-off write")),
+  noSeriesWrites,
+  noRemovals,
+);
+
+const closed = LocalEventEditorEvents.Closed();
+
+it.effect("asks about a change under any scope, and about nothing a scope fills in", () =>
+  Effect.gen(function* () {
+    const master = { ...event, rrule: { freq: "WEEKLY" } } as const;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, {
+        initial: { ...newEventDraft("2026-12-19", "family"), title: event.title },
+        original: { value: { event: master, overrides: [] }, version: "observed" },
+        recurrenceId: UtcValue.make({ value: "2026-12-19T09:00:00Z" }),
+        zone,
+        triggerId: "event-trigger",
+        calendars,
+      });
+
+      const scope = HtmlLocator.role("combobox", { name: "Apply changes to" });
+      const title = HtmlLocator.role("textbox", { name: "Title" });
+
+      yield* play.click(close);
+      yield* pick(play, scope, "All events");
+      yield* play.click(close);
+      yield* pick(play, scope, "This event");
+      yield* play.click(close);
+      expect(play.root.emitted).toEqual([closed, closed, closed]);
+
+      yield* play.type(title, "Picnic");
+      yield* pick(play, scope, "All events");
+      yield* play.click(close);
+      yield* play.expect(asked).toExist();
+      yield* play.expect(Locator.text("You’ll lose what you changed.")).toExist();
+      yield* play.click(keep);
+      yield* play.expect(asked).toBeAbsent();
+      yield* play.expect(scope).toHaveText("All events");
+
+      yield* pick(play, scope, "This event");
+      yield* play.expect(title).toHaveValue("Picnic");
+      yield* play.type(title, event.title);
+      yield* play.click(close);
+      yield* play.expect(asked).toBeAbsent();
+      expect(play.root.emitted).toEqual([closed, closed, closed, closed]);
+
+      yield* play.type(title, "Picnic");
+      yield* play.click(close);
+      yield* play.click(discard);
+      expect(play.root.emitted).toHaveLength(5);
+    }).pipe(Effect.provide(noWrites));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("asks about a new event's text and calendar, and never on Cancel", () =>
+  Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, {
+        initial: newEventDraft("2026-12-12", "family"),
+        original: null,
+        zone,
+        triggerId: "add-event",
+        calendars: [
+          ...calendars,
+          { ...calendars[0], value: { ...calendars[0].value, id: "school", name: "School" } },
+        ],
+      });
+
+      const calendar = HtmlLocator.role("combobox", { name: "Calendar" });
+      const title = HtmlLocator.role("textbox", { name: "Title" });
+
+      yield* play.click(close);
+      yield* play.type(title, "D");
+      yield* play.type(title, "");
+      yield* play.click(close);
+      expect(play.root.emitted).toEqual([closed, closed]);
+
+      yield* pick(play, calendar, "School");
+      yield* play.click(close);
+      yield* play.expect(asked).toExist();
+      yield* play.click(keep);
+      yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+      yield* play.expect(asked).toBeAbsent();
+      expect(play.root.emitted).toEqual([closed, closed, closed]);
+    }).pipe(Effect.provide(noWrites));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("warns that an unconfirmed Google save can't be retried after closing", () =>
+  Effect.gen(function* () {
+    const save = SaveLocalEvent.toLayer(() => Effect.fail("unconfirmed" as const));
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, {
+        initial: { ...newEventDraft("2026-12-12", "family"), title: "Pottery class" },
+        googleLinkId: "link",
+        original: null,
+        zone,
+        triggerId: "add-google-event",
+        calendars: [
+          { ...calendars[0], source: "google", googleLinkId: "link", googleWrites: true },
+        ],
+      });
+
+      yield* play.submit(HtmlLocator.role("button", { name: "Save to Google" }));
+      yield* play.click(close);
+      yield* play
+        .expect(Locator.text("This may already be saved. You can’t try again after closing."))
+        .toExist();
+      yield* play.expect(Locator.text("You’ll lose what you changed.")).toBeAbsent();
+      yield* play.click(keep);
+      yield* play.expect(HtmlLocator.role("button", { name: "Retry Google save" })).toExist();
+      expect(play.root.emitted).toEqual([]);
+      yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+      expect(play.root.emitted).toEqual([closed]);
+    }).pipe(Effect.provide(Layer.mergeAll(save, noSeriesWrites, noRemovals)));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
