@@ -23,10 +23,10 @@ import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { AllowanceHistory, ListAllowances, ReviewAllowances } from "../queries/allowances.ts";
 import { AllowancesApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import "./allowance-settings.css";
 import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
+import "./allowance-settings.css";
 
 const Draft = UiSchema.TaggedEnum({
   Weekly: { account: AllowanceAccount },

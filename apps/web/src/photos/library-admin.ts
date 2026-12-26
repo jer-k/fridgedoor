@@ -12,11 +12,11 @@ import { KeepPanelFocus } from "../components/keep-panel-focus.ts";
 import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { NamedDisplaysApi, PhotoLibraryApi } from "../services/api.ts";
 import { ChooseFiles, files, prepareUpload, ShowThumbnail } from "./library-files.ts";
-import "./library-admin.css";
 import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
+import "./library-admin.css";
 
 const snapshot = Schema.Redacted(
   Schema.Struct({ library: PhotoLibrary, displays: Schema.Array(NamedDisplay) }),
@@ -408,7 +408,7 @@ export const LibraryAdminNoDeps = Html.component({
                 ),
             h.p
               .attr("role", "status")
-              .class("settings-card-note")
+              .class(batch || feedback ? "settings-card-note" : "sr-only")
               .children(
                 batch
                   ? "Uploading photo " +

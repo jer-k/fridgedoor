@@ -18,11 +18,11 @@ import { Input } from "../components/ui/input.ts";
 import { Select } from "../components/ui/select.ts";
 import { NamedDisplaysApi } from "../services/api.ts";
 import { adminWriteError } from "./admin-error.ts";
-import "./named-displays.css";
 import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
+import "./named-displays.css";
 
 const link = { linkId: DisplayId, revision: DisplayVersion };
 

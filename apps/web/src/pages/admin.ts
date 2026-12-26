@@ -259,7 +259,12 @@ export const AdminPageNoDeps = Html.component({
         const retry = h.id("admin-retry");
         const heading = h.id("setup-heading");
 
-        const needsWords = signIn || saved === null || phase === "unavailable";
+        const needsWords =
+          signIn ||
+          saved === null ||
+          phase === "unavailable" ||
+          ((phase === "forbidden" || phase === "failed" || phase === "conflict") &&
+            (guide === null || guide === "name"));
 
         const refresh = needsWords
           ? Button(h, {
@@ -409,7 +414,7 @@ export const AdminPageNoDeps = Html.component({
           .class("settings-page admin-page")
           .onMount(
             KeepPanelFocus({
-              controls: authorized ? ["name"] : needsWords ? [] : ["refresh"],
+              controls: [authorized ? "name" : "", needsWords ? "words" : "icon"],
               fallbackId: authorized && guide !== null ? heading : retry,
             }),
           )

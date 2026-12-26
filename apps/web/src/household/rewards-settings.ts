@@ -30,10 +30,10 @@ import { ForwardToSelect } from "#components/forward-to-select";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { guardConfirmationPress } from "#components/confirmation-press";
-import "./rewards-settings.css";
 import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
+import "./rewards-settings.css";
 
 const CatalogDraft = Schema.Struct({
   original: Schema.NullOr(Reward),

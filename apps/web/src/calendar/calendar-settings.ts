@@ -28,8 +28,8 @@ import { calendarTimeZones } from "./calendar-time-zones.ts";
 import { ForwardToSelect } from "../components/forward-to-select.ts";
 import { GoogleWriteSettings } from "./google-write-settings.ts";
 import { IcsFeedSetup } from "./ics-feed-setup.ts";
-import "./calendar-settings.css";
 import { pencil } from "../components/ui/icons/pencil.ts";
+import "./calendar-settings.css";
 
 const owner = Schema.NullOr(Id);
 

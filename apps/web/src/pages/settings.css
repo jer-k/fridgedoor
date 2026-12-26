@@ -159,7 +159,7 @@
 }
 
 .admin-row-end {
-  margin-inline: auto calc(4 * var(--fd-ui-spacing) + 1px);
+  margin-inline-start: auto;
 }
 
 .setup-row:empty {
