@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { isolatedHousehold } from "../support/isolated-household.ts";
+import { settledAdmin } from "../support/settled-admin.ts";
 import { syntheticCameraPhoto, syntheticSlide } from "../../apps/server/test/photos/sample.ts";
 
 const adminCredentials = { email: "private@example.test", password: crypto.randomUUID() };
@@ -11,6 +12,7 @@ const button = (page: Page, name: string | RegExp) =>
 
 async function openLibrary(phone: Page, origin: string) {
   await phone.goto(origin + "/admin");
+  await settledAdmin(phone);
   await button(phone, "Manage photos").click();
   await phone.getByRole("textbox", { name: "Album name" }).fill("Garden");
   await button(phone, "Create album").click();
@@ -106,6 +108,7 @@ async function link(phone: Page, wall: Page, origin: string) {
     }),
   ).toBeOK();
   await phone.goto(origin + "/admin");
+  await settledAdmin(phone);
   await button(phone, "Manage displays").click();
   await button(wall, "Get pairing code").click();
   const code = await wall.locator(".pairing-code").innerText();
@@ -416,6 +419,7 @@ test("an interrupted approval reconciles once and a replacement link never inher
         await expect.poll(() => copies(wall), { timeout: 10000 }).toBe(0);
         await button(wall, "Get pairing code").click();
         await phone.goto(origin + "/admin");
+        await settledAdmin(phone);
         await button(phone, "Manage displays").click();
         await phone.getByRole("textbox", { name: "Display name" }).fill("Kitchen");
         await phone

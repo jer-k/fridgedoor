@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { isolatedHousehold } from "../support/isolated-household.ts";
+import { settledAdmin } from "../support/settled-admin.ts";
 
 const adminCredentials = { email: "display@example.test", password: crypto.randomUUID() };
 
@@ -39,6 +40,7 @@ test("an admin phone links a wall without a wall login and changes only the next
       try {
         await wall.goto(origin + "/settings?density=wall");
         await phone.goto(origin + "/admin");
+        await settledAdmin(phone);
         await button(phone, "Manage displays").click();
         await expect(phone.getByText("No displays linked yet.")).toBeVisible();
         await approve(phone, wall, "Kitchen");
@@ -97,6 +99,7 @@ test("recovers a lost approval and refuses a stale edit after re-pairing the sam
       try {
         await wall.goto(origin + "/settings");
         await phone.goto(origin + "/admin");
+        await settledAdmin(phone);
         await button(phone, "Manage displays").click();
         const approval = "**/api/admin/displays/approve";
         await phone.route(
@@ -123,6 +126,7 @@ test("recovers a lost approval and refuses a stale edit after re-pairing the sam
         await button(wall, "Confirm unlink").click();
         const peer = await phone.context().newPage();
         await peer.goto(origin + "/admin");
+        await settledAdmin(peer);
         await button(peer, "Manage displays").click();
         await approve(peer, wall, "Den");
         await expect(button(peer, /^Edit Den · /u)).toBeEnabled();
@@ -238,6 +242,7 @@ test("a stale Settings tab cannot reuse a revoked browser proof for the next lin
         await stale.goto(settings);
         await expect(button(stale, "Get pairing code")).toBeEnabled();
         await phone.goto(origin + "/admin");
+        await settledAdmin(phone);
         await button(phone, "Manage displays").click();
         await wall.route("**/api/display-pairing/status", (route) => route.abort());
         await approve(phone, wall, "First");
