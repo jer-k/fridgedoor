@@ -25,6 +25,7 @@ import {
   titles,
 } from "../../apps/server/test/calendar-harness/scenario.ts";
 import { test, type Harness } from "../support/calendar-harness.ts";
+import { asked } from "../support/discard-question.ts";
 import { pickOption } from "../support/pick-controls.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
 
@@ -432,6 +433,54 @@ test.describe("Google writes", () => {
     expect(changes).toEqual(["GET", "PUT"]);
   });
 
+  test("warns that closing an unconfirmed save gives up the retry, until the question is gone", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    await studio(calendarHarness, request, false);
+    await page.goto(calendarHarness.origin + "/calendar?calendarView=agenda&date=" + movedDay);
+    await page.getByRole("button", { name: /Open studio/u }).click();
+    await page.getByRole("button", { name: "Edit event", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Edit event" });
+    await settledSheet(sheet);
+    const title = sheet.getByRole("textbox", { name: "Title" });
+    await title.fill("Open studio evening");
+    await calendarHarness.apply("lose-write");
+    await sheet.getByRole("button", { name: "Save to Google" }).click();
+    await expect(sheet.getByRole("button", { name: "Retry Google save" })).toBeEnabled();
+
+    const { question, keep, discard } = asked(page);
+    const warning = "This may already be saved. You can’t try again after closing.";
+
+    /** Every line the question shows from now until it has left the page. */
+    const lines = () =>
+      question.evaluate(
+        (element) =>
+          new Promise<Array<string>>((resolve) => {
+            const seen = new Set<string>();
+
+            const read = () => {
+              if (!element.isConnected) return resolve([...seen]);
+              seen.add(element.querySelector("p")?.textContent ?? "");
+              requestAnimationFrame(read);
+            };
+
+            read();
+          }),
+      );
+
+    for (const answer of [keep, discard]) {
+      await page.keyboard.press("Escape");
+      await settledSheet(question);
+      const shown = lines();
+      await answer.click();
+      expect(await shown).toEqual([warning]);
+    }
+
+    await expect(sheet).toHaveCount(0);
+  });
+
   test("lets a slow Google resize settle and keeps a lost reply unconfirmed", async ({
     calendarHarness,
     request,
@@ -701,6 +750,9 @@ test.describe("Google writes", () => {
       );
       await expect(title).toHaveValue("Check this event");
       await page.keyboard.press("Escape");
+      const { question, discard } = asked(page);
+      await expect(question).toContainText("This may already be saved.");
+      await discard.tap();
       await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
       await expect(addGoogle).toHaveCount(0);
       expect((await calendarHarness.inventory()).committed).toBe(5);
