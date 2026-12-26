@@ -1,7 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Dialog as KitDialog, type ButtonElement, type DialogInteraction } from "effect/ui/kit";
-import { DialogPanel } from "./internal/dialog-panel.ts";
+import { DialogPanel, keepWhileClosing } from "./internal/dialog-panel.ts";
 
 /**
  * Turns a `Button` into the dialog's opener or a way out of it, as in
@@ -63,6 +63,8 @@ export const Dialog = <M, RC = never, RA = never, RT = never>(
 ): View.Node<M, RC | RA | RT> => {
   const { id, onClose, onOpen, trigger } = options;
 
+  const keep = keepWhileClosing(h, `dialog:${id ?? ""}`);
+
   return KitDialog(h, {
     key: id,
     props: {
@@ -78,19 +80,22 @@ export const Dialog = <M, RC = never, RA = never, RT = never>(
       RequestedClose: () => onClose,
       Settled: () => undefined,
     },
-    view: (parts) =>
-      h.div.class("contents").children(
+    view: (parts) => {
+      const shown = keep(options, options.open, parts.portal(h.div) !== undefined);
+
+      return h.div.class("contents").children(
         trigger?.(parts.trigger),
         DialogPanel(h, parts, {
           key: id,
-          title: options.title,
-          description: options.description,
-          focusTitle: options.focusTitle,
-          onSubmit: options.onSubmit,
+          title: shown.title,
+          description: shown.description,
+          focusTitle: shown.focusTitle,
+          onSubmit: shown.onSubmit,
           actionsScrollWhenShort: true,
-          children: options.children,
-          actions: options.actions(parts.close),
+          children: shown.children,
+          actions: shown.actions(parts.close),
         }),
-      ),
+      );
+    },
   });
 };

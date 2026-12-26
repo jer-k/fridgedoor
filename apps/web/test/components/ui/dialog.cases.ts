@@ -25,6 +25,7 @@ export const dialogKinds = [
   "elsewhere",
   "required",
   "requiredLast",
+  "emptying",
 ] as const;
 
 const Kind = Schema.Literals(dialogKinds);
@@ -35,6 +36,7 @@ const Message = UiSchema.TaggedEnum({
   OpenedDialog: { kind: Kind },
   PressedElsewhere: { method: DialogInteraction },
   ClosedDialog: {},
+  EmptiedDialog: {},
   SubmittedDialog: {},
   SubmittedRequired: { label: Schema.String, value: Schema.String },
   RefusedClose: {},
@@ -55,6 +57,7 @@ const model = Schema.Struct({
   saved: Schema.Int,
   recipes: Schema.Int,
   tried: Schema.Boolean,
+  emptied: Schema.Boolean,
   values: Schema.Record(Schema.String, Schema.String),
 });
 
@@ -68,6 +71,7 @@ const init = (): Model => ({
   saved: 0,
   recipes: 0,
   tried: false,
+  emptied: false,
   values: {},
 });
 
@@ -84,6 +88,7 @@ const names: Record<Kind, string> = {
   elsewhere: "Add chore",
   required: "Name a shelf",
   requiredLast: "Add a gift",
+  emptying: "Delete list",
 };
 
 type Close = DialogPart<Message>;
@@ -323,6 +328,21 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
           actions: cancelSave(h, "Save"),
         }),
       );
+    case "emptying":
+      return Dialog(h, {
+        ...opener,
+        title: state.emptied ? "" : "Delete Groceries",
+        description: state.emptied ? undefined : "Its items go too.",
+        onSubmit: Message.EmptiedDialog(),
+        children: state.emptied ? [] : [field(h, state.values, "Reason")],
+        actions: (close) =>
+          state.emptied
+            ? []
+            : [
+                Button(h, { key: "cancel", label: "Cancel", part: close }),
+                Button(h, { key: "delete", label: "Delete", variant: "danger", type: "submit" }),
+              ],
+      });
     case "required":
       return requiredDialog(h, state, opener, "Name the shelf", [], "Shelf name", "Cupboard");
     case "requiredLast":
@@ -350,9 +370,11 @@ export const DialogExample = Html.component({
 }).make({
   init,
   update: {
-    OpenedDialog: ($, { kind }) => $.evolve({ open: kind, refused: 0, tried: false, values: {} }),
+    OpenedDialog: ($, { kind }) =>
+      $.evolve({ open: kind, refused: 0, tried: false, emptied: false, values: {} }),
     PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method, values: {} }),
     ClosedDialog: ($) => $.evolve({ open: null }),
+    EmptiedDialog: ($) => $.evolve({ open: null, emptied: true, saved: $.model.saved + 1 }),
     SubmittedDialog: ($) => $.evolve({ open: null, saved: $.model.saved + 1 }),
     SubmittedRequired: ($, { value }) =>
       value.trim() === ""
@@ -412,6 +434,7 @@ export const dialogExamples = {
   elsewhere: { props: { kind: "elsewhere" } },
   required: { props: { kind: "required" } },
   requiredLast: { props: { kind: "requiredLast" } },
+  emptying: { props: { kind: "emptying" } },
 } as const;
 
 /** Dialog states as cases. */
