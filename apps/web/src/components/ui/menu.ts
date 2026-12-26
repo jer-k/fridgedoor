@@ -18,7 +18,11 @@ export type MenuPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
 /** One thing the menu does, such as "Skip today". */
 export type MenuAction<M> = {
-  /** Unique among all of the menu's actions, in every group. */
+  /**
+   * Unique among all of the menu's actions, in every group. It names one action:
+   * never give it to a different one, such as "Undo" taking the key of "Skip",
+   * since a finger held on the old one would then pick the new one.
+   */
   readonly key: string;
   readonly label: string;
   readonly icon?: IconGlyph | undefined;
@@ -115,14 +119,108 @@ const tone = (action: MenuAction<unknown>) => {
   return action.tone === "danger" ? "cursor-pointer text-danger" : "cursor-pointer text-ink";
 };
 
+const menuItem = "[data-menu-item]";
+
+/** How far a finger may drift and still have pressed, the same as the kit's long press. */
+const touchSlop = 10;
+
 /**
- * Makes a keyboard-driven menu instant, and keeps focus on the page when an
+ * Makes a lifted finger pick what it went down on. The browser picks whatever
+ * is under the finger when it lifts, which is something else when a live update
+ * has moved the menu. Only then does this step in: it stops the browser's press
+ * and presses the item the finger went down on, if that's still there. It
+ * listens on that element itself, which gets the finger's later events even
+ * once it's off the page. A press still held when the menu goes keeps its
+ * listeners until it lifts, so that it presses nothing else. A press
+ * from a script would leave a ring on the trigger, so the trigger takes focus
+ * first, without one.
+ */
+function pickWhatWasPressed(root: HTMLElement): () => void {
+  const listeners = new AbortController();
+  let held = new AbortController();
+
+  const keyOf = (element: Element | null | undefined) =>
+    element?.closest(menuItem)?.getAttribute("data-menu-item") ?? null;
+
+  const press = (event: PointerEvent) => {
+    held.abort();
+    held = new AbortController();
+    const { target } = event;
+
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+
+    if (!(target instanceof HTMLElement || target instanceof SVGElement)) return;
+
+    if (target.closest('[role="menu"]') === null) return;
+
+    const { signal } = held;
+    const { clientX, clientY } = event;
+    const key = keyOf(target);
+    const off = target.closest(menuItem)?.getAttribute("aria-disabled") === "true";
+    let slid = false;
+
+    const drop = () => held.abort();
+
+    const follow = (move: Event) => {
+      if (!(move instanceof TouchEvent)) return;
+      const touch = move.changedTouches[0];
+
+      if (move.touches.length > 1 || touch === undefined) return drop();
+
+      slid ||= Math.hypot(touch.clientX - clientX, touch.clientY - clientY) > touchSlop;
+    };
+
+    const lift = (end: Event) => {
+      if (!(end instanceof TouchEvent)) return;
+      const touch = end.changedTouches[0];
+      drop();
+
+      if (touch === undefined) return;
+
+      const under = root.ownerDocument.elementFromPoint(touch.clientX, touch.clientY);
+
+      if (root.isConnected && (root.contains(under) ? keyOf(under) : null) === key) return;
+
+      end.preventDefault();
+
+      if (slid || off || !root.isConnected) return;
+
+      const item = [...root.querySelectorAll(menuItem)].find((each) => keyOf(each) === key);
+
+      if (item === undefined) return;
+
+      root
+        .querySelector<HTMLElement>("[data-menu-trigger]")
+        ?.focus({ preventScroll: true, focusVisible: false });
+      item.dispatchEvent(
+        new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "touch" }),
+      );
+    };
+
+    target.addEventListener("touchmove", follow, { passive: true, signal });
+    target.addEventListener("touchend", lift, { passive: false, signal });
+    target.addEventListener("touchcancel", drop, { signal });
+    target.addEventListener("contextmenu", drop, { signal });
+  };
+
+  root.addEventListener("pointerdown", press, { capture: true, signal: listeners.signal });
+
+  return () => listeners.abort();
+}
+
+/**
+ * Makes a keyboard-driven menu instant, keeps a lifted finger on what it
+ * pressed, and keeps focus on the page when an
  * action removes the menu. Exported so scene tests can acknowledge it.
  */
 export const TrackMenuRoot = Mount.makeStream("TrackMenuRoot", {}, (root: HTMLElement) =>
   Stream.callback<never>(() =>
     Effect.acquireRelease(
-      Effect.sync(() => [trackPopupInput(root), rescuePopupFocus(root, "[data-menu-trigger]")]),
+      Effect.sync(() => [
+        trackPopupInput(root),
+        rescuePopupFocus(root, "[data-menu-trigger]"),
+        pickWhatWasPressed(root),
+      ]),
       (cleanups) => Effect.sync(() => cleanups.forEach((cleanup) => cleanup())),
     ),
   ),
