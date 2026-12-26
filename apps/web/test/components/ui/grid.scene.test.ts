@@ -9,28 +9,25 @@ import { GridExample, gridExamples } from "./grid.cases.ts";
 
 const closedApi = <M>(h: Html.H<M>) => {
   // @ts-expect-error: there is no class option.
-  Grid(h, { columns: 2, children: [], class: "wide" });
+  Grid(h, { minColumn: "narrow", children: [], class: "wide" });
 
   // @ts-expect-error: there is no className option.
-  Grid(h, { columns: 2, children: [], className: "wide" });
+  Grid(h, { minColumn: "narrow", children: [], className: "wide" });
 
   // @ts-expect-error: there is no style option.
-  Grid(h, { columns: 2, children: [], style: { inlineSize: "100%" } });
+  Grid(h, { minColumn: "narrow", children: [], style: { inlineSize: "100%" } });
 
   // @ts-expect-error: a finished element takes no classes.
-  Grid(h, { columns: 2, children: [] }).class("wide");
+  Grid(h, { minColumn: "narrow", children: [] }).class("wide");
 
   // @ts-expect-error: a finished element takes no styles.
-  Grid(h, { columns: 2, children: [] }).style({ inlineSize: "100%" });
+  Grid(h, { minColumn: "narrow", children: [] }).style({ inlineSize: "100%" });
 
-  // @ts-expect-error: a grid takes columns or minColumn.
+  // @ts-expect-error: a grid needs a column width.
   Grid(h, { children: [] });
 
-  // @ts-expect-error: a grid never takes both.
-  Grid(h, { columns: 2, minColumn: "narrow", children: [] });
-
-  // @ts-expect-error: there are two to four columns.
-  Grid(h, { columns: 5, children: [] });
+  // @ts-expect-error: there is no fixed column count.
+  Grid(h, { minColumn: "narrow", columns: 2, children: [] });
 
   // @ts-expect-error: column widths are names, never lengths.
   Grid(h, { minColumn: "9rem", children: [] });
@@ -43,7 +40,7 @@ describe("Grid", () => {
 
   it.effect("draws each child once", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(GridExample, gridExamples.two.props);
+      const scene = yield* HtmlScene.make(GridExample, gridExamples.medium.props);
 
       scene.expect(Locator.text("Fri · Pizza")).toExist();
     }),

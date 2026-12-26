@@ -195,7 +195,7 @@ HiddenText(h, { element: h.p.attr("role", "status"), children: [model.announceme
 | ------------ | --------------------------- | ---------------------------------------------- |
 | `Stack`      | one column                  | `gap`, `element`                               |
 | `Row`        | a line that wraps           | `gap`, `align`, `justify`, `grow`, `element`   |
-| `Grid`       | equal columns               | `columns` or `minColumn`, `gap`, `element`     |
+| `Grid`       | equal columns               | `minColumn`, `gap`, `element`                  |
 | `Heading`    | a serif heading, `h2`–`h6`  | `level`, `size`, `id`                          |
 | `Text`       | text in the library's sizes | `size`, `tone`, `strong`, `numbers`, `element` |
 | `HiddenText` | words only read out         | `element`                                      |
@@ -210,9 +210,7 @@ growing first child lets what follows move below once it would be narrower than
 7rem. A growing last child stays beside what comes before it down to 4rem.
 
 `minColumn` is `narrow` 7rem, `medium` 11rem or `wide` 26rem, a third larger on
-walls, and never wider than the grid. `columns` keeps its count at every width,
-so use it only for short content: at 320px with 200% text, one letter can be
-wider than one of three columns.
+walls, and never wider than the grid. Few items stretch across the row.
 
 `element` is the builder to draw on: `h.ul`, a `form` with its submit handler,
 a `section` with `aria-labelledby`, or one with a ref and a mount. The piece

@@ -38,8 +38,8 @@ async function open(page: Page, path: string, setting: Omit<Setting, "name">) {
  * How far anything reaches past the screen's sides, or spills out of its own
  * box, in pixels.
  */
-const overflow = (page: Page, contents = true) =>
-  page.evaluate((spills) => {
+const overflow = (page: Page) =>
+  page.evaluate(() => {
     const width = document.documentElement.clientWidth;
 
     return Math.max(
@@ -49,12 +49,12 @@ const overflow = (page: Page, contents = true) =>
 
         if (box.width <= 1) return [];
 
-        const spilled = spills && node.clientWidth > 0 ? node.scrollWidth - node.clientWidth : 0;
+        const spilled = node.clientWidth > 0 ? node.scrollWidth - node.clientWidth : 0;
 
         return [box.right - width, -box.left, spilled];
       }),
     );
-  }, contents);
+  });
 
 /** How far a Row's children reach outside it, and where its two children sit. */
 const measureRow = (page: Page) =>
@@ -88,13 +88,6 @@ for (const setting of settings) {
       await open(page, `RowExample/${name}`, setting);
       await expect.poll(async () => (await measureRow(page)).outside, name).toBeLessThan(1);
       await expect.poll(() => overflow(page), name).toBeLessThan(1);
-    }
-  });
-
-  test(`fixed grid columns stay on the screen at ${setting.name}`, async ({ page }) => {
-    for (const name of ["two", "three", "four", "longFixed"]) {
-      await open(page, `GridExample/${name}`, setting);
-      await expect.poll(() => overflow(page, false), name).toBeLessThan(1);
     }
   });
 
@@ -180,7 +173,7 @@ test("a fitted grid draws as many columns as fit", async ({ page }) => {
 });
 
 test("a piece with the hidden attribute is not drawn", async ({ page }) => {
-  for (const path of ["StackExample/plain", "RowExample/first", "GridExample/two"]) {
+  for (const path of ["StackExample/plain", "RowExample/first", "GridExample/medium"]) {
     await open(page, path, { width: 390 });
     await page.locator(".fd-piece").evaluate((piece) => piece.setAttribute("hidden", ""));
     await expect(page.locator(".fd-piece")).toBeHidden();
