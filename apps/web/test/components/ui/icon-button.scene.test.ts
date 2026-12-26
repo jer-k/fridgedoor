@@ -35,6 +35,32 @@ const Sneaky = Html.component({
     }),
 });
 
+const StatedMessage = UiSchema.TaggedEnum({ PressedButton: {} });
+
+const Stated = Html.component({
+  name: "Stated",
+  props: Schema.Struct({
+    pending: Schema.optional(Schema.Boolean),
+    disabled: Schema.optional(Schema.Boolean),
+    keepFocusWhenDisabled: Schema.optional(Schema.Boolean),
+  }),
+  model: Schema.Struct({}),
+  message: StatedMessage,
+}).make({
+  init: () => ({}),
+  update: { PressedButton: ($) => $.model },
+  view: (h) =>
+    IconButton(h, {
+      ...h.props,
+      label: "More",
+      icon: ellipsis,
+      expanded: true,
+      controls: "details",
+      opensDialog: true,
+      onPress: StatedMessage.PressedButton(),
+    }),
+});
+
 const closedApi = <M>(
   h: Html.H<M>,
   message: M,
@@ -64,6 +90,12 @@ const closedApi = <M>(
   IconButton(h, { ...base, part: (element) => element, pending: true });
   // @ts-expect-error: a part decides its own focus behavior.
   IconButton(h, { ...base, part: (element) => element, keepFocusWhenDisabled: true });
+  // @ts-expect-error: parts own their expansion state.
+  IconButton(h, { ...base, part: withHints, expanded: false });
+  // @ts-expect-error: parts own their controlled element.
+  IconButton(h, { ...base, part: withHints, controls: "details" });
+  // @ts-expect-error: a kit trigger says what it opens itself.
+  IconButton(h, { ...base, part: withHints, opensDialog: true });
 
   const hinted = IconButton(h, { ...base, part: withHints });
   const required: View.Element<M, Hints> = hinted;
@@ -152,6 +184,70 @@ describe("IconButton", () => {
         .expectIgnored()
         .expect(status)
         .toHaveText("Presses: 0");
+    }),
+  );
+
+  it.effect("says whether its section is open, and controls it only while it is", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.disclosure.props,
+      );
+
+      scene
+        .expect(button("Recipe details"))
+        .toHaveAttributes({ "aria-expanded": "false", "aria-controls": false })
+        .click(button("Recipe details"))
+        .expect(button("Recipe details"))
+        .toHaveAttributes({ "aria-expanded": "true", "aria-controls": /details/ })
+        .click(button("Recipe details"))
+        .expect(button("Recipe details"))
+        .toHaveAttributes({ "aria-expanded": "false", "aria-controls": false });
+    }),
+  );
+
+  it.effect("keeps what it says while pending or disabled but focusable", () =>
+    Effect.gen(function* () {
+      const states = [{ pending: true }, { disabled: true, keepFocusWhenDisabled: true }];
+
+      for (const state of states) {
+        const scene = yield* HtmlScene.make(Stated, state);
+
+        scene
+          .expect(button("More"))
+          .toHaveAttributes({
+            "aria-disabled": "true",
+            "aria-expanded": "true",
+            "aria-controls": "details",
+            "aria-haspopup": "dialog",
+          })
+          .click(button("More"))
+          .expectIgnored();
+      }
+    }),
+  );
+
+  it.effect("says nothing about opening unless asked to", () =>
+    Effect.gen(function* () {
+      const plain = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.secondary.props,
+      );
+
+      plain.expect(button("More")).toHaveAttributes({
+        "aria-expanded": false,
+        "aria-controls": false,
+        "aria-haspopup": false,
+      });
+
+      const opening = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.opensDialog.props,
+      );
+
+      opening
+        .expect(button("Rename"))
+        .toHaveAttributes({ "aria-haspopup": "dialog", "aria-expanded": false });
     }),
   );
 

@@ -5,8 +5,10 @@ import { Case } from "effect/ui/testing";
 import { Button, buttonVariants } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { IconButton } from "../../../src/components/ui/icon-button.ts";
+import { chevronDown } from "../../../src/components/ui/icons/chevron-down.ts";
 import { chevronLeft } from "../../../src/components/ui/icons/chevron-left.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
+import { chevronUp } from "../../../src/components/ui/icons/chevron-up.ts";
 import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
 import { pencil } from "../../../src/components/ui/icons/pencil.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
@@ -21,15 +23,30 @@ const Message = UiSchema.TaggedEnum({
   PressedArrow: { step: Schema.Int },
   OpenedDialog: {},
   ClosedDialog: {},
+  OpenedByMessage: {},
+  ClosedByMessage: {},
+  ToggledDetails: {},
 });
 
 type Message = typeof Message.Type;
 
-const model = Schema.Struct({ presses: Schema.Int, week: Schema.Int, open: Schema.Boolean });
+const model = Schema.Struct({
+  presses: Schema.Int,
+  week: Schema.Int,
+  open: Schema.Boolean,
+  byMessage: Schema.Boolean,
+  expanded: Schema.Boolean,
+});
 
 type Model = typeof model.Type;
 
-const init = (): Model => ({ presses: 0, week: 1, open: false });
+const init = (): Model => ({
+  presses: 0,
+  week: 1,
+  open: false,
+  byMessage: false,
+  expanded: false,
+});
 
 const weeks = ["Dec 14 – 20", "Dec 21 – 27", "Dec 28 – Jan 3"];
 
@@ -93,6 +110,32 @@ const listDialog = (h: Html.H<Message>, open: boolean) =>
     actions: (close) => [Button(h, { label: "Done", part: close })],
   });
 
+const messageDialog = (h: Html.H<Message>, open: boolean) =>
+  Dialog(h, {
+    id: "icon-button-rename",
+    open,
+    onClose: Message.ClosedByMessage(),
+    title: "Rename",
+    children: [h.p.style({ margin: "0" }).children("A press sent the message that opened this.")],
+    actions: (close) => [Button(h, { label: "Done", variant: "primary", part: close })],
+  });
+
+const disclosure = (h: Html.H<Message>, expanded: boolean) => {
+  const panel = h.id("details");
+
+  return h.div.children(
+    IconButton(h, {
+      label: "Recipe details",
+      icon: expanded ? chevronUp : chevronDown,
+      variant: "quiet",
+      expanded,
+      controls: expanded ? panel : undefined,
+      onPress: Message.ToggledDetails(),
+    }),
+    expanded && h.p.id(panel).style({ margin: "0" }).children("Serves four. Ready in an hour."),
+  );
+};
+
 const update = {
   PressedButton: (model: Model): Model => ({ ...model, presses: model.presses + 1 }),
   PressedArrow: (model: Model, step: number): Model => ({
@@ -112,7 +155,8 @@ export const LibraryIconButtonExample = Html.component({
     disabled: Schema.optional(Schema.Boolean),
     keepFocusWhenDisabled: Schema.optional(Schema.Boolean),
     pending: Schema.optional(Schema.Boolean),
-    kind: Schema.optional(Schema.Literals(["week", "dialog"])),
+    opensDialog: Schema.optional(Schema.Boolean),
+    kind: Schema.optional(Schema.Literals(["week", "dialog", "disclosure"])),
     narrow: Schema.optional(Schema.Boolean),
   }),
   model,
@@ -124,9 +168,13 @@ export const LibraryIconButtonExample = Html.component({
     PressedArrow: ($, { step }) => $.evolve(update.PressedArrow($.model, step)),
     OpenedDialog: ($) => $.evolve({ open: true }),
     ClosedDialog: ($) => $.evolve({ open: false }),
+    OpenedByMessage: ($) => $.evolve({ byMessage: true }),
+    ClosedByMessage: ($) => $.evolve({ byMessage: false }),
+    ToggledDetails: ($) => $.evolve({ expanded: !$.model.expanded }),
   },
-  view: (h, { presses, week, open }) => {
+  view: (h, { presses, week, open, byMessage, expanded }) => {
     const { label, variant, disabled, keepFocusWhenDisabled, pending, kind, narrow } = h.props;
+    const { opensDialog } = h.props;
 
     const single = () =>
       h.div.class(narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
@@ -137,8 +185,9 @@ export const LibraryIconButtonExample = Html.component({
             disabled,
             keepFocusWhenDisabled,
             pending,
+            opensDialog,
             icon: iconGlyphs.get(h.props.icon) ?? ellipsis,
-            onPress: Message.PressedButton(),
+            onPress: opensDialog === true ? Message.OpenedByMessage() : Message.PressedButton(),
           }),
         ),
       );
@@ -149,6 +198,8 @@ export const LibraryIconButtonExample = Html.component({
           return narrowWeek(h, week);
         case "dialog":
           return h.div.class("fd-showcase-row__examples").children(listDialog(h, open));
+        case "disclosure":
+          return disclosure(h, expanded);
         case undefined:
           return single();
       }
@@ -157,7 +208,11 @@ export const LibraryIconButtonExample = Html.component({
     return h.div
       .class("fd-showcase")
       .style({ padding: "1rem" })
-      .children(example(), h.output(`Presses: ${presses}`));
+      .children(
+        example(),
+        opensDialog === true && messageDialog(h, byMessage),
+        h.output(`Presses: ${presses}`),
+      );
   },
 });
 
@@ -174,6 +229,10 @@ export const iconButtonExamples = {
   pending: { props: { label: "Saving dinner", icon: "plus", variant: "primary", pending: true } },
   week: { props: { ...more, kind: "week" } },
   dialog: { props: { ...more, kind: "dialog" } },
+  opensDialog: {
+    props: { label: "Rename", icon: "pencil", variant: "secondary", opensDialog: true },
+  },
+  disclosure: { props: { ...more, kind: "disclosure" } },
   longLabel: {
     props: {
       ...more,
@@ -198,8 +257,11 @@ export const IconButtonShowcase = Html.component({
     PressedArrow: ($, { step }) => $.evolve(update.PressedArrow($.model, step)),
     OpenedDialog: ($) => $.evolve({ open: true }),
     ClosedDialog: ($) => $.evolve({ open: false }),
+    OpenedByMessage: ($) => $.evolve({ byMessage: true }),
+    ClosedByMessage: ($) => $.evolve({ byMessage: false }),
+    ToggledDetails: ($) => $.evolve({ expanded: !$.model.expanded }),
   },
-  view: (h, { presses, week, open }) => {
+  view: (h, { presses, week, open, expanded }) => {
     const press = Message.PressedButton();
     const icons = { primary: plus, secondary: ellipsis, quiet: x, danger: trash2 };
 
@@ -240,6 +302,7 @@ export const IconButtonShowcase = Html.component({
         ShowcaseRow(h, "Next to buttons", dinnerToolbar(h, press)),
         ShowcaseRow(h, "Around a date in 320px", narrowWeek(h, week)),
         ShowcaseRow(h, "Opens a dialog", listDialog(h, open)),
+        ShowcaseRow(h, "Opens in place", disclosure(h, expanded)),
         h.output(`Presses: ${presses}`),
       );
   },
