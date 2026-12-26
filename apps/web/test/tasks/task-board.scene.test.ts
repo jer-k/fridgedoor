@@ -16,6 +16,7 @@ import {
 } from "../../src/tasks/task-board.ts";
 import { TrackMenuRoot } from "../../src/components/ui/menu.ts";
 import { RevealTab } from "../../src/components/ui/tabs.ts";
+import { TrackOpenTabPress } from "../../src/tasks/open-tab-press.ts";
 import { TrackTaskMenuTouch } from "../../src/tasks/task-menu-touch.ts";
 import {
   boardProps,
@@ -57,6 +58,7 @@ const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: str
     return scene
       .expectMount(TrackTaskMenuTouch({}))
       .expectMount(TrackMenuRoot())
+      .expectMount(TrackOpenTabPress({}))
       .expectMount(RevealTab({}))
       .expectMount(ReturnEditorFocus({ open: false, targetId: null }))
       .loaded("members", household)
@@ -109,6 +111,7 @@ it.effect("shows and names the day of each occurrence in a weekly member column"
     board
       .expectMount(TrackTaskMenuTouch({}))
       .expectMount(TrackMenuRoot())
+      .expectMount(TrackOpenTabPress({}))
       .expectMount(RevealTab({}))
       .expectMount(ReturnEditorFocus({ open: false, targetId: null }))
       .loaded("members", household)

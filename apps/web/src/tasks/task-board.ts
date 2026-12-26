@@ -60,6 +60,7 @@ import {
   sectionMove,
 } from "./board-order.ts";
 import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
+import { TrackOpenTabPress } from "./open-tab-press.ts";
 import {
   CompletionWriteError,
   observeTaskCompletion,
@@ -145,6 +146,12 @@ const completionErrors = {
 
 const TaskTab = Schema.Literals(["board", "routine", "streaks"]);
 
+const tabLabels = {
+  board: "Board",
+  routine: "My routine",
+  streaks: "Streaks",
+} as const satisfies Record<typeof TaskTab.Type, string>;
+
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
   PickedMove: { source: DragSource, sectionId: Schema.String },
@@ -163,7 +170,9 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   FoundMissingView: { viewId: Schema.String },
   PickedBoardView: { viewId: Schema.String },
   SelectedTaskTab: { tab: TaskTab },
-  ChangedRoutinePending: { pending: Schema.Boolean },
+  ChangedRoutinePending: { pending: Schema.Boolean, saved: Schema.Boolean },
+  SupersededTabRequest: {},
+  PressedOpenTab: {},
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
   PickedTaskMenuAction: {
@@ -358,6 +367,7 @@ const Board = Html.component({
     viewsMenuOpen: Schema.Boolean,
     tab: TaskTab,
     routinePending: Schema.Boolean,
+    requestedTab: Schema.NullOr(TaskTab),
   }),
   restore: false,
   message: TaskBoardMessage,
@@ -599,6 +609,7 @@ function openEditor(
 ) {
   return $.evolve({
     viewsMenuOpen: false,
+    requestedTab: null,
     editor,
     editorOpen: true,
     editorRevision: $.model.editorRevision + 1,
@@ -1165,13 +1176,26 @@ export const TaskBoardNoDeps = Board.make({
     viewsMenuOpen: false,
     tab: "board",
     routinePending: false,
+    requestedTab: null,
   }),
   update: {
-    SelectedTaskTab: ($, { tab }) =>
-      boardBusy($.model) || $.model.editorOpen
-        ? $.model
-        : $.evolve({ tab, openMenu: null, viewsMenuOpen: false }),
-    ChangedRoutinePending: ($, { pending }) => $.evolve({ routinePending: pending }),
+    SelectedTaskTab: ($, { tab }) => {
+      if ($.model.editorOpen) return $.model;
+
+      return $.model.routinePending
+        ? $.evolve({ requestedTab: tab })
+        : $.evolve({ tab, openMenu: null, viewsMenuOpen: false });
+    },
+    ChangedRoutinePending: ($, { pending, saved }) => {
+      const { requestedTab } = $.model;
+      const settled = $.evolve({ routinePending: pending, requestedTab: null });
+
+      return saved && requestedTab !== null
+        ? settled.evolve({ tab: requestedTab, openMenu: null, viewsMenuOpen: false })
+        : settled;
+    },
+    SupersededTabRequest: ($) => $.evolve({ requestedTab: null }),
+    PressedOpenTab: ($) => $.evolve({ requestedTab: null }),
     DroppedTask: ($, { item, zone, placement }) => {
       const source = Option.getOrUndefined(readDragSource(item));
       const target = dropTarget(zone, placement);
@@ -1659,10 +1683,10 @@ export const TaskBoardNoDeps = Board.make({
       );
 
     const busy = boardBusy(model);
-    const tabLocked = busy || editorOpen;
 
     if (
-      !tabLocked &&
+      !busy &&
+      !editorOpen &&
       h.props.settingsHref !== undefined &&
       shownReadValue(members)?.length === 0 &&
       shownReadValue(tasks)?.length === 0
@@ -1746,10 +1770,7 @@ export const TaskBoardNoDeps = Board.make({
       variant: "primary",
       opensDialog: true,
       disabled:
-        model.routinePending ||
-        model.now === null ||
-        !AsyncResult.isSuccess(tasks) ||
-        !AsyncResult.isSuccess(members),
+        model.now === null || !AsyncResult.isSuccess(tasks) || !AsyncResult.isSuccess(members),
       onPress: TaskBoardMessage.ClickedAddTask({ empty: false }),
     });
 
@@ -1794,9 +1815,17 @@ export const TaskBoardNoDeps = Board.make({
         tab === "board" && renderBoard(),
         tab === "routine" &&
           TaskRoutineNoDeps(h, {
-            props: { zoneReview: h.props.zoneReview, now: boardNow, timeZone, density },
+            props: {
+              zoneReview: h.props.zoneReview,
+              now: boardNow,
+              timeZone,
+              density,
+              opening: model.requestedTab === null ? undefined : tabLabels[model.requestedTab],
+            },
             onEmit: {
-              ChangedPending: ({ pending }) => TaskBoardMessage.ChangedRoutinePending({ pending }),
+              ChangedPending: ({ pending, saved }) =>
+                TaskBoardMessage.ChangedRoutinePending({ pending, saved }),
+              SupersededTabRequest: () => TaskBoardMessage.SupersededTabRequest(),
             },
           }),
         tab === "streaks" &&
@@ -1815,11 +1844,11 @@ export const TaskBoardNoDeps = Board.make({
       label: "Tasks",
       value: model.tab,
       onSelect: (tab) => TaskBoardMessage.SelectedTaskTab({ tab }),
-      tabs: [
-        { value: "board", label: "Board", disabled: tabLocked && model.tab !== "board" },
-        { value: "routine", label: "My routine", disabled: tabLocked && model.tab !== "routine" },
-        { value: "streaks", label: "Streaks", disabled: tabLocked && model.tab !== "streaks" },
-      ],
+      tabs: TaskTab.literals.map((value) => ({
+        value,
+        label: tabLabels[value],
+        disabled: editorOpen && model.tab !== value,
+      })),
       action: model.tab === "board" ? viewPicker() : null,
       panel: renderPanel,
     });
@@ -1877,7 +1906,9 @@ export const TaskBoardNoDeps = Board.make({
         : null,
       taskEditor,
       viewEditor,
-      tabs,
+      h.div
+        .onMount(TrackOpenTabPress().pipe(Mount.map(() => TaskBoardMessage.PressedOpenTab())))
+        .children(tabs),
       h.span
         .attrs({
           "data-part": "task-announcement",
