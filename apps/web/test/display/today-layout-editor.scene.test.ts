@@ -3,8 +3,11 @@ import { Effect } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Dialog, DialogEvents } from "effect/ui/kit";
+import { ReturnToEditing } from "../../src/components/discard-question.ts";
 import { SaveTodayLayout, TodayLayoutEditorNoDeps } from "../../src/display/today-layout-editor.ts";
 import { defaultLayout } from "./today-layout-editor.cases.ts";
+
+const returnToEditing = ReturnToEditing({ asking: false });
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
@@ -16,6 +19,7 @@ it.effect("offers rewards progress as a hidden widget that can be opted into", (
 
     const showRewards = HtmlLocator.role("checkbox", { name: "Show Rewards progress" });
     scene.childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }));
+    scene.expectMount(returnToEditing);
     scene.expect(showRewards).toBeChecked(false);
     scene.change(showRewards, { checked: true });
     scene.expect(showRewards).toBeChecked();
@@ -33,7 +37,10 @@ it.effect("keeps a draft on live updates and requires an explicit choice before 
     const save = button("Save layout");
     const latest = { ...defaultLayout, version: 1, customized: true };
 
-    scene.childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null })).click(showAgenda);
+    scene
+      .childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }))
+      .expectMount(returnToEditing)
+      .click(showAgenda);
     scene.props({ layout: AsyncResult.success(latest) });
     scene.expect(showAgenda).toHaveAttribute("checked", false);
     scene.expect(save).toHaveAttribute("aria-disabled", "true");
@@ -67,9 +74,9 @@ it.effect("stages defaults and lets the user discard the reset", () =>
     const showAgenda = HtmlLocator.role("checkbox", { name: "Show Agenda" });
     const opened = DialogEvents.RequestedOpen({ triggerId: null });
 
-    scene.childEmit(Dialog, opened).click(button("Restore defaults"));
+    scene.childEmit(Dialog, opened).expectMount(returnToEditing).click(button("Restore defaults"));
     scene.expect(HtmlLocator.role("dialog")).toHaveText(/Default layout ready to save/u);
-    scene.click(button("Discard and close")).childEmit(Dialog, opened);
+    scene.click(button("Discard and close")).childEmit(Dialog, opened).expectMount(returnToEditing);
     scene.expect(showAgenda).toHaveAttribute("checked", false);
     scene.expect(button("Save layout")).toHaveAttribute("aria-disabled", "true");
   }),

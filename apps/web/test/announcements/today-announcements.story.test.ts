@@ -54,3 +54,44 @@ it.effect("rejects a review click when the displayed revision has changed or bee
     expect(story.model.text).toBe(text);
   }),
 );
+
+const typed = "Bins go out tonight.";
+
+it.effect("asks about a typed note on a new post and on an edit, until it is discarded", () =>
+  Effect.gen(function* () {
+    for (const opened of [Message.ClickedPost(), Message.ClickedEdit({ note: original })]) {
+      const story = yield* Story.make(TodayAnnouncementsNoDeps, {});
+
+      story
+        .loaded("notes", [original])
+        .send(Message.OpenedDialog({ post: false, method: "mouse" }))
+        .send(opened)
+        .resolve(HtmlCommand.Focus, { found: true })
+        .send(Message.ChangedText({ text: typed }))
+        .send(Message.RequestedClose());
+      expect(story.model).toMatchObject({ asking: true, text: typed });
+      story.send(Message.ClickedKeepEditing());
+      expect(story.model).toMatchObject({ asking: false, text: typed });
+      expect(story.model.panel).not.toBeNull();
+
+      story.send(Message.RequestedClose()).send(Message.ClickedDiscard());
+      expect(story.model).toMatchObject({ asking: false, panel: null });
+    }
+  }),
+);
+
+it.effect("closes an untouched note, or one typed back to how it was, without asking", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(TodayAnnouncementsNoDeps, {});
+
+    story
+      .loaded("notes", [original])
+      .send(Message.OpenedDialog({ post: false, method: "mouse" }))
+      .send(Message.ClickedEdit({ note: original }))
+      .resolve(HtmlCommand.Focus, { found: true })
+      .send(Message.ChangedText({ text: typed }))
+      .send(Message.ChangedText({ text: original.text }))
+      .send(Message.RequestedClose());
+    expect(story.model).toMatchObject({ asking: false, panel: null });
+  }),
+);
