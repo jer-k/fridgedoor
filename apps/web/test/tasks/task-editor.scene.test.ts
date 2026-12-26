@@ -3,6 +3,7 @@ import { Locator } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
+import { ReturnToEditing } from "../../src/components/discard-question.ts";
 import { StartInTitle, TaskEditorNoDeps } from "../../src/tasks/task-editor.ts";
 import { customTask, taskEditorProps } from "./task-editor.cases.ts";
 
@@ -28,6 +29,7 @@ it.effect("offers a replacement path for custom schedules", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TaskEditorNoDeps, { ...taskEditorProps, task: customTask });
     scene
+      .expectMount(ReturnToEditing({ asking: false }))
       .expectMount(StartInTitle())
       .expectMount(libraryMount("TrackOverlayScroll")())
       .expectMount(libraryMount("TrackOverlayKeyboard")())

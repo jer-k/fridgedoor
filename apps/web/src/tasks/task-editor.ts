@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 import { Button } from "#components/ui/button";
 import { Alert } from "#components/ui/alert";
 import { Chips, MultiChips } from "#components/ui/chips";
+import { DiscardQuestion } from "#components/discard-question";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import { DateInput } from "#components/ui/date-input";
 import { Field } from "#components/ui/field";
@@ -55,6 +56,9 @@ export const TaskEditorMessage = UiSchema.TaggedEnum({
   RequestedCloseDeleteDialog: {},
   ConfirmedDelete: {},
   RequestedCloseDrawer: {},
+  ClickedCancel: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   SucceededSaveTask: {},
   SucceededDeleteTask: {},
   FailedTaskWrite: {
@@ -382,7 +386,33 @@ const TaskEditorModel = Schema.Struct({
   /** The name of the task this editor is deleting, so it stays shown while closing. */
   removing: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
+  /** The draft as the editor opened, to tell whether anything changed. */
+  opened: Schema.String,
+  /** Whether the editor is asking about the changes before it closes. */
+  asking: Schema.Boolean,
 });
+
+/** What a person can change here. The order of choices makes no difference. */
+function draftText({
+  title,
+  icon,
+  assignees,
+  completion,
+  draft,
+  customSchedule,
+}: Pick<
+  typeof TaskEditorModel.Type,
+  "title" | "icon" | "assignees" | "completion" | "draft" | "customSchedule"
+>) {
+  return JSON.stringify([
+    title,
+    icon,
+    assignees.toSorted(),
+    completion,
+    { ...draft, days: draft.days.toSorted(), parts: draft.parts.toSorted() },
+    customSchedule,
+  ]);
+}
 
 export const TaskEditorNoDeps = Html.component({
   name: "TaskEditor",
@@ -396,7 +426,7 @@ export const TaskEditorNoDeps = Html.component({
     const task = isItemStatus(current) ? null : current;
     const draft = readSchedule(task, today, timeZone);
 
-    return {
+    const fields = {
       title: task?.title ?? "",
       icon: task?.icon ?? "",
       assignees: task?.assignees ?? [],
@@ -406,6 +436,12 @@ export const TaskEditorNoDeps = Html.component({
         draft.preset === "custom" && task !== null
           ? { schedule: task.schedule, partsOfDay: task.partsOfDay }
           : null,
+    };
+
+    return {
+      ...fields,
+      opened: draftText(fields),
+      asking: false,
       initialVersion: task?.version ?? null,
       conflictVersion: null,
       deleted: false,
@@ -440,8 +476,19 @@ export const TaskEditorNoDeps = Html.component({
     PickedTiming: ($, { timing }) => $.evolve({ draft: { ...$.model.draft, timing } }),
     PickedWeekdays: ($, { days }) => $.evolve({ draft: { ...$.model.draft, days } }),
     PickedPartsOfDay: ($, { parts }) => $.evolve({ draft: { ...$.model.draft, parts } }),
-    RequestedCloseDrawer: ($) =>
-      $.model.busy ? $.model : $.emit(TaskEditorEvents.RequestedClose()),
+    RequestedCloseDrawer: ($) => {
+      const { busy, deleted, removing } = $.model;
+
+      if (busy) return $.model;
+      const gone = deleted || ($.props.task === "deleted" && removing === null);
+
+      return !gone && draftText($.model) !== $.model.opened
+        ? $.evolve({ asking: true })
+        : $.emit(TaskEditorEvents.RequestedClose());
+    },
+    ClickedCancel: ($) => ($.model.busy ? $.model : $.emit(TaskEditorEvents.RequestedClose())),
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
+    ClickedDiscard: ($) => $.evolve({ asking: false }).emit(TaskEditorEvents.RequestedClose()),
     RequestedOpenDeleteDialog: ($) => $.evolve({ confirming: true }),
     RequestedCloseDeleteDialog: ($) => $.evolve({ confirming: false }),
     SubmittedTask: ($) => {
@@ -661,6 +708,12 @@ export const TaskEditorNoDeps = Html.component({
       deleted &&
       Alert(h, { tone: "danger", live: true, message: "This task was deleted on another device." });
 
+    const discardQuestion = DiscardQuestion(h, {
+      open: model.asking && h.props.open !== false,
+      onKeep: TaskEditorMessage.ClickedKeepEditing(),
+      onDiscard: TaskEditorMessage.ClickedDiscard(),
+    });
+
     return Sheet(h, {
       open: h.props.open !== false,
       triggerId: h.props.triggerId,
@@ -669,7 +722,7 @@ export const TaskEditorNoDeps = Html.component({
       onClose: TaskEditorMessage.RequestedCloseDrawer(),
       onSubmit: TaskEditorMessage.SubmittedTask(),
       children: deleted
-        ? [deletedAlert]
+        ? [deletedAlert, discardQuestion]
         : [
             h.div.key("title").onMount(StartInTitle()).children(titleField),
             iconField,
@@ -678,12 +731,18 @@ export const TaskEditorNoDeps = Html.component({
             scheduleFields,
             EditorNotice(h, notice, busy),
             ...(deleteDialog === false ? [] : [h.div.key("delete").children(deleteDialog)]),
+            discardQuestion,
           ],
       actions: (close) =>
         deleted
           ? [Button(h, { key: "close", label: "Close", part: close })]
           : [
-              Button(h, { key: "cancel", label: "Cancel", disabled: busy, part: close }),
+              Button(h, {
+                key: "cancel",
+                label: "Cancel",
+                disabled: busy,
+                onPress: TaskEditorMessage.ClickedCancel(),
+              }),
               Button(h, {
                 key: "save",
                 label: "Save task",
