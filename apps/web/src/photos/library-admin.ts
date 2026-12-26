@@ -1,7 +1,7 @@
 import { NamedDisplay } from "@fridgedoor/domain/display-pairing";
 import { PhotoLibrary, PhotoChange } from "@fridgedoor/domain/photos";
 import { Effect, Layer, Predicate, Queue, Redacted, Schema, Stream } from "effect";
-import { Command, Component, Mount, UiSchema } from "effect/ui";
+import { Command, Component, Mount, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
@@ -13,6 +13,10 @@ import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { NamedDisplaysApi, PhotoLibraryApi } from "../services/api.ts";
 import { ChooseFiles, files, prepareUpload, ShowThumbnail } from "./library-files.ts";
 import "./library-admin.css";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { chevronDown } from "../components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../components/ui/icons/chevron-up.ts";
+import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
 
 const snapshot = Schema.Redacted(
   Schema.Struct({ library: PhotoLibrary, displays: Schema.Array(NamedDisplay) }),
@@ -370,21 +374,32 @@ export const LibraryAdminNoDeps = Html.component({
       .children(
         Card(h, {
           title: "Household photos",
-          children: [
-            h.div.class("album-actions").children(
-              Button(h, {
-                label: open ? "Close library" : "Manage photos",
-                disabled: busy(model),
-                onPress: open ? Message.ClosedLibrary() : Message.RequestedLibrary(),
-              }),
+          action: View.build(
+            h.div.class("settings-card-buttons").children(
               open &&
-                Button(h, {
+                IconButton(h, {
+                  key: "reload",
                   label: "Refresh library",
+                  icon: refreshCw,
                   pending: phase === "reading",
                   disabled: busy(model),
+                  keepFocusWhenDisabled: true,
                   onPress: Message.RequestedLibrary(),
                 }),
+              IconButton(h, {
+                key: "toggle",
+                label: "Manage photos",
+                icon: open ? chevronUp : chevronDown,
+                variant: "quiet",
+                expanded: open,
+                disabled: busy(model),
+                keepFocusWhenDisabled: true,
+                onPress: open ? Message.ClosedLibrary() : Message.RequestedLibrary(),
+              }),
             ),
+            [],
+          ),
+          children: [
             open &&
               h.p
                 .class("settings-card-note")

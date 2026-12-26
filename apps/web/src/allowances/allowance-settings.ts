@@ -24,6 +24,9 @@ import { AllowanceHistory, ListAllowances, ReviewAllowances } from "../queries/a
 import { AllowancesApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./allowance-settings.css";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { chevronDown } from "../components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 
 const Draft = UiSchema.TaggedEnum({
   Weekly: { account: AllowanceAccount },
@@ -1169,8 +1172,10 @@ function allowanceView(h: AllowanceView, model: Model) {
         }),
     });
 
-  const toggle = Button(h, {
-    label: model.open ? "Hide allowances" : "Manage allowances",
+  const toggle = IconButton(h, {
+    label: "Manage allowances",
+    icon: model.open ? chevronUp : chevronDown,
+    variant: "quiet",
     expanded: model.open,
     controls: panelId,
     onPress: Message.Toggled(),

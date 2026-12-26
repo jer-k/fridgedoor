@@ -259,13 +259,13 @@ export const AdminPageNoDeps = Html.component({
         const retry = h.id("admin-retry");
         const heading = h.id("setup-heading");
 
-        const needsWords = signIn || saved === null;
+        const needsWords = signIn || saved === null || phase === "unavailable";
 
         const refresh = needsWords
           ? Button(h, {
               key: "refresh",
               id: retry,
-              label: signIn ? "Sign in again" : "Retry access",
+              label: signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access",
               disabled: saving,
               pending: loading,
               onPress: Message.RequestedAccess(),
@@ -354,10 +354,12 @@ export const AdminPageNoDeps = Html.component({
         });
 
         const fill = (key: string, button: View.Element<typeof Message.Type>) =>
-          h.div
-            .key(key)
-            .class(key === "refresh" && !needsWords ? "admin-icon-action" : "")
-            .children(button);
+          h.div.key(key).children(button);
+
+        const iconRefresh =
+          !needsWords &&
+          !(authorized && (guide === "overview" || guide === "calendars")) &&
+          h.div.key("refresh").class("admin-row-end").children(refresh);
 
         const nameCard = Card(h, {
           children: [
@@ -375,7 +377,7 @@ export const AdminPageNoDeps = Html.component({
               .key("actions")
               .class("admin-actions")
               .children(
-                (!authorized || guide === null || guide === "name") && fill("refresh", refresh),
+                needsWords && fill("refresh", refresh),
                 phase === "review" && fill("keep", keep),
                 saved !== null &&
                   draft !== null &&
@@ -407,7 +409,7 @@ export const AdminPageNoDeps = Html.component({
           .class("settings-page admin-page")
           .onMount(
             KeepPanelFocus({
-              controls: authorized ? ["name"] : [],
+              controls: authorized ? ["name"] : needsWords ? [] : ["refresh"],
               fallbackId: authorized && guide !== null ? heading : retry,
             }),
           )
@@ -423,16 +425,25 @@ export const AdminPageNoDeps = Html.component({
                 .children(
                   "Open public demo. Anyone can edit this household. Use sample data only.",
                 ),
-            authorized &&
-              (guide === null
-                ? h.div.key("guide").class("setup-button").children(guideStart)
-                : h.h2
-                    .key("step")
-                    .id(heading)
-                    .ref(guideHeading)
-                    .attr("tabindex", "-1")
-                    .class("setup-title")
-                    .children(step?.title ?? "Set up your household")),
+            saved !== null &&
+              !signIn &&
+              phase !== "unavailable" &&
+              h.div
+                .key("guide")
+                .class("setup-row")
+                .children(
+                  authorized &&
+                    (guide === null
+                      ? h.div.key("start").children(guideStart)
+                      : h.h2
+                          .key("step")
+                          .id(heading)
+                          .ref(guideHeading)
+                          .attr("tabindex", "-1")
+                          .class("setup-title")
+                          .children(step?.title ?? "Set up your household")),
+                  iconRefresh,
+                ),
             authorized &&
               guide === "overview" &&
               SetupSummary(h, {
@@ -529,7 +540,6 @@ export const AdminPageNoDeps = Html.component({
                 .key("step-controls")
                 .class("admin-actions setup-actions")
                 .children(
-                  (guide === "members" || guide === "zone") && fill("refresh", refresh),
                   guide !== "calendars" && fill("overview", overview),
                   next && fill("next", next),
                 ),

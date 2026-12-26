@@ -29,6 +29,7 @@ import { ForwardToSelect } from "../components/forward-to-select.ts";
 import { GoogleWriteSettings } from "./google-write-settings.ts";
 import { IcsFeedSetup } from "./ics-feed-setup.ts";
 import "./calendar-settings.css";
+import { pencil } from "../components/ui/icons/pencil.ts";
 
 const owner = Schema.NullOr(Id);
 
@@ -667,11 +668,12 @@ export const CalendarSettingsNoDeps = Html.component({
                         keepFocusWhenDisabled: true,
                         onPress: Message.ClickedRefreshSubscription({ id }),
                       }),
-                    Button(h, {
-                      label: "Change owner",
-                      accessibleLabel: `Change owner for ${label}`,
+                    IconButton(h, {
+                      label: `Change owner for ${label}`,
+                      icon: pencil,
                       ref: changeOwnerButton(id),
                       disabled: draft !== null,
+                      keepFocusWhenDisabled: true,
                       onPress: Message.ClickedChangeOwner({ id }),
                     }),
                   );

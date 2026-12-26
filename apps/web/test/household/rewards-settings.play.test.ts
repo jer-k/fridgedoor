@@ -147,7 +147,7 @@ it.effect(
         yield* play.expect(dialog).toBeAbsent();
         yield* play.expect(review).toHaveAttribute("aria-disabled", "true");
         yield* play.expect(resume).toExist();
-        yield* play.click(button("Hide rewards"));
+        yield* play.click(button("Manage rewards"));
         yield* play.expect(resume).toExist();
         expect(redemptions).toHaveLength(1);
         expect(window.sessionStorage.getItem(pendingKey)).not.toBeNull();

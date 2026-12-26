@@ -289,10 +289,12 @@ export const SettingsPageNoDeps = Html.component({
 
     const administrationCard = Card(h, {
       children: [
-        administrationHeading,
+        h.div
+          .key("title")
+          .class("settings-card-title-row")
+          .children(administrationHeading, h.div.key("link").children(administrationLink)),
         ...(accessNotes || []),
         heldNote,
-        h.div.key("link").class("settings-card-actions").children(administrationLink),
         held && h.div.key("show").class("settings-card-actions").children(showHousehold),
       ],
     });
