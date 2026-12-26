@@ -31,6 +31,13 @@ export default defineConfig({
     projects: [
       {
         test: {
+          name: "@fridgedoor/schedule-scan",
+          root: "experiments/schedule-scan",
+          include: ["test/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "@fridgedoor/domain",
           root: "packages/domain",
           include: ["test/**/*.test.ts"],
