@@ -55,7 +55,7 @@ shows completion counts and opens Agenda for the selected date.
 
 - [Move or resize](moving-events.md) by dragging in Day or Week or entering an exact time. Review the proposed schedule before saving. [Google writes](calendar-api.md#http-and-editor-behavior) check the provider version and can require a fresh review after a conflict.
 - Set [travel minutes](calendar-travel.md) on timed events, including read-only calendars. Today shows when to leave. [Departure preparation](departure-preparation.md) links personal chores to a particular departure. Travel time is entered manually.
-- Public PR demos use a [fictional calendar snapshot](cloudflare.md#google-test-calendar-in-pr-previews) with 792 occurrences through 29 April 2027. Refresh the sample before then to keep upcoming dates populated.
+- The main demo and PR Previews use a [fictional calendar snapshot](cloudflare.md#google-test-calendar-in-public-demos) with 792 occurrences through 29 April 2027. Refresh the sample before then to keep upcoming dates populated.
 
 ## Displays and photos
 

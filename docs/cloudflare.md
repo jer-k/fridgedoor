@@ -259,14 +259,22 @@ dates, timed chores and calendar events. It defaults to `America/Los_Angeles`. T
 startup records the decision in the database, and subsequent startups keep
 its household data.
 
-### Google test calendar in PR Previews
+### Google test calendar in public demos
 
-A fresh deployed `pr-<number>` demo also gets **Google test · snapshot**.
+The long-lived `main` demo and fresh `pr-<number>` demos include
+**Google test · snapshot**.
 The copy contains 43 weekly series and 18 single events, or 792 occurrences
 from December 25, 2026 through April 29, 2027. Times follow Los Angeles,
 including the March clock change. Open the sample week at
 `/calendar?date=2027-03-13&calendarView=week`
-on the Preview host to see the overnight campout.
+on either host to see the overnight campout.
+
+On startup, the deployed `main` Worker can add the missing snapshot to
+an older demo, including one that predates calendar seeding. This requires
+demo data to be enabled, a prior initialization marker and at least one
+original demo member and one original demo chore. It preserves existing
+calendars and edits, skips a calendar with the same ID and never restores
+the rest of the demo. PR Previews still seed only on first use.
 
 The Preview, API and MCP tools are public. The seed contains only reviewed
 fictional titles, locations, times and weekly counts. It uses local IDs.
@@ -277,4 +285,4 @@ link and provider IDs out of that file. Existing databases keep their data.
 
 For a local comparison, run Node against an empty disposable database with
 `FRIDGEDOOR_DEMO_DATA=true` and `FRIDGEDOOR_PREVIEW_CALENDAR=true`.
-The base Worker, local Worker and smoke test omit the copy.
+The local Worker and smoke test omit the copy.
