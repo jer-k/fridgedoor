@@ -86,6 +86,7 @@ it.effect(
     Effect.gen(function* () {
       for (const [mode, env] of [
         [demo, enabled],
+        [config, { FRIDGEDOOR_PRIVATE_PHOTOS_ENABLED: "true" }],
         [{}, enabled],
         [config, { ...enabled, CI: "true" }],
         [config, { ...enabled, FRIDGEDOOR_DEMO_DATA: "true" }],
@@ -93,6 +94,9 @@ it.effect(
       ] as const) {
         yield* Effect.gen(function* () {
           const send = yield* requests;
+
+          const access = yield* send(HttpClientRequest.get("/api/admin/access"));
+          assert.notProperty(yield* access.json, "householdPhotos");
 
           for (const path of ["admin/photos/library", "wall-photos/offer"]) {
             assert.equal((yield* send(post(path, {}), allowed)).status, 403);
@@ -104,6 +108,11 @@ it.effect(
 
       yield* Effect.gen(function* () {
         const send = yield* requests;
+
+        const access = yield* send(HttpClientRequest.get("/api/admin/access"));
+        assert.equal(access.headers["cache-control"], "no-store");
+        assert.isUndefined(access.headers["www-authenticate"]);
+        assert.deepEqual(yield* access.json, { mode: "protected", householdPhotos: true });
 
         for (const [headers, status] of [
           [header, 401],

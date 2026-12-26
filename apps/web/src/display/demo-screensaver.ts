@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import orchard from "../today/orchard-landscape.svg?url";
 import desert from "./demo-photos/desert-at-dusk.jpg";
 import lake from "./demo-photos/lake-at-dawn.jpg";
+import { PlayAlbum } from "../photos/wall-playback.ts";
 import { PlayPrivatePhotos } from "./private-photo-playback.ts";
 import "./demo-screensaver.css";
 
@@ -181,6 +182,11 @@ export const DemoScreensaver = Html.component({
             .class("private-photo-slide")
             .attrs({ hidden: "", role: "img", "aria-label": "Private photo" })
             .onMount(PlayPrivatePhotos({ ...h.props.display, slideSeconds: h.props.slideSeconds })),
+        h.props.display &&
+          h.canvas
+            .class("household-photo-slide")
+            .attrs({ hidden: "", role: "img", "aria-label": "Household album" })
+            .onMount(PlayAlbum({ ...h.props.display, slideSeconds: h.props.slideSeconds })),
         h.slots.wake,
       ),
 });

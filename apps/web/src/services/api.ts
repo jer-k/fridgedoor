@@ -24,7 +24,9 @@ const adminClient = <
     | "members"
     | "householdTimeZone"
     | "displayPairing"
-    | "namedDisplays",
+    | "namedDisplays"
+    | "photoLibrary"
+    | "wallPhotos",
 >(
   name: Name,
 ) =>
@@ -57,6 +59,18 @@ export class DisplayPairingApi extends Context.Service<
   AreaClient<"displayPairing">
 >()("fridgedoor/DisplayPairingApi") {
   static readonly layer = Layer.effect(this, adminClient("displayPairing"));
+}
+
+export class PhotoLibraryApi extends Context.Service<PhotoLibraryApi, AreaClient<"photoLibrary">>()(
+  "fridgedoor/PhotoLibraryApi",
+) {
+  static readonly layer = Layer.effect(this, adminClient("photoLibrary"));
+}
+
+export class WallPhotosApi extends Context.Service<WallPhotosApi, AreaClient<"wallPhotos">>()(
+  "fridgedoor/WallPhotosApi",
+) {
+  static readonly layer = Layer.effect(this, adminClient("wallPhotos"));
 }
 
 export class NamedDisplaysApi extends Context.Service<

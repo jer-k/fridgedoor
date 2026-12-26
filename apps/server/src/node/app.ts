@@ -21,13 +21,14 @@ const admin = AdminConfiguration.layer.pipe(
   Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))),
 );
 
-export const NodeApp = HttpRouter.serve(
-  Layer.merge(apiLayer(platform, WeatherProviderNode, admin), assets),
-).pipe(
-  Layer.provide([
-    DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),
-    nodePrivatePhotos(),
-    nodePhotoLibrary(),
-  ]),
-  Layer.provide(NodeIcsFeedAliases),
-);
+export const nodeApp = (photos: ReturnType<typeof nodePhotoLibrary>) =>
+  HttpRouter.serve(Layer.merge(apiLayer(platform, WeatherProviderNode, admin), assets)).pipe(
+    Layer.provide([
+      DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),
+      nodePrivatePhotos(),
+      photos,
+    ]),
+    Layer.provide(NodeIcsFeedAliases),
+  );
+
+export const NodeApp = nodeApp(nodePhotoLibrary());

@@ -14,6 +14,7 @@ body:has(.app[inert] ~ .demo-screensaver) {
 }
 
 .demo-screensaver > img,
+.demo-screensaver > .household-photo-slide,
 .demo-screensaver > .private-photo-slide {
   position: absolute;
   width: 100%;
@@ -21,6 +22,8 @@ body:has(.app[inert] ~ .demo-screensaver) {
   object-fit: cover;
 }
 
+.demo-screensaver:has(> .household-photo-slide:not([hidden])) > .private-photo-slide,
+.demo-screensaver:has(> .household-photo-slide:not([hidden])) > img,
 .demo-screensaver:has(> .private-photo-slide:not([hidden])) > img {
   visibility: hidden;
 }

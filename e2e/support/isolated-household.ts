@@ -7,6 +7,7 @@ import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts
 interface HouseholdOptions {
   readonly demoData?: boolean;
   readonly allowLocalCalendarFeed?: boolean;
+  readonly householdPhotos?: boolean;
   readonly adminDemo?: boolean;
   readonly adminCredentials?: { readonly email: string; readonly password: string };
 }
@@ -18,6 +19,7 @@ async function withHouseholdServer(
   {
     demoData = false,
     allowLocalCalendarFeed = false,
+    householdPhotos = false,
     adminDemo = false,
     adminCredentials,
   }: HouseholdOptions,
@@ -26,6 +28,7 @@ async function withHouseholdServer(
     env: {
       ...process.env,
       ...(allowLocalCalendarFeed && { CALENDAR_ALLOWED_HOSTS: "127.0.0.1" }),
+      TEST_HOUSEHOLD_PHOTOS: householdPhotos ? "1" : undefined,
       NODE_ENV: "test",
       FRIDGEDOOR_ADMIN_EMAIL: adminCredentials?.email,
       FRIDGEDOOR_ADMIN_PASSWORD: adminCredentials?.password,

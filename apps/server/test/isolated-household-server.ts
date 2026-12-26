@@ -2,7 +2,8 @@ import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { Context, Effect, Layer, Predicate } from "effect";
 import { HttpServer } from "effect/http";
 import { createServer } from "node:http";
-import { NodeApp } from "../src/node/app.ts";
+import { nodePhotoLibrary } from "../src/node/photo-library.ts";
+import { NodeApp, nodeApp } from "../src/node/app.ts";
 
 /** Keep Playwright's pooled API sockets open across browser interactions. */
 const keepAliveTimeout = 60_000;
@@ -10,7 +11,12 @@ const keepAliveTimeout = 60_000;
 /** A live update stream left open by a closed page must not outlast the test timeout. */
 const gracefulShutdownTimeout = "1 second";
 
-NodeApp.pipe(
+const app =
+  process.env["TEST_HOUSEHOLD_PHOTOS"] === "1"
+    ? nodeApp(nodePhotoLibrary({ FRIDGEDOOR_PHOTO_LIBRARY_ENABLED: "true" }))
+    : NodeApp;
+
+app.pipe(
   Layer.provideMerge(
     NodeHttpServer.layer(() => createServer({ keepAliveTimeout }), {
       host: "127.0.0.1",

@@ -111,7 +111,7 @@ export async function decodePhoto(photo: Blob | ArrayBuffer, signal: AbortSignal
 }
 
 /** Encode serially so a detailed image can use less quality or a smaller canvas. */
-async function encodePhoto(
+export async function encodePhoto(
   canvas: HTMLCanvasElement,
   context: CanvasRenderingContext2D,
   image: ImageBitmap,
