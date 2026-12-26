@@ -11,6 +11,7 @@ import {
   storedBytes,
 } from "../../src/display/private-photo-images.ts";
 import { approvedCollection } from "../../src/display/private-photo-playback.ts";
+import { readSlide } from "../../src/display/private-photo-store.ts";
 
 describe("private photo playback", () => {
   const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
@@ -30,6 +31,16 @@ describe("private photo playback", () => {
     expect(approvedCollection(collection, id, 1)).toBeNull();
     expect(approvedCollection({ ...collection, approvedVersion: null }, id, 2)).toBeNull();
     expect(approvedCollection(null, id, 2)).toBeNull();
+  });
+
+  it("keeps existing approved inline collections in rotation without migration", async () => {
+    const photos = [new ArrayBuffer(10), new ArrayBuffer(12)];
+    const collection = { displayId: id, approvedVersion: 2, selection: "legacy", photos };
+    const signal = new AbortController().signal;
+
+    expect(approvedCollection(collection, id, 2)).toBe(collection);
+    expect(await readSlide(signal, collection, 1)).toBe(photos[1]);
+    expect(await readSlide(signal, collection, 2)).toBe(photos[0]);
   });
 
   it("invalidates old checks and decodes when replaced or torn down", () => {

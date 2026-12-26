@@ -382,9 +382,29 @@ MCP exposes the same read as `displays_get_screensaver_capability`.
 ### Use private photos on this browser
 
 On an opted-in private Node install, save the slideshow as enabled, then
-open **Settings → Private photos on this browser**. Choose JPEGs from the
-device and select **Approve playback on this browser**. Replacing the selection
-requires approval again. Approval applies to this browser profile, site origin
+open **Settings → Private photos on this browser** on the wall itself.
+This is a **one-time local copy**. Fridgedoor does not connect to Google Photos
+or iCloud Photos, retain access to a folder, or follow album changes. To
+update a collection, export and import it again. Removing an image at the
+source does not erase a saved copy. Pairing a display or opening the same
+URL on another browser does not transfer these photos.
+
+1. Export an album you have permission to display. Unzip downloads and
+   put just the JPEGs for the wall in one folder, without subfolders,
+   videos or sidecar files.
+   For HEIC photos on iCloud.com, [choose Most Compatible](https://support.apple.com/en-us/111762).
+2. Select **Choose album folder** where supported. If a browser warns about
+   sharing files with the site, choose only that prepared folder. Alternatively,
+   **Choose private photos** opens the device’s file picker. The OS decides
+   which providers are available. Selecting files there imports just those files.
+3. Review the thumbnails and count. **Cancel import** discards the prepared
+   selection. Failed imports and cancelled choices preserve the previous photos
+   and approval. Leaving Settings or hiding the page discards a pending review.
+4. Choose **Save photos here** or **Replace saved photos**. This replaces
+   the whole collection and clears playback approval. Select **Approve playback
+   on this browser** to use the new copies.
+
+Approval applies to this browser profile, site origin
 and the current Display ID and saved screensaver revision. If a peer changes
 either timing or turns the slideshow off and on again, approve the new settings
 locally before private playback resumes.
@@ -396,7 +416,14 @@ visible tab. A failed, expired, denied or mismatched check falls back to
 bundled images while the slideshow remains eligible. Observed operator
 revocation or a saved settings revision change clears the old approval.
 
-The browser stores up to six copies in IndexedDB. A JPEG can be up to 12 MiB,
+The browser stores up to 200 resized JPEGs in IndexedDB, with a 64 MiB
+limit for the prepared collection. It rejects a selection that exceeds the
+limits or includes an unsupported file. It does not import a partial album.
+Playback reads one slide at a time for new imports. Existing inline selections
+of up to six photos keep their approvals. Reload older tabs before managing
+photos after an upgrade.
+
+An input JPEG can be up to 12 MiB,
 8,192 pixels per side and 24 megapixels. The browser decodes it and saves a
 new JPEG up to 1,600 pixels per side and 512 KiB, without its original metadata
 or filename. The app displays the copies on a canvas and sends no private
