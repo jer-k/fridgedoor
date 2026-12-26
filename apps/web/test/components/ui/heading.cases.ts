@@ -78,5 +78,8 @@ export const HeadingShowcase = Html.component({
     ),
 });
 
+/** The Heading showcase by itself, for browser tests and pictures. */
+export const HeadingShowcaseCases = Case.make(HeadingShowcase, { all: {} });
+
 /** Heading's entry in the library overview. */
 export const showcase: Showcase = { group: "Display", name: "Heading", component: HeadingShowcase };

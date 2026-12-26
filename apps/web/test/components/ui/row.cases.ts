@@ -152,5 +152,8 @@ export const RowShowcase = Html.component({
   },
 });
 
+/** The Row showcase by itself, for browser tests and pictures. */
+export const RowShowcaseCases = Case.make(RowShowcase, { all: {} });
+
 /** Row's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Row", component: RowShowcase };

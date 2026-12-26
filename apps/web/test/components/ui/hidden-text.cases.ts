@@ -75,6 +75,9 @@ export const HiddenTextShowcase = Html.component({
     ),
 });
 
+/** The HiddenText showcase by itself, for browser tests and pictures. */
+export const HiddenTextShowcaseCases = Case.make(HiddenTextShowcase, { all: {} });
+
 /** HiddenText's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Feedback",

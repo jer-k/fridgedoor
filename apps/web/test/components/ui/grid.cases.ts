@@ -88,5 +88,8 @@ export const GridShowcase = Html.component({
     ),
 });
 
+/** The Grid showcase by itself, for browser tests and pictures. */
+export const GridShowcaseCases = Case.make(GridShowcase, { all: {} });
+
 /** Grid's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Grid", component: GridShowcase };

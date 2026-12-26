@@ -99,5 +99,8 @@ export const StackShowcase = Html.component({
       ),
 });
 
+/** The Stack showcase by itself, for browser tests and pictures. */
+export const StackShowcaseCases = Case.make(StackShowcase, { all: {} });
+
 /** Stack's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Stack", component: StackShowcase };

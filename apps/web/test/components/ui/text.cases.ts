@@ -96,5 +96,8 @@ export const TextShowcase = Html.component({
     ),
 });
 
+/** The Text showcase by itself, for browser tests and pictures. */
+export const TextShowcaseCases = Case.make(TextShowcase, { all: {} });
+
 /** Text's entry in the library overview. */
 export const showcase: Showcase = { group: "Display", name: "Text", component: TextShowcase };
