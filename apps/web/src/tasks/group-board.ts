@@ -1,6 +1,6 @@
 import type { Member } from "@fridgedoor/domain/members";
 import type { PartOfDay, TaskOccurrence, TaskSlot, TaskView } from "@fridgedoor/domain/tasks";
-import { dayLabel } from "./board-time.ts";
+import { dayLabel, deadlineOf } from "./board-time.ts";
 
 type Member = typeof Member.Type;
 
@@ -11,6 +11,8 @@ export interface BoardRow {
   readonly slots: ReadonlyArray<Slot>;
   readonly credit: Member | null;
   readonly late: boolean;
+  /** Done or skipped after its deadline, so it keeps the place it had while late. */
+  readonly finishedLate: boolean;
   readonly priority: number;
 }
 
@@ -45,11 +47,13 @@ export function groupBoard(
     today,
     days,
     positions,
+    timeZone,
     orderingStatus = (_, slot) => slot.status,
   }: {
     readonly today: string;
     readonly days: ReadonlyArray<string>;
     readonly positions: ReadonlyMap<string, number>;
+    readonly timeZone: string;
     readonly orderingStatus?: (occurrence: TaskOccurrence, slot: Slot) => Slot["status"];
   },
 ): ReadonlyArray<Section> {
@@ -113,6 +117,12 @@ export function groupBoard(
 
       const settled = view.settled && statuses.every((status) => !unfinished(status));
 
+      const deadline = deadlineOf(occurrence, timeZone);
+
+      const finishedLate = visible.some(
+        ({ status, at }) => !unfinished(status) && at !== null && Date.parse(at) >= deadline,
+      );
+
       section?.rows.push({
         occurrence,
         slots: visible,
@@ -120,7 +130,8 @@ export function groupBoard(
         late: visible.some(
           ({ status }) => status === "late" || (unfinished(status) && occurrence.day < today),
         ),
-        priority: 2 * Number(settled) - Number(late),
+        finishedLate,
+        priority: settled ? 2 : -Number(late || finishedLate),
       });
     };
 

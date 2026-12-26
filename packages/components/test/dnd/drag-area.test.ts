@@ -4,7 +4,7 @@ import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
-import { DragArea, type DragAreaEvents, reorder } from "../../src/dnd/index.ts";
+import { DragArea, type DragAreaEvents, englishPhrases, reorder } from "../../src/dnd/index.ts";
 
 const tick = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
 
@@ -24,6 +24,7 @@ const PageProps = Schema.Struct({
   follow: Schema.optional(Schema.Literals(["preview", "item"])),
   autoScroll: Schema.optional(Schema.Boolean),
   handles: Schema.optional(Schema.Boolean),
+  keyboard: Schema.optional(Schema.Boolean),
   locked: Schema.optional(Schema.String),
 });
 
@@ -54,6 +55,7 @@ const Page = Html.component({
           collision: h.props.collision,
           follow: h.props.follow,
           autoScroll: h.props.autoScroll,
+          keyboard: h.props.keyboard,
         },
         onEmit: (event) =>
           Predicate.isTagged("Dropped")(event)
@@ -658,6 +660,95 @@ describe("DragArea auto-scroll", () => {
       yield* tick;
       assert.strictEqual(pane.scrollTop, 0);
       pointer(document, "pointerup", 10, 95);
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("DragArea with keyboard dragging", () => {
+  for (const handles of [false, true]) {
+    const on = handles ? "a handle" : "an item";
+    const grabbed = handles ? ".grip-a" : ".row-a";
+
+    it.effect(`on, ${on} is a tab stop that Space and Enter pick up`, () =>
+      Effect.gen(function* () {
+        const app = yield* mounted({ keyboard: true, handles });
+        const grab = app.querySelector<HTMLElement>(grabbed)!;
+
+        assert.strictEqual(grab.getAttribute("tabindex"), "0");
+        assert.strictEqual(grab.getAttribute("aria-roledescription"), "draggable");
+        assert.strictEqual(textOf(app, ".instructions"), englishPhrases.instructions);
+
+        key(grab, "Enter");
+        yield* tick;
+        assert.strictEqual(textOf(app, ".announcer"), "Picked up Alpha.");
+      }).pipe(Effect.scoped),
+    );
+
+    it.effect(`off, ${on} takes no tab stop, description or pickup key`, () =>
+      Effect.gen(function* () {
+        const app = yield* mounted({ keyboard: false, handles });
+        const grab = app.querySelector<HTMLElement>(grabbed)!;
+
+        assert.strictEqual(grab.getAttribute("tabindex"), handles ? "-1" : null);
+
+        for (const name of ["aria-roledescription", "aria-describedby", "aria-pressed"])
+          assert.isNull(grab.getAttribute(name), name);
+
+        assert.strictEqual(textOf(app, ".instructions"), "");
+
+        for (const press of [" ", "Enter"]) {
+          key(grab, press);
+          yield* tick;
+          assert.strictEqual(textOf(app, ".announcer"), "");
+          assert.isFalse(app.querySelector(".area")!.hasAttribute("data-dragging"));
+        }
+      }).pipe(Effect.scoped),
+    );
+
+    it.effect(`off, ${on} still drags by pointer and Escape still cancels`, () =>
+      Effect.gen(function* () {
+        const app = yield* mounted({ keyboard: false, handles });
+        const grab = () => app.querySelector<HTMLElement>(grabbed)!;
+
+        pointer(grab(), "pointerdown", 10, 10);
+        pointer(document, "pointermove", 10, 110);
+        yield* tick;
+        assert.isNull(grab().getAttribute("aria-pressed"));
+        key(document.body, "Escape");
+        yield* tick;
+        assert.deepStrictEqual(logOf(app), ["put back a"]);
+
+        layOut(app);
+        pointer(grab(), "pointerdown", 10, 10);
+        pointer(document, "pointermove", 10, 110);
+        pointer(document, "pointerup", 10, 110);
+        yield* tick;
+        assert.deepStrictEqual(logOf(app), ["put back a", "dropped a after c"]);
+        assert.strictEqual(textOf(app, ".announcer"), "Alpha was dropped on Gamma.");
+      }).pipe(Effect.scoped),
+    );
+  }
+
+  it.effect("turning keyboard off during a keyboard drag puts the item back and says so", () =>
+    Effect.gen(function* () {
+      const app = yield* container;
+      const root = yield* BrowserHost.mountEffect(Page, {}, app);
+      yield* tick;
+      layOut(app);
+      const rowA = app.querySelector<HTMLElement>(".row-a")!;
+
+      key(rowA, "Enter");
+      yield* tick;
+      key(rowA, "ArrowDown");
+      yield* tick;
+      assert.strictEqual(textOf(app, ".announcer"), "Alpha is after Beta.");
+
+      root.setProps({ keyboard: false });
+      yield* tick;
+      assert.strictEqual(textOf(app, ".announcer"), "Alpha was put back.");
+      assert.deepStrictEqual(logOf(app), ["put back a"]);
+      assert.deepStrictEqual(rowsOf(app), ["a", "b", "c"]);
+      assert.isFalse(app.querySelector(".area")!.hasAttribute("data-dragging"));
     }).pipe(Effect.scoped),
   );
 });

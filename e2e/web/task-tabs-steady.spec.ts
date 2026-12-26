@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledBoard } from "../support/settled-board.ts";
 
 test.use({ locale: "en-US", timezoneId: "Pacific/Honolulu", hasTouch: true });
 
@@ -14,6 +15,8 @@ const controls = [
   "[data-part=task-header] button",
   ".task-view-picker button",
   ".routine-person button",
+  "[role=checkbox]",
+  "button[aria-label^='Actions for']",
 ].join(", ");
 
 /** The opacity each control was drawn with, through its ancestors, and whether it looked off. */
@@ -65,7 +68,7 @@ async function slowWrites(page: Page, delay: number) {
   return pending;
 }
 
-/** Look at every tab and header control on every animation frame. */
+/** Look at every tab, header, box and row menu control on every animation frame. */
 async function record(page: Page) {
   await page.evaluate((selector) => {
     const recorder: NonNullable<Window["controlLooks"]> = { seen: {}, frames: 0, running: true };
@@ -129,8 +132,8 @@ for (const answer of [180, 1000]) {
     await seed(request, origin);
     const pending = await slowWrites(page, answer);
     await page.goto(`${origin}/tasks?${wallQuery(page)}`);
-    const mark = page.getByRole("button", { name: `Mark ${first} done for Ada` });
-    const undo = page.getByRole("button", { name: `Undo ${first} for Ada` });
+    const mark = page.getByRole("checkbox", { name: `Mark ${first} done for Ada` });
+    const undo = page.getByRole("checkbox", { name: `Undo ${first} for Ada` });
     await expect(mark).toBeEnabled();
 
     for (const { step, button, settled } of [
@@ -140,6 +143,7 @@ for (const answer of [180, 1000]) {
       await record(page);
       await button.tap();
       await expect(settled).toBeEnabled();
+      await settledBoard(page);
       expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
     }
   });
@@ -170,6 +174,51 @@ for (const answer of [180, 1000]) {
     }
   });
 }
+
+/** Acts, then records until the write is answered and the board has been read again. */
+async function throughSave(
+  page: Page,
+  pending: { readonly count: number },
+  act: () => Promise<void>,
+) {
+  await record(page);
+  const written = page.waitForResponse((response) => response.request().method() !== "GET");
+  await act();
+  await written;
+  await page.waitForResponse((response) => response.url().includes("/api/task-occurrences?"));
+
+  return faded(page, pending);
+}
+
+test("Board boxes and row menus stay solid through a tick, an undo and a move @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await seed(request, origin);
+  const pending = await slowWrites(page, 300);
+  await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+  const mark = page.getByRole("checkbox", { name: `Mark ${first} done for Ada` });
+  const undo = page.getByRole("checkbox", { name: `Undo ${first} for Ada` });
+  await expect(mark).toBeEnabled();
+
+  expect
+    .soft(await throughSave(page, pending, () => mark.tap()), "faded during the tick")
+    .toEqual({});
+  await settledBoard(page);
+
+  expect
+    .soft(await throughSave(page, pending, () => undo.tap()), "faded during the undo")
+    .toEqual({});
+  await settledBoard(page);
+
+  await page.getByRole("button", { name: new RegExp(`^Actions for ${first}`, "u") }).tap();
+  const down = page.getByRole("menuitem", { name: "Move down" });
+  await expect(down).toBeEnabled();
+  expect
+    .soft(await throughSave(page, pending, () => down.tap()), "faded during the move")
+    .toEqual({});
+});
 
 /** Opens Ada's routine and checks off the first step, holding its save until `finish`. */
 async function duringStepSave(

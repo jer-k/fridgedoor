@@ -1,4 +1,5 @@
 import { ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { assert, expect, it } from "@effect/vitest";
@@ -9,7 +10,9 @@ import {
   TaskBoardMessage,
   TaskBoardNoDeps,
   WriteCompletion,
+  WriteTaskOrder,
 } from "../../src/tasks/task-board.ts";
+import { TasksApi } from "../../src/services/api.ts";
 import { TaskRoutineMessage, WriteRoutineStep } from "../../src/tasks/task-routine.ts";
 import {
   boardFake,
@@ -30,9 +33,9 @@ it.effect("completes the selected member slot in a time-of-day row", () =>
     assert.isDefined(fixture);
     const play = yield* HtmlPlay.fromCase(fixture);
     const task = "Pack the cooler and refill everyone's water bottles for the picnic";
-    const ada = HtmlLocator.role("button", { name: `Mark ${task} done for Ada` });
-    const max = HtmlLocator.role("button", { name: `Mark ${task} done for Max` });
-    const undoMax = HtmlLocator.role("button", { name: `Undo ${task} for Max` });
+    const ada = HtmlLocator.role("checkbox", { name: `Mark ${task} done for Ada` });
+    const max = HtmlLocator.role("checkbox", { name: `Mark ${task} done for Max` });
+    const undoMax = HtmlLocator.role("checkbox", { name: `Undo ${task} for Max` });
 
     yield* play.click(HtmlLocator.role("button", { name: "Board view: By person" }));
     yield* play.click(HtmlLocator.role("menuitemradio", { name: "By time of day" }));
@@ -40,8 +43,8 @@ it.effect("completes the selected member slot in a time-of-day row", () =>
     yield* TestClock.adjust("1 second");
 
     yield* play.expect(undoMax).toBeDisabled(false);
-    yield* play.expect(Locator.and(undoMax, Locator.attr("aria-pressed", "true"))).toExist();
-    yield* play.expect(Locator.and(ada, Locator.attr("aria-pressed", "false"))).toExist();
+    yield* play.expect(Locator.and(undoMax, Locator.attr("aria-checked", "true"))).toExist();
+    yield* play.expect(Locator.and(ada, Locator.attr("aria-checked", "false"))).toExist();
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -175,16 +178,16 @@ it.effect("starts live work only for the mounted live board and rolls over at lo
 it.effect("renders a pending optimistic write immediately and restores the row on failure", () =>
   Effect.gen(function* () {
     const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
-    const mark = HtmlLocator.role("button", { name: "Mark Wash dishes done" });
-    const undo = HtmlLocator.role("button", { name: "Undo Wash dishes" });
+    const mark = HtmlLocator.role("checkbox", { name: "Mark Wash dishes done" });
+    const undo = HtmlLocator.role("checkbox", { name: "Undo Wash dishes" });
 
     yield* play.click(mark);
-    yield* play.expect(Locator.and(undo, Locator.attr("aria-pressed", "true"))).toExist();
-    yield* play.expect(undo).toBeDisabled();
+    yield* play.expect(Locator.and(undo, Locator.attr("aria-checked", "true"))).toExist();
+    yield* play.expect(undo).toBeDisabled(false);
 
     yield* TestClock.adjust("1 second");
 
-    yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
+    yield* play.expect(Locator.and(mark, Locator.attr("aria-checked", "false"))).toExist();
     yield* play
       .expect(HtmlLocator.role("alert"))
       .toHaveText("Couldn’t confirm the change. Check its status before trying again.");
@@ -256,9 +259,9 @@ it.effect(
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, live: true });
-        const markAda = HtmlLocator.role("button", { name: "Mark Set the table done for Ada" });
-        const markMax = HtmlLocator.role("button", { name: "Mark Set the table done for Max" });
-        const updated = HtmlLocator.role("button", { name: "Undo Wash dishes" });
+        const markAda = HtmlLocator.role("checkbox", { name: "Mark Set the table done for Ada" });
+        const markMax = HtmlLocator.role("checkbox", { name: "Mark Set the table done for Max" });
+        const updated = HtmlLocator.role("checkbox", { name: "Undo Wash dishes" });
 
         yield* play.click(markAda);
         occurrences = [
@@ -273,9 +276,9 @@ it.effect(
         yield* play.expect(updated).toExist();
 
         for (const name of ["Ada", "Max"]) {
-          const undo = HtmlLocator.role("button", { name: `Undo Set the table for ${name}` });
-          yield* play.expect(Locator.and(undo, Locator.attr("aria-pressed", "true"))).toExist();
-          yield* play.expect(undo).toBeDisabled();
+          const undo = HtmlLocator.role("checkbox", { name: `Undo Set the table for ${name}` });
+          yield* play.expect(Locator.and(undo, Locator.attr("aria-checked", "true"))).toExist();
+          yield* play.expect(undo).toBeDisabled(false);
         }
 
         yield* Deferred.fail(write, "unavailable");
@@ -284,7 +287,7 @@ it.effect(
           .toHaveText("Couldn’t confirm the change. Check its status before trying again.");
 
         for (const mark of [markAda, markMax]) {
-          yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
+          yield* play.expect(Locator.and(mark, Locator.attr("aria-checked", "false"))).toExist();
           yield* play.expect(mark).toBeDisabled(false);
         }
 
@@ -424,3 +427,155 @@ it.effect(
     );
   },
 );
+
+const washDishes = exampleOccurrence("Wash dishes");
+
+const markDishes = HtmlLocator.role("checkbox", { name: "Mark Wash dishes done" });
+
+const dishesUnmarked = Locator.and(markDishes, Locator.attr("aria-checked", "false"));
+
+const unconfirmed = "Couldn’t confirm the change. Check its status before trying again.";
+
+/** A board with one chore, with `overrides` in place of its fake writes. */
+const dishesBoard = <A, E, R>(overrides: Layer.Layer<A, E>, run: Effect.Effect<void, unknown, R>) =>
+  run.pipe(
+    Effect.provide(
+      Layer.merge(boardFake([washDishes]), overrides).pipe(Layer.provideMerge(TestHost.layer())),
+    ),
+  );
+
+/** The real writes, sent to a server that takes each request and never answers. */
+const silentServer = (sent: Array<string>, store: () => void = () => {}) =>
+  Layer.merge(WriteCompletion.layer, WriteTaskOrder.layer).pipe(
+    Layer.provide(TasksApi.layer),
+    Layer.provide(
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make((request) => {
+          sent.push(request.method);
+          store();
+
+          return Effect.never;
+        }).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://fridgedoor.test"))),
+      ),
+    ),
+  );
+
+it.effect("sends one write for two quick clicks and keeps focus on the box", () => {
+  let writes = 0;
+
+  const slow = WriteCompletion.toLayer(() =>
+    Effect.suspend(() => {
+      writes += 1;
+
+      return Effect.sleep("1 second");
+    }),
+  );
+
+  return dishesBoard(
+    slow,
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+      const box = HtmlLocator.role("checkbox", { name: /Wash dishes/ });
+
+      yield* play.focus(box);
+      yield* play.click(box);
+      yield* play.expect(box).toBeDisabled(false);
+      yield* play.expect(box).toBeFocused();
+      yield* play.click(box);
+      assert.strictEqual(writes, 1);
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(box).toBeFocused();
+    }),
+  );
+});
+
+it.effect("frees a box whose save fails and shows its real state", () => {
+  let writes = 0;
+
+  const failing = WriteCompletion.toLayer(() =>
+    Effect.suspend(() => {
+      writes += 1;
+
+      return Effect.sleep("1 second").pipe(Effect.andThen(Effect.fail("unavailable" as const)));
+    }),
+  );
+
+  return dishesBoard(
+    failing,
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+      yield* play.click(markDishes);
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText(unconfirmed);
+      yield* play.expect(dishesUnmarked).toExist();
+      yield* play.click(markDishes);
+      assert.strictEqual(writes, 2);
+    }),
+  );
+});
+
+it.effect("frees a box after five seconds when its save gets no answer", () => {
+  const sent: Array<string> = [];
+
+  return dishesBoard(
+    silentServer(sent),
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+      yield* play.click(markDishes);
+      yield* TestClock.adjust("5 seconds");
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText(unconfirmed);
+      yield* play.expect(dishesUnmarked).toExist();
+      yield* play.click(markDishes);
+      assert.strictEqual(sent.length, 2);
+    }),
+  );
+});
+
+it.effect("frees the boxes after five seconds when a move gets no answer", () => {
+  const sent: Array<string> = [];
+
+  return dishesBoard(
+    silentServer(sent),
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+      yield* play.click(HtmlLocator.role("button", { name: "Actions for Wash dishes" }));
+      yield* play.click(HtmlLocator.role("menuitem", { name: "Move to Ada" }));
+      yield* play.click(HtmlLocator.role("checkbox", { name: /Wash dishes/ }));
+      assert.strictEqual(sent.length, 1);
+      yield* TestClock.adjust("5 seconds");
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Couldn’t move this chore. Try again.");
+      yield* play.click(markDishes);
+      assert.strictEqual(sent.length, 2);
+    }),
+  );
+});
+
+it.effect("ticks the box when its save was stored but never answered", () => {
+  let current = washDishes;
+
+  const read = ListTaskOccurrences.toLayer(() => Effect.sync(() => [withTaskRevisions(current)]));
+
+  const store = () => {
+    current = {
+      ...current,
+      slots: current.slots.map((slot) => ({ ...slot, status: "done" as const })),
+    };
+  };
+
+  return dishesBoard(
+    Layer.merge(read, silentServer([], store)),
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+      const undoDishes = HtmlLocator.role("checkbox", { name: "Undo Wash dishes" });
+
+      yield* play.click(markDishes);
+      yield* TestClock.adjust("5 seconds");
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText(unconfirmed);
+      yield* play.expect(Locator.and(undoDishes, Locator.attr("aria-checked", "true"))).toExist();
+      yield* play.expect(undoDishes).toBeDisabled(false);
+    }),
+  );
+});

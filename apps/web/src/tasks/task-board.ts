@@ -8,6 +8,8 @@ import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { EmptyState } from "#components/ui/empty-state";
 import { IconButton } from "#components/ui/icon-button";
+import { Checkbox } from "#components/ui/checkbox";
+import { ellipsis } from "#components/ui/icons/ellipsis";
 import { Menu } from "#components/ui/menu";
 import { chevronDown } from "#components/ui/icons/chevron-down";
 import { x } from "#components/ui/icons/x";
@@ -37,13 +39,14 @@ import {
   TaskView,
   type VersionedTaskOccurrence,
 } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { Clock, DateTime, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { MembersApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import {
   boardRange,
   dayLabel,
+  deadlineOf,
   incompleteStatus,
   localDay,
   nextBoardRefresh,
@@ -69,6 +72,8 @@ import {
   writeTaskCompletion,
 } from "./task-completion.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
+import { HoldTaskTitle } from "./task-hold.ts";
+import { KeepTaskMenuFocus } from "./task-menu-focus.ts";
 import { taskMenuTouchAttribute, TrackTaskMenuTouch } from "./task-menu-touch.ts";
 import { TaskRoutineNoDeps, taskRoutineLayer } from "./task-routine.ts";
 import { TaskStreakAudience, TaskStreaksNoDeps } from "./task-streaks.ts";
@@ -104,6 +109,14 @@ const SlotAction = Schema.Struct({
   slotMemberId: Schema.NullOr(Schema.String),
 });
 
+/** "Move up" or "Move down" on one row. */
+const Step = Schema.Struct({
+  viewId: Schema.String,
+  sectionId: Schema.String,
+  rowId: Schema.String,
+  after: Schema.Boolean,
+});
+
 const TaskMenuTouch = Schema.Struct({
   viewId: Schema.String,
   sectionId: Schema.String,
@@ -115,6 +128,7 @@ const TaskMenuTouch = Schema.Struct({
       observed: TaskCompletionObservation,
     }),
     Schema.Struct({ source: DragSource, sectionId: Schema.String }),
+    Schema.Struct({ step: Step }),
   ]),
 });
 
@@ -123,6 +137,7 @@ const readTaskMenuTouch = Schema.decodeUnknownOption(Schema.fromJsonString(TaskM
 const CompletionPatch = Schema.Struct({
   ...SlotAction.fields,
   patchStatus: TaskSlotStatus,
+  at: Schema.NullOr(Schema.String),
 });
 
 const MoveDestination = Schema.Struct({
@@ -155,6 +170,7 @@ const tabLabels = {
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
   PickedMove: { source: DragSource, sectionId: Schema.String },
+  PickedStep: { step: Step },
   SavedTaskOrder: { destination: Schema.NullOr(MoveDestination) },
   RejectedTaskOrder: { reason: Schema.String },
   WaitedToSettle: { revision: Schema.Int },
@@ -188,6 +204,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   },
   SucceededWriteCompletion: { slotId: Schema.String },
   FailedWriteCompletion: { slotId: Schema.String, reason: CompletionWriteError },
+  IgnoredPress: {},
   DismissedError: {},
   FailedBoardRead: {},
   ClickedRetry: {},
@@ -205,9 +222,22 @@ const matchesTarget = (occurrence: TaskOccurrence, target: typeof TaskCompletion
   occurrence.occurrenceKey === target.occurrenceKey &&
   occurrence.partOfDay === target.partOfDay;
 
+/**
+ * A stand-in for the server's finish time until it answers. It falls on the same side of the
+ * deadline as the row the board showed, so a late task keeps its place from the tap.
+ */
+function finishedAt(occurrence: TaskOccurrence, late: boolean, now: number, timeZone: string) {
+  const deadline = deadlineOf(occurrence, timeZone);
+  let at = now;
+
+  if (Number.isFinite(deadline)) at = late ? Math.max(now, deadline) : Math.min(now, deadline - 1);
+
+  return DateTime.formatIso(DateTime.makeUnsafe(at));
+}
+
 const patchSlot = (
   occurrences: ReadonlyArray<TaskOccurrence>,
-  { target, slotMemberId, patchStatus: status }: typeof CompletionPatch.Type,
+  { target, slotMemberId, patchStatus: status, at }: typeof CompletionPatch.Type,
 ) =>
   occurrences.map((occurrence) => {
     if (!matchesTarget(occurrence, target)) return occurrence;
@@ -219,7 +249,7 @@ const patchSlot = (
           ? {
               ...current,
               status,
-              at: null,
+              at,
               completedBy:
                 status === "done" || status === "skipped" ? (target.memberId ?? null) : null,
             }
@@ -246,7 +276,12 @@ export class WriteCompletion extends Command.Service<WriteCompletion>()("tasks/W
       TasksApi,
       (api) =>
         ({ observed, ...args }) =>
-          writeTaskCompletion(api, { ...args, guard: taskCompletionGuard(observed) }),
+          writeTaskCompletion(api, { ...args, guard: taskCompletionGuard(observed) }).pipe(
+            Effect.timeoutOrElse({
+              duration: "5 seconds",
+              orElse: () => Effect.fail("unavailable" as const),
+            }),
+          ),
     ),
   );
 }
@@ -262,15 +297,17 @@ export class WriteTaskOrder extends Command.Service<WriteTaskOrder>()("tasks/Wri
       TasksApi,
       (api) =>
         ({ entries }) =>
-          api.tasks
-            .reorder({ payload: entries })
-            .pipe(
-              Effect.mapError((error) =>
-                Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error)
-                  ? "The board changed on another device. Try moving the chore again."
-                  : "Couldn’t move this chore. Try again.",
-              ),
+          api.tasks.reorder({ payload: entries }).pipe(
+            Effect.mapError((error) =>
+              Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error)
+                ? "The board changed on another device. Try moving the chore again."
+                : "Couldn’t move this chore. Try again.",
             ),
+            Effect.timeoutOrElse({
+              duration: "5 seconds",
+              orElse: () => Effect.fail("Couldn’t move this chore. Try again."),
+            }),
+          ),
     ),
   );
 }
@@ -360,6 +397,8 @@ const Board = Html.component({
     pendingOrder: Schema.NullOr(TaskOrder),
     moveError: Schema.NullOr(Schema.String),
     announcement: Schema.String,
+    step: Schema.NullOr(Step),
+    queuedSteps: Schema.Array(Step),
     editor: Schema.NullOr(BoardEditor),
     editorOpen: Schema.Boolean,
     editorRevision: Schema.Int,
@@ -417,15 +456,25 @@ const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status, obser
       ? incompleteStatus(occurrence, schedule?._tag === "Repeating", now, timeZone)
       : status;
 
-  const patch: typeof CompletionPatch.Type = { ...slot, patchStatus };
-  const view = selectedView(getValue($.queries.views) ?? [], $.props.viewId);
   const previous = occurrence.slots.find(({ memberId }) => memberId === slot.slotMemberId);
+
+  const late =
+    previous?.status === "late" ||
+    (previous?.status === "pending" && occurrence.day < localDay(now, timeZone));
+
+  const patch: typeof CompletionPatch.Type = {
+    ...slot,
+    patchStatus,
+    at: status === "undo" ? null : finishedAt(occurrence, late, now, timeZone),
+  };
+
+  const view = selectedView(getValue($.queries.views) ?? [], $.props.viewId);
   const { heldStatuses, settleRevision } = $.model;
   const settling = view?.settled === true && previous !== undefined;
 
   const held =
     settling && !heldStatuses.some((item) => item.slotId === slotId)
-      ? [...heldStatuses, { ...slot, patchStatus: previous.status }]
+      ? [...heldStatuses, { ...slot, patchStatus: previous.status, at: previous.at }]
       : heldStatuses;
 
   return $.evolve({
@@ -507,6 +556,7 @@ function readBoard(
     today,
     days,
     positions,
+    timeZone: props.timeZone,
     orderingStatus: (occurrence, slot) =>
       held.get(slotKey(occurrence, slot.memberId)) ?? slot.status,
   });
@@ -576,6 +626,7 @@ function planDrop(board: BoardState, source: typeof DragSource.Type, target: Dro
   const preview = groupBoard(board.view, projected, board.members, {
     days: board.days,
     today: board.today,
+    timeZone: board.timeZone,
     positions: new Map(),
   });
 
@@ -592,6 +643,79 @@ function planDrop(board: BoardState, source: typeof DragSource.Type, target: Dro
     occurrenceKey,
     ...dropPlacement(destination, task.id, destinationRow.priority, target),
   };
+}
+
+/** The row "Move up" or "Move down" would swap with. A row never leaves its late or finished group. */
+function neighborRow(rows: ReadonlyArray<BoardRow>, index: number, after: boolean) {
+  const row = rows[index];
+
+  if (row === undefined) return undefined;
+
+  const fits = ({ occurrence, priority }: BoardRow) =>
+    priority === row.priority && occurrence.taskId !== row.occurrence.taskId;
+
+  return after ? rows.slice(index + 1).find(fits) : rows.slice(0, index).findLast(fits);
+}
+
+/** The drop that does one step, when its row still has a neighbor to trade places with. */
+function stepDrop($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["model"]) {
+  const board = readBoard($.queries, $.props, model);
+
+  if (board?.view.id !== step.viewId) return undefined;
+
+  const rows = board.sections.find(({ id }) => id === step.sectionId)?.rows ?? [];
+  const index = rows.findIndex(({ occurrence }) => occurrence.id === step.rowId);
+  const neighbor = neighborRow(rows, index, step.after);
+  const task = board.tasks.find(({ id }) => id === rows[index]?.occurrence.taskId);
+
+  if (neighbor === undefined || task === undefined) return undefined;
+
+  return {
+    source: {
+      viewId: step.viewId,
+      sectionId: step.sectionId,
+      rowId: step.rowId,
+      version: task.version,
+    },
+    target: { sectionId: step.sectionId, rowId: neighbor.occurrence.id, after: step.after },
+  };
+}
+
+/** Whether a queued step would still save something. */
+function canStep($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["model"]) {
+  const drop = stepDrop($, step, model);
+  const plan = drop === undefined ? null : planSave($, drop.source, drop.target, model);
+
+  return plan !== null && !Predicate.isString(plan) && plan.entries.length > 0;
+}
+
+/** Saves one step, or queues it behind the move still being saved. */
+function takeStep($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["model"]) {
+  const closed = $.evolve({ openMenu: null });
+
+  if (model.pendingOrder !== null) {
+    return closed.evolve({ queuedSteps: [...model.queuedSteps, step] });
+  }
+
+  const drop = stepDrop($, step, model);
+
+  if (drop === undefined) return closed;
+
+  return saveDrop($, drop.source, drop.target, model).evolve({ step });
+}
+
+/** Where a stepped row ended up, as in "Walk the dog is 2 of 5 in Robin." */
+function stepAnnouncement(board: BoardState | null, step: typeof Step.Type) {
+  const section = board?.sections.find(({ id }) => id === step.sectionId);
+  const rows = section?.rows ?? [];
+  const index = rows.findIndex(({ occurrence }) => occurrence.id === step.rowId);
+  const title = rows[index]?.occurrence.title;
+
+  if (title === undefined) return "Chore moved.";
+
+  const within = section?.title == null ? "" : ` in ${section.title}`;
+
+  return `${title} is ${index + 1} of ${rows.length}${within}.`;
 }
 
 const writeOrder = Board.update("PickedMove", ($, message) => {
@@ -617,26 +741,58 @@ function openEditor(
   });
 }
 
-function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTarget) {
-  const closed = $.evolve({ openMenu: null });
+/** What a drop would save, a reason it can't be saved, or null when there is nothing to do. */
+function planSave(
+  $: BoardUpdate,
+  source: typeof DragSource.Type,
+  target: DropTarget,
+  model: BoardUpdate["model"],
+) {
+  if (model.pendingOrder !== null || model.pendingWrites.length > 0) return null;
 
-  if ($.model.pendingOrder !== null || $.model.pendingWrites.length > 0) return closed;
+  const board = readBoard($.queries, $.props, model);
 
-  const board = readBoard($.queries, $.props, $.model);
-  const plan = board === null ? null : planDrop(board, source, target);
+  if (board === null) return null;
 
-  if (board === null || plan === null) return closed;
+  const plan = planDrop(board, source, target);
+
+  if (plan === null || Predicate.isString(plan)) return plan;
+
+  return {
+    ...plan,
+    board,
+    entries: positionChanges(board.tasks, plan.task, plan.anchor, plan.move),
+  };
+}
+
+/** Saves a drop. `model` may be ahead of the current Model, and its queue of steps is kept. */
+function saveDrop(
+  $: BoardUpdate,
+  source: typeof DragSource.Type,
+  target: DropTarget,
+  model = $.model,
+) {
+  const closed = $.evolve({
+    openMenu: null,
+    pendingOrder: model.pendingOrder,
+    step: model.step,
+    queuedSteps: model.queuedSteps,
+  });
+
+  const plan = planSave($, source, target, model);
+
+  if (plan === null) return closed;
 
   if (Predicate.isString(plan)) return closed.evolve({ moveError: plan, announcement: "" });
 
-  const { task, destination, occurrenceKey, move, anchor } = plan;
-  const entries = positionChanges(board.tasks, task, anchor, move);
+  const { board, task, destination, occurrenceKey, entries } = plan;
 
   if (entries.length === 0) return closed.evolve({ announcement: "Order unchanged." });
 
   return closed
     .evolve({
       pendingOrder: entries,
+      step: null,
       moveError: null,
       error: null,
       announcement: `Moving ${task.title}${destination.title === null ? "" : ` in ${destination.title}`}.`,
@@ -689,6 +845,8 @@ const pickTouchedItem = Board.update("ReleasedTaskMenuTouch", ($, { choice }) =>
     (current.memberId ?? row.credit?.id ?? null) !== slot.target.memberId
   )
     return $.model;
+
+  if ("step" in action) return takeStep($, action.step, $.model);
 
   if ("source" in action) {
     return writeOrder($, TaskBoardMessage.PickedMove(action));
@@ -747,6 +905,8 @@ interface RowContext {
   readonly busySlots: ReadonlySet<string>;
   readonly source: typeof DragSource.Type | null;
   readonly destinations: ReadonlyArray<Section>;
+  /** Whether the row has another to trade places with, above and below. */
+  readonly steps: { readonly up: boolean; readonly down: boolean };
   readonly dragArea?: DragParts | undefined;
   readonly landing?: DropTarget | null | undefined;
   readonly orderBusy: boolean;
@@ -758,46 +918,120 @@ const MemberDot = (h: BoardHtml, member: typeof Member.Type) =>
     .attrs({ "aria-hidden": "true", "data-part": "task-member-dot" })
     .style({ color: member.colour });
 
-const MemberChip = (h: BoardHtml, member: typeof Member.Type) =>
-  h.span.attr("data-part", "task-member-chip").children(MemberDot(h, member), member.name);
+const MemberName = (h: BoardHtml, member: typeof Member.Type) =>
+  h.span.attr("data-part", "task-who").children(MemberDot(h, member), member.name);
 
 const slotLabels: Partial<Record<Slot["status"], string>> = {
   skipped: "Skipped",
   missed: "Missed",
 };
 
-const SlotDetails = (h: BoardHtml, current: Slot, row: BoardRow, { byId }: RowContext) => {
-  const { occurrence, credit } = row;
-  const memberIds = current.memberId === null ? occurrence.assignees : [current.memberId];
+/** Who a shared task is for, or who finished it. A task with one owner names only someone else. */
+const sharedWith = (current: Slot, { occurrence, credit }: BoardRow, { byId }: RowContext) => {
+  const names = (ids: ReadonlyArray<string>, last: string) => {
+    const known = ids.flatMap((id) => byId.get(id)?.name ?? []);
+
+    return known.length < 2
+      ? known.join("")
+      : `${known.slice(0, -1).join(", ")} ${last} ${known.at(-1)}`;
+  };
+
+  if (current.memberId !== null) return null;
+
+  const [owner, ...others] = occurrence.assignees;
+
+  if (owner !== undefined && others.length === 0 && current.completedBy === owner) return null;
+
+  if (owner !== undefined && others.length === 0 && current.completedBy === null) return null;
+
+  if (current.status === "done") {
+    const finisher = current.completedBy === null ? undefined : byId.get(current.completedBy);
+
+    return finisher === undefined ? "Done" : `Done by ${finisher.name}`;
+  }
+
+  if (owner === undefined) return "Anyone";
+
+  if (others.length === 0) return null;
+
+  return credit === null
+    ? names(occurrence.assignees, "or")
+    : `With ${names(
+        occurrence.assignees.filter((id) => id !== credit.id),
+        "and",
+      )}`;
+};
+
+/**
+ * The one line under a title. The time and the status word are never cut; names give way. Ticking
+ * a task swaps words here and never takes the line away or adds it.
+ */
+const SecondLine = (
+  h: BoardHtml,
+  row: BoardRow,
+  context: RowContext,
+  time: string | null,
+): BoardNode | null => {
+  const { occurrence, credit, slots } = row;
+  const [only, ...others] = slots;
+  const single = others.length === 0 ? only : undefined;
+  const shared = single === undefined ? null : sharedWith(single, row, context);
+  const doneBy = single?.status === "done" && shared !== null;
+  let status = single === undefined ? undefined : slotLabels[single.status];
+
+  if (row.late) status = "Late";
+  else if (status === undefined && row.finishedLate && !doneBy) status = "Done";
+
+  const ownerId =
+    single?.memberId ?? (occurrence.assignees.length === 1 ? occurrence.assignees[0] : undefined);
+
+  const owner =
+    single === undefined || credit !== null || ownerId === undefined
+      ? undefined
+      : context.byId.get(ownerId);
+
+  if (
+    context.day === null &&
+    time === null &&
+    status === undefined &&
+    shared === null &&
+    owner === undefined
+  )
+    return null;
+
+  return h.div.attr("data-part", "task-detail").children(
+    context.day === null ? null : h.span.attr("data-part", "task-day").children(context.day),
+    time === null ? null : h.span.attr("data-part", "task-time").children(time),
+    status === undefined
+      ? null
+      : h.span
+          .attrs({
+            "data-part": "task-status",
+            "data-task-marker": row.late ? "late" : undefined,
+          })
+          .children(status),
+    owner === undefined ? null : MemberName(h, owner),
+    shared === null ? null : h.span.attr("data-part", "task-who").children(shared),
+  );
+};
+
+/** One person's part of a task that each of them does. */
+const SlotDetails = (h: BoardHtml, current: Slot, { byId }: RowContext) => {
+  const member = current.memberId === null ? undefined : byId.get(current.memberId);
   const status = slotLabels[current.status];
 
-  const completedBy =
-    current.status === "done" && current.memberId === null && current.completedBy !== null
-      ? byId.get(current.completedBy)
-      : undefined;
-
   return [
-    ...(credit === null
-      ? memberIds.flatMap((id) => {
-          const member = byId.get(id);
-
-          return member === undefined ? [] : [MemberChip(h, member).key(id)];
-        })
-      : []),
-    completedBy === undefined
-      ? null
-      : h.span.attr("data-part", "task-slot-status").children(`Done by ${completedBy.name}`),
+    member === undefined ? null : MemberName(h, member).key(member.id),
     status === undefined ? null : h.span.attr("data-part", "task-slot-status").children(status),
   ];
 };
 
-const SlotControls = (
-  h: BoardHtml,
-  current: Slot,
-  row: BoardRow,
-  context: RowContext,
-  grip?: BoardNode | null,
-) => {
+const stepFrom = (
+  { viewId, sectionId, rowId }: typeof DragSource.Type,
+  direction: "up" | "down",
+) => ({ viewId, sectionId, rowId, after: direction === "down" });
+
+const SlotControls = (h: BoardHtml, current: Slot, row: BoardRow, context: RowContext) => {
   const { viewId, sectionId, byId, openMenu, day, busySlots, source } = context;
   const { occurrence, credit } = row;
   const { title } = occurrence;
@@ -834,7 +1068,6 @@ const SlotControls = (
   const isDone = current.status === "done";
   const isSkipped = current.status === "skipped";
   const isMissed = current.status === "missed";
-  const busy = busySlots.has(slotId) || context.orderBusy;
 
   const item = completionMenuItem(current.status);
 
@@ -844,13 +1077,25 @@ const SlotControls = (
   const moveItems = context.destinations.map(({ id, title }) => ({
     value: id,
     label: `Move to ${title}`,
-    disabled: context.readOnly || busySlots.size > 0,
+    disabled: context.readOnly || context.orderBusy || busySlots.size > 0,
   }));
 
-  const menuItems =
-    completion === undefined
-      ? moveItems
-      : [{ ...completion, disabled: context.readOnly }, ...moveItems];
+  const stepItems =
+    source === null
+      ? []
+      : (["up", "down"] as const).map((value) => ({
+          value,
+          label: value === "up" ? "Move up" : "Move down",
+          disabled: context.readOnly || busySlots.size > 0 || !context.steps[value],
+        }));
+
+  const menuItems = [
+    ...(completion === undefined
+      ? []
+      : [{ ...completion, disabled: context.readOnly || context.orderBusy }]),
+    ...stepItems,
+    ...moveItems,
+  ];
 
   return h.div
     .key(slotId)
@@ -862,27 +1107,24 @@ const SlotControls = (
       row.slots.length > 1
         ? h.div
             .attrs({ "data-part": "task-detail", "data-slot-detail": "" })
-            .children(SlotDetails(h, current, row, context))
+            .children(SlotDetails(h, current, context))
         : null,
-      h.button
+      h.div
         .attrs({
-          type: "button",
-          "data-part": "task-toggle",
+          "data-part": "task-box",
           "data-completion-action": JSON.stringify([menuId, slot.target, isDone, observed]),
-          "aria-label": isDone ? `Undo ${label}` : `Mark ${title} done${memberSuffix}${daySuffix}`,
-          "aria-pressed": isDone ? "true" : "false",
-          "aria-disabled": context.readOnly ? "true" : undefined,
         })
-        .disabled(isSkipped || isMissed || busy || observed === undefined)
-        .on("click", () =>
-          observed === undefined || context.readOnly
-            ? undefined
-            : TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone, observed }),
-        )
         .children(
-          h.span
-            .attrs({ "data-part": "task-check", "aria-hidden": "true" })
-            .style({ "--task-check-fill": assigned?.colour }),
+          Checkbox(h, {
+            key: menuId,
+            label: isDone ? `Undo ${label}` : `Mark ${title} done${memberSuffix}${daySuffix}`,
+            checked: isDone,
+            disabled: context.readOnly || isSkipped || isMissed || observed === undefined,
+            onToggle: () =>
+              observed === undefined
+                ? TaskBoardMessage.IgnoredPress()
+                : TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone, observed }),
+          }),
         ),
       menuItems.length === 0
         ? null
@@ -891,7 +1133,7 @@ const SlotControls = (
             props: {
               open: menuOpen,
               items: menuItems,
-              disabled: busy,
+              disabled: busySlots.has(slotId),
             },
             onEmit: {
               RequestedOpen: () => TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
@@ -909,8 +1151,10 @@ const SlotControls = (
                     : undefined;
                 }
 
-                return source === null
-                  ? undefined
+                if (source === null) return undefined;
+
+                return value === "up" || value === "down"
+                  ? TaskBoardMessage.PickedStep({ step: stepFrom(source, value) })
                   : TaskBoardMessage.PickedMove({ source, sectionId: value });
               },
               Highlighted: () => undefined,
@@ -919,24 +1163,30 @@ const SlotControls = (
             },
             view: (menu) =>
               h.div.attr("data-part", "task-slot-menu").children(
-                menu
-                  .trigger({ element: h.button })
-                  .attrs({
-                    "aria-label": `Actions for ${label}`,
-                    "data-part": "task-menu-trigger",
-                  })
-                  .children("⋯"),
+                IconButton(h, {
+                  label: `Actions for ${label}`,
+                  icon: ellipsis,
+                  variant: "quiet",
+                  part: (element) => menu.trigger({ element }),
+                }),
                 menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
                   menu
                     .popup(h.div)
                     .attr("data-part", "task-menu")
                     .children(
                       menuItems.map(({ value, label }) => {
-                        const action =
-                          value === completion?.value
-                            ? { status: completion.value, label, observed: completion.observed }
-                            : source === null
-                              ? undefined
+                        let action;
+
+                        if (value === completion?.value)
+                          action = {
+                            status: completion.value,
+                            label,
+                            observed: completion.observed,
+                          };
+                        else if (source !== null)
+                          action =
+                            value === "up" || value === "down"
+                              ? { step: stepFrom(source, value) }
                               : { source, sectionId: value };
 
                         return menu
@@ -954,7 +1204,6 @@ const SlotControls = (
                 ),
               ),
           }),
-      grip,
     );
 };
 
@@ -1066,12 +1315,11 @@ function returnTargetId(h: BoardHtml, opener: typeof EditorOpener.Type, board: B
 }
 
 const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: string): BoardNode => {
-  const { occurrence, slots, late } = row;
+  const { occurrence, slots } = row;
   const { title, icon } = occurrence;
   const finished = slots.every(({ status }) => status === "done" || status === "skipped");
   const missed = slots.every(({ status }) => status === "missed");
-  const [firstSlot, ...remainingSlots] = slots;
-  const multi = remainingSlots.length > 0;
+  const multi = slots.length > 1;
   const { source, dragArea, landing } = context;
   const id = JSON.stringify(source);
   const marked = landing?.sectionId === context.sectionId && landing.rowId === occurrence.id;
@@ -1083,17 +1331,10 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
       ? item
       : dragArea.zone(dragArea.item(item, id, { handle: true }), id, "vertical");
 
-  const grip =
+  const description =
     dragArea === undefined || source === null
-      ? null
-      : dragArea
-          .handle(h.button.key("grip"), id)
-          .attrs({
-            type: "button",
-            "data-task-grip": "",
-            "aria-label": `Reorder ${title}${context.day === null ? "" : ` on ${context.day}`}`,
-          })
-          .children(h.span.attr("aria-hidden", "true").children("⠿"));
+      ? h.div
+      : dragArea.handle(h.div, id).attr("data-task-handle", "");
 
   const time = taskClock(occurrence, timeZone);
 
@@ -1106,7 +1347,7 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
       "data-state": missed ? "missed" : finished ? "finished" : "open",
     })
     .children(
-      h.div.attr("data-part", "task-description").children(
+      description.attr("data-part", "task-description").children(
         h.button
           .id(titleId(h, sectionId, occurrence.id))
           .attrs({
@@ -1122,30 +1363,23 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
               rowId: occurrence.id,
             }),
           )
-          .children(title),
-        h.div
-          .attr("data-part", "task-notes")
           .children(
-            icon === undefined
-              ? null
-              : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
-            h.div
-              .attr("data-part", "task-detail")
+            h.span
+              .attr("data-part", "task-title-text")
               .children(
-                context.day === null ? null : h.span(context.day),
-                time === null ? null : h.span.attr("data-part", "task-time").children(time),
-                late ? h.span.attr("data-task-marker", "late").children("Late") : null,
-                multi || firstSlot === undefined ? null : SlotDetails(h, firstSlot, row, context),
+                icon === undefined
+                  ? null
+                  : h.span
+                      .attrs({ "data-part": "task-icon", "aria-hidden": "true" })
+                      .children(icon),
+                title,
               ),
           ),
+        SecondLine(h, row, context, time),
       ),
-      h.div.attr("data-part", "task-slots").children(
-        firstSlot === undefined
-          ? null
-          : SlotControls(h, firstSlot, row, context, multi ? grip : null),
-        multi ? null : grip,
-        remainingSlots.map((current) => SlotControls(h, current, row, context)),
-      ),
+      h.div
+        .attr("data-part", "task-slots")
+        .children(slots.map((current) => SlotControls(h, current, row, context))),
     );
 };
 
@@ -1169,6 +1403,8 @@ export const TaskBoardNoDeps = Board.make({
     pendingOrder: null,
     moveError: null,
     announcement: "",
+    step: null,
+    queuedSteps: [],
     editor: null,
     editorOpen: false,
     editorRevision: 0,
@@ -1203,6 +1439,8 @@ export const TaskBoardNoDeps = Board.make({
       return source === undefined || target === null ? $.model : saveDrop($, source, target);
     },
     PickedMove: writeOrder,
+    PickedStep: ($, { step }) => takeStep($, step, $.model),
+    IgnoredPress: ($) => $.model,
     SavedTaskOrder: ($, { destination }) => {
       const saved = $.evolve({ pendingOrder: null });
 
@@ -1220,18 +1458,42 @@ export const TaskBoardNoDeps = Board.make({
 
           if (!landed)
             return saved.evolve({
+              step: null,
+              queuedSteps: [],
               moveError: missingDestination(destination.title),
               announcement: "",
             });
         }
       }
 
-      return saved.evolve({ announcement: "Chore moved." });
+      const model = { ...$.model, pendingOrder: null, step: null };
+
+      const stepped = $.model.step;
+
+      const announcement =
+        stepped === null
+          ? "Chore moved."
+          : stepAnnouncement(
+              readBoard($.queries, { ...$.props, viewId: stepped.viewId }, model),
+              stepped,
+            );
+
+      const { queuedSteps } = $.model;
+      const nextIndex = queuedSteps.findIndex((step) => canStep($, step, model));
+      const next = queuedSteps[nextIndex];
+
+      if (next === undefined) return saved.evolve({ announcement, step: null, queuedSteps: [] });
+
+      return takeStep($, next, { ...model, queuedSteps: queuedSteps.slice(nextIndex + 1) });
     },
     RejectedTaskOrder: ($, { reason }) =>
-      $.evolve({ pendingOrder: null, moveError: reason, announcement: "" }).run(
-        RefreshBoard.make({ all: true }),
-      ),
+      $.evolve({
+        pendingOrder: null,
+        step: null,
+        queuedSteps: [],
+        moveError: reason,
+        announcement: "",
+      }).run(RefreshBoard.make({ all: true })),
     WaitedToSettle: ($, { revision }) =>
       revision === $.model.settleRevision
         ? $.evolve({ heldStatuses: [], animatedRevision: revision })
@@ -1325,7 +1587,7 @@ export const TaskBoardNoDeps = Board.make({
           RefreshBoard.make({ all: true }),
         );
 
-      return reason === "conflict" ? failed.run(RefreshBoard.make({ all: true })) : failed;
+      return failed.run(RefreshBoard.make({ all: true }));
     },
     DismissedError: ($) => $.evolve({ error: null, moveError: null }),
     FailedBoardRead: ($) => ($.model.openMenu === null ? $.model : $.evolve({ openMenu: null })),
@@ -1531,7 +1793,7 @@ export const TaskBoardNoDeps = Board.make({
                     section.rows.length === 0
                       ? h.p.attr("data-part", "task-empty").children("No tasks")
                       : h.ul.attr("data-part", "task-rows").children(
-                          section.rows.map((row) =>
+                          section.rows.map((row, index) =>
                             TaskRow(
                               h,
                               row,
@@ -1549,6 +1811,10 @@ export const TaskBoardNoDeps = Board.make({
                                 orderBusy,
                                 readOnly,
                                 source: sourceFor(section.id, row),
+                                steps: {
+                                  up: neighborRow(section.rows, index, false) !== undefined,
+                                  down: neighborRow(section.rows, index, true) !== undefined,
+                                },
                                 destinations:
                                   manual && canMove
                                     ? sections.filter(({ id }) => id !== section.id)
@@ -1588,7 +1854,8 @@ export const TaskBoardNoDeps = Board.make({
             key: view.id,
             props: {
               labels,
-              pressDelay: 180,
+              pressDelay: 450,
+              keyboard: false,
               disabled: readOnly || orderBusy || busySlots.size > 0 || model.editorOpen,
             },
             onEmit: {
@@ -1612,7 +1879,7 @@ export const TaskBoardNoDeps = Board.make({
           })
         : renderSections();
 
-      return view.settled
+      const settling = view.settled
         ? h.div
             .onMount(
               AnimateSettling({ revision: model.animatedRevision, layout }).pipe(
@@ -1621,6 +1888,10 @@ export const TaskBoardNoDeps = Board.make({
             )
             .children(content)
         : content;
+
+      return h.div
+        .onMount(KeepTaskMenuFocus({}))
+        .children(h.div.onMount(HoldTaskTitle({})).children(settling));
     };
 
     const memberList = shownReadValue(members) ?? [];

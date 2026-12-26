@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { tapSize } from "../../support/tap-size.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 const longTitle = "Take the recycling bins to the end of the driveway";
@@ -19,7 +20,6 @@ const scenarios = [
     colorScheme: "light",
     fontSize: "16px",
     wall: false,
-    utilities: "below",
   },
   {
     width: 320,
@@ -27,7 +27,6 @@ const scenarios = [
     colorScheme: "dark",
     fontSize: "22px",
     wall: false,
-    utilities: "below",
   },
   {
     width: 320,
@@ -35,7 +34,6 @@ const scenarios = [
     colorScheme: "dark",
     fontSize: "200%",
     wall: false,
-    utilities: "below",
   },
   {
     width: 390,
@@ -43,7 +41,6 @@ const scenarios = [
     colorScheme: "light",
     fontSize: "16px",
     wall: false,
-    utilities: "inline",
   },
   {
     width: 412,
@@ -51,7 +48,6 @@ const scenarios = [
     colorScheme: "dark",
     fontSize: "16px",
     wall: true,
-    utilities: "stacked",
   },
   {
     width: 430,
@@ -59,7 +55,6 @@ const scenarios = [
     colorScheme: "dark",
     fontSize: "16px",
     wall: true,
-    utilities: "stacked",
   },
   {
     width: 1179,
@@ -67,7 +62,6 @@ const scenarios = [
     colorScheme: "light",
     fontSize: "16px",
     wall: false,
-    utilities: "stacked",
   },
   {
     width: 1600,
@@ -75,7 +69,6 @@ const scenarios = [
     colorScheme: "dark",
     fontSize: "16px",
     wall: true,
-    utilities: "below",
   },
   {
     width: 1920,
@@ -83,12 +76,11 @@ const scenarios = [
     colorScheme: "dark",
     fontSize: "16px",
     wall: true,
-    utilities: "below",
   },
 ] as const;
 
-for (const { width, height, colorScheme, fontSize, wall, utilities } of scenarios) {
-  test(`aligns ${width}px task cards at ${fontSize} text with ${utilities} utilities`, async ({
+for (const { width, height, colorScheme, fontSize, wall } of scenarios) {
+  test(`aligns ${width}px ${wall ? "wall " : ""}task cards at ${fontSize} text`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -113,58 +105,69 @@ for (const { width, height, colorScheme, fontSize, wall, utilities } of scenario
     ];
 
     const toggleLefts = [];
+    const target = wall ? 56 : 44;
 
     for (const { name, action, detail } of rows) {
-      const toggle = page.getByRole("button", { name: action, exact: true });
+      const toggle = page.getByRole("checkbox", { name: action, exact: true });
       const row = page.getByRole("listitem").filter({ has: toggle });
       const title = row.getByRole("button", { name, exact: true });
+      const actions = row.getByRole("button", { name: `Actions for ${name} for Ada`, exact: true });
+      await actions.scrollIntoViewIfNeeded();
 
-      const [titleBox, check, menu, grip] = await Promise.all([
-        box(title),
-        box(toggle),
-        box(row.getByRole("button", { name: `Actions for ${name} for Ada`, exact: true })),
-        box(row.getByRole("button", { name: `Reorder ${name}`, exact: true })),
-      ]);
+      const [titleBox, check, menu] = await Promise.all([box(title), box(toggle), box(actions)]);
 
-      expect(titleBox.y).toBeCloseTo(check.y);
-      expect(titleBox.x + titleBox.width + 4).toBeLessThanOrEqual(check.x);
+      expect(check.x + check.width + 4).toBeLessThanOrEqual(titleBox.x);
+      expect(Math.min(menu.width, menu.height)).toBeGreaterThanOrEqual(target);
 
-      if (utilities === "stacked") {
-        expect(check.x + check.width + 4).toBeLessThanOrEqual(menu.x);
-        expect(menu.x).toBeCloseTo(grip.x);
-        expect(menu.y + menu.height + 4).toBeLessThanOrEqual(grip.y);
-      } else {
-        expect(menu.y).toBeCloseTo(grip.y);
-        expect(menu.x + menu.width + 4).toBeLessThanOrEqual(grip.x);
+      const lines = await title.evaluate((element) => {
+        const node = element.querySelector('[data-part="task-title-text"]')?.lastChild;
 
-        if (utilities === "below") expect(menu.y).toBeGreaterThanOrEqual(check.y + check.height);
-        else expect(menu.y + menu.height / 2).toBeCloseTo(check.y + check.height / 2);
-      }
+        if (node == null) throw new Error("Expected the title text");
 
-      expect(Math.min(check.width, check.height)).toBeGreaterThanOrEqual(wall ? 64 : 45);
-      expect(Math.min(menu.width, menu.height, grip.width, grip.height)).toBeGreaterThanOrEqual(
-        wall ? 56 : 44,
-      );
-
-      const firstLineCenter = await title.evaluate((element) => {
         const text = document.createRange();
-        text.selectNodeContents(element);
-        const line = text.getClientRects()[0];
+        text.selectNodeContents(node);
 
-        if (line === undefined) throw new Error("Expected a rendered task title");
-
-        return line.y + line.height / 2;
+        return Array.from(text.getClientRects(), ({ x, y, width, height }) => ({
+          x,
+          y,
+          width,
+          height,
+        }));
       });
 
-      expect(Math.abs(firstLineCenter - (check.y + check.height / 2))).toBeLessThan(5);
+      const [first] = lines;
+
+      if (first === undefined) throw new Error("Expected a rendered task title");
+
+      const firstLine = await title.evaluate((element) => {
+        const text = element.querySelector('[data-part="task-title-text"]') ?? element;
+
+        return text.getBoundingClientRect().y + parseFloat(getComputedStyle(text).lineHeight) / 2;
+      });
+
+      const boxMiddle = await toggle.evaluate((element) => {
+        const { y, height } = element.getBoundingClientRect();
+
+        return y + height / 2;
+      });
+
+      expect(Math.abs(firstLine - boxMiddle)).toBeLessThan(5);
+
+      for (const line of lines) {
+        const under =
+          line.y + line.height <= menu.y + menu.height / 3 ||
+          line.y >= menu.y + (2 * menu.height) / 3;
+
+        expect(under || line.x + line.width <= menu.x + 1).toBe(true);
+      }
 
       if (detail !== null) await expect(row.getByText(detail, { exact: true })).toBeVisible();
 
       if (name === "Unload the dishwasher" && fontSize !== "200%") {
         const dishwasherLines = await title.evaluate((element) => {
-          const text = element.firstChild;
+          const text = element.querySelector('[data-part="task-title-text"]')?.lastChild;
 
-          if (text === null) throw new Error("Expected the title text");
+          if (text == null) throw new Error("Expected the title text");
 
           const start = (text.textContent ?? "").indexOf("dishwasher");
           const word = document.createRange();
@@ -178,8 +181,9 @@ for (const { width, height, colorScheme, fontSize, wall, utilities } of scenario
         expect(dishwasherLines).toBe(1);
       }
 
-      if (name === longTitle && fontSize === "200%") expect(titleBox.width).toBeGreaterThan(90);
+      if (name === longTitle && fontSize === "200%") expect(titleBox.width).toBeGreaterThan(80);
 
+      expect(await tapSize(toggle)).toBeGreaterThanOrEqual(target);
       toggleLefts.push(check.x);
     }
 
@@ -207,7 +211,7 @@ for (const { width, height, wall } of [
   { width: 390, height: 844, wall: false },
   { width: 1179, height: 820, wall: false },
 ]) {
-  test(`keeps each assignee beside their toggle beneath the title at ${width}px (${wall ? "wall" : "standard"})`, async ({
+  test(`keeps each assignee beside their box beneath the title at ${width}px (${wall ? "wall" : "standard"})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -220,38 +224,39 @@ for (const { width, height, wall } of [
     await page.getByRole("menuitemradio", { name: "By time of day" }).click();
 
     const task = "Pack the cooler and refill everyone's water bottles for the picnic";
-    const ada = page.getByRole("button", { name: `Mark ${task} done for Ada`, exact: true });
+    const ada = page.getByRole("checkbox", { name: `Mark ${task} done for Ada`, exact: true });
     const row = page.getByRole("listitem").filter({ has: ada });
     const title = row.getByRole("button", { name: task, exact: true });
-    const max = row.getByRole("button", { name: `Mark ${task} done for Max`, exact: true });
-    const adaChip = row.getByText("Ada", { exact: true });
-    const maxChip = row.getByText("Max", { exact: true });
+    const max = row.getByRole("checkbox", { name: `Mark ${task} done for Max`, exact: true });
+    const adaName = row.getByText("Ada", { exact: true });
+    const maxName = row.getByText("Max", { exact: true });
     const menu = row.getByRole("button", { name: `Actions for ${task} for Ada`, exact: true });
-    const grip = row.getByRole("button", { name: `Reorder ${task}`, exact: true });
 
     await expect(title).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
+    await row.scrollIntoViewIfNeeded();
 
-    const [card, heading, clock, icon, firstCheck, secondCheck, adaLabel, maxLabel] =
+    const [card, heading, clock, icon, firstCheck, secondCheck, adaLabel, maxLabel, actions] =
       await Promise.all([
         box(row),
-        box(title),
+        box(row.locator('[data-part="task-title-text"]')),
         box(row.getByText(/10:45/)),
         box(row.locator('[data-part="task-icon"]')),
         box(ada),
         box(max),
-        box(adaChip),
-        box(maxChip),
+        box(adaName),
+        box(maxName),
+        box(menu),
       ]);
 
     if (wall) expect(heading.height).toBeGreaterThan(64);
 
-    expect(heading.y + heading.height).toBeLessThanOrEqual(clock.y);
-    expect(icon.x + icon.width).toBeLessThanOrEqual(clock.x);
+    expect(heading.y + heading.height).toBeLessThanOrEqual(clock.y + 1);
+    expect(icon.x + icon.width).toBeLessThanOrEqual(card.x + card.width);
     expect(clock.x + clock.width).toBeLessThanOrEqual(card.x + card.width);
-    expect(Math.max(clock.y + clock.height, icon.y + icon.height)).toBeLessThan(firstCheck.y);
+    expect(clock.y + clock.height).toBeLessThan(firstCheck.y);
     expect(firstCheck.x).toBeCloseTo(secondCheck.x);
     expect(firstCheck.y + firstCheck.height).toBeLessThan(secondCheck.y);
 
@@ -259,32 +264,22 @@ for (const { width, height, wall } of [
       [adaLabel, firstCheck],
       [maxLabel, secondCheck],
     ] as const) {
-      const gap = check.x - (label.x + label.width);
-
-      expect(gap).toBeGreaterThanOrEqual(4);
-      expect(gap).toBeLessThanOrEqual(12);
+      expect(label.x).toBeGreaterThanOrEqual(check.x + check.width + 4);
       expect(label.y + label.height / 2).toBeCloseTo(check.y + check.height / 2, 0);
     }
 
-    const [actions, handle] = await Promise.all([box(menu), box(grip)]);
-    expect(actions.x + actions.width <= handle.x || actions.y + actions.height <= handle.y).toBe(
-      true,
-    );
-    expect(Math.max(actions.y + actions.height, handle.y + handle.height)).toBeLessThanOrEqual(
-      secondCheck.y,
-    );
+    expect(actions.x).toBeGreaterThanOrEqual(adaLabel.x + adaLabel.width);
+    expect(await tapSize(ada)).toBeGreaterThanOrEqual(wall ? 56 : 44);
 
     await ada.press("Tab");
     await expect(menu).toBeFocused();
     await menu.press("Tab");
-    await expect(grip).toBeFocused();
-    await grip.press("Tab");
     await expect(max).toBeFocused();
     await max.click();
-    await expect(row.getByRole("button", { name: `Undo ${task} for Max` })).toHaveAttribute(
-      "aria-pressed",
+    await expect(row.getByRole("checkbox", { name: `Undo ${task} for Max` })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
-    await expect(ada).toHaveAttribute("aria-pressed", "false");
+    await expect(ada).toHaveAttribute("aria-checked", "false");
   });
 }

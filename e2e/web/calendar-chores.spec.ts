@@ -340,7 +340,7 @@ test("shares an overdue slot with Today and Tasks during a display change @phone
   await toggle.click();
   await expect(carried).toBeChecked();
   await today.goto(emptyHousehold + "/tasks?view=by-person");
-  const undo = today.getByRole("button", { name: "Undo Collect the mail for Ada", exact: true });
+  const undo = today.getByRole("checkbox", { name: "Undo Collect the mail for Ada", exact: true });
   await expect(undo).toBeEnabled();
   await undo.click();
   await expect(carried).not.toBeChecked();

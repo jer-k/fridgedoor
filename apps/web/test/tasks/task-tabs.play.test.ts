@@ -29,9 +29,9 @@ const saving = Locator.text("Saving your step…");
 
 const occurrence = exampleOccurrence("Wash dishes");
 
-const mark = HtmlLocator.role("button", { name: "Mark Wash dishes done" });
+const mark = HtmlLocator.role("checkbox", { name: "Mark Wash dishes done" });
 
-const undo = HtmlLocator.role("button", { name: "Undo Wash dishes" });
+const undo = HtmlLocator.role("checkbox", { name: "Undo Wash dishes" });
 
 type Play = Pick<Effect.Success<ReturnType<typeof makeBoard>>, "click" | "expect" | "focus">;
 
@@ -78,7 +78,7 @@ it.effect("shows a finished completion after leaving the Board while it saved", 
       yield* TestClock.adjust("1 second");
       yield* play.expect(alert).toHaveText("");
       yield* play.click(board);
-      yield* play.expect(Locator.and(undo, Locator.attr("aria-pressed", "true"))).toExist();
+      yield* play.expect(Locator.and(undo, Locator.attr("aria-checked", "true"))).toExist();
       yield* play.expect(undo).toBeDisabled(false);
     }),
   );
@@ -98,7 +98,7 @@ it.effect("shows a failed completion on the tab that is open", () =>
           .expect(alert)
           .toHaveText("Couldn’t confirm the change. Check its status before trying again.");
         yield* play.click(board);
-        yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
+        yield* play.expect(Locator.and(mark, Locator.attr("aria-checked", "false"))).toExist();
       }),
   ),
 );
