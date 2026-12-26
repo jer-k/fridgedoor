@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { devices, expect, type Page } from "@playwright/test";
+import { Schema } from "effect";
+import { Announcement } from "../../packages/domain/src/announcements.ts";
+import { defaultTodayWidgets } from "../../packages/domain/src/displays.ts";
 import { asked, captureBack, measure, tapOutside } from "../support/discard-question.ts";
 import { test } from "../support/isolated-household.ts";
 
@@ -156,11 +158,8 @@ test("an announcement waits for its save, then asks about text the server refuse
   await field.fill("Books go back Friday.");
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
-  const version: unknown = ((await created.json()) as { version: string }).version;
-
-  await expect(
-    await request.delete(`${collection}/library`, { params: { version: String(version) } }),
-  ).toBeOK();
+  const { version } = Schema.decodeUnknownSync(Announcement)(await created.json());
+  await expect(await request.delete(`${collection}/library`, { params: { version } })).toBeOK();
   await expect(editor).toContainText("removed elsewhere");
   await keep.tap();
   await expect(field).toHaveValue("Books go back Friday.");
@@ -194,21 +193,13 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
 
   await open.tap();
   await expect(close).toBeVisible();
+  await agenda.uncheck();
 
   for (const name of ["Move Chores up", "Move Chores down", "Drag Chores"]) {
     await test.step(name, async () => {
       const control = editor.getByRole("button", { name });
 
-      if (name === "Drag Chores") {
-        await editor.getByRole("button", { name: "Move Chores up" }).press("Enter");
-      } else {
-        await control.press("Enter");
-      }
-
-      // The second press of the pair undoes the first, so make one that stays.
-      if (name === "Move Chores down") {
-        await editor.getByRole("combobox", { name: "Chores width" }).selectOption("wide");
-      }
+      if (name !== "Drag Chores") await control.press("Enter");
 
       await control.focus();
       const before = await measure(control);
@@ -244,7 +235,6 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);
 
-  // A reset asks only when the saved layout is a custom one.
   await open.tap();
   await agenda.uncheck();
   await editor.getByRole("button", { name: "Restore defaults" }).tap();
