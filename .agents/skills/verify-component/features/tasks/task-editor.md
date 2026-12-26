@@ -1,14 +1,15 @@
 # Task editor sheet
 
 Use Add task to open a draft, then choose an assignee, icon, and schedule.
-Tap a task title to edit a saved task. Cancel closes the draft. Deletion
-requires confirmation.
+Tap a task title to edit a saved task. Cancel closes the draft. Closing a
+changed draft any other way asks first. Deletion requires confirmation.
 
 ## Sub-features
 
 - `validation` rejects missing titles, dates, times, weekdays and day parts, and out-of-range intervals.
 - `presets` checks the exact saved details for all five creation presets.
-- `cancel` discards an edited title.
+- `cancel` discards an edited title without asking.
+- `discard` asks before Escape loses an edited title.
 - `delete` checks the alert dialog and the versioned deletion.
 - `custom` preserves an existing custom recurrence when saving a title edit.
 
@@ -130,9 +131,22 @@ snap draft
 b tap --within-role dialog --within-name 'Edit task' --role button --name Cancel
 b expect --role dialog --name 'Edit task' --absent
 b expect --role button --name 'Fold towels' --absent
-l expect-entry "$(last RequestedCloseDrawer)" --event RequestedClose._tag=RequestedClose
+l expect-entry "$(last ClickedCancel)" --event RequestedClose._tag=RequestedClose
 l expect-state --path '/TaskBoardExample/TaskBoard[]' --model editor=null
 snap cancelled
+b tap --role button --name 'Wash towels'
+b fill --within-role dialog --within-name 'Edit task' --label Title --value 'Fold towels'
+b key Escape
+b expect --role alertdialog --name 'Discard your changes?'
+l expect-state --path '/TaskBoardExample/TaskBoard[]/TaskEditor[created-task-8]' --model asking=true
+snap asking
+b tap --within-role alertdialog --within-name 'Discard your changes?' --role button --name 'Keep editing'
+b expect --role alertdialog --name 'Discard your changes?' --absent
+b expect --role textbox --name Title --value 'Fold towels'
+b key Escape
+b tap --within-role alertdialog --within-name 'Discard your changes?' --role button --name Discard
+b expect --role dialog --name 'Edit task' --absent
+l expect-entry "$(last ClickedDiscard)" --event RequestedClose._tag=RequestedClose
 b tap --role button --name 'Wash towels'
 b expect --role textbox --name Title --value 'Wash towels'
 b tap --role button --name 'Delete task'

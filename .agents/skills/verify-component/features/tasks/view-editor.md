@@ -7,6 +7,7 @@ tasks, then edit the active view and delete it. The board returns to By person.
 
 - `empty-members` rejects a filter with no members and no unassigned tasks.
 - `up-for-grabs` saves a view containing only unassigned tasks and selects it.
+- `discard` asks before Escape loses an edited name.
 - `fallback` removes the active view and selects the first preset.
 
 ## Drive
@@ -61,6 +62,12 @@ b tap --role button --name 'Board view: Unclaimed chores'
 b tap --role menuitem --name 'Edit view'
 b expect --role dialog --name 'Edit view'
 b expect --role textbox --name 'View name' --value 'Unclaimed chores'
+b fill --role textbox --name 'View name' --value 'Spare chores'
+b key Escape
+b expect --role alertdialog --name 'Discard your changes?'
+snap asking
+b tap --within-role alertdialog --within-name 'Discard your changes?' --role button --name 'Keep editing'
+b expect --role textbox --name 'View name' --value 'Spare chores'
 b tap --role button --name 'Delete view'
 b expect --role alertdialog --name 'Delete view?'
 l expect-state --path '/TaskBoardExample/TaskBoard[]/TaskViewEditor[created-view-2]' --model confirming=true
