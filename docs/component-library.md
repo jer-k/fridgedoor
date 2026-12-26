@@ -206,8 +206,8 @@ children are as wide as it is, buttons included. Put a button in a `Row` to
 keep its own width.
 
 `grow` counts child elements, so a `HiddenText` at that end takes it. A
-growing first child lets what follows move below once it would be narrower than
-7rem. A growing last child stays beside what comes before it down to 4rem.
+growing child that would be narrower than 7rem, first or last, goes on another
+line from what's beside it. Only a word wider than the growing child splits.
 
 `minColumn` is `narrow` 7rem, `medium` 11rem or `wide` 26rem, a third larger on
 walls, and never wider than the grid. Few items stretch across the row.

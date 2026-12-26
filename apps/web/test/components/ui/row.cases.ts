@@ -4,6 +4,15 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Avatar } from "../../../src/components/ui/avatar.ts";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
+import { Checkbox } from "../../../src/components/ui/checkbox.ts";
+import { Dialog } from "../../../src/components/ui/dialog.ts";
+import { Field } from "../../../src/components/ui/field.ts";
+import { Grid } from "../../../src/components/ui/grid.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
+import { Input } from "../../../src/components/ui/input.ts";
+import { Stack } from "../../../src/components/ui/stack.ts";
+import { Text } from "../../../src/components/ui/text.ts";
 import { Row } from "../../../src/components/ui/row.ts";
 import { frame, tile, unbroken } from "./piece-fixtures.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
@@ -154,6 +163,143 @@ export const RowShowcase = Html.component({
 
 /** The Row showcase by itself, for browser tests and pictures. */
 export const RowShowcaseCases = Case.make(RowShowcase, { all: {} });
+
+/** Where `WordsExample` puts its words. */
+export const wordPlaces = [
+  "alone",
+  "firstText",
+  "lastText",
+  "firstStack",
+  "lastStack",
+  "firstField",
+  "gridCell",
+  "cardText",
+  "cardHeading",
+  "dialogText",
+  "dialogHeading",
+  "pageRow",
+  "pageColumn",
+  "wrappedRow",
+  "wrappedGrid",
+  "boardAvatar",
+  "boardCheckbox",
+] as const;
+
+const wordsProps = Schema.Struct({
+  place: Schema.Literals(wordPlaces),
+  long: Schema.optional(Schema.Boolean),
+});
+
+const WordsMessage = UiSchema.TaggedEnum({
+  Pressed: {},
+  Toggled: {},
+  Typed: { value: Schema.String },
+});
+
+/** Words in each place a long or ordinary one can push a layout apart. */
+export const WordsExample = Html.component({
+  name: "WordsExample",
+  props: wordsProps,
+  model: Schema.Struct({ value: Schema.String }),
+  message: WordsMessage,
+}).make({
+  init: () => ({ value: "" }),
+  update: {
+    Pressed: ($) => $.model,
+    Toggled: ($) => $.model,
+    Typed: ($, { value }) => $.evolve({ value }),
+  },
+  view: (h, { value }) => {
+    const { long, place } = h.props;
+    const words = long === true ? unbroken : "Put the Christmas decorations away";
+    const text = () => Text(h, { children: [words] });
+    const heading = () => Heading(h, { level: 3, children: [words] });
+
+    const stack = () =>
+      Stack(h, {
+        gap: "xsmall",
+        children: [
+          text(),
+          Text(h, { size: "caption", tone: "muted", children: ["Every Tuesday"] }),
+        ],
+      });
+
+    const lead = () => Avatar(h, { name: "Jules Park", color: "#3b7dd8" });
+    const edit = () => Button(h, { label: "Edit", onPress: WordsMessage.Pressed() });
+
+    const tick = () =>
+      Checkbox(h, { label: "Done", checked: false, onToggle: () => WordsMessage.Toggled() });
+
+    const boardCard = (first: ReturnType<typeof tick>) =>
+      h.div
+        .class("fd-piece-board-card")
+        .children(Card(h, { children: [Row(h, { grow: "last", children: [first, text()] })] }));
+
+    const places = {
+      alone: text,
+      firstText: () => Row(h, { grow: "first", children: [text(), edit()] }),
+      lastText: () => Row(h, { grow: "last", children: [lead(), text()] }),
+      firstStack: () => Row(h, { grow: "first", children: [stack(), edit()] }),
+      lastStack: () => Row(h, { grow: "last", children: [lead(), stack()] }),
+      firstField: () =>
+        Row(h, {
+          grow: "first",
+          align: "start",
+          children: [
+            Field(h, {
+              key: "item",
+              label: long === true ? words : "Add an item",
+              control: (field) =>
+                Input(h, {
+                  field,
+                  value,
+                  onInput: (value) => WordsMessage.Typed({ value }),
+                }),
+            }),
+            edit(),
+          ],
+        }),
+      gridCell: () => Grid(h, { minColumn: "narrow", children: [text(), text()] }),
+      cardText: () => Card(h, { children: [text()] }),
+      cardHeading: () => Card(h, { children: [heading()] }),
+      dialogText: () =>
+        Dialog(h, {
+          open: true,
+          title: "Chore",
+          onClose: WordsMessage.Pressed(),
+          actions: (close) => [Button(h, { label: "Close", part: close })],
+          children: [text()],
+        }),
+      dialogHeading: () =>
+        Dialog(h, {
+          open: true,
+          title: "Chore",
+          onClose: WordsMessage.Pressed(),
+          actions: (close) => [Button(h, { label: "Close", part: close })],
+          children: [heading()],
+        }),
+      pageRow: () => h.div.class("fd-piece-page-row").children(text()),
+      pageColumn: () => h.div.class("fd-piece-page-column").children(text(), heading()),
+      wrappedRow: () => h.div.class("fd-piece-page-row").children(h.div(text())),
+      wrappedGrid: () => h.div.class("fd-piece-page-grid").children(h.div(text())),
+      boardAvatar: () => boardCard(lead()),
+      boardCheckbox: () => boardCard(tick()),
+    };
+
+    return h.div.class("fd-piece-example").children(frame(h, places[place]()));
+  },
+});
+
+/** Every place with a long word, for browser tests. */
+export const WordsCases = Case.make(
+  WordsExample,
+  Object.fromEntries(
+    wordPlaces.flatMap((place) => [
+      [place, { props: { place } }],
+      [`${place}Long`, { props: { place, long: true } }],
+    ]),
+  ),
+);
 
 /** Row's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Row", component: RowShowcase };
