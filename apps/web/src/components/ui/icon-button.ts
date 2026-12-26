@@ -34,6 +34,17 @@ export type IconButtonOptions<M, R> = {
        * disables it, as on a date arrow that reaches the last date.
        */
       readonly keepFocusWhenDisabled?: boolean | undefined;
+      /** State of the disclosure controlled by this button. */
+      readonly expanded?: boolean | undefined;
+      /** ID of the controlled element while it is mounted. */
+      readonly controls?: string | undefined;
+      /**
+       * Tells assistive technology that pressing opens a dialog. Use it when
+       * `onPress` sends a message that opens one. When the button can be the
+       * dialog's own trigger, use `part: dialog.trigger` instead, which says
+       * this itself and returns focus on close.
+       */
+      readonly opensDialog?: boolean | undefined;
       readonly part?: never;
     }
   | {
@@ -48,6 +59,9 @@ export type IconButtonOptions<M, R> = {
       readonly type?: never;
       readonly pending?: never;
       readonly keepFocusWhenDisabled?: never;
+      readonly expanded?: never;
+      readonly controls?: never;
+      readonly opensDialog?: never;
     }
 );
 
@@ -99,6 +113,15 @@ export const IconButton = <M, R = never>(
     },
     onPress: options.onPress,
   }).attr("aria-label", label);
+
+  if (options.part === undefined) {
+    if (options.expanded !== undefined)
+      button = button.attr("aria-expanded", options.expanded ? "true" : "false");
+
+    if (options.controls !== undefined) button = button.attr("aria-controls", options.controls);
+
+    if (options.opensDialog === true) button = button.attr("aria-haspopup", "dialog");
+  }
 
   if (pending) button = button.attr("aria-busy", "true");
 

@@ -21,12 +21,13 @@ const meta: Meta = {
     disabled: { control: "boolean" },
     keepFocusWhenDisabled: { control: "boolean" },
     pending: { control: "boolean" },
-    kind: { control: "radio", options: ["week", "dialog"] },
+    opensDialog: { control: "boolean" },
+    kind: { control: "radio", options: ["week", "dialog", "disclosure"] },
     narrow: { control: "boolean" },
   },
 };
 
 export default meta;
 
-/** Change the label, icon, variant and state with Controls. */
+/** Change the label, icon, variant and state with Controls. "disclosure" opens in place. */
 export const IconButton: StoryObj = {};
