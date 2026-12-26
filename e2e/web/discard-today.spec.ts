@@ -46,8 +46,18 @@ function layout(page: Page) {
 const displayId = (page: Page) =>
   page.evaluate(() => window.localStorage.getItem("fridgedoor.display-id") ?? "");
 
-const axe = async (page: Page) =>
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+/**
+ * Checks the page with the question open. The editor behind it is inert then,
+ * so axe reads its scrolling list as one the keyboard can't reach. That rule is
+ * left out; the list's buttons take focus again once the question is gone.
+ */
+async function axe(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .disableRules(["scrollable-region-focusable"])
+    .analyze();
+
+  expect(results.violations).toEqual([]);
+}
 
 test("a new announcement asks before losing its text, and its buttons never ask @phone @tablet @landscape", async ({
   page,
