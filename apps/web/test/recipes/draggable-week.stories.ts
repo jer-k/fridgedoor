@@ -7,9 +7,15 @@ import {
 } from "@fridgedoor/storybook-effect-ui";
 import { DraggableWeekCases } from "./draggable-week.cases.ts";
 
+const week = fromCase(DraggableWeekCases.week);
+
 const meta: Meta = {
   title: "Recipes/Draggable week",
-  component: componentStory(fromCase(DraggableWeekCases.week).component, { target: DragArea }),
+  component: componentStory(week.component, { target: DragArea }),
+  args: week.args,
+  argTypes: {
+    keyboard: { name: "Keyboard dragging", control: "boolean" },
+  },
 };
 
 export default meta;

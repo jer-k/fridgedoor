@@ -63,6 +63,14 @@ export const DragAreaProps = Schema.Struct({
   follow: Schema.optional(Schema.Literals(["preview", "item"])),
   /** Scroll the panes around the area, and the page, near their edges. Default true. */
   autoScroll: Schema.optional(Schema.Boolean),
+  /**
+   * Keyboard dragging. Default true. When false, items and handles take no tab
+   * stop from the area, are not described as draggable and ignore Space and
+   * Enter, and `instructions` is empty. Mouse, pen and touch drag as before. A
+   * consumer that turns it off must offer another way to move items with the
+   * keyboard.
+   */
+  keyboard: Schema.optional(Schema.Boolean),
 });
 
 /** Decoded drag area settings. */
@@ -414,6 +422,7 @@ const TrackDrag = Mount.makeStream(
       pressDelay: Schema.Finite,
       collision: Collision,
       autoScroll: Schema.Boolean,
+      keyboard: Schema.Boolean,
     },
   },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Untagged parts take any host node. This mount checks for HTMLElement.
@@ -723,7 +732,13 @@ const TrackDrag = Mount.makeStream(
             return;
           }
 
-          if (settings.disabled || pointerDrag !== null || !isPickKey(event.key)) return;
+          if (
+            settings.disabled ||
+            !settings.keyboard ||
+            pointerDrag !== null ||
+            !isPickKey(event.key)
+          )
+            return;
 
           const held = itemAt(node, target);
 
@@ -780,6 +795,9 @@ const TrackDrag = Mount.makeStream(
               keyboard = null;
 
               if (active) send(DragAreaMessage.Cancelled());
+            } else if (!next.keyboard && keyboard !== null) {
+              keyboard = null;
+              send(DragAreaMessage.Cancelled());
             }
           }),
         ).pipe(Effect.forkScoped);
@@ -861,7 +879,7 @@ const finished = (props: DragAreaProps, item: string, announcement: string): Dra
  *   long, so a swipe still scrolls. Without it, touch drags like a mouse.
  * - Keyboard: Space or Enter on a focused item picks it up, the arrow keys
  *   step through the zones in document order, Space or Enter drops, Escape
- *   puts it back.
+ *   puts it back. `keyboard: false` turns this off.
  *
  * **Data attributes**
  *
@@ -938,13 +956,18 @@ export const DragArea = Html.component({
     const instructionsId = p.id("instructions");
     const follow = p.props.follow ?? "preview";
 
-    const grabAttrs = (id: string, off: boolean) => ({
-      tabindex: off ? undefined : "0",
-      "aria-roledescription": "draggable",
-      "aria-describedby": instructionsId,
-      "aria-pressed": drag?.item === id ? "true" : undefined,
-      "aria-disabled": off ? "true" : undefined,
-    });
+    const keyboard = p.props.keyboard ?? true;
+
+    const grabAttrs = (id: string, off: boolean) =>
+      keyboard
+        ? {
+            tabindex: off ? undefined : "0",
+            "aria-roledescription": "draggable",
+            "aria-describedby": instructionsId,
+            "aria-pressed": drag?.item === id ? "true" : undefined,
+            "aria-disabled": off ? "true" : undefined,
+          }
+        : {};
 
     return {
       dragging: drag === null ? null : drag.item,
@@ -964,6 +987,7 @@ export const DragArea = Html.component({
               pressDelay: p.props.pressDelay ?? 0,
               collision: p.props.collision ?? "pointer",
               autoScroll: p.props.autoScroll ?? true,
+              keyboard,
             }),
           ),
       ),
@@ -985,7 +1009,12 @@ export const DragArea = Html.component({
           moved ? node.attr("style", withStyle(node.elementAttrs.style, followStyle(drag))) : node,
         );
       }),
-      handle: p.part((b, id: string) => b.attrs({ [HANDLE]: id, ...grabAttrs(id, disabled) })),
+      handle: p.part((b, id: string) =>
+        b.attrs({
+          [HANDLE]: id,
+          ...(keyboard ? grabAttrs(id, disabled) : { tabindex: "-1" }),
+        }),
+      ),
       zone: p.part((b, id: string, axis?: Axis) =>
         b.attrs({
           [ZONE]: id,
@@ -1013,7 +1042,7 @@ export const DragArea = Html.component({
         b
           .attr("id", instructionsId)
           .forward((node) => node.attr("style", withStyle(node.elementAttrs.style, visuallyHidden)))
-          .children(phrasesOf(p.props).instructions),
+          .children(keyboard ? phrasesOf(p.props).instructions : ""),
       ),
     };
   },

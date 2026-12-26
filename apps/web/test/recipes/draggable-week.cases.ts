@@ -95,6 +95,7 @@ const Message = UiSchema.TaggedEnum({
 
 const DraggableWeek = Html.component({
   name: "DraggableWeek",
+  props: Schema.Struct({ keyboard: Schema.optional(Schema.Boolean) }),
   model: Schema.Array(Entry),
   message: Message,
 }).make({
@@ -142,7 +143,7 @@ const DraggableWeek = Html.component({
     ]);
 
     return DragArea(h, {
-      props: { pressDelay: 250, labels },
+      props: { pressDelay: 250, labels, keyboard: h.props.keyboard },
       onEmit: (event) =>
         Predicate.isTagged(event, "Dropped") ? Message.Dropped(event) : undefined,
       view: (area) =>
@@ -182,4 +183,6 @@ const DraggableWeek = Html.component({
 });
 
 /** A week of local and read-only events, with pointer and keyboard moves. */
-export const DraggableWeekCases = Case.make(DraggableWeek, { week: {} });
+export const DraggableWeekCases = Case.make(DraggableWeek, {
+  week: { props: { keyboard: true } },
+});
