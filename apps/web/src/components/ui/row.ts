@@ -29,8 +29,8 @@ const justifications: Record<RowJustify, string> = {
 };
 
 const growing = {
-  first: "*:first:min-w-0 *:first:flex-1 *:first:basis-28",
-  last: "*:last:min-w-0 *:last:flex-1 *:last:basis-16",
+  first: "*:first:min-w-auto *:first:flex-1 *:first:basis-28",
+  last: "*:last:min-w-auto *:last:flex-1 *:last:basis-16",
 };
 
 /** What a row holds. There is no way to add classes or styles. */
@@ -45,9 +45,9 @@ export interface RowOptions<M, R, E, N, Tag extends string, C extends ReadonlyAr
   readonly justify?: RowJustify | undefined;
   /**
    * Lets the first or last child element take the free space and shrink, as
-   * with text before a button. A growing first child lets what follows move
-   * below it once it would be narrower than 7rem. A growing last child stays
-   * beside what comes before it down to 4rem, as with a name after an avatar.
+   * with text before a button. It stays at least as wide as its longest word,
+   * up to the row. A growing first child is also at least 7rem, and a growing
+   * last child 4rem, before what's beside them moves to another line.
    */
   readonly grow?: "first" | "last" | undefined;
   /**
