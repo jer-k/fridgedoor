@@ -254,7 +254,7 @@ async function recordReviewStars(page: Page) {
 
     const sample = () => {
       const button = [...document.querySelectorAll("button")].find(
-        ({ textContent }) => textContent === "Review stars",
+        (element) => element.getAttribute("aria-label") === "Review stars",
       );
 
       if (button?.checkVisibility()) {
