@@ -37,7 +37,7 @@ test("edits the public demo with deliberate writes and reviews a competing name 
   await expect(button("Add member")).toBeVisible();
   await expect(button("Save time zone")).toBeVisible();
   expect(reads).toEqual(["/api/admin/access"]);
-  await page.getByRole("link", { name: "Household administration" }).click();
+  await page.getByRole("link", { name: "Open household administration" }).click();
   await expect(page.getByRole("heading", { name: "Household administration" })).toBeVisible();
   await expect(page.getByText(/Open public demo/)).toBeVisible();
 
@@ -121,7 +121,7 @@ test("keeps protected reads off Settings and waits for a deliberate sign-in retr
   await expect(add).toHaveCount(0);
   await expect(zone).toHaveCount(0);
   expect(attempts).toBe(0);
-  await page.getByRole("link", { name: "Household administration" }).click();
+  await page.getByRole("link", { name: "Open household administration" }).click();
   const retry = page.getByRole("button", { name: "Sign in again" });
   await expect(retry).toBeVisible();
   await expect(add).toHaveCount(0);

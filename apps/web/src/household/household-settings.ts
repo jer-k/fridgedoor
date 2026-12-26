@@ -1,3 +1,6 @@
+import { IconButton } from "#components/ui/icon-button";
+import { pencil } from "#components/ui/icons/pencil";
+import { plus } from "#components/ui/icons/plus";
 import { SetupProgress } from "./setup-progress.ts";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
@@ -317,24 +320,27 @@ export const HouseholdSettingsNoDeps = Html.component({
           ? h.p
               .class("settings-card-note member-empty")
               .children("Your household has no members yet.")
-          : List(h, {
-              children: value.map((member) =>
-                ListRow(h, {
-                  key: member.id,
-                  title: member.name,
-                  leading: h.span
-                    .class("member-colour")
-                    .attr("aria-hidden", "true")
-                    .style({ backgroundColor: member.colour }),
-                  trailing: Button(h, {
-                    label: "Edit",
-                    accessibleLabel: `Edit ${member.name}`,
-                    disabled: draft !== null,
-                    onPress: Message.ClickedEditMember({ member }),
+          : h.div.class("member-list").children(
+              List(h, {
+                children: value.map((member) =>
+                  ListRow(h, {
+                    key: member.id,
+                    title: member.name,
+                    leading: h.span
+                      .class("member-colour")
+                      .attr("aria-hidden", "true")
+                      .style({ backgroundColor: member.colour }),
+                    trailing: IconButton(h, {
+                      label: `Edit ${member.name}`,
+                      icon: pencil,
+                      disabled: draft !== null,
+                      keepFocusWhenDisabled: true,
+                      onPress: Message.ClickedEditMember({ member }),
+                    }),
                   }),
-                }),
-              ),
-            }),
+                ),
+              }),
+            ),
     });
 
     const errorAlert = Alert(h, {
@@ -343,9 +349,9 @@ export const HouseholdSettingsNoDeps = Html.component({
       message: error === null || error === missingName ? undefined : error,
     });
 
-    const addButton = Button(h, {
+    const addButton = IconButton(h, {
       label: "Add member",
-      variant: "primary",
+      icon: plus,
       part: (element) =>
         element.on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() })),
     });
@@ -452,7 +458,8 @@ export const HouseholdSettingsNoDeps = Html.component({
     return h.div.class("settings-card").children(
       Card(h, {
         title: "Household",
-        children: [list, loadAlert, errorAlert, form || h.div.key("add").children(addButton)],
+        action: form ? undefined : addButton,
+        children: [list, loadAlert, errorAlert, form],
       }),
     );
   },

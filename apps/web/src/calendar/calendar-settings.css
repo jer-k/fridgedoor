@@ -69,12 +69,10 @@
 .calendar-settings-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
   max-inline-size: 100%;
-}
-
-.calendar-settings-form .calendar-settings-actions {
-  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 
 .calendar-settings-form {

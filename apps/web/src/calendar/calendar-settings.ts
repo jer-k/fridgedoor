@@ -1,3 +1,6 @@
+import { IconButton } from "#components/ui/icon-button";
+import { plus } from "#components/ui/icons/plus";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { readWaiting } from "#queries/retry-failed-read";
 import { SetupProgress } from "../household/setup-progress.ts";
@@ -537,9 +540,9 @@ export const CalendarSettingsNoDeps = Html.component({
 
     const refreshing = refresh?.outcome === "refreshing";
 
-    const addButton = Button(h, {
+    const addButton = IconButton(h, {
       label: "Add calendar",
-      variant: "primary",
+      icon: plus,
       ref: AddCalendar,
       disabled: draft !== null || h.props.timeZone === null,
       part: (element) =>
@@ -656,11 +659,12 @@ export const CalendarSettingsNoDeps = Html.component({
                   canChangeOwner(calendar) &&
                   h.div.class("calendar-settings-actions").children(
                     isIcs &&
-                      Button(h, {
-                        label: "Refresh now",
-                        accessibleLabel: `Refresh now for ${label}`,
+                      IconButton(h, {
+                        label: `Refresh now for ${label}`,
+                        icon: refreshCw,
                         pending: refreshing && refresh?.id === id,
                         disabled: refreshing && refresh?.id !== id,
+                        keepFocusWhenDisabled: true,
                         onPress: Message.ClickedRefreshSubscription({ id }),
                       }),
                     Button(h, {

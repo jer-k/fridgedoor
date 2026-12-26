@@ -1,3 +1,5 @@
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -257,14 +259,27 @@ export const AdminPageNoDeps = Html.component({
         const retry = h.id("admin-retry");
         const heading = h.id("setup-heading");
 
-        const refresh = Button(h, {
-          key: "refresh",
-          id: retry,
-          label: signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access",
-          disabled: saving,
-          pending: loading,
-          onPress: Message.RequestedAccess(),
-        });
+        const needsWords = signIn || saved === null;
+
+        const refresh = needsWords
+          ? Button(h, {
+              key: "refresh",
+              id: retry,
+              label: signIn ? "Sign in again" : "Retry access",
+              disabled: saving,
+              pending: loading,
+              onPress: Message.RequestedAccess(),
+            })
+          : IconButton(h, {
+              key: "refresh",
+              id: retry,
+              label: "Refresh access",
+              icon: refreshCw,
+              disabled: saving,
+              keepFocusWhenDisabled: true,
+              pending: loading,
+              onPress: Message.RequestedAccess(),
+            });
 
         const guideStart = Button(h, {
           label: "Guided setup",
@@ -339,7 +354,10 @@ export const AdminPageNoDeps = Html.component({
         });
 
         const fill = (key: string, button: View.Element<typeof Message.Type>) =>
-          h.div.key(key).children(button);
+          h.div
+            .key(key)
+            .class(key === "refresh" && !needsWords ? "admin-icon-action" : "")
+            .children(button);
 
         const nameCard = Card(h, {
           children: [

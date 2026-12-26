@@ -84,6 +84,10 @@
   max-inline-size: 100%;
 }
 
+.admin-actions > .admin-icon-action {
+  flex-grow: 0;
+}
+
 .admin-page :is(input, button):focus-visible {
   outline: 2px solid var(--fd-orchard-accent);
   outline-offset: 2px;

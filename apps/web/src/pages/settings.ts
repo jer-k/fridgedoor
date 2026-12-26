@@ -1,6 +1,7 @@
 import { WallSettings } from "../photos/wall-settings.ts";
 import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
 import { ListCalendars } from "#queries/calendar";
@@ -278,7 +279,9 @@ export const SettingsPageNoDeps = Html.component({
         .children("Household settings didn’t all load in time.");
 
     const administrationLink = LinkButton(h, {
-      label: "Household administration",
+      label: "Open",
+      trailingIcon: chevronRight,
+      accessibleLabel: "Open household administration",
       href: AppRoute.Admin.href({
         search: { view: h.props.boardView, density: h.props.wall ? "wall" : undefined },
       }),
