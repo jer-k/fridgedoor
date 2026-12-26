@@ -4,7 +4,7 @@ Clients can plan dinner and maintain the meal library over HTTP. Use `Content-Ty
 
 ## Dinner plan
 
-Choose the date in the household’s calendar and send it as `YYYY-MM-DD`. The API uses the date exactly as supplied. For a relative date such as tonight, the caller chooses the display time zone and resolves the date before sending it. Clients on different devices should send the same date for the same slot, regardless of their device time zones.
+Choose the date in the household’s calendar and send it as `YYYY-MM-DD`. The API uses the date exactly as supplied. For a relative date such as tonight, resolve the date in the [household time zone](household-time-zone.md) or the device’s zone if unset. Clients on different devices should send the same date for the same slot, regardless of their device time zones.
 
 | HTTP request                                     | Typed client method                          | Result                                                                                                                               |
 | ------------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -72,17 +72,17 @@ Subscribe to `GET /api/changes` using server-sent events or the typed `changes.s
 
 ## Meals page and integration points
 
-`/meals?date=2026-12-10` opens the Monday–Sunday week containing that date and highlights Thursday. Without `date`, the planner follows the local day using the same display time zone as Today. The typed route is `AppRoute.Meals.href({ search: { date, view, density } })`. Week controls preserve `view` and `density`.
+`/meals?date=2026-12-10` opens the Monday–Sunday week containing that date and highlights Thursday. Without `date`, the planner follows the same day as Today. The typed route is `AppRoute.Meals.href({ search: { date, view, density } })`. Week controls preserve `view` and `density`.
 
 Under **Saved meals**, search by meal name or ingredient. Choose **View recipe** to read prep time, portions, ingredients and cooking steps. Meals with no recipe details still work in the dinner planner. Use **New meal** or **Edit meal** to make changes. Enter one ingredient per line, including quantities, and use **Move up** or **Move down** to order the cooking steps. To clear saved prep time or portions, leave the corresponding field blank. Remove every step to clear the method.
 
 If another device changes the meal while you edit it, select **Review changes** at the foot of the form, then open **View current recipe** to review the latest version. **Keep my changes** retains your edited fields and brings in current values for the other fields. **Use current recipe** replaces your draft with the saved version. If a save is unconfirmed, **Retry save** sends the same change again. If a new recipe was saved and then edited elsewhere before the retry, **Keep my changes** reapplies only your edits since that first save attempt.
 
-For ingredient review, add the action alongside Edit dinner in `DinnerWeek` in `apps/web/src/pages/meals.ts` when `day.dinner?.kind === "meal"` and there are ingredient lines. The action can pass `day.date` and the resolved `day.dinner.meal` to the review component. The meal supplies `id`, `version`, and the ordered `ingredients`. Carry the lines through review with their quantities, spacing and order. The date slot’s `version` belongs to dinner planning. Use stable list item IDs for retrying the eventual list write.
+Choose **Add ingredients** beside **Edit dinner** on a meal with ingredient lines. [Review the ingredients](meal-groceries.md), choose a shared list and uncheck items you already have. To shop for several dinners at once, use [weekly groceries](#weekly-groceries).
 
 ## Tonight on Today
 
-Today shows the household dinner for the display’s local date, including when a person filter is active. It reads the date slot directly, updates after dinner or meal edits on another device, and advances at local midnight or when the display wakes. Select Tonight to open that date in Meals with the current task view and display density.
+Today shows the household dinner for the current board date, including when a person filter is active. It reads the date slot directly, updates after dinner or meal edits on another device, and advances at midnight in the board’s time zone or when the display wakes. Select Tonight to open that date in Meals with the current task view and display density.
 
 ## Weekly groceries
 
