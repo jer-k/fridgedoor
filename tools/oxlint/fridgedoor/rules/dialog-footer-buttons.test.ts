@@ -33,6 +33,19 @@ tester.run("fridgedoor/dialog-footer-buttons", dialogFooterButtonsRule, {
     footer(`(close) => [${cancel}, ${remove}]`),
     footer(`(close) => [${cancel}]`),
     footer("() => []"),
+    footer(`(close) => [${save}]`),
+    footer(`(close) => [ready && ${save}]`),
+    footer(`(close) => [${save}, imported(h)]`),
+    footer(`(close) => [imported(h), ${save}]`),
+    footer(
+      `(close) => { const next = ready && ${save}; const out = ${cancel}; return next ? [out, next] : [out]; }`,
+    ),
+    footer(
+      `(close) => Phase.match(phase, { A: () => [${cancel}, ${save}], B: () => [${cancel}, ${remove}], C: () => [${save}] })`,
+    ),
+    `${library}const wrap = (key, button) => h.div.key(key).children(button); Dialog(h, { actions: (close) => [wrap("back", ${cancel}), wrap("save", ${save})] });`,
+    view("h.div.children(dialog.close(h.button).children(label), h.button.children(save))"),
+    view("h.div.children(h.button.children(save), dialog.close(h.button).children(label))"),
     footer(`(close) => done ? [${cancel}] : [${cancel}, ${save}]`),
     footer(`(close) => [${cancel}, busy ? ${save} : ${remove}]`),
     footer(`(close) => Phase.match(phase, { A: () => [${cancel}, ${save}], B: () => [${plain}] })`),
@@ -48,6 +61,24 @@ tester.run("fridgedoor/dialog-footer-buttons", dialogFooterButtonsRule, {
     view("h.button.children(a), h.p.children(note), h.button.children(b), h.button.children(c)"),
   ].map((code) => ({ code, filename })),
   invalid: [
+    ...[
+      footer(`(close) => [${save}, ${cancel}]`),
+      footer(`(close) => [${remove}, ${cancel}]`),
+      footer(`(close) => [ready && ${save}, ${cancel}]`),
+      footer(`(close) => done ? [${cancel}] : [${save}, ${cancel}]`),
+      footer(`(close) => [busy ? ${save} : ${remove}, ${cancel}]`),
+      footer(`(close) => [${save}, busy ? ${cancel} : ${plain}]`),
+      footer(
+        'Phase.match(phase, { A: () => [Button(h, { label: "Cancel" })], B: () => [Button(h, { label: "Add", variant: bad ? "danger" : "primary" }), Button(h, { label: "Cancel" })] })',
+      ),
+      footer(
+        `(close) => { const next = ready && ${save}; const out = ${cancel}; return next ? [next, out] : [out]; }`,
+      ),
+      `${library}const actions = (close) => { const dismiss = () => ${cancel}; return [${save}, dismiss()]; }; Sheet(h, { actions });`,
+      `${library}const wrap = (key, button) => h.div.key(key).children(button).attr("a", ""); Dialog(h, { actions: (close) => [wrap("save", ${save}), wrap("back", ${cancel})] });`,
+      `${library}function rows(close) { return [${save}, ${cancel}]; } Dialog(h, { actions: (close) => rows(close) });`,
+      `${kit}import { Button } from "#components/ui/button"; Dialog(h, { view: (dialog) => dialog.popup(h.div).children(h.div.children(${save}, ${plain})) });`,
+    ].map((code) => ({ code, filename, errors: [{ messageId: "mainFirst" }] })),
     ...[
       [footer(`(close) => [${cancel}, ${plain}, ${save}]`), "tooMany"],
       [footer(`(close) => [${cancel}, step > 0 && ${plain}, ${save}]`), "tooMany"],

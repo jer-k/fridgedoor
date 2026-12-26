@@ -24,6 +24,8 @@ type Footer = {
   readonly plain: number;
   /** Buttons whose look can't be read from the code. */
   readonly unclear: number;
+  /** Whether a main action comes before a plain button, which is the way out. */
+  readonly mainFirst: boolean;
 };
 
 /** Every set of buttons that some state can show. */
@@ -34,7 +36,7 @@ type Bindings = ReadonlyMap<Variable, ESTree.Node>;
 
 type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
 
-const empty: Footer = { main: 0, plain: 0, unclear: 0 };
+const empty: Footer = { main: 0, plain: 0, unclear: 0, mainFirst: false };
 
 const nothing: Footers = [empty];
 
@@ -46,11 +48,13 @@ const total = ({ main, plain, unclear }: Footer) => main + plain + unclear;
 
 function distinct(footers: Footers): Footers {
   return [
-    ...new Map(footers.map((one) => [`${one.main},${one.plain},${one.unclear}`, one])).values(),
+    ...new Map(
+      footers.map((one) => [`${one.main},${one.plain},${one.unclear},${one.mainFirst}`, one]),
+    ).values(),
   ];
 }
 
-/** Buttons that show at the same time. */
+/** Buttons that show at the same time, in the order of the parts. */
 function together(parts: ReadonlyArray<Footers>): Footers {
   return parts.reduce(
     (all, part) =>
@@ -60,6 +64,7 @@ function together(parts: ReadonlyArray<Footers>): Footers {
             main: left.main + right.main,
             plain: left.plain + right.plain,
             unclear: left.unclear + right.unclear,
+            mainFirst: left.mainFirst || right.mainFirst || (left.main > 0 && right.plain > 0),
           })),
         ),
       ),
@@ -121,7 +126,7 @@ export const dialogFooterButtonsRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "A dialog or sheet ends with at most two buttons: one way out, such as Cancel, and one main action.",
+        "A dialog or sheet ends with at most two buttons: one way out, such as Cancel, then one main action.",
     },
     messages: {
       tooMany:
@@ -130,6 +135,8 @@ export const dialogFooterButtonsRule = defineRule({
         "A dialog's footer holds one way out, such as Cancel, and one main action. This one can show two plain buttons. Move the one that isn't a way out into the content, or make it the primary action.",
       twoMain:
         "A dialog's footer holds one way out, such as Cancel, and one main action. This one can show two main actions. Move one into the content.",
+      mainFirst:
+        "A dialog's footer puts the way out, such as Cancel, first and the main action last, on the right. This one can show the main action first. Swap them.",
     },
   },
   create(context) {
@@ -415,6 +422,8 @@ export const dialogFooterButtonsRule = defineRule({
         context.report({ node, messageId: "twoPlain" });
       } else if (footers.some(({ main }) => main > 1)) {
         context.report({ node, messageId: "twoMain" });
+      } else if (footers.some(({ mainFirst }) => mainFirst)) {
+        context.report({ node, messageId: "mainFirst" });
       }
     }
 
@@ -429,6 +438,8 @@ export const dialogFooterButtonsRule = defineRule({
       if (current.type !== "CallExpression") return false;
 
       const callee = unwrap(current.callee);
+
+      if (callee.type === "Identifier") return buttons.has(callee.name);
 
       if (callee.type === "MemberExpression" && keyName(callee.property) === "map") {
         const draw = current.arguments[0];

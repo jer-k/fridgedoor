@@ -543,7 +543,7 @@ function stepActions(
         onPress: Message.ClickedReview(),
       });
 
-      return [next, dismiss()];
+      return [dismiss(), next];
     },
     Reviewing: ({ attempt: { review } }) => {
       const latest = currentReview(model, props, reads);
@@ -556,7 +556,7 @@ function stepActions(
         onPress: Message.ClickedAdd(),
       });
 
-      return [add, dismiss()];
+      return [dismiss(), add];
     },
     Sending: ({ attempt, retry }) => [
       Button(h, {
@@ -580,7 +580,7 @@ function stepActions(
         onPress: Message.ClickedCloseUnconfirmed(),
       });
 
-      return [retry, abandon];
+      return [abandon, retry];
     },
     Sent: () => [Button(h, { key: "done", label: "Done", part: close })],
   });

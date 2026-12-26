@@ -1029,8 +1029,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
         });
 
         return [
-          reviewAction("retry", retry).onMount(GuardWeeklyPress({ busy: false })),
           footerButton("close-unconfirmed", abandon).onMount(GuardWeeklyPress({ busy: false })),
+          reviewAction("retry", retry).onMount(GuardWeeklyPress({ busy: false })),
         ];
       }
 
@@ -1044,7 +1044,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       const next = primary();
       const closing = footerButton("close", dismiss);
 
-      return next === undefined ? [closing] : [next, closing];
+      return next === undefined ? [closing] : [closing, next];
     };
 
     const status = () => {
