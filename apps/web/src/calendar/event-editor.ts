@@ -35,6 +35,7 @@ import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { DiscardQuestion } from "#components/discard-question";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
@@ -545,6 +546,9 @@ const Message = UiSchema.TaggedEnum({
   ChoseScope: { scope: SeriesEditScope },
   ToggledAllDay: { allDay: Schema.Boolean },
   RequestedClose: {},
+  ClickedCancel: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   SubmittedEvent: {},
   SucceededSave: {},
   FailedSave: { error: WriteError },
@@ -610,6 +614,8 @@ const EditorModel = Schema.Struct({
       failure: Schema.NullOr(EditorFailure),
     }),
   ),
+  /** Whether the editor is asking about the changes before it closes. */
+  asking: Schema.Boolean,
 });
 
 function destination({ googleLinkId }: typeof EditorProps.Type) {
@@ -624,6 +630,36 @@ function matchesDestination(
   return linkId === undefined
     ? isLocalEditCalendar(calendar, id)
     : calendar.value.id === id && calendar.googleWrites && calendar.googleLinkId === linkId;
+}
+
+const sameDraft = Schema.toEquivalence(EventDraft);
+
+/**
+ * Whether the draft in front, or one parked under another scope, differs from
+ * the one its scope opened with.
+ */
+function changedDrafts(
+  { initial, original, recurrenceId, zone }: typeof EditorProps.Type,
+  { draft, scope, seriesDrafts }: typeof EditorModel.Type,
+) {
+  const opened = (choice: SeriesEditScope | null) =>
+    choice === null || choice === "this" || original === null || recurrenceId === undefined
+      ? initial
+      : (seriesScheduleAnchor(original, recurrenceId, choice, zone)?.draft ?? initial);
+
+  return (
+    !sameDraft(draft, opened(scope)) ||
+    SeriesEditScope.literals.some((choice) => {
+      const parked = seriesDrafts[choice];
+
+      return choice !== scope && parked !== undefined && !sameDraft(parked, opened(choice));
+    })
+  );
+}
+
+/** Whether a save may have reached Google, so that only this editor can retry it. */
+function saveUnconfirmed({ failure, removal }: typeof EditorModel.Type) {
+  return uncertain(failure) && !uncertain(removal?.failure);
 }
 
 const unavailable = "This calendar is no longer available for editing.";
@@ -1034,6 +1070,7 @@ export const LocalEventEditorNoDeps = Html.component({
       validation: null,
       failure: null,
       removal: null,
+      asking: false,
     };
 
     return original === null ? $.set(model).run(AllocateEventId.make({})) : model;
@@ -1096,8 +1133,17 @@ export const LocalEventEditorNoDeps = Html.component({
       $.model.saving || uncertain($.model.failure) || uncertain($.model.removal?.failure)
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
-    RequestedClose: ($) =>
+    RequestedClose: ($) => {
+      if ($.model.saving || $.model.removal?.open) return $.model;
+
+      return saveUnconfirmed($.model) || changedDrafts($.props, $.model)
+        ? $.evolve({ asking: true })
+        : $.emit(LocalEventEditorEvents.Closed());
+    },
+    ClickedCancel: ($) =>
       $.model.saving || $.model.removal?.open ? $.model : $.emit(LocalEventEditorEvents.Closed()),
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
+    ClickedDiscard: ($) => $.evolve({ asking: false }).emit(LocalEventEditorEvents.Closed()),
     ChoseRemoval: ($, { scope }) =>
       $.model.saving ||
       $.model.removal?.open ||
@@ -1328,7 +1374,9 @@ export const LocalEventEditorNoDeps = Html.component({
       (freezesSave(model.removal.failure) || lostDestination(props, model.draft)) &&
       Subscription.make("refused-removal", Stream.succeed(Message.ClosedRemovalConfirmation())),
   ],
-  view: (h, { draft, scope, uid, saving, validation, failure, removal }) => {
+  view: (h, model) => {
+    const { draft, scope, uid, saving, validation, failure, removal, asking } = model;
+
     const { calendars, original, recurrenceId, triggerId, zone, initial, addTriggerId } = h.props;
 
     const seriesTarget = original !== null && recurrenceId !== undefined;
@@ -1572,6 +1620,13 @@ export const LocalEventEditorNoDeps = Html.component({
           ),
         );
 
+    const discardQuestion = DiscardQuestion(h, {
+      open: asking && editorOpen,
+      unconfirmed: saveUnconfirmed(model),
+      onKeep: Message.ClickedKeepEditing(),
+      onDiscard: Message.ClickedDiscard(),
+    });
+
     return Sheet(h, {
       id: h.id("event-editor"),
       open: editorOpen,
@@ -1592,14 +1647,15 @@ export const LocalEventEditorNoDeps = Html.component({
         messages,
         removals,
         question,
+        discardQuestion,
       ],
-      actions: (close) => [
+      actions: () => [
         Button(h, {
           key: "cancel",
           id: h.id("close-event-editor"),
           label: "Cancel",
           disabled: saving,
-          part: close,
+          onPress: Message.ClickedCancel(),
         }),
         Button(h, {
           key: "save",
