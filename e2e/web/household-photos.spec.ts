@@ -353,6 +353,7 @@ test("a late approved slide cannot return after a revocation, and browser-only p
         const chooser = wall.waitForEvent("filechooser");
         await button(wall, "Choose private photos").click();
         await (await chooser).setFiles(path);
+        await button(wall, "Save photos here").click();
         await button(wall, "Approve playback on this browser").click();
         await expect(wall.getByText(/Private playback is approved/u)).toBeVisible();
         await populate(phone, wall, origin, true);
