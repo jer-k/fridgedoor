@@ -39,7 +39,7 @@ export const Heading = <M, S, const C extends ReadonlyArray<View.Input<M, S>>>(
   options: HeadingOptions<C>,
 ): View.Element<M, NoInfer<View.Requirements<C[number]>>> => {
   let heading = h[`h${options.level}`].class(
-    `m-0 max-w-full min-w-0 rounded-control font-serif font-heading text-ink wrap-break-word focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${sizes[options.size ?? "heading"]}`,
+    `m-0 min-w-0 rounded-control font-serif font-heading text-ink wrap-anywhere focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${sizes[options.size ?? "heading"]}`,
   );
 
   if (options.id !== undefined) heading = heading.id(options.id).attr("tabindex", "-1");

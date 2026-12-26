@@ -60,7 +60,7 @@ export const Text = <
   options: TextOptions<M, R, E, N, Tag, C>,
 ): View.Element<M, NoInfer<R | View.Requirements<C[number]>>> => {
   const classes = [
-    "max-w-full list-none text-start font-sans wrap-break-word",
+    "list-none text-start font-sans wrap-anywhere",
     sizes[options.size ?? "body"],
     tones[options.tone ?? "ink"],
     options.strong === true ? "font-semibold" : "font-normal",
