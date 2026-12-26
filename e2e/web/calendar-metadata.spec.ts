@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { test as base } from "../support/isolated-household.ts";
+import { pickOption } from "../support/pick-controls.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 const timeZone = "America/Los_Angeles";
 
@@ -57,7 +59,7 @@ async function openEdit(page: Page, title: string) {
   await edit.tap();
 
   const editor = page.getByRole("dialog", { name: "Edit event", exact: true });
-  await expect(editor).toBeVisible();
+  await settledSheet(editor);
 
   return editor;
 }
@@ -81,7 +83,8 @@ test("creates, clears and preserves a conflicting location and notes draft", asy
   await add.tap();
 
   const creator = page.getByRole("dialog", { name: "Add event", exact: true });
-  await creator.getByRole("combobox", { name: "Calendar", exact: true }).selectOption(calendarId);
+  await settledSheet(creator);
+  await pickOption(creator.getByRole("combobox", { name: "Calendar", exact: true }), calendarId);
   await creator.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await location(creator).fill("Garden");
   await notes(creator).fill(description);
@@ -184,7 +187,7 @@ test("edits metadata across series scopes from the original slot of a moved occu
 
   const editor = await openEdit(page, title);
   await expect(notes(editor)).toHaveCount(0);
-  await scope(editor).selectOption("all");
+  await pickOption(scope(editor), "All events");
   await expect(location(editor)).toHaveValue("Main pool");
   const description = "Bring a towel\n\nCheck in at the desk";
   await notes(editor).fill(description);
@@ -205,7 +208,7 @@ test("edits metadata across series scopes from the original slot of a moved occu
   await expect(eventButton(page, title)).toBeFocused();
 
   await openEdit(page, title);
-  await scope(editor).selectOption("this");
+  await pickOption(scope(editor), "This event");
   await expect(location(editor)).toHaveValue("Teaching pool");
   await expect(notes(editor)).toHaveValue(description);
   await location(editor).fill("");
@@ -226,8 +229,8 @@ test("edits metadata across series scopes from the original slot of a moved occu
 
   await expect(eventButton(page, title)).toBeFocused();
   await openEdit(page, title);
-  await scope(editor).selectOption("following");
-  await expect(editor.getByLabel("Start time")).toHaveValue("09:00");
+  await pickOption(scope(editor), "This and following");
+  await expect(editor.getByRole("button", { name: /^Start time/u })).toHaveText("9:00 AM");
   await expect(location(editor)).toHaveValue("Main pool");
   await notes(editor).fill("");
 

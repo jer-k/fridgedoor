@@ -7,7 +7,6 @@ import { defineConfig } from "oxlint";
  */
 export const rawControlFiles = [
   "apps/web/src/calendar/calendar-settings.ts",
-  "apps/web/src/calendar/event-editor.ts",
   "apps/web/src/calendar/event-preparation-editor.ts",
   "apps/web/src/calendar/event-travel-editor.ts",
   "apps/web/src/calendar/jump-to-date.ts",
@@ -25,7 +24,6 @@ export const rawControlFiles = [
   "apps/web/src/components/month-grid.ts",
   "apps/web/src/components/preparation-items.ts",
   "apps/web/src/components/time-grid.ts",
-  "apps/web/src/components/underline-tabs.ts",
   "apps/web/src/components/view-switcher.ts",
   "apps/web/src/display/appearance-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
@@ -51,13 +49,11 @@ export const rawControlFiles = [
  * so the list only shrinks.
  */
 export const kitControlFiles = [
-  "apps/web/src/calendar/event-editor.ts",
   "apps/web/src/components/chore-progress-card.ts",
   "apps/web/src/components/date-navigator.ts",
   "apps/web/src/components/icon-button.ts",
   "apps/web/src/components/member-picker.ts",
   "apps/web/src/components/preparation-items.ts",
-  "apps/web/src/components/underline-tabs.ts",
   "apps/web/src/components/view-switcher.ts",
 ];
 
@@ -66,13 +62,7 @@ export const kitControlFiles = [
  * action. Remove a file when its extra buttons move into the content. A test
  * fails for an entry that no longer violates, so the list only shrinks.
  */
-export const dialogFooterFiles = [
-  "apps/web/src/calendar/event-editor.ts",
-  "apps/web/src/display/today-layout-editor.ts",
-  "apps/web/src/household/recognition-settings.ts",
-  "apps/web/src/lists/list-templates-dialog.ts",
-  "apps/web/src/meals/weekly-groceries.ts",
-];
+export const dialogFooterFiles: Array<string> = [];
 
 export default defineConfig({
   categories: {

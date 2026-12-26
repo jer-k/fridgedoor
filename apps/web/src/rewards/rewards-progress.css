@@ -1,7 +1,12 @@
+/*
+ * The card shrinks when a failed read recovers. Were the browser to hold a line of the card in
+ * place then, WebKit would drop the scroll that brings the focused heading back into view.
+ */
 .rewards-progress {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
+  overflow-anchor: none;
 }
 
 .rewards-progress-body {
@@ -36,12 +41,24 @@
   gap: 0.45em;
 }
 
+.rewards-progress-loading {
+  display: grid;
+}
+
+.rewards-progress-loading > * {
+  grid-area: 1 / 1;
+}
+
+.rewards-progress-loading > [aria-hidden] {
+  visibility: hidden;
+}
+
 .rewards-progress-read {
   position: relative;
 }
 
-.rewards-progress-reading[aria-hidden="true"] {
-  visibility: hidden;
+.rewards-progress-read[aria-busy="true"] .rewards-progress-reading {
+  animation: rewards-progress-conceal 0s 1s forwards;
 }
 
 .rewards-progress-reading [data-celebrating] {
@@ -52,6 +69,20 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
+  visibility: hidden;
+  animation: rewards-progress-reveal 0s 1s forwards;
+}
+
+@keyframes rewards-progress-conceal {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes rewards-progress-reveal {
+  to {
+    visibility: visible;
+  }
 }
 
 .rewards-progress-toggle {

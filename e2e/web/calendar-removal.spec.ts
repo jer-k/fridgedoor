@@ -7,6 +7,8 @@ import {
   type Series,
 } from "../../packages/domain/src/calendar.ts";
 import { test as base } from "../support/isolated-household.ts";
+import { pickOption } from "../support/pick-controls.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 const day = "2026-12-12";
 
@@ -56,7 +58,10 @@ async function openEditor(page: Page, title: string) {
     .getByRole("button", { name: "Edit event" })
     .click();
 
-  return page.getByRole("dialog", { name: "Edit event" });
+  const editor = page.getByRole("dialog", { name: "Edit event" });
+  await settledSheet(editor);
+
+  return editor;
 }
 
 test("confirms a one-off deletion and restores focus to Calendar @pg-tablet", async ({
@@ -76,7 +81,7 @@ test("confirms a one-off deletion and restores focus to Calendar @pg-tablet", as
   const remove = editor.getByRole("button", { name: "Delete event" });
   await remove.press("Enter");
 
-  const confirm = page.getByRole("dialog", { name: "Delete this event?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete this event?" });
   const back = confirm.getByRole("button", { name: "Back to edit" });
   await expect(back).toBeFocused();
   await expect(confirm.getByText(title, { exact: false })).toBeVisible();
@@ -156,12 +161,13 @@ test("cancels the selected moved occurrence with its original key", async ({
 
   await editor.getByRole("button", { name: "Cancel this occurrence" }).click();
 
-  const confirm = page.getByRole("dialog", { name: "Cancel this occurrence?" });
+  const confirm = page.getByRole("alertdialog", { name: "Cancel this occurrence?" });
   const back = confirm.getByRole("button", { name: "Back to edit" });
   const remove = confirm.getByRole("button", { name: "Cancel occurrence", exact: true });
 
   await expect(confirm.getByText("Moved bike ride", { exact: false })).toBeVisible();
   await expect(back).toBeFocused();
+  await settledSheet(confirm);
 
   for (const action of [back, remove]) {
     const bounds = await action.boundingBox();
@@ -212,11 +218,11 @@ test("reviews and confirms whole-series removal with saved exceptions after a sa
   const storedUrl = `${calendar.eventsUrl}/${uid}`;
   await page.goto(calendar.pageUrl);
   const editor = await openEditor(page, edited.patch.title);
-  await editor.getByRole("combobox", { name: "Apply changes to" }).selectOption("this");
+  await pickOption(editor.getByRole("combobox", { name: "Apply changes to" }), "This event");
   await editor.getByRole("textbox", { name: "Title" }).fill("Unsubmitted trail walk");
   const chooseSeries = editor.getByRole("button", { name: "Delete entire series" });
   await chooseSeries.click();
-  const confirm = page.getByRole("dialog", { name: "Delete this entire series?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete this entire series?" });
   const back = confirm.getByRole("button", { name: "Back to edit" });
   await expect(confirm.getByText(/Every past and future occurrence/)).toBeVisible();
   await expect(confirm.getByText(/Regular trail walk/)).toBeVisible();
@@ -240,9 +246,10 @@ test("reviews and confirms whole-series removal with saved exceptions after a sa
   expect((await request.put(storedUrl, { data: remote })).status()).toBe(200);
   const remove = confirm.getByRole("button", { name: "Delete every occurrence" });
   await remove.click();
-  await expect(confirm.getByRole("alert")).toContainText("changed on another device");
-  await expect(remove).toBeDisabled();
-  await back.click();
+  await expect(confirm).toHaveCount(0);
+  await expect(editor.getByRole("alert")).toContainText("changed on another device");
+  await expect(chooseSeries).toBeDisabled();
+  await expect(editor.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
     "Unsubmitted trail walk",
   );

@@ -76,6 +76,16 @@
   display: flex;
 }
 
+.recognition-refresh {
+  display: flex;
+  flex: none;
+}
+
+.recognition-footer-action {
+  display: grid;
+  min-inline-size: 0;
+}
+
 @media (width >= 40rem) {
   .recognition-content {
     flex: none;

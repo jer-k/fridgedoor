@@ -25,6 +25,8 @@ import {
   titles,
 } from "../../apps/server/test/calendar-harness/scenario.ts";
 import { test, type Harness } from "../support/calendar-harness.ts";
+import { pickOption } from "../support/pick-controls.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 const Occurrences = Schema.Array(Occurrence);
 
@@ -531,6 +533,7 @@ test.describe("Google writes", () => {
       const edit = async (name: string) => {
         await eventButton(page, name).click();
         await button("Edit event").click();
+        await settledSheet(page.getByRole("dialog", { name: "Edit event" }));
       };
 
       const calendarRow = (remoteId: string) =>
@@ -623,6 +626,7 @@ test.describe("Google writes", () => {
       await expect(addGoogle).toHaveAttribute("aria-expanded", "false");
       await addGoogle.press("Enter");
       await destination.press("Enter");
+      await settledSheet(page.getByRole("dialog", { name: "Add event" }));
       await expect(title).toBeFocused();
       await expect(
         page
@@ -630,13 +634,13 @@ test.describe("Google writes", () => {
           .getByText("Google Calendar · Test schedule · " + secondGoogleId, { exact: true }),
       ).toBeVisible();
       await title.fill("Sunday studio");
-      await page.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
+      await pickOption(page.getByRole("combobox", { name: "Repeat", exact: true }), /^Weekly on /u);
       await button("Save to Google").click();
       await expect(eventButton(page, "Sunday studio")).toBeVisible();
       await operator.goto(agenda);
       await expect(eventButton(operator, "Sunday studio")).toBeVisible();
       await edit("Sunday studio");
-      await scope.selectOption("all");
+      await pickOption(scope, "All events");
       await button("Save to Google").click();
       await expect(page.getByRole("alert")).toContainText("Change an event detail");
       expect((await calendarHarness.inventory()).committed).toBe(1);
@@ -644,7 +648,7 @@ test.describe("Google writes", () => {
       await button("Save to Google").click();
       await expect(eventButton(operator, "Weekly classes")).toBeVisible();
       await edit("Weekly classes");
-      await scope.selectOption("this");
+      await pickOption(scope, "This event");
       await button("Save to Google").click();
       await expect(page.getByRole("alert")).toContainText("Change an event detail");
       expect((await calendarHarness.inventory()).committed).toBe(2);
@@ -662,7 +666,11 @@ test.describe("Google writes", () => {
         ),
       ).not.toContain("Weekly classes");
       await edit("Individual class");
-      await expect(scope.getByRole("option", { name: "All events" })).toHaveCount(0);
+      await scope.click();
+      await expect(page.getByRole("option", { name: "This event", exact: true })).toBeVisible();
+      await expect(page.getByRole("option", { name: "All events", exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(scope).toHaveAttribute("aria-expanded", "false");
       await expect(button("Delete entire series")).toHaveCount(0);
       await button("Cancel this occurrence").click();
       await button("Cancel occurrence").click();
@@ -670,6 +678,7 @@ test.describe("Google writes", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await addGoogle.click();
       await destination.click();
+      await settledSheet(page.getByRole("dialog", { name: "Add event" }));
       await title.fill("Unsaved");
       await operator.goto(origin + "/settings");
       await change(secondGoogleId, false);
@@ -679,6 +688,7 @@ test.describe("Google writes", () => {
       await expect(addGoogle).toBeFocused();
       await expect(addGoogle).toHaveAttribute("aria-haspopup", "dialog");
       await addGoogle.press("Enter");
+      await settledSheet(page.getByRole("dialog", { name: "Add event" }));
       await expect(title).toBeFocused();
       await title.fill("Check this event");
       await calendarHarness.apply("lose-write");
@@ -1018,6 +1028,7 @@ test.describe("Google writes", () => {
     await calendarHarness.apply("primary");
     await page.goto(calendarHarness.origin + "/calendar?calendarView=agenda&date=" + movedDay);
     await eventButton(page, "Add to Google").click();
+    await settledSheet(page.getByRole("dialog", { name: "Add event" }));
     await page.getByLabel("Title", { exact: true }).fill("Private class");
     await eventButton(page, "Save to Google").click();
     await expect(page.getByRole("alert")).toHaveText(
@@ -1042,11 +1053,12 @@ test.describe("Google writes", () => {
     const alert = page.getByRole("alert");
     const retry = button("Retry Google save");
     await button("Add to Google").click();
+    await settledSheet(page.getByRole("dialog", { name: "Add event" }));
     await input.fill("Original");
     await calendarHarness.apply("fail-token");
     await button("Save to Google").click();
     await expect(alert).toContainText("Couldn’t publish to Google");
-    await expect(input).toBeEnabled();
+    await expect(input).toBeEditable();
     await expect(retry).toHaveCount(0);
     expect((await calendarHarness.inventory()).attempts).toBe(0);
     await input.fill("Class");
@@ -1055,6 +1067,7 @@ test.describe("Google writes", () => {
     const open = async (name: string) => {
       await eventButton(page, name).click();
       await button("Edit event").click();
+      await settledSheet(page.getByRole("dialog", { name: "Edit event" }));
       await expect(input).toHaveValue(name);
     };
 
@@ -1066,7 +1079,7 @@ test.describe("Google writes", () => {
     await calendarHarness.apply("fail-token");
     await retry.click();
     await expect(alert).toHaveText(/Google save unconfirmed.*ask its owner/);
-    await expect(input).toBeDisabled();
+    await expect(input).not.toBeEditable();
     await expect(button("Delete from Google")).toBeDisabled();
     await retry.click();
     await expect(alert).toHaveText(/Google save unconfirmed.*changed/);
@@ -1074,15 +1087,15 @@ test.describe("Google writes", () => {
     await button("Cancel").click();
 
     await open("Moved class");
-    const dialog = page.getByRole("dialog", { name: "Delete from Google?" });
+    const dialog = page.getByRole("alertdialog", { name: "Delete from Google?" });
     const confirm = dialog.getByRole("button", { name: "Delete from Google" });
     await button("Delete from Google").click();
     await calendarHarness.apply("lose-write");
     await confirm.click();
-    await expect(alert).toContainText("Google deletion unconfirmed");
+    await expect(dialog.getByRole("alert")).toContainText("Google deletion unconfirmed");
     await button("Back to edit").click();
     await expect(dialog).toBeHidden();
-    await expect(input).toBeDisabled();
+    await expect(input).not.toBeEditable();
     await expect(button("Save to Google")).toBeDisabled();
     await expect(alert).toContainText("Google deletion unconfirmed");
     await button("Delete from Google").click();
@@ -1092,10 +1105,8 @@ test.describe("Google writes", () => {
       /Google deletion unconfirmed.*ask its owner/,
     );
     await confirm.click();
-    await expect(confirm).toBeDisabled();
-    await expect(button("Back to edit")).toBeEnabled();
-    await button("Back to edit").click();
     await expect(dialog).toBeHidden();
+    await expect(button("Cancel")).toBeFocused();
     await expect(button("Delete from Google")).toBeDisabled();
     await expect(alert).toContainText("Google deletion unconfirmed");
     await button("Cancel").click();
@@ -1139,11 +1150,12 @@ test.describe("Google writes", () => {
             posted.push({ url: r.url(), body: r.postData() });
         });
         await button("Add to Google").click();
+        await settledSheet(page.getByRole("dialog", { name: "Add event" }));
         await input.fill(title);
         await calendarHarness.apply(fault);
         await button("Save to Google").click();
         await expect(page.getByText(/Google save unconfirmed/)).toBeVisible();
-        await expect(input).toBeDisabled();
+        await expect(input).not.toBeEditable();
         expect((await calendarHarness.inventory()).committed).toBe(1);
         const retry = button("Retry Google save");
         await expect(retry).toBeFocused();
@@ -1154,7 +1166,7 @@ test.describe("Google writes", () => {
         expect(await (await rejected).json()).toHaveProperty("_tag", "SubscriptionFeedError");
         await expect(retry).toBeFocused();
         await expect(page.getByRole("alert")).toHaveText(/Google save unconfirmed.*ask its owner/);
-        await expect(input).toBeDisabled();
+        await expect(input).not.toBeEditable();
         await expect(input).toHaveValue(title);
         await expect(retry).toBeInViewport({ ratio: 1 });
         expect((await calendarHarness.inventory()).committed).toBe(1);
@@ -1176,6 +1188,7 @@ test.describe("Google writes", () => {
         const open = async (name: string) => {
           await eventButton(page, name).click();
           await button("Edit event").click();
+          await settledSheet(page.getByRole("dialog", { name: "Edit event" }));
           await expect(input).toHaveValue(name);
         };
 
@@ -1196,16 +1209,16 @@ test.describe("Google writes", () => {
         const remove = async () => {
           await button("Delete from Google").click();
           await page
-            .getByRole("dialog", { name: "Delete from Google?" })
+            .getByRole("alertdialog", { name: "Delete from Google?" })
             .getByRole("button", { name: "Delete from Google" })
             .click();
         };
 
         await calendarHarness.apply("race");
         await remove();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
         await expect(page.getByRole("alert").getByText(/changed on another device/)).toBeVisible();
         await expect(eventButton(peer, "Remote DELETE")).toBeVisible();
-        await button("Back to edit").click();
         await button("Cancel").click();
         await open("Remote DELETE");
         await remove();

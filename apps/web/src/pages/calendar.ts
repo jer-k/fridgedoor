@@ -203,6 +203,8 @@ export const CalendarPageNoDeps = Html.component({
     compact: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
     editor: Schema.NullOr(OpenEventEditor),
+    editorOpen: Schema.Boolean,
+    editorCount: Schema.Natural,
     review: Schema.NullOr(OpenScheduleReview),
     returnToCalendar: Schema.Boolean,
     googleMenuFor: Schema.NullOr(Schema.Array(Id)),
@@ -224,6 +226,8 @@ export const CalendarPageNoDeps = Html.component({
       compact: false,
       now: null,
       editor: null,
+      editorOpen: false,
+      editorCount: 0,
       review: null,
       returnToCalendar: false,
       googleMenuFor: null,
@@ -238,8 +242,10 @@ export const CalendarPageNoDeps = Html.component({
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
     ChangedGoogleMenu: ($, { links }) => $.evolve({ googleMenuFor: links }),
     ClickedAddEvent: ($, { day, calendarId, triggerId, timeZone, ...target }) =>
-      $.model.editor === null && $.props.timeZone === timeZone
+      !$.model.editorOpen && $.props.timeZone === timeZone
         ? $.evolve({
+            editorOpen: true,
+            editorCount: $.model.editorCount + 1,
             editor: {
               initial: newEventDraft(day, calendarId),
               ...target,
@@ -250,9 +256,11 @@ export const CalendarPageNoDeps = Html.component({
           })
         : $.model,
     ClickedEditEvent: ($, { _tag, ...editor }) =>
-      $.model.editor === null ? $.evolve({ editor }) : $.model,
+      $.model.editorOpen
+        ? $.model
+        : $.evolve({ editor, editorOpen: true, editorCount: $.model.editorCount + 1 }),
     OpenedReview: ($, { _tag, ...review }) =>
-      $.model.review === null && $.model.editor === null
+      $.model.review === null && !$.model.editorOpen
         ? $.evolve({ review, returnToCalendar: false })
         : $.model,
     LostReviewOpener: ($) =>
@@ -262,7 +270,7 @@ export const CalendarPageNoDeps = Html.component({
         review: null,
         returnToCalendar: changed || $.model.returnToCalendar,
       }),
-    ClosedEventEditor: ($) => $.evolve({ editor: null }),
+    ClosedEventEditor: ($) => $.evolve({ editorOpen: false }),
     PickedDate: ($, { date }) =>
       date === $.props.route.search.date
         ? $.model
@@ -362,7 +370,19 @@ export const CalendarPageNoDeps = Html.component({
   head: () => [Head.title("Calendar · fridgedoor")],
   view: (
     h,
-    { locale, now, compact, editor, review, returnToCalendar, visible, expanded, googleMenuFor },
+    {
+      locale,
+      now,
+      compact,
+      editor,
+      editorOpen,
+      editorCount,
+      review,
+      returnToCalendar,
+      visible,
+      expanded,
+      googleMenuFor,
+    },
   ) => {
     const { route, timeZone } = h.props;
     const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
@@ -729,8 +749,11 @@ export const CalendarPageNoDeps = Html.component({
           }),
         editor !== null &&
           LocalEventEditorNoDeps(h, {
+            key: String(editorCount),
             props: {
               ...editor,
+              open: editorOpen,
+              today,
               triggerId:
                 editor.googleLinkId && editor.original === null ? googleTrigger : editor.triggerId,
               calendars: availableCalendars,

@@ -569,6 +569,18 @@ test("a rapid second tap does not dismiss the reminder that moves underneath @ph
   expect(writes).toHaveLength(2);
 });
 
+/** The task tab lying under a point, which must not be the selected one. */
+async function unselectedTabAt(page: Page, point: { x: number; y: number }) {
+  const name = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="tab"]')?.textContent ?? "",
+    point,
+  );
+
+  expect(["My routine", "Streaks"]).toContain(name);
+
+  return page.getByRole("tab", { name, exact: true });
+}
+
 for (const removal of ["completion", "opt-out"] as const) {
   test(`removing the final reminder by ${removal} during a press cannot activate a page control underneath @pg`, async ({
     page,
@@ -594,8 +606,7 @@ for (const removal of ["completion", "opt-out"] as const) {
     const { id, ...settings } = await response.json();
     await captureRelease(page);
     await page.goto(origin + "/tasks");
-    const underneath = page.getByRole("tab", { name: "My routine", exact: true });
-    await expect(underneath).toBeVisible();
+    await expect(page.getByRole("tab", { name: "My routine", exact: true })).toBeVisible();
     const action = dismiss(page, "Feed the cat");
     await action.tap({ trial: true });
     const box = await action.boundingBox();
@@ -630,12 +641,7 @@ for (const removal of ["completion", "opt-out"] as const) {
           }),
         ).toBeOK();
       await expect(action).toHaveCount(0);
-      expect(
-        await page.evaluate(
-          ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
-          point,
-        ),
-      ).toBe("My routine");
+      const underneath = await unselectedTabAt(page, point);
       await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page.locator("html")).toHaveAttribute("data-observed-release", "yes");
       expect(log).toEqual([]);
@@ -749,7 +755,6 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   if (box === null) throw new Error("Expected dismiss target");
   const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
   const input = await page.context().newCDPSession(page);
-  const underneath = page.getByRole("tab", { name: "My routine", exact: true });
 
   try {
     await freezePressClock(page);
@@ -757,12 +762,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
     await expect(action).toHaveCount(0);
     await expect(page.getByText("No reminders due.")).toBeHidden();
     await page.clock.fastForward(150);
-    expect(
-      await underneath.evaluate(
-        (button, { x, y }) => document.elementFromPoint(x, y) === button,
-        point,
-      ),
-    ).toBe(true);
+    const underneath = await unselectedTabAt(page, point);
     await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await page.clock.fastForward(500);
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

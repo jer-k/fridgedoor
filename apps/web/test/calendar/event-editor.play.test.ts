@@ -49,6 +49,17 @@ const event = {
   end: UtcValue.make({ value: "2026-12-12T10:00:00Z" }),
 };
 
+type Box = ReturnType<typeof HtmlLocator.role>;
+
+const off = (play: Pick<HtmlPlay.HtmlPlay<unknown, unknown, never>, "expect">, target: Box) =>
+  play.expect(target).toHaveAttribute("aria-disabled", "true");
+
+const pick = (
+  play: Pick<HtmlPlay.HtmlPlay<unknown, unknown, never>, "click">,
+  box: Box,
+  name: string,
+) => play.click(box).pipe(Effect.andThen(play.click(HtmlLocator.role("option", { name }))));
+
 it.effect(
   "requires confirmation, blocks duplicate removal and keeps the draft after a conflict",
   () =>
@@ -76,7 +87,7 @@ it.effect(
         });
 
         const open = HtmlLocator.role("button", { name: "Delete event" });
-        const confirmation = HtmlLocator.role("dialog", { name: "Delete this event?" });
+        const confirmation = HtmlLocator.role("alertdialog", { name: "Delete this event?" });
         const proceed = HtmlLocator.role("button", { name: "Delete this event" });
         const back = HtmlLocator.role("button", { name: "Back to edit" });
         const title = HtmlLocator.role("textbox", { name: "Title" });
@@ -90,8 +101,9 @@ it.effect(
         yield* play.expect(title).toHaveValue("Keep my draft");
         yield* play.click(open);
         yield* play.click(proceed);
-        yield* play.expect(back).toBeDisabled();
-        yield* play.expect(HtmlLocator.role("button", { name: "Removing…" })).toBeDisabled();
+        yield* off(play, back);
+        yield* off(play, proceed);
+        yield* play.expect(proceed).toHaveAttribute("aria-busy", "true");
         expect(calls).toEqual([
           {
             calendarId: "family",
@@ -101,13 +113,10 @@ it.effect(
         ]);
 
         yield* Deferred.fail(pending, "conflict");
-        yield* play
-          .expect(Locator.inside(confirmation, HtmlLocator.role("alert")))
-          .toHaveText(/changed on another device/);
-        yield* play.expect(proceed).toBeDisabled();
-        yield* play.click(back);
+        yield* play.expect(confirmation).toBeAbsent();
+        yield* play.expect(HtmlLocator.role("alert")).toHaveText(/changed on another device/);
         yield* play.expect(title).toHaveValue("Keep my draft");
-        yield* play.expect(open).toBeDisabled();
+        yield* off(play, open);
         expect(play.root.emitted).toEqual([]);
       }).pipe(Effect.provide(layers));
     }).pipe(Effect.provide(TestHost.layer())),
@@ -143,16 +152,17 @@ it.effect(
         yield* play.expect(repeat).toHaveCount(0);
         yield* play.type(title, "Picnic");
         yield* play.submit(save);
-        const saving = HtmlLocator.role("button", { name: "Saving…" });
-        yield* play.submit(saving);
-        yield* play.expect(cancel).toBeDisabled();
+        yield* play.expect(save).toHaveAttribute("aria-busy", "true");
+        yield* play.expect(HtmlLocator.role("status")).toHaveText("Saving…");
+        yield* play.submit(save);
+        yield* off(play, cancel);
         expect(play.root.emitted).toEqual([]);
         expect(calls).toEqual([{ event: { ...event, title: "Picnic" }, version: "observed" }]);
 
         yield* Deferred.fail(pending, "conflict");
         yield* play.expect(HtmlLocator.role("alert")).toHaveText(/changed on another device/);
         yield* play.expect(title).toHaveValue("Picnic");
-        yield* play.expect(save).toBeDisabled();
+        yield* off(play, save);
         yield* play.expect(dialog).toExist();
         yield* play.click(cancel);
         expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
@@ -180,7 +190,7 @@ it.effect("creates one event from a new draft and closes after the write succeed
       });
 
       const submit = HtmlLocator.role("button", { name: "Save event" });
-      yield* play.expect(repeat).toHaveValue("");
+      yield* play.expect(repeat).toHaveText("Does not repeat");
       yield* play.submit(submit);
       yield* play.expect(HtmlLocator.role("alert")).toHaveText("Enter an event title.");
       yield* play.type(HtmlLocator.role("textbox", { name: "Title" }), "Soup swap");
@@ -230,7 +240,7 @@ it.effect("never retries an uncertain create on a replacement Google link", () =
       yield* play.submit(HtmlLocator.role("button", { name: "Save to Google" }));
       yield* play.expect(retry).toExist();
       play.root.setProps(props("replacement"));
-      yield* play.expect(retry).toBeDisabled();
+      yield* off(play, retry);
       yield* play
         .expect(HtmlLocator.role("alert"))
         .toHaveText(/Google save unconfirmed.*You can’t retry this draft.*Check Google Calendar/);
@@ -240,6 +250,63 @@ it.effect("never retries an uncertain create on a replacement Google link", () =
       expect(calls).toEqual([calls[0], calls[0]]);
       expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
     }).pipe(Effect.provide(Layer.mergeAll(save, noSeriesWrites, noRemovals)));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("keeps a deletion question open only while the deletion can be tried", () =>
+  Effect.gen(function* () {
+    const calls: Array<Command.Definition.Args<typeof RemoveLocalEvent>> = [];
+
+    const removals = RemoveLocalEvent.toLayer((args) => {
+      calls.push(args);
+
+      return Effect.fail("unavailable" as const);
+    });
+
+    yield* Effect.gen(function* () {
+      const props = (googleLinkId: string) => ({
+        initial: { ...newEventDraft("2026-12-12", "family"), title: event.title },
+        googleLinkId: "original",
+        original: { value: { event, overrides: [] }, version: "observed" },
+        zone,
+        triggerId: "event-trigger",
+        calendars: [
+          { ...calendars[0], source: "google" as const, googleLinkId, googleWrites: true as const },
+        ],
+      });
+
+      const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, props("original"));
+      const question = HtmlLocator.role("alertdialog", { name: "Delete from Google?" });
+
+      const confirm = Locator.inside(
+        question,
+        HtmlLocator.role("button", { name: "Delete from Google" }),
+      );
+
+      yield* play.click(HtmlLocator.role("button", { name: "Delete from Google" }));
+      yield* play.click(confirm);
+      yield* play
+        .expect(Locator.inside(question, HtmlLocator.role("alert")))
+        .toHaveText(/Couldn’t confirm the removal/);
+      expect(calls).toHaveLength(1);
+
+      play.root.setProps(props("replacement"));
+      yield* play.expect(question).toBeAbsent();
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("This calendar is no longer available for editing.");
+      expect(calls).toHaveLength(1);
+      yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+      expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          removals,
+          noSeriesWrites,
+          SaveLocalEvent.toLayer(() => Effect.die("Unexpected one-off write")),
+        ),
+      ),
+    );
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -269,34 +336,39 @@ it.effect("updates repeat labels and retries a failed creation with the same UID
       const location = HtmlLocator.role("textbox", { name: "Location" });
       const notes = HtmlLocator.role("textbox", { name: "Notes" });
 
+      yield* play.click(repeat);
       yield* play.expect(option("Weekly on Saturday")).toExist();
+      yield* play.focus(start);
       yield* play.type(start, "");
+      yield* play.blur(start);
       yield* play.expect(option("Weekly")).toExist();
+      yield* play.focus(start);
       yield* play.type(start, "2026-12-11");
+      yield* play.blur(start);
       yield* play.expect(option("Weekly on Friday")).toExist();
       yield* play.expect(option("Monthly on day 11")).toExist();
       yield* play.expect(option("Yearly on December 11")).toExist();
-      yield* play.change(repeat, "DAILY");
-      yield* play.change(repeat, "");
-      yield* play.expect(repeat).toHaveValue("");
-      yield* play.change(repeat, "WEEKLY");
+      yield* play.click(option("Daily"));
+      yield* pick(play, repeat, "Does not repeat");
+      yield* play.expect(repeat).toHaveText("Does not repeat");
+      yield* pick(play, repeat, "Weekly on Friday");
       yield* play.type(location, "Community room");
       yield* play.type(notes, "Bring bowls\n\nLabel allergens");
       yield* play.submit(save);
 
       yield* play.expect(repeat).toBeDisabled();
-      yield* play.submit(HtmlLocator.role("button", { name: "Saving…" }));
+      yield* play.submit(save);
       expect(calls).toHaveLength(1);
 
       yield* Deferred.fail(pending, "unavailable");
       yield* play
         .expect(HtmlLocator.role("alert"))
         .toHaveText("Couldn’t confirm the save. Try again.");
-      yield* play.expect(repeat).toHaveValue("WEEKLY");
-      yield* play.expect(start).toHaveValue("2026-12-11");
+      yield* play.expect(repeat).toHaveText("Weekly on Friday");
+      yield* play.expect(start).toHaveValue("12/11/2026");
       yield* play.expect(location).toHaveValue("Community room");
       yield* play.expect(notes).toHaveValue("Bring bowls\n\nLabel allergens");
-      yield* play.change(repeat, "MONTHLY");
+      yield* pick(play, repeat, "Monthly on day 11");
       yield* play.submit(save);
 
       expect(calls).toHaveLength(2);
@@ -385,36 +457,36 @@ it.effect(
         const save = HtmlLocator.role("button", { name: "Save event" });
         const start = HtmlLocator.label("Start date");
 
-        yield* play.expect(scope).toHaveValue("");
-        yield* play.expect(save).toBeDisabled();
+        yield* play.expect(scope).toHaveText("Choose which events to edit");
+        yield* off(play, save);
         yield* play.submit(save);
         expect(calls).toEqual([]);
 
-        yield* play.change(scope, "this");
+        yield* pick(play, scope, "This event");
         yield* play.expect(title).toHaveValue("Special brunch");
-        yield* play.expect(start).toHaveValue("2026-12-13");
+        yield* play.expect(start).toHaveValue("12/13/2026");
         yield* play.expect(repeat).toHaveCount(0);
         yield* play.expect(location).toHaveValue("Patio");
         yield* play.type(title, "My makeup plan");
         yield* play.type(notes, "Bring coffee\n\nBring chairs");
-        yield* play.change(scope, "following");
+        yield* pick(play, scope, "This and following");
         yield* play.expect(title).toHaveValue(master.title);
-        yield* play.expect(start).toHaveValue("2026-12-12");
-        yield* play.expect(repeat).toHaveValue("WEEKLY");
+        yield* play.expect(start).toHaveValue("12/12/2026");
+        yield* play.expect(repeat).toHaveText(/^Weekly on /);
         yield* play.expect(location).toHaveValue("Kitchen");
         yield* play.expect(notes).toHaveValue(master.description);
         yield* play.type(location, "Garden");
         yield* play.expect(Locator.text("Earlier occurrences become read-only")).toExist();
-        yield* play.change(scope, "all");
-        yield* play.expect(start).toHaveValue("2026-12-05");
+        yield* pick(play, scope, "All events");
+        yield* play.expect(start).toHaveValue("12/05/2026");
         yield* play.expect(location).toHaveValue("Kitchen");
-        yield* play.change(scope, "following");
+        yield* pick(play, scope, "This and following");
         yield* play.expect(location).toHaveValue("Garden");
-        yield* play.change(scope, "this");
+        yield* pick(play, scope, "This event");
         yield* play.expect(title).toHaveValue("My makeup plan");
         yield* play.expect(notes).toHaveValue("Bring coffee\n\nBring chairs");
         yield* play.submit(save);
-        yield* play.submit(HtmlLocator.role("button", { name: "Saving…" }));
+        yield* play.submit(save);
         expect(calls).toEqual([
           {
             uid: master.uid,
@@ -434,9 +506,9 @@ it.effect(
         yield* play.expect(HtmlLocator.role("alert")).toHaveText(/changed on another device/);
         yield* play.expect(title).toHaveValue("My makeup plan");
         yield* play.expect(notes).toHaveValue("Bring coffee\n\nBring chairs");
-        yield* play.expect(scope).toHaveValue("this");
+        yield* play.expect(scope).toHaveText("This event");
         yield* play.expect(scope).toBeDisabled();
-        yield* play.expect(save).toBeDisabled();
+        yield* off(play, save);
         expect(play.root.emitted).toEqual([]);
       }).pipe(Effect.provide(Layer.merge(layer, noRemovals)));
     }).pipe(Effect.provide(TestHost.layer())),
@@ -463,7 +535,11 @@ it.effect("omits the split warning when editing this and following from the firs
         calendars,
       });
 
-      yield* play.change(HtmlLocator.role("combobox", { name: "Apply changes to" }), "following");
+      yield* pick(
+        play,
+        HtmlLocator.role("combobox", { name: "Apply changes to" }),
+        "This and following",
+      );
       yield* play.expect(Locator.text("From the originally scheduled occurrence")).toExist();
       yield* play.expect(Locator.text("Earlier occurrences become read-only")).toBeAbsent();
       yield* play.type(HtmlLocator.role("textbox", { name: "Title" }), "Family brunch");

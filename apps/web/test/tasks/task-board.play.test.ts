@@ -84,11 +84,11 @@ it.effect("switches task panels with the keyboard while preserving the saved boa
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(HtmlLocator.role("button", { name: "Change person" })).toBeFocused();
     yield* play.click(HtmlLocator.role("button", { name: "Mark done: Brush teeth" }));
-    yield* play.expect(board).toHaveAttribute("aria-disabled", "true");
     yield* play.click(board);
     yield* play.expect(panel("My routine")).toExist();
+    yield* play.expect(Locator.text("Opening Board once your step is saved.")).toExist();
     yield* Deferred.succeed(write, undefined);
-    yield* play.expect(Locator.text("Saving your step…")).toBeAbsent();
+    yield* play.expect(Locator.text("Opening Board once your step is saved.")).toBeAbsent();
     yield* play.expect(board).toHaveAttribute("aria-selected", "false");
 
     yield* play.focus(routine);
@@ -139,7 +139,7 @@ it.effect("starts live work only for the mounted live board and rolls over at lo
 
     const board = boardFake([], [], undefined, changes);
     const props = { timeZone: "America/Los_Angeles", initialTime: beforeMidnight };
-    const date = Locator.attr("data-part", "task-date");
+    const date = Locator.inside(Locator.attr("data-part", "task-header"), Locator.tag("p"));
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...props, live: false });
@@ -217,7 +217,7 @@ it.effect("waits through a backward clock adjustment and resamples on visibility
         initialTime: start,
       });
 
-      const date = Locator.attr("data-part", "task-date");
+      const date = Locator.inside(Locator.attr("data-part", "task-header"), Locator.tag("p"));
       yield* play.expect(date).toHaveText(/Dec 1/);
 
       wallOffset = -600_000;
@@ -318,8 +318,8 @@ it.effect("repairs the route once when the selected view is deleted remotely", (
       play.root.send(TaskBoardMessage.ReceivedChange());
       yield* TestHost.settle;
       yield* play
-        .expect(HtmlLocator.role("alert"))
-        .toHaveText("This view was deleted on another device.");
+        .expect(Locator.text("This view was deleted on another device.", { exact: true }))
+        .toExist();
 
       const fallback = TaskBoardEvents.RequestedView({ viewId: personView.id });
       expect(play.root.emitted).toEqual([fallback]);

@@ -1,4 +1,6 @@
-export const photoLimit = 6;
+export const photoLimit = 200;
+
+const albumBytes = 64 * 1024 * 1024;
 
 const inputBytes = 12 * 1024 * 1024;
 
@@ -144,11 +146,12 @@ export async function encodePhoto(
   throw new Error("Could not prepare photo within the storage limit");
 }
 
-/** Persist only new JPEGs drawn from the decoded pixels, with a bounded total size. */
+/** Keep the whole selection in memory until review. Never expose file names or paths. */
 export async function preparePhotos(
   document: Document,
   files: readonly File[],
   signal: AbortSignal,
+  progress: (count: number) => void,
 ) {
   if (files.length === 0 || files.length > photoLimit) throw new Error("Unsupported photo count");
 
@@ -159,18 +162,38 @@ export async function preparePhotos(
 
   try {
     const photos: ArrayBuffer[] = [];
+    const previews: HTMLCanvasElement[] = [];
+    let total = 0;
 
     for (const file of files) {
       const image = await decodePhoto(file, signal, false);
 
       try {
-        photos.push(await encodePhoto(canvas, context, image, signal));
+        const photo = await encodePhoto(canvas, context, image, signal);
+        total += photo.byteLength;
+
+        if (total > albumBytes) throw new Error("Album exceeds storage limit");
+        signal.throwIfAborted();
+        photos.push(photo);
+
+        const preview = document.createElement("canvas");
+        const scale = 128 / Math.max(canvas.width, canvas.height);
+        preview.width = Math.max(1, Math.round(canvas.width * scale));
+        preview.height = Math.max(1, Math.round(canvas.height * scale));
+        const paint = preview.getContext("2d");
+
+        if (!paint) throw new Error("Canvas unavailable");
+        paint.drawImage(canvas, 0, 0, preview.width, preview.height);
+        preview.setAttribute("role", "img");
+        preview.setAttribute("aria-label", "Selected photo " + photos.length);
+        previews.push(preview);
+        progress(photos.length);
       } finally {
         image.close();
       }
     }
 
-    return photos;
+    return { photos, previews };
   } finally {
     canvas.width = 0;
     canvas.height = 0;
