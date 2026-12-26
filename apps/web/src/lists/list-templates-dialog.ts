@@ -234,6 +234,7 @@ function chooseTemplate(
   { selectedId, listName, error }: typeof Model.Type,
   result: AsyncResult.AsyncResult<readonly ListTemplate[], string>,
   detail: AsyncResult.AsyncResult<typeof ListTemplateDetail.Type, string>,
+  saveable: boolean,
 ) {
   const templates = AsyncResult.getOrElse(result, () => []).toSorted((a, b) =>
     a.name.localeCompare(b.name),
@@ -296,6 +297,7 @@ function chooseTemplate(
     });
 
   const create = Button(h, {
+    key: "create",
     label: "Create list from template",
     variant: "primary",
     type: "submit",
@@ -303,6 +305,7 @@ function chooseTemplate(
   });
 
   const remove = Button(h, {
+    key: "delete",
     label: "Delete template",
     disabled: selected === undefined,
     onPress: Message.ClickedDeleteTemplate(),
@@ -318,7 +321,20 @@ function chooseTemplate(
     template,
     selected !== undefined && templatePreview(h, detail),
     copyName,
-    templates.length > 0 && Row(h, { gap: "small", children: [create, remove] }),
+    (templates.length > 0 || saveable) &&
+      Row(h, {
+        gap: "small",
+        children: [
+          templates.length > 0 && create,
+          templates.length > 0 && remove,
+          saveable &&
+            Button(h, {
+              key: "save-as",
+              label: "Save as template",
+              onPress: Message.ClickedSaveAsTemplate(),
+            }),
+        ],
+      }),
   ];
 }
 
@@ -513,15 +529,14 @@ export const ListTemplatesDialogNoDeps = Html.component({
       return Panel.match(panel, {
         Closed: () => null,
         Choosing: () => {
-          const save =
-            source !== null &&
-            Button(h, { label: "Save as template", onPress: Message.ClickedSaveAsTemplate() });
-
           return Stack(h, {
-            children: [
-              ...chooseTemplate(h, model, h.queries.templates, h.queries.detail),
-              save && Row(h, { element: h.div.key("save-as"), children: [save] }),
-            ],
+            children: chooseTemplate(
+              h,
+              model,
+              h.queries.templates,
+              h.queries.detail,
+              source !== null,
+            ),
           });
         },
         Saving: ({ source, name }) => {
