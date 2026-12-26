@@ -4,6 +4,9 @@ A home calendar, planning and chores hub for the browser, phones, tablets and
 wall-mounted displays. It is built with [Effect](https://effect.website) v4 and
 [Effect UI](https://github.com/Effect-TS/ui).
 
+See the [product roadmap](docs/ROADMAP.md) for what works today, which features need
+private setup, work in progress and possible next steps.
+
 ## Getting started
 
 ```sh
@@ -41,7 +44,8 @@ are combined. See [CalDAV setup](docs/caldav-setup.md) for connecting an account
 
 ## Today
 
-Open **Today** in the main navigation to see the calendar and chores for the display’s local day.
+Open **Today** to see the calendar and chores for the current day in the
+[household time zone](docs/household-time-zone.md). If it’s unset, the display uses its own time zone.
 Use **Filter by person** to see a household member’s calendars and their own or shared
 chore checkboxes. Choosing a person adds `?member=<id>` to the Today URL so the selection
 survives reloads and can be shared. Choose **Everyone** to clear the filter.
@@ -99,17 +103,19 @@ that date in **Agenda**. **Jump to date** opens the chosen date in the current v
 Select a person to see their calendars, or choose **Everyone** for the household schedule.
 Select an event to read its details. Open pages refresh when the household calendar changes.
 
-Direct clients can set travel minutes for timed events and query when to leave.
-See the [calendar travel API](docs/calendar-travel.md).
-The [departure preparation API](docs/departure-preparation.md) links existing
-chore slots to an individual departure and reports their progress.
+Turn on **Show chores** to see dated chores alongside appointments. Month shows
+progress for each date. Open a date in Agenda to complete a chore or undo it.
+
+Open a timed event to set [travel minutes](docs/calendar-travel.md). Today shows
+when to leave and tracks [preparation](docs/departure-preparation.md) for that
+departure using existing personal chores.
 
 Choose **Add event** on Calendar to save an event to a local calendar. **Repeat**
 defaults to **Does not repeat**. Choose daily, weekly on the start weekday, monthly
 on the start day of the month, or yearly on the start month and day. Repeats skip
 months or years without that date, such as February for a monthly event on the 31st.
 
-New timed events use the display’s time zone. Repeats follow the original local
+New timed events use the household time zone or, if unset, the device’s zone. Repeats follow the original local
 start time and carry forward the original elapsed duration. If a later start falls
 in a skipped daylight-saving hour, it moves forward by the clock change. A later
 start in a repeated hour uses the earlier instant. If the first start or end falls
@@ -149,7 +155,7 @@ revision.
 
 Share a specific day and person with a link such as
 `/calendar?date=2026-12-12&calendarView=month&member=ada`. Use `calendarView=day` or
-`calendarView=week` for a time grid. With no date, Calendar follows the display’s local day.
+`calendarView=week` for a time grid. With no date, Calendar follows the same day as Today.
 **Today** clears the date and resumes following the display at midnight.
 The person filter travels between Today and Calendar. Omit `member` for Everyone or add
 `density=wall` for the wall layout.
@@ -157,9 +163,14 @@ The person filter travels between Today and Calendar. Omit `member` for Everyone
 ## Calendar settings
 
 Open **Settings → Calendars** to create a local calendar. Give it a name and
-colour, choose a time zone or keep your device's default, and choose a household
+colour, choose a time zone or keep the suggested one, and choose a household
 member or **No owner**. Use **Change owner** on a local calendar or existing ICS
-subscription to reassign it or remove its owner. Imported events are read-only.
+subscription to reassign it or remove its owner.
+
+ICS feeds and [CalDAV calendars, including iCloud](docs/caldav-setup.md), are
+read-only. [Google calendars](docs/google-setup.md) start read-only. An administrator
+can enable writes for eligible secondary calendars. Choose **Add to Google** to
+publish an event or [move or resize](docs/moving-events.md) an eligible appointment.
 
 An ICS subscription shows its sync status and last successful sync. Choose
 **Refresh now** to check the feed, including when automatic sync is paused. If
@@ -173,7 +184,10 @@ If the server is unreachable, keep Settings open and retry when it reconnects.
 
 ## Task recognition
 
-Household API clients can review new personal task completions recorded after the upgrade and explicitly award or remove a star for each completion. See the [task recognition API guide](docs/task-recognition.md) for the endpoints and retry behavior.
+Open [Review stars](docs/household-star-review.md) in Settings to award or
+remove a star for a completed personal chore. Members can set goals and redeem
+stars for [rewards](docs/rewards-ui.md). See the [task recognition API guide](docs/task-recognition.md)
+for the endpoints and retry behavior.
 
 ## Code quality
 

@@ -12,8 +12,9 @@ changes while you edit, Calendar keeps your draft and asks you to review the
 latest version before saving again. An unconfirmed save can retry the same
 conditional request.
 
-Today shows the earliest upcoming departure on the display’s local date for
-the selected member filter. An early event tomorrow can have a departure
+Today shows the earliest upcoming departure for the selected member filter
+on the current date in the [household time zone](household-time-zone.md)
+or the device’s zone if unset. An early event tomorrow can have a departure
 today. The wall display keeps the next event and the next departure visible
 as separate items when they refer to different events.
 
