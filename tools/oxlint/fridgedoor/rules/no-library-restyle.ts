@@ -9,10 +9,80 @@ const styling = new Set(["class", "className", "style"]);
 
 const stylingMethods = new Set(["class", "style", "attr", "attrs"]);
 
+/** Builder methods whose arguments are never the builder that gets drawn. */
+const settingMethods = new Set([
+  "class",
+  "style",
+  "attr",
+  "attrs",
+  "prop",
+  "props",
+  "on",
+  "onMount",
+  "key",
+  "id",
+  "ref",
+  "value",
+  "children",
+]);
+
 function keyName(key: ESTree.Node) {
   if (key.type === "Identifier") return key.name;
 
   return key.type === "Literal" ? String(key.value) : undefined;
+}
+
+function namesStyling(node: ESTree.Node | undefined) {
+  return node?.type === "Literal" && styling.has(String(node.value));
+}
+
+function hasStylingKey(node: ESTree.Node | undefined) {
+  return (
+    node?.type === "ObjectExpression" &&
+    node.properties.some(
+      (property) => property.type === "Property" && styling.has(keyName(property.key) ?? ""),
+    )
+  );
+}
+
+/** Whether a builder method call puts a class or style on the builder. */
+function restyles(method: string, argument: ESTree.Node | undefined) {
+  if (method === "class" || method === "style") return true;
+
+  if (method === "attr" || method === "prop") return namesStyling(argument);
+
+  return (method === "attrs" || method === "props") && hasStylingKey(argument);
+}
+
+/** What a function body returns, not counting functions inside it. */
+function returned(node: ESTree.Node | null | undefined): Array<ESTree.Node> {
+  if (node === null || node === undefined) return [];
+
+  switch (node.type) {
+    case "ReturnStatement":
+      return node.argument === null ? [] : [node.argument];
+    case "BlockStatement":
+      return node.body.flatMap(returned);
+    case "IfStatement":
+      return [...returned(node.consequent), ...returned(node.alternate)];
+    case "SwitchStatement":
+      return node.cases.flatMap((entry) => entry.consequent.flatMap(returned));
+    case "TryStatement":
+      return [
+        ...returned(node.block),
+        ...returned(node.handler?.body),
+        ...returned(node.finalizer),
+      ];
+    case "ForStatement":
+    case "ForInStatement":
+    case "ForOfStatement":
+    case "WhileStatement":
+    case "DoWhileStatement":
+    case "LabeledStatement":
+      return returned(node.body);
+    default:
+      return [];
+  }
 }
 
 export const noLibraryRestyleRule = defineRule({
@@ -30,6 +100,8 @@ export const noLibraryRestyleRule = defineRule({
       part: "A part callback applies a kit part only, such as dialog.trigger. Don't call .{{name}} in it.",
       glyph:
         "Icon glyphs belong to the library. Import one from #components/ui/icons/, or add a file there.",
+      element:
+        "Don't put a class or style on the element a library component draws on. Use the component's options, or add one in components/ui/.",
       internal:
         "components/ui/internal/ belongs to the library. Use the component that draws it, from #components/ui/.",
     },
@@ -94,6 +166,110 @@ export const noLibraryRestyleRule = defineRule({
       }
     }
 
+    /** Every value a name in this file is given. */
+    function valuesOf(node: ESTree.Node & { readonly type: "Identifier" }) {
+      let scope: ReturnType<typeof context.sourceCode.getScope> | null =
+        context.sourceCode.getScope(node);
+
+      while (scope !== null) {
+        const variable = scope.set.get(node.name);
+
+        if (variable !== undefined) {
+          const declared = variable.defs.flatMap((definition) =>
+            definition.type === "FunctionName" ? [definition.node] : [],
+          );
+
+          const written = variable.references.flatMap((reference) =>
+            reference.writeExpr === null || reference.writeExpr === undefined
+              ? []
+              : [reference.writeExpr],
+          );
+
+          return [...declared, ...written];
+        }
+
+        scope = scope.upper;
+      }
+
+      return [];
+    }
+
+    /**
+     * Follows an expression that ends up as the `element` of a library call,
+     * through names, helpers in this file and kit parts, and reports each class
+     * or style put on it.
+     */
+    function checkElement(node: ESTree.Node, seen: Set<ESTree.Node>) {
+      if (seen.has(node)) return;
+
+      seen.add(node);
+
+      const follow = (next: ESTree.Node | null | undefined) => {
+        if (next !== null && next !== undefined) checkElement(next, seen);
+      };
+
+      switch (node.type) {
+        case "Identifier":
+          valuesOf(node).forEach(follow);
+          break;
+        case "ConditionalExpression":
+          follow(node.consequent);
+          follow(node.alternate);
+          break;
+        case "LogicalExpression":
+          follow(node.left);
+          follow(node.right);
+          break;
+        case "ChainExpression":
+        case "TSAsExpression":
+        case "TSSatisfiesExpression":
+        case "TSNonNullExpression":
+          follow(node.expression);
+          break;
+        case "MemberExpression":
+          follow(node.object);
+          break;
+        case "ArrowFunctionExpression":
+        case "FunctionExpression":
+        case "FunctionDeclaration":
+          if (node.body?.type === "BlockStatement") returned(node.body).forEach(follow);
+          else follow(node.body);
+          break;
+        case "ObjectExpression":
+          for (const property of node.properties) {
+            if (property.type === "Property" && keyName(property.key) === "element") {
+              follow(property.value);
+            }
+          }
+
+          break;
+        case "CallExpression": {
+          const { callee } = node;
+          const method = callee.type === "MemberExpression" ? keyName(callee.property) : undefined;
+
+          if (method !== undefined && restyles(method, node.arguments[0])) {
+            context.report({ node, messageId: "element" });
+          }
+
+          follow(callee);
+
+          if (method === undefined || !settingMethods.has(method)) node.arguments.forEach(follow);
+          break;
+        }
+      }
+    }
+
+    /** Checks the `element` option of a library call, however its options are written. */
+    function checkElementOption(options: ESTree.Node, seen: Set<ESTree.Node>) {
+      if (options.type === "Identifier") {
+        for (const value of valuesOf(options)) {
+          if (value.type === "ObjectExpression") checkElement(value, seen);
+        }
+      } else if (options.type === "ObjectExpression") {
+        checkElement(options, seen);
+      }
+    }
+
     return {
       ExportNamedDeclaration(node) {
         if (node.source !== null) reportInternal(node, node.source.value);
@@ -128,7 +304,11 @@ export const noLibraryRestyleRule = defineRule({
             context.report({ node: parent, messageId: "chain" });
           }
 
+          const seen = new Set<ESTree.Node>();
+
           for (const argument of node.arguments) {
+            checkElementOption(argument, seen);
+
             if (argument.type !== "ObjectExpression") continue;
 
             for (const property of argument.properties) {

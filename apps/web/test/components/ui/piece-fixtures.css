@@ -1,0 +1,38 @@
+.fd-piece-tile {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-fill);
+  padding: calc(var(--fd-ui-spacing) * 2) calc(var(--fd-ui-spacing) * 3);
+  color: var(--fd-orchard-ink);
+  font-size: var(--fd-ui-text-body);
+  overflow-wrap: anywhere;
+}
+
+.fd-piece-frame {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  inline-size: 100%;
+  border: 1px dashed var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  padding: calc(var(--fd-ui-spacing) * 3);
+}
+
+.fd-piece-narrow {
+  inline-size: 320px;
+}
+
+.fd-piece-example {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--fd-ui-spacing) * 3);
+  min-inline-size: 0;
+  padding: 1rem;
+}
+
+.fd-piece-example output {
+  color: var(--fd-orchard-muted);
+  font-size: var(--fd-ui-text-caption);
+}
