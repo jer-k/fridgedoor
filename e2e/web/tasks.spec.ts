@@ -17,6 +17,7 @@ import {
 } from "../../packages/domain/src/tasks.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledBoard } from "../support/settled-board.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
@@ -73,7 +74,7 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await expect(toggle).toBeVisible();
   await toggle.tap();
   await expect(undo).toHaveAttribute("aria-checked", "true");
-  await expect(undo).toBeEnabled();
+  await settledBoard(page);
 
   const [occurrencesRead] = await Promise.all([
     page.waitForRequest((request) => request.url().startsWith(`${api}/task-occurrences?`)),
@@ -94,6 +95,7 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
 
   await undo.tap();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await settledBoard(page);
   await page.getByRole("button", { name: `Actions for ${title} for ${member}` }).tap();
 
   const skipStartedAt = Temporal.Instant.fromEpochMilliseconds(Date.now());
@@ -653,7 +655,7 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   await toggle.tap();
   await expect(undo).toHaveAttribute("aria-checked", "true");
   await expect(titles).toHaveText([second, first]);
-  await expect(undo).toBeEnabled();
+  await settledBoard(page);
   await undo.tap();
   await expect(titles).toHaveText([first, second]);
 });

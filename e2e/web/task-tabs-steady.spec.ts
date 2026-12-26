@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledBoard } from "../support/settled-board.ts";
 
 test.use({ locale: "en-US", timezoneId: "Pacific/Honolulu", hasTouch: true });
 
@@ -142,6 +143,7 @@ for (const answer of [180, 1000]) {
       await record(page);
       await button.tap();
       await expect(settled).toBeEnabled();
+      await settledBoard(page);
       expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
     }
   });
@@ -203,12 +205,12 @@ test("Board boxes and row menus stay solid through a tick, an undo and a move @p
   expect
     .soft(await throughSave(page, pending, () => mark.tap()), "faded during the tick")
     .toEqual({});
-  await expect(undo).toBeEnabled();
+  await settledBoard(page);
 
   expect
     .soft(await throughSave(page, pending, () => undo.tap()), "faded during the undo")
     .toEqual({});
-  await expect(mark).toBeEnabled();
+  await settledBoard(page);
 
   await page.getByRole("button", { name: new RegExp(`^Actions for ${first}`, "u") }).tap();
   const down = page.getByRole("menuitem", { name: "Move down" });

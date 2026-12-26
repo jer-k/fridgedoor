@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { DateValue } from "../../packages/calendar/src/model.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledBoard } from "../support/settled-board.ts";
 
 declare global {
   interface Window {
@@ -160,15 +161,15 @@ for (const { view, text } of [
       const undo = named(new RegExp(`^Undo ${box}( for (Ada|Bea))?$`, "u"));
 
       await mark.click();
-      await expect(undo).toBeEnabled();
-      await page.waitForTimeout(400);
+      await expect(undo).toBeChecked();
+      await settledBoard(page);
       expect.soft(await moved(page), `moved while ticking ${box}`).toEqual({});
       const stillLate = await page.evaluate(() => window.rowPlaces?.lateWhenDone);
       expect.soft(stillLate, `"Late" on a finished ${box}`).toEqual([]);
 
       await undo.click();
-      await expect(mark).toBeEnabled();
-      await page.waitForTimeout(400);
+      await expect(mark).not.toBeChecked();
+      await settledBoard(page);
       expect.soft(await moved(page), `moved while undoing ${box}`).toEqual({});
     }
   });

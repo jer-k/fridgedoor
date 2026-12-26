@@ -16,6 +16,7 @@ import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src
 import { drag } from "../support/browser-interactions.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledBoard } from "../support/settled-board.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { settledClock } from "../support/settled-clock.ts";
 import { pickTime } from "../support/pick-controls.ts";
@@ -1583,9 +1584,11 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   const done = page.getByRole("checkbox", { name: "Mark Feed the cat done for Robin" });
   const undo = page.getByRole("checkbox", { name: "Undo Feed the cat for Robin" });
   await done.tap();
-  await expect(undo).toBeEnabled();
+  await expect(undo).toBeChecked();
+  await settledBoard(page);
   await undo.tap();
-  await expect(done).toBeEnabled();
+  await expect(done).not.toBeChecked();
+  await settledBoard(page);
   await expectNoPageOverflow(page);
 });
 
