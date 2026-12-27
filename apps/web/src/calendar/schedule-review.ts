@@ -1,5 +1,7 @@
 import { guardConfirmationPress } from "#components/confirmation-press";
+import { DiscardQuestion } from "#components/discard-question";
 import {
+  CalendarReadFailed,
   CheckSeriesOccurrence,
   GetStoredEvent,
   ListCalendars,
@@ -18,7 +20,7 @@ import {
   isEditableSeries,
   StoredEvent,
 } from "@fridgedoor/domain/calendar";
-import { Queue, Effect, Layer, Result, Predicate, Schema, Stream } from "effect";
+import { Queue, Effect, Layer, Option, Result, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Mount, Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -213,6 +215,7 @@ const Model = Schema.Struct({
   phase: Schema.Literals(["editing", "saved", "restored"]),
   undoVersion: Schema.NullOr(Schema.String),
   acknowledged: Schema.Boolean,
+  asking: Schema.Boolean,
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -222,7 +225,10 @@ const Message = UiSchema.TaggedEnum({
   AcknowledgedLinkLoss: { checked: Schema.Boolean },
   ClickedSave: {},
   IgnoredPress: {},
-  ClosedReview: {},
+  RequestedClose: {},
+  ClickedClose: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   ClickedRetry: {},
   FinishedWrite: { events: Schema.Array(StoredEvent) },
   FailedWrite: { issue: Schema.String },
@@ -246,7 +252,13 @@ const GuardSchedulePress = Mount.makeStream(
 
 const Events = UiSchema.TaggedEnum({ Closed: { changed: Schema.Boolean }, RequestedRetry: {} });
 
+export { Events as ScheduleReviewEvents, Message as ScheduleReviewMessage };
+
 const sameEvent = Schema.toEquivalence(Event);
+
+const isReadFailure = Schema.is(CalendarReadFailed);
+
+const withoutZeroSeconds = (clock: string) => clock.replace(/^(\d\d:\d\d):00$/u, "$1");
 
 const isScope = Schema.is(SeriesEditScope);
 
@@ -400,6 +412,37 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
   return Result.isFailure(proposal) ? proposal.failure : null;
 }
 
+/**
+ * Whether closing would lose a change that could still be saved. Once a save's
+ * outcome is unknown, or the event or its checklist has changed or gone, none
+ * can.
+ */
+function discardable(model: typeof Model.Type, props: typeof Props.Type, queries: Reads) {
+  const { phase, busy, issue, target, scope, acknowledged } = model;
+  const opened = props.selection.target;
+
+  if (phase !== "editing" || busy || issue === unknown) return false;
+
+  const changed =
+    target.resize !== opened.resize ||
+    target.day !== opened.day ||
+    withoutZeroSeconds(target.clock) !== withoutZeroSeconds(opened.clock) ||
+    scope !== "this" ||
+    acknowledged;
+
+  const gone = Option.getOrUndefined(AsyncResult.error(queries.stored));
+
+  return (
+    changed &&
+    status(model, props, queries) !== stale &&
+    !(isReadFailure(gone) && gone.permanent === true)
+  );
+}
+
+/** What the page is told: whether anything was saved, or may have been. */
+const closed = ({ phase, issue }: typeof Model.Type) =>
+  Events.Closed({ changed: phase !== "editing" || issue === unknown });
+
 export const ScheduleReviewNoDeps = Review.make({
   init: ({ props }) => ({
     snapshot: null,
@@ -411,6 +454,7 @@ export const ScheduleReviewNoDeps = Review.make({
     phase: "editing" as const,
     undoVersion: null,
     acknowledged: false,
+    asking: false,
   }),
   subscriptions: ({ queries, model }) => {
     const data = settled(queries);
@@ -431,12 +475,16 @@ export const ScheduleReviewNoDeps = Review.make({
         ? $.model
         : $.evolve({ scope, issue: null }),
     AcknowledgedLinkLoss: ($, { checked }) => $.evolve({ acknowledged: checked }),
-    ClosedReview: ($) =>
-      $.model.busy
-        ? $.model
-        : $.emit(
-            Events.Closed({ changed: $.model.phase !== "editing" || $.model.issue === unknown }),
-          ),
+    RequestedClose: ($) => {
+      if ($.model.busy) return $.model;
+
+      return discardable($.model, $.props, $.queries)
+        ? $.evolve({ asking: true })
+        : $.emit(closed($.model));
+    },
+    ClickedClose: ($) => ($.model.busy ? $.model : $.emit(closed($.model))),
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
+    ClickedDiscard: ($) => $.evolve({ asking: false }).emit(closed($.model)),
     ClickedRetry: ($) => $.emit(Events.RequestedRetry()),
     IgnoredPress: ($) => ($.model.busy ? $.model : $.evolve({ ignored: true })),
     ClickedSave: ($) => {
@@ -526,7 +574,7 @@ export const ScheduleReviewNoDeps = Review.make({
       props: { open: true, id: dialogId, triggerId, disablePointerDismissal: true },
       onEmit: {
         RequestedOpen: () => undefined,
-        RequestedClose: () => Message.ClosedReview(),
+        RequestedClose: () => Message.RequestedClose(),
         Settled: () => undefined,
       },
       view: (dialog) =>
@@ -668,7 +716,7 @@ export const ScheduleReviewNoDeps = Review.make({
                 dialog
                   .initialFocus(h.button.key("cancel").class("calendar-action"))
                   .attr("aria-disabled", busy ? "true" : "false")
-                  .on("click", Message.ClosedReview())
+                  .on("click", Message.ClickedClose())
                   .children(uncertain ? "Close" : editing ? "Cancel" : "Done"),
                 !uncertain &&
                   (editing || undoVersion !== null) &&
@@ -680,6 +728,11 @@ export const ScheduleReviewNoDeps = Review.make({
                     .on("click", Message.ClickedSave())
                     .children(busy ? "Saving…" : editing ? "Save change" : "Undo"),
               ),
+              DiscardQuestion(h, {
+                open: model.asking && discardable(model, h.props, h.queries),
+                onKeep: Message.ClickedKeepEditing(),
+                onDiscard: Message.ClickedDiscard(),
+              }),
             ),
           ),
         ) ?? View.text(""),
