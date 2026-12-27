@@ -171,7 +171,6 @@ function RecipeConflict(
     const keep = Button(h, {
       key: "keep",
       label: "Keep my changes",
-      variant: "primary",
       onPress: Message.ReviewedRecipeChange({ version, keepEdits: true }),
     });
 
@@ -406,13 +405,6 @@ export function MealEditor(
         (status === "unconfirmed" || status === "missing") &&
         WriteFailure(h, status, dinner),
       dinner && status === "conflict" && DinnerConflict(h, currentDinner),
-      !discarding &&
-        recipeNeedsReview &&
-        h.p
-          .key("review-note")
-          .class("meals-note")
-          .attr("id", h.id("recipe-review-note"))
-          .children("Review the current recipe before saving your draft."),
       clear,
     ];
   };
@@ -441,7 +433,7 @@ export function MealEditor(
       variant: "primary",
       type: unconfirmed ? "button" : "submit",
       onPress: unconfirmed ? Message.RetriedDinnerWrite() : undefined,
-      describedBy: recipeNeedsReview && !unconfirmed ? h.id("recipe-review-note") : undefined,
+      controls: recipeNeedsReview && !unconfirmed ? h.id("recipe-conflict") : undefined,
       disabled: !unconfirmed && !recipeNeedsReview && (!canSave || clearing),
       pending: busy && !clearing,
     });

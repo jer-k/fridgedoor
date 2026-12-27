@@ -1,4 +1,4 @@
-import { describe, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
@@ -7,6 +7,36 @@ import { ButtonCases, ButtonDisabledCases } from "./button.cases.ts";
 const button = (name: string) => HtmlLocator.role("button", { name });
 
 describe("Button with a real Dialog", () => {
+  it.effect("creates one fresh ID per press and keeps it when the dialog closes", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(ButtonCases.newDraft);
+      const trigger = button("New draft");
+      yield* play
+        .expect(trigger)
+        .toHaveAttributes({ "aria-haspopup": "dialog", "aria-controls": "button-rename" });
+      expect(play.root.model()?.draftId).toBeNull();
+      yield* play.click(trigger);
+      const first = play.root.model()?.draftId;
+      expect(first).toMatch(/^[0-9a-f-]{36}$/);
+      yield* play.click(button("Done"));
+      expect(play.root.model()?.draftId).toBe(first);
+      yield* play.click(trigger);
+      const second = play.root.model()?.draftId;
+      expect(second).toMatch(/^[0-9a-f-]{36}$/);
+      expect(second).not.toEqual(first);
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("doesn't start a draft when a disabled part receives a click", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(ButtonCases.disabledDraft);
+      yield* play.fire(button("New draft"), "click");
+      yield* play.expectIgnored();
+      expect(play.root.model()?.draftId).toBeNull();
+      yield* play.expect(button("Done")).toBeAbsent();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
   it.effect("keeps the trigger's state through open and close", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(ButtonCases.dialog);

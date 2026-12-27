@@ -54,7 +54,6 @@ const closedApi = <M>(
   Button(h, { label: "Save", part: withHints, expanded: false });
   // @ts-expect-error: parts own their controlled element.
   Button(h, { label: "Save", part: withHints, controls: "details" });
-  // @ts-expect-error: a kit trigger says what it opens itself.
   Button(h, { label: "Save", part: withHints, opensDialog: true });
   // @ts-expect-error: the accessible name must contain the visible label.
   Button(h, { label: "Edit", accessibleLabel: "Change Tacos" });
