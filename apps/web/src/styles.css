@@ -199,20 +199,26 @@ body {
   margin: 0;
 }
 
-.admin-page :is(.member-empty, .member-editor h3) {
-  line-height: normal;
-}
-
-.admin-page .member-empty {
-  font-size: 1rem;
+.member-roster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  box-sizing: content-box;
+  block-size: calc(3 * var(--fd-orchard-target-size) + 12 * var(--fd-ui-spacing) + 2px);
+  margin-inline: -0.5rem;
+  margin-block-end: -0.5rem;
+  padding: 0.5rem;
+  overflow: auto;
+  scroll-padding: 0.5rem;
+  background:
+    linear-gradient(var(--fd-orchard-surface), var(--fd-orchard-surface)) bottom / 100% 0.75rem
+      no-repeat local,
+    linear-gradient(transparent, var(--fd-orchard-line)) bottom / 100% 0.75rem no-repeat;
 }
 
 .admin-page .member-editor h3 {
+  line-height: normal;
   font-size: 1.17rem;
-}
-
-.admin-page[data-density="wall"] .member-empty {
-  font-size: var(--fd-orchard-text-size);
 }
 
 .admin-page[data-density="wall"] .member-editor h3 {

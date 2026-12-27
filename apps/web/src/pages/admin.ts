@@ -489,7 +489,10 @@ export const AdminPageNoDeps = Html.component({
                         intro(
                           "Add the people who share your home. Members can own chores and calendars without signing in.",
                         ),
-                      HouseholdSettings(h, { key: "members", props: { live: true } }),
+                      HouseholdSettings(h, {
+                        key: "members",
+                        props: { live: true, reserveRoster: true },
+                      }),
                     ),
                   h.div
                     .attr("hidden", guide === null || guide === "zone" ? undefined : "")
