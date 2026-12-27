@@ -1,4 +1,4 @@
-import { ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
+import { BoardReadFailed, ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -304,6 +304,202 @@ it.effect(
       );
     }),
 );
+
+for (const editor of ["task", "view"] as const) {
+  it.effect(`preserves the ${editor} draft through a failed board read and live recovery`, () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(boardProps.initialTime);
+      const changes = yield* Queue.unbounded<"changed">();
+      const chore = exampleOccurrence("Pack lunches");
+
+      let reads: Effect.Effect<ReadonlyArray<typeof chore>, BoardReadFailed> = Effect.succeed([
+        chore,
+      ]);
+
+      const refresh = Queue.offer(changes, "changed").pipe(
+        Effect.andThen(Effect.yieldNow),
+        Effect.andThen(TestHost.settle),
+      );
+
+      const board = boardFake([chore], undefined, undefined, Stream.fromQueue(changes));
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, live: true });
+        const task = HtmlLocator.role("button", { name: chore.title });
+
+        const input = HtmlLocator.role("textbox", {
+          name: editor === "task" ? "Title" : "View name",
+        });
+
+        const readStatus = () =>
+          play.root.entry(ListTaskOccurrences, {
+            from: `${day}T00:00:00.000Z`,
+            to: "2026-12-02T00:00:00.000Z",
+            timeZone: boardProps.timeZone,
+          })?.stored?._tag;
+
+        if (editor === "task") {
+          yield* play.click(task);
+        } else {
+          yield* play.click(HtmlLocator.role("button", { name: "Board view: By person" }));
+          yield* play.click(HtmlLocator.role("menuitem", { name: "Edit view" }));
+        }
+
+        yield* play.type(input, "Unsaved draft");
+        reads = Effect.fail(new BoardReadFailed({}));
+        yield* refresh;
+        expect(readStatus()).toBe("Failure");
+        yield* play.expect(input).toHaveValue("Unsaved draft");
+
+        reads = Effect.succeed([chore]);
+        yield* refresh;
+        yield* play.expect(task).toExist();
+        expect(readStatus()).toBe("Success");
+        yield* play.expect(input).toHaveValue("Unsaved draft");
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            board,
+            ListTaskOccurrences.toLayer(() => reads),
+            TestHost.layer(),
+          ),
+        ),
+      );
+    }),
+  );
+}
+
+it.effect("keeps a stale task menu closed when a live change recovers the board read", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(boardProps.initialTime);
+    const changes = yield* Queue.unbounded<"changed">();
+    const chore = exampleOccurrence("Pack lunches");
+
+    let reads: Effect.Effect<ReadonlyArray<typeof chore>, BoardReadFailed> = Effect.succeed([
+      chore,
+    ]);
+
+    let writes = 0;
+
+    const refresh = Queue.offer(changes, "changed").pipe(
+      Effect.andThen(Effect.yieldNow),
+      Effect.andThen(TestHost.settle),
+    );
+
+    const board = boardFake([chore], undefined, undefined, Stream.fromQueue(changes));
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, live: true });
+      const actions = HtmlLocator.role("button", { name: "Actions for Pack lunches" });
+      const skip = HtmlLocator.role("menuitem", { name: "Skip" });
+      const undo = HtmlLocator.role("menuitem", { name: "Undo" });
+
+      yield* play.click(actions);
+      yield* play.expect(skip).toExist();
+      reads = Effect.fail(new BoardReadFailed({}));
+      yield* refresh;
+      yield* play.expect(actions).toHaveAttribute("aria-expanded", "false");
+
+      const completed = exampleOccurrence(chore.id, {
+        slots: [{ memberId: null, status: "done", completedBy: null, at: null }],
+      });
+
+      reads = Effect.succeed([completed]);
+      yield* refresh;
+      const checked = HtmlLocator.role("checkbox", { name: "Undo Pack lunches" });
+      yield* play.expect(checked).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(actions).toHaveAttribute("aria-expanded", "false");
+      yield* play.click(actions);
+      yield* play.expect(undo).toExist();
+      yield* play.expect(skip).toBeAbsent();
+      expect(writes).toBe(0);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          board,
+          ListTaskOccurrences.toLayer(() => reads),
+          WriteCompletion.toLayer(() =>
+            Effect.sync(() => {
+              writes++;
+            }),
+          ),
+        ).pipe(Layer.provideMerge(TestHost.layer())),
+      ),
+    );
+  }),
+);
+
+for (const actor of ["Ada", "Sam"] as const) {
+  it.effect(`uses a fresh Undo after ${actor} replaces a shared completion`, () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(boardProps.initialTime);
+
+      const chore = exampleOccurrence("Pack lunches", {
+        assignees: ["ada", "sam"],
+        slots: [{ memberId: null, status: "done", completedBy: "ada", at: null }],
+      });
+
+      const replacement = {
+        ...chore,
+        slots: chore.slots.map((slot) => ({
+          ...slot,
+          completedBy: actor.toLowerCase(),
+          slotVersion: "replacement",
+        })),
+      };
+
+      let occurrences = [chore];
+      const observations: Array<{ slotVersion: string; actorVersion: string | null }> = [];
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+        const actions = HtmlLocator.role("button", { name: "Actions for Pack lunches for Ada" });
+        const undo = HtmlLocator.role("menuitem", { name: "Undo" });
+        const check = HtmlLocator.role("checkbox", { name: "Mark Pack lunches done for Ada" });
+
+        yield* play.click(actions);
+        yield* play.expect(undo).toExist();
+        yield* play.click(undo);
+        yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Check its status/);
+        yield* play.expect(Locator.text(`Done by ${actor}`, { exact: true })).toExist();
+        expect(observations).toHaveLength(1);
+        yield* play.click(actions);
+        yield* play.click(undo);
+        yield* play.expect(check).toHaveAttribute("aria-checked", "false");
+        expect(observations).toEqual([
+          {
+            taskVersion: chore.taskVersion,
+            slotVersion: chore.slots[0]?.slotVersion,
+            actorVersion: "1",
+          },
+          { taskVersion: chore.taskVersion, slotVersion: "replacement", actorVersion: "1" },
+        ]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            boardFake([chore]),
+            ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences)),
+            WriteCompletion.toLayer(({ observed, status }) => {
+              expect(status).toBe("undo");
+              observations.push(observed);
+
+              if (observations.length === 1) {
+                occurrences = [replacement];
+
+                return Effect.fail("conflict");
+              }
+
+              occurrences = [exampleOccurrence(chore.id, { assignees: chore.assignees })];
+
+              return Effect.void;
+            }),
+            TestHost.layer(),
+          ),
+        ),
+      );
+    }),
+  );
+}
 
 it.effect("repairs the route once when the selected view is deleted remotely", () =>
   Effect.gen(function* () {

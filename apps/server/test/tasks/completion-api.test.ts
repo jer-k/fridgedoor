@@ -386,6 +386,63 @@ describe.each([
       }),
     );
 
+    for (const actor of [adaDetails, samDetails]) {
+      it.effect(
+        `rejects Ada’s obsolete shared Undo after ${actor.name} re-completes the task`,
+        () =>
+          Effect.gen(function* () {
+            const { members, tasks } = yield* client;
+            const ada = yield* members.create({ payload: adaDetails });
+            yield* members.create({ payload: samDetails });
+            yield* tasks.create({
+              payload: { id: once.taskId, ...shared, assignees: [adaDetails.id, samDetails.id] },
+            });
+
+            const complete = (memberId: string) =>
+              tasks.complete({
+                query: zone,
+                payload: { ...once, partOfDay: null, memberId, status: "done" },
+              });
+
+            const undo = { ...zone, ...once, memberId: ada.id };
+            yield* complete(ada.id);
+            const original = yield* readOccurrence(once.taskId);
+            const staleGuard = observe(original, ada.version);
+
+            yield* tasks.undo({ query: undo });
+            yield* complete(actor.id);
+            const replacement = yield* readOccurrence(once.taskId);
+            assert.deepInclude(replacement.slots[0], {
+              memberId: null,
+              status: "done",
+              completedBy: actor.id,
+            });
+
+            const freshGuard = observe(replacement, ada.version);
+            assert.equal(freshGuard.taskVersion, staleGuard.taskVersion);
+            assert.notEqual(freshGuard.slotVersion, staleGuard.slotVersion);
+            assert.notEqual(freshGuard.operationId, staleGuard.operationId);
+
+            const stale = yield* tasks.undo({
+              query: { ...undo, guard: staleGuard },
+              responseMode: "response-only",
+            });
+
+            assert.equal(stale.status, 409);
+            assert.deepEqual(yield* readOccurrence(once.taskId), replacement);
+
+            const fresh = yield* tasks.undo({
+              query: { ...undo, guard: freshGuard },
+              responseMode: "response-only",
+            });
+
+            assert.equal(fresh.status, 204);
+            const pending = yield* readOccurrence(once.taskId);
+            assert.deepInclude(pending.slots[0], { status: "pending", completedBy: null });
+          }),
+      );
+    }
+
     it.effect(
       "serializes competing writers, preserves stars and emits no changes for stale writes or replays",
       () =>
