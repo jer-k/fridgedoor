@@ -60,7 +60,9 @@ function recipeAnchor(
 /** The link back to the plan and browser Back both return to the initiating
  * dinner or library card. Keep filters and position local to the tab.
  * Wait for BrowserRouter to settle its scroll and focus. If the plan is
- * still loading, leave subsequent user focus and scroll changes alone. */
+ * still loading, leave subsequent user focus and scroll changes alone.
+ * A rename can move the link. Check both edges at the saved position so
+ * the fixed navigation cannot hide the newly focused link. */
 export const RecipeReturn = Mount.makeStream(
   "RecipeReturn",
   {
@@ -175,6 +177,14 @@ export const RecipeReturn = Mount.makeStream(
               if (!target || !root.contains(target)) return Component.noop;
               target.focus({ preventScroll: true });
               browser.scrollTo(0, saved.y);
+
+              const { left, width, top, bottom } = target.getBoundingClientRect();
+
+              const visibleAt = (y: number) =>
+                target.contains(page.elementFromPoint(left + width / 2, y));
+
+              if (!visibleAt(top + 1) || !visibleAt(bottom - 1))
+                target.scrollIntoView({ block: "center", inline: "nearest" });
 
               return Component.noop;
             }),

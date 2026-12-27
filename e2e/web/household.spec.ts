@@ -731,6 +731,33 @@ test.describe("Meals planner", () => {
       ratio: 1,
     });
     await expect(first).not.toBeFocused();
+
+    await page.goto(`${emptyHousehold}/meals`);
+    await expect(first).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await first.evaluate((link) => link.scrollIntoView({ block: "center" }));
+    await first.press("Enter");
+    await expect(page).toHaveTitle("Apples · fridgedoor");
+    const url = `${emptyHousehold}/api/meals`;
+
+    const apples = readMeals(await (await request.get(url)).json()).find(
+      ({ id }) => id === "Apples",
+    );
+
+    await expect(
+      await request.put(`${url}/Apples`, {
+        data: { version: apples!.version, name: "Zucchini", ingredients: ["Salt"] },
+      }),
+    ).toBeOK();
+    await expect(page.getByRole("heading", { name: "Zucchini", level: 1 })).toBeVisible();
+    await page.goBack();
+    const moved = page.getByRole("link", { name: "View recipe for Zucchini" });
+    await expect(moved).toBeFocused();
+    await expect(moved).toBeInViewport({ ratio: 1 });
+    const nav = await page.getByRole("navigation").boundingBox();
+    const box = await moved.boundingBox();
+
+    expect(box!.y + box!.height).toBeLessThan(nav!.y);
   });
 
   test("returns to the scrolled week by Meals or Back, and keeps a shared recipe fresh @fixed-app", async ({
