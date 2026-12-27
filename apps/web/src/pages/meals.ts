@@ -775,7 +775,7 @@ export const MealsPageNoDeps = Html.component({
       title: "Meals",
       actions: [
         week !== undefined &&
-          View.build(h.div, [
+          View.build(h.div.class("meals-groceries"), [
             WeeklyGroceries(h, {
               props: {
                 start: week.from,

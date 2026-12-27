@@ -8,6 +8,19 @@
   font-size: var(--fd-orchard-text-size);
 }
 
+.meals-groceries {
+  min-inline-size: 0;
+}
+
+@container (width < 13rem) {
+  .meals-page[data-density="wall"] .meals-groceries {
+    display: grid;
+    grid-template-columns: calc(100% + 2rem - 16px);
+    justify-content: center;
+    text-align: center;
+  }
+}
+
 .meals-empty {
   color: var(--fd-orchard-muted);
 }
