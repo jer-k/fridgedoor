@@ -6,7 +6,6 @@ import { defineConfig } from "oxlint";
  * the list only shrinks.
  */
 export const rawControlFiles = [
-  "apps/web/src/calendar/calendar-settings.ts",
   "apps/web/src/calendar/event-preparation-editor.ts",
   "apps/web/src/calendar/event-travel-editor.ts",
   "apps/web/src/calendar/jump-to-date.ts",
@@ -27,7 +26,6 @@ export const rawControlFiles = [
   "apps/web/src/components/view-switcher.ts",
   "apps/web/src/display/appearance-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
-  "apps/web/src/household/household-settings.ts",
   "apps/web/src/household/named-displays.ts",
   "apps/web/src/household/setup-summary.ts",
   "apps/web/src/kitchen-timers/kitchen-timers.ts",

@@ -89,29 +89,6 @@
   overflow-wrap: anywhere;
 }
 
-.calendar-settings input.calendar-settings-colour {
-  box-sizing: border-box;
-  justify-self: start;
-  inline-size: max(5em, var(--fd-orchard-target-size));
-  block-size: var(--fd-orchard-target-size);
-  margin: 0;
-  padding: 0.25rem;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  cursor: pointer;
-}
-
-.calendar-settings input.calendar-settings-colour:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.calendar-settings input.calendar-settings-colour:focus-visible {
-  outline: 3px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
-}
-
 .calendar-ics-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));

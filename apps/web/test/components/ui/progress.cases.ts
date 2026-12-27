@@ -27,6 +27,7 @@ export const ProgressExample = Html.component({
     max: Schema.optional(Schema.Finite),
     valueText: Schema.optional(Schema.String),
     labelHidden: Schema.optional(Schema.Boolean),
+    valueHidden: Schema.optional(Schema.Boolean),
     step: Schema.optional(Schema.Finite),
     narrow: Schema.optional(Schema.Boolean),
     rightToLeft: Schema.optional(Schema.Boolean),
@@ -39,7 +40,7 @@ export const ProgressExample = Html.component({
     PressedAdd: ($) => $.evolve({ added: $.model.added + 1 }),
   },
   view: (h, { added }) => {
-    const { label, value, max, valueText, labelHidden, step } = h.props;
+    const { label, value, max, valueText, labelHidden, valueHidden, step } = h.props;
 
     return h.div
       .class("fd-showcase")
@@ -54,6 +55,7 @@ export const ProgressExample = Html.component({
             max,
             valueText,
             labelHidden,
+            valueHidden,
           }),
         ),
         step !== undefined &&
@@ -72,6 +74,15 @@ export const progressExamples = {
   percentage: { props: { label: "Groceries in the basket", value: 40 } },
   hidden: {
     props: { label: "Chores done", value: 3, max: 5, valueText: "3 of 5", labelHidden: true },
+  },
+  reached: {
+    props: {
+      label: "Reward goal progress",
+      value: 5,
+      max: 5,
+      labelHidden: true,
+      valueHidden: true,
+    },
   },
   press: { props: { label: "Stars toward the zoo trip", value: 0, max: 100, step: 25 } },
   long: {
@@ -136,7 +147,7 @@ export const ProgressShowcase = Html.component({
       ),
       ShowcaseRow(
         h,
-        "Default value text, and a hidden label",
+        "Percentage, hidden label and reached goal",
         h.div.class("fd-showcase-narrow").children(
           Progress(h, { key: "percentage", label: "Groceries in the basket", value: 40 }),
           Progress(h, {
@@ -147,6 +158,7 @@ export const ProgressShowcase = Html.component({
             valueText: "3 of 5",
             labelHidden: true,
           }),
+          Progress(h, { key: "reached", ...progressExamples.reached.props }),
         ),
       ),
       ShowcaseRow(

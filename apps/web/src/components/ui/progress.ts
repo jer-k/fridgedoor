@@ -20,6 +20,8 @@ export type ProgressOptions = {
   readonly valueText?: string | undefined;
   /** Hides the label from sight when nearby text already says it. It still names the bar. */
   readonly labelHidden?: boolean | undefined;
+  /** Omits the visible number. The bar still reports the full value to assistive technology. */
+  readonly valueHidden?: boolean | undefined;
 };
 
 const fullAmount = (max: number) => (Number.isFinite(max) && max > 0 ? max : 0);
@@ -48,7 +50,11 @@ export const Progress = <M>(h: Html.H<M>, options: ProgressOptions): View.Elemen
           .root(h.div.class("relative m-0 grid grid-cols-1 gap-1.5 font-sans text-caption"))
           .children(
             h.div
-              .class("flex items-baseline justify-between gap-3")
+              .class(
+                options.labelHidden && options.valueHidden
+                  ? "contents"
+                  : "flex items-baseline justify-between gap-3",
+              )
               .children(
                 progress
                   .label(
@@ -59,11 +65,12 @@ export const Progress = <M>(h: Html.H<M>, options: ProgressOptions): View.Elemen
                     ),
                   )
                   .children(label),
-                progress.value(
-                  h.span.class(
-                    "ms-auto max-w-3/4 shrink-0 text-end text-muted tabular-nums wrap-break-word",
+                options.valueHidden !== true &&
+                  progress.value(
+                    h.span.class(
+                      "ms-auto max-w-3/4 shrink-0 text-end text-muted tabular-nums wrap-break-word",
+                    ),
                   ),
-                ),
               ),
             progress
               .track(

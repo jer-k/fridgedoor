@@ -57,4 +57,4 @@ The fingerprint follows the source paths listed in
 `apps/web/test/outage/outage-display-spec.ts`. Review behavior and rerun
 the tests before replacing it.
 
-**Covered fingerprint:** `sha256:2ed96b9dbef1b96078e5f2301d4c82ed3a614124b5eec24f7ea50b7a7eb68402`
+**Covered fingerprint:** `sha256:80a65ebfbf7a3d28aaeb0a9ab3f46ee92e2a7f9b37e84b0ea7adda95b0e151dd`

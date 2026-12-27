@@ -219,6 +219,32 @@ it.effect("keeps all timers off by default and only arms on opted-in wall pages"
   }).pipe(Effect.provide(Router.memory({ routes: AppRoute, url: AppRoute.print(tasks) }))),
 );
 
+it.effect("releases the pin when the last idle setting is switched off", () =>
+  Effect.gen(function* () {
+    localStorage.setItem(wallIdleStorageKey, "true");
+    const shell = yield* mountShell();
+    const pin = () => shell.root.querySelector<HTMLButtonElement>("nav button");
+    pin()?.click();
+    yield* settle;
+    expect(pin()?.getAttribute("aria-label")).toBe("Release page hold");
+
+    for (const value of ["false", "true"]) {
+      localStorage.setItem(wallIdleStorageKey, value);
+      window.dispatchEvent(new StorageEvent("storage", { key: wallIdleStorageKey }));
+      yield* settle;
+
+      if (value === "false") expect(pin()).toBeNull();
+    }
+
+    expect(pin()?.getAttribute("aria-label")).toBe("Hold this page");
+    yield* advance(idleMs - 1);
+    expect(shell.url()).toBe(AppRoute.print(tasks));
+    yield* advance(1);
+    expect(shell.url()).toBe(AppRoute.print(today));
+    expect(pin()).toBeNull();
+  }).pipe(Effect.provide(Router.memory({ routes: AppRoute, url: AppRoute.print(tasks) }))),
+);
+
 it.effect("uses a fresh deadline after activity and navigation", () =>
   Effect.gen(function* () {
     localStorage.setItem(wallIdleStorageKey, "true");
@@ -344,6 +370,33 @@ const verificationRouter = Router.memory({
   routes: AppRoute,
   url: AppRoute.print(verificationTasks),
 });
+
+it.effect("a hold survives filter changes and blocks a delayed check and the night clock", () =>
+  Effect.gen(function* () {
+    const wall = yield* mountVerifiedWall();
+    yield* wall.delayCheck;
+    yield* wall.advance(idleMs);
+    yield* wall.checked;
+    const pin = wall.root.querySelector<HTMLButtonElement>('[aria-label="Hold this page"]');
+    assert.isNotNull(pin);
+    pin.click();
+    yield* settle;
+    yield* wall.release;
+    yield* wall.navigate(tasks);
+    expect(pin.isConnected).toBe(true);
+    expect(pin.getAttribute("aria-label")).toBe("Release page hold");
+    yield* wall.hidden(true);
+    yield* wall.hidden(false);
+    yield* wall.advance(3 * idleMs);
+    expect(wall.overlay()).toBe("none");
+    pin.click();
+    yield* settle;
+    yield* wall.advance(idleMs - 1);
+    expect(wall.overlay()).toBe("none");
+    yield* wall.advance(1);
+    expect(wall.overlay()).toBe("night");
+  }).pipe(Effect.provide(verificationRouter)),
+);
 
 it.effect("rejects a delayed slideshow check after a dialog opens and closes", () =>
   Effect.gen(function* () {
@@ -472,7 +525,16 @@ it.effect("gates idle tracking and night wake keys on the current mode", () =>
 it.effect("a mounted run through slideshow, dim clock and wake conforms", () =>
   Effect.gen(function* () {
     yield* Effect.promise(() => init());
-    const wall = yield* mountVerifiedWall({ start: new Date(2026, 11, 12, 21, 55) });
+    const wall = yield* mountVerifiedWall({ start: new Date(2026, 11, 12, 21, 53) });
+    const pin = wall.root.querySelector<HTMLButtonElement>('[aria-label="Hold this page"]');
+    assert.isNotNull(pin);
+    pin.click();
+    yield* settle;
+    expect(pin.getAttribute("aria-label")).toBe("Release page hold");
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("none");
+    pin.click();
+    yield* settle;
     yield* wall.timers(false);
     yield* wall.advance(idleMs);
     expect(wall.overlay()).toBe("none");
@@ -494,6 +556,7 @@ it.effect("a mounted run through slideshow, dim clock and wake conforms", () =>
     yield* wall.navigate(verificationSettings);
 
     const trace = wallIdleTrace(wall.frames);
+    expect(trace).toContain('"held":true');
     const spec = wallIdleSpec("Photos");
     const result = conform({ ...spec, trace });
     expect(result.status, JSON.stringify({ trace: trace.split("\n"), result }, null, 2)).toBe(

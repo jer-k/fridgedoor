@@ -823,6 +823,7 @@ function GoalView(h: RewardsH, goal: MemberRewards["goal"]) {
       key: "goal",
       label: "Reward goal progress",
       labelHidden: true,
+      valueHidden: starsToGo === 0,
       max: reward.starCost,
       value: reward.starCost - starsToGo,
       valueText: starsToGo === 0 ? undefined : toGo,

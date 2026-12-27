@@ -92,6 +92,17 @@ motion scales are removed. Propose a new token only when no existing one fits.
 
 `inner` is concentric inside a `control` corner with 4px of padding.
 
+## Field guidance
+
+Use `invalid: true` when the existing hint already explains what to enter.
+The control exposes its invalid state without an extra error message. Use
+`error` when there is a new message to announce.
+
+For related inputs, put the shared hint on a `kind: "group"` Field. Wrap
+the inputs with `group.group(...)` and give each inner Field its own
+label and `memberOf: group`. Each input keeps its label and any local
+description, inherits the disabled state and references the shared hint.
+
 ## Popups
 
 A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` opens a popup 8px
@@ -125,6 +136,15 @@ items: [
 ];
 ```
 
+## Color picker
+
+Use `ColorPicker(h, { key, value, onSelect })` for a member or calendar
+color. It includes its own “Color” field. Pass the saved string unchanged.
+The eleven named swatches share one Tab stop. Arrow keys move and select.
+A saved color outside the palette has its own checked swatch. The plus
+opens the device color chooser. Only change the draft on `onSelect`.
+Set `disabled` to disable both the swatches and the chooser.
+
 ## Density
 
 Density comes from tokens, never from a prop or variant. Under
@@ -151,6 +171,14 @@ A chip for a person can draw their color as a `dot` in place of an `avatar`:
 ```ts
 { value: member.id, label: member.name, dot: member.color }
 ```
+
+### Progress captions
+
+Use `Progress` with `valueHidden: true` when nearby text already explains the
+result, as for a reached reward goal. The bar keeps its numeric value and
+`aria-valuetext`, including custom `valueText`. Set `labelHidden` independently
+when the label also repeats nearby text. With both hidden, only the track
+takes up space. Both captions are visible by default.
 
 ## Motion
 

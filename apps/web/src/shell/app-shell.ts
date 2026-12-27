@@ -31,6 +31,7 @@ import { DemoScreensaver } from "../display/demo-screensaver.ts";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { ReminderCenter } from "../reminders/reminder-center.ts";
 import { AppRoute } from "../routes.ts";
+import { WallHold } from "./wall-hold.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import { DocumentAppearance } from "./document-appearance.ts";
 import {
@@ -186,50 +187,48 @@ export const AppShellNoDeps = Html.component({
 
     const nav = h.nav
       .class("app-nav")
-      .attrs({ "aria-label": "Main navigation", "data-density": density })
-      .children(
-        h.img
-          .class("app-mark")
-          .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
-        h.a
-          .attrs({
-            href: AppRoute.Today.href({ search: calendarSearch }),
-            "aria-current": today ? "page" : undefined,
-          })
-          .children("Today"),
-        h.a
-          .attrs({
-            href: calendar
-              ? AppRoute.print(route)
-              : AppRoute.Calendar.href({ search: calendarSearch }),
-            "aria-current": calendar ? "page" : undefined,
-          })
-          .children("Calendar"),
-        h.a
-          .attrs({
-            href: AppRoute.Tasks.href({ search: taskSearch }),
-            "aria-current": tasks ? "page" : undefined,
-          })
-          .children("Tasks"),
-        h.a
-          .attrs({
-            href: lists ? AppRoute.print(route) : AppRoute.Lists.href({ search: taskSearch }),
-            "aria-current": lists ? "page" : undefined,
-          })
-          .children("Lists"),
-        h.a
-          .attrs({
-            href: meals ? AppRoute.print(route) : AppRoute.Meals.href({ search: taskSearch }),
-            "aria-current": meals ? "page" : undefined,
-          })
-          .children("Meals"),
-        h.a
-          .attrs({
-            href: AppRoute.Settings.href({ search: taskSearch }),
-            "aria-current": settings ? "page" : undefined,
-          })
-          .children("Settings"),
-      );
+      .attrs({ "aria-label": "Main navigation", "data-density": density });
+
+    const links = [
+      h.a
+        .attrs({
+          href: AppRoute.Today.href({ search: calendarSearch }),
+          "aria-current": today ? "page" : undefined,
+        })
+        .children("Today"),
+      h.a
+        .attrs({
+          href: calendar
+            ? AppRoute.print(route)
+            : AppRoute.Calendar.href({ search: calendarSearch }),
+          "aria-current": calendar ? "page" : undefined,
+        })
+        .children("Calendar"),
+      h.a
+        .attrs({
+          href: AppRoute.Tasks.href({ search: taskSearch }),
+          "aria-current": tasks ? "page" : undefined,
+        })
+        .children("Tasks"),
+      h.a
+        .attrs({
+          href: lists ? AppRoute.print(route) : AppRoute.Lists.href({ search: taskSearch }),
+          "aria-current": lists ? "page" : undefined,
+        })
+        .children("Lists"),
+      h.a
+        .attrs({
+          href: meals ? AppRoute.print(route) : AppRoute.Meals.href({ search: taskSearch }),
+          "aria-current": meals ? "page" : undefined,
+        })
+        .children("Meals"),
+      h.a
+        .attrs({
+          href: AppRoute.Settings.href({ search: taskSearch }),
+          "aria-current": settings ? "page" : undefined,
+        })
+        .children("Settings"),
+    ];
 
     return WallIdleReturnNoDeps(h, {
       props: { route },
@@ -245,7 +244,17 @@ export const AppShellNoDeps = Html.component({
             h.span.attr("hidden", "").onMount(DocumentAppearance(appearance)),
           displayId && h.span.attr("hidden", "").onMount(MonitorAlbum({ id: displayId })),
           (idle.enabled ? idle.zone(app) : app).children(
-            nav,
+            nav.children(
+              h.div
+                .class("app-brand")
+                .children(
+                  h.img
+                    .class("app-mark")
+                    .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
+                  idle.canHold && WallHold(h, { key: route._tag }),
+                ),
+              ...links,
+            ),
             (today || tasks ? main.onMount(GuardCompletionPress({})) : main).children(
               displayId != null &&
                 deviceTimeZone !== undefined &&

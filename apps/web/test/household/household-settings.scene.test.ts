@@ -1,3 +1,4 @@
+import { OpenColorChooser } from "#components/ui/color-picker";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
@@ -24,6 +25,7 @@ it.effect("shows members and opens the selected member’s editor", () =>
     scene
       .loaded("members", [ada])
       .click(Locator.attr("aria-label", "Edit Ada"))
+      .expectMount(OpenColorChooser({}))
       .expect(Locator.tag("h3"))
       .toHaveText("Edit Ada");
   }),
@@ -49,6 +51,7 @@ it.effect("closes a stale editor and leaves the conflict visible beside the refr
     scene
       .loaded("members", [ada])
       .click(Locator.attr("aria-label", "Edit Ada"))
+      .expectMount(OpenColorChooser({}))
       .click(HtmlLocator.role("button", { name: "Save member" }))
       .resolve(SaveMember, Message.FoundChangedMember())
       .loaded("members", [{ ...ada, name: "Adeline", version: "2" }]);
@@ -68,6 +71,7 @@ it.effect("puts a blank name on the Name field rather than in the card’s alert
     scene
       .loaded("members", [ada])
       .click(HtmlLocator.role("button", { name: "Add member" }))
+      .expectMount(OpenColorChooser({}))
       .click(HtmlLocator.role("button", { name: "Save member" }))
       .expectNone();
 
