@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
 import { Icon, type IconGlyph } from "./icon.ts";
 import { buttonClasses, ButtonSpinner, type ButtonVariant } from "./internal/button-look.ts";
+import { disabledPart } from "./internal/disabled-part.ts";
 
 export type { ButtonVariant } from "./internal/button-look.ts";
 
@@ -20,6 +21,13 @@ export type IconButtonOptions<M, R> = {
   readonly id?: string | undefined;
   readonly key?: string | undefined;
   readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
+  /**
+   * Keeps a disabled button focusable, so focus isn't lost when a press
+   * disables it, as on a date arrow that reaches the last date. With `part`,
+   * use it for a trigger that can turn off while it has focus or while what it
+   * opened is still open: it says `aria-disabled` and its part doesn't act.
+   */
+  readonly keepFocusWhenDisabled?: boolean | undefined;
 } & (
   | {
       readonly onPress?: NoInfer<M> | undefined;
@@ -29,11 +37,6 @@ export type IconButtonOptions<M, R> = {
        * its size, name and focus, and sends no press.
        */
       readonly pending?: boolean | undefined;
-      /**
-       * Keeps a disabled button focusable, so focus isn't lost when a press
-       * disables it, as on a date arrow that reaches the last date.
-       */
-      readonly keepFocusWhenDisabled?: boolean | undefined;
       /** State of the disclosure controlled by this button. */
       readonly expanded?: boolean | undefined;
       /** ID of the controlled element while it is mounted. */
@@ -51,14 +54,12 @@ export type IconButtonOptions<M, R> = {
       /**
        * Makes the button a kit trigger or close button, as in
        * `part: dialog.trigger`. The part handles the press, so there is no
-       * `onPress`, `pending` or `keepFocusWhenDisabled`. Classes it sets are
-       * replaced.
+       * `onPress` or `pending`. Classes it sets are replaced.
        */
       readonly part: (element: ButtonElement<M>) => ButtonElement<M, R>;
       readonly onPress?: never;
       readonly type?: never;
       readonly pending?: never;
-      readonly keepFocusWhenDisabled?: never;
       readonly expanded?: never;
       readonly controls?: never;
       readonly opensDialog?: never;
@@ -104,15 +105,19 @@ export const IconButton = <M, R = never>(
 
   if (disabled) bare = bare.disabled(true);
 
-  let button = KitButton(h, {
-    element: options.part === undefined ? bare : options.part(bare),
-    props: {
-      disabled: disabled || pending,
-      focusableWhenDisabled: pending || options.keepFocusWhenDisabled,
-      type: options.type,
-    },
-    onPress: options.onPress,
-  }).attr("aria-label", label);
+  let button: ButtonElement<M, R> = (
+    options.part !== undefined && keepsFocus
+      ? disabledPart(h, bare, options.part)
+      : KitButton(h, {
+          element: options.part === undefined ? bare : options.part(bare),
+          props: {
+            disabled: disabled || pending,
+            focusableWhenDisabled: pending || options.keepFocusWhenDisabled,
+            type: options.type,
+          },
+          onPress: options.onPress,
+        })
+  ).attr("aria-label", label);
 
   if (options.part === undefined) {
     if (options.expanded !== undefined)
