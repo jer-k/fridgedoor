@@ -220,7 +220,7 @@ test("waits for a save, asks after one that can be tried again, and not after an
   page,
   schedule,
 }) => {
-  const { dialog, event, time, save } = review(page);
+  const { dialog, time, save } = review(page);
   const { question, keep, discard } = asked(page);
   const release = Promise.withResolvers<void>();
   let refuse = true;
@@ -261,7 +261,7 @@ test("waits for a save, asks after one that can be tried again, and not after an
   await page.keyboard.press("Escape");
   await expect(unconfirmed).toHaveCount(0);
   await expect(discard).toHaveCount(0);
-  await expect(event).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
 test("closes without asking once the schedule is saved @phone", async ({ page, schedule }) => {
