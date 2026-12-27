@@ -14,11 +14,14 @@ import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Field, type FieldGroupControl } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
 import { Input } from "#components/ui/input";
+import { Row } from "#components/ui/row";
 import { Select } from "#components/ui/select";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { WeatherApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import "./weather-settings.css";
 
 const Draft = Schema.Struct({
   version: Settings.fields.version,
@@ -232,15 +235,14 @@ export const WeatherSettingsNoDeps = Html.component({
         tone: "danger",
         message: "Couldn’t load weather settings.",
         action: Button(h, {
-          label: "Retry weather settings",
+          label: "Retry",
+          accessibleLabel: "Retry weather settings",
           disabled: readWaiting(result),
           onPress: Message.ReceivedSettingsChange(),
         }),
       });
 
-      return h.div
-        .class("settings-card")
-        .children(Card(h, { title: "Weather", children: [loadAlert] }));
+      return Card(h, { title: "Weather", headingLevel: 3, children: [loadAlert] });
     }
 
     const saved = result.value;
@@ -280,12 +282,14 @@ export const WeatherSettingsNoDeps = Html.component({
       disabled: locked,
       kind: "group",
       control: (group) =>
-        group
-          .group(h.div.class("weather-fields"))
-          .children(
+        Grid(h, {
+          element: group.group(h.div),
+          minColumn: "medium",
+          children: [
             coordinate(group, "latitude", "Latitude"),
             coordinate(group, "longitude", "Longitude"),
-          ),
+          ],
+        }),
     });
 
     const unitField = Field(h, {
@@ -306,15 +310,16 @@ export const WeatherSettingsNoDeps = Html.component({
       !locked &&
       draft !== null &&
       payload === null &&
-      h.p
-        .class("settings-card-note")
-        .children(
+      Text(h, {
+        tone: "muted",
+        children: [
           "Enter latitude from −90 to 90 and longitude from −180 to 180, each with up to one decimal place.",
-        );
+        ],
+      });
 
     const saveButton = Button(h, {
-      label: "Save weather settings",
-      variant: "primary",
+      label: "Save",
+      accessibleLabel: "Save weather settings",
       type: "submit",
       pending: saving && !clearing,
       disabled: locked || result.waiting || payload === null,
@@ -323,7 +328,8 @@ export const WeatherSettingsNoDeps = Html.component({
     const clearButton =
       saved.location !== null &&
       Button(h, {
-        label: "Clear weather location",
+        label: "Clear",
+        accessibleLabel: "Clear weather location",
         pending: saving && clearing,
         disabled: locked || readWaiting(result),
         onPress: Message.SubmittedWeather({ clearLocation: true }),
@@ -351,55 +357,59 @@ export const WeatherSettingsNoDeps = Html.component({
     const retryButton =
       !conflict &&
       Button(h, {
-        label: "Retry save",
+        label: "Retry",
+        accessibleLabel: "Retry save",
         disabled: readWaiting(result),
         onPress: Message.ClickedRetrySave(),
       });
 
     const useSavedButton = Button(h, {
-      label: "Use saved settings",
+      label: "Use saved",
+      accessibleLabel: "Use saved settings",
       disabled: readWaiting(result),
       onPress: Message.ClickedUseSavedSettings(),
     });
 
-    return h.div.class("settings-card").children(
-      Card(h, {
-        title: "Weather",
-        children: [
-          h.p
-            .class("settings-card-note")
-            .children(
-              saved.location === null ? "Weather is off." : "Weather is on for all displays.",
-            ),
-          h.p
-            .class("settings-card-note")
-            .children(
-              "Ask an adult to choose an approximate location for all displays. Anyone who can reach this household’s unauthenticated API can see and change the saved coordinates. The server sends them to Open-Meteo for forecasts. Open-Meteo may keep them in logs for up to 90 days. Older household backups can retain them after you clear the location.",
-            ),
-          h.form
-            .class("weather-form")
-            .on("submit", Message.SubmittedWeather({ clearLocation: false }), {
-              preventDefault: true,
-            })
-            .children(
-              coordinatesField,
-              unitField,
-              rangeNote,
-              h.div.class("weather-actions").children(saveButton, clearButton),
-            ),
-          saving &&
-            h.p
-              .class("settings-card-note")
-              .attr("role", "status")
-              .children("Saving weather settings…"),
-          conflictAlert,
-          saveAlert,
-          (conflict || pending !== null) &&
-            !saving &&
-            h.div.class("weather-actions").children(retryButton, useSavedButton),
-        ],
-      }),
-    );
+    return Card(h, {
+      title: "Weather",
+      headingLevel: 3,
+      children: [
+        Text(h, {
+          tone: "muted",
+          children: [
+            saved.location === null ? "Weather is off." : "Weather is on for all displays.",
+          ],
+        }),
+        Text(h, {
+          tone: "muted",
+          children: [
+            "Ask an adult to choose an approximate location for all displays. Anyone who can reach this household’s unauthenticated API can see and change the saved coordinates. The server sends them to Open-Meteo for forecasts. Open-Meteo may keep them in logs for up to 90 days. Older household backups can retain them after you clear the location.",
+          ],
+        }),
+        Stack(h, {
+          element: h.form.on("submit", Message.SubmittedWeather({ clearLocation: false }), {
+            preventDefault: true,
+          }),
+          children: [
+            coordinatesField,
+            unitField,
+            rangeNote,
+            Row(h, { justify: "end", gap: "small", children: [clearButton, saveButton] }),
+          ],
+        }),
+        saving &&
+          Text(h, {
+            element: h.p.attr("role", "status"),
+            tone: "muted",
+            children: ["Saving weather settings…"],
+          }),
+        conflictAlert,
+        saveAlert,
+        (conflict || pending !== null) &&
+          !saving &&
+          Row(h, { justify: "end", gap: "small", children: [useSavedButton, retryButton] }),
+      ],
+    });
   },
 });
 
