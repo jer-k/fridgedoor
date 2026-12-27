@@ -12,6 +12,12 @@ import { Row } from "#components/ui/row";
 export interface DateNavigatorOptions<M, Action> {
   /** The formatted day or range to display and announce. */
   readonly label: string;
+  /**
+   * Set while `label` stands in for a date that isn't known yet. The first
+   * date then appears unannounced, and only later changes are read out: a live
+   * region says nothing about what it holds when it is inserted.
+   */
+  readonly loading?: boolean | undefined;
   /** The localized name of the backward action, such as “Previous week”. */
   readonly previousLabel: string;
   /** The localized name of the forward action, such as “Next week”. */
@@ -37,13 +43,15 @@ export function DateNavigator<M, S, const Action extends View.Input<M, S> = neve
   h: Html.H<M>,
   options: DateNavigatorOptions<M, Action>,
 ): View.Element<M, NoInfer<View.Requirements<Action>>> {
-  const label = h.div.attrs({ "aria-live": "polite", "aria-atomic": "true" }).children(
-    Heading(h, {
-      level: 2,
-      size: "subtitle",
-      children: [h.bdi.attr("dir", "auto").children(options.label)],
-    }),
-  );
+  const heading = Heading(h, {
+    level: 2,
+    size: "subtitle",
+    children: [h.bdi.attr("dir", "auto").children(options.label)],
+  });
+
+  const label = options.loading
+    ? h.div.key("waiting").children(heading)
+    : h.div.key("date").attrs({ "aria-live": "polite", "aria-atomic": "true" }).children(heading);
 
   const controls = Row(h, {
     gap: "small",

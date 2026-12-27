@@ -683,18 +683,17 @@ export const CalendarPageNoDeps = Html.component({
       onSelect: (view) => PageMessage.PickedView({ view }),
     });
 
-    const jump = dated
-      ? JumpToDate(h, {
-          props: { date, now, timeZone, locale },
-          onEmit: {
-            PickedDate: ({ date: picked }) =>
-              PageMessage.PickedDate(picked === today ? {} : { date: picked }),
-          },
-        })
-      : Button(h, { label: "Jump to date", disabled: true, opensDialog: true });
+    const jump = JumpToDate(h, {
+      props: { date, now, timeZone, locale },
+      onEmit: {
+        PickedDate: ({ date: picked }) =>
+          PageMessage.PickedDate(picked === today ? {} : { date: picked }),
+      },
+    });
 
     const dateBar = DateNavigator(h, {
       label: navigation?.label ?? "Loading date…",
+      loading: navigation === undefined,
       previousLabel: `Previous ${step}`,
       nextLabel: `Next ${step}`,
       previousDisabled: !dated || navigation.index === 0,

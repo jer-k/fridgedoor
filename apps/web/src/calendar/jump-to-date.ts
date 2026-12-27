@@ -18,12 +18,16 @@ const Message = UiSchema.TaggedEnum({
 
 const Events = UiSchema.TaggedEnum({ PickedDate: { date: CalendarDate } });
 
-/** Browse months from the current date and report only a day the user picks. */
+/**
+ * Browse months from the current date and report only a day the user picks.
+ * Until the date and time are known, its button is drawn turned off, and it is
+ * the same button afterwards, so it keeps focus.
+ */
 export const JumpToDate = Html.component({
   name: "JumpToDate",
   props: Schema.Struct({
-    date: CalendarDate,
-    now: UtcDateTime,
+    date: Schema.optional(CalendarDate),
+    now: Schema.NullOr(UtcDateTime),
     timeZone: Schema.String,
     locale: Schema.String,
   }),
@@ -34,7 +38,7 @@ export const JumpToDate = Html.component({
 }).make({
   init: () => null,
   update: {
-    RequestedOpen: ({ props }) => props.date.slice(0, 7),
+    RequestedOpen: ({ model, props }) => props.date?.slice(0, 7) ?? model,
     RequestedClose: () => null,
     RequestedMonth: ({ model }, { month }) => (model === null ? model : month),
     PickedDate: ($, { date }) =>
@@ -43,28 +47,32 @@ export const JumpToDate = Html.component({
   view: (h, month) => {
     const { date, now, timeZone, locale } = h.props;
 
-    const calendar = h.div.class("calendar-jump-month").children(
-      MiniMonth(h, {
-        props: {
-          month: month ?? date.slice(0, 7),
-          selectedDay: date,
-          now,
-          zone: timeZone,
-          locale,
-        },
-        headingLevel: 3,
-        autoFocusSelectedDay: true,
-        onEmit: {
-          PressedDay: ({ day }) => Message.PickedDate({ date: day }),
-          RequestedMonth: Message.RequestedMonth,
-        },
-      }),
-    );
+    const ready = date !== undefined && now !== null;
+
+    const calendar =
+      ready &&
+      h.div.class("calendar-jump-month").children(
+        MiniMonth(h, {
+          props: {
+            month: month ?? date.slice(0, 7),
+            selectedDay: date,
+            now,
+            zone: timeZone,
+            locale,
+          },
+          headingLevel: 3,
+          autoFocusSelectedDay: true,
+          onEmit: {
+            PressedDay: ({ day }) => Message.PickedDate({ date: day }),
+            RequestedMonth: Message.RequestedMonth,
+          },
+        }),
+      );
 
     return Dialog(h, {
       open: month !== null,
       title: "Jump to date",
-      trigger: (part) => Button(h, { label: "Jump to date", part }),
+      trigger: (part) => Button(h, { label: "Jump to date", disabled: !ready, part }),
       onOpen: Message.RequestedOpen(),
       onClose: Message.RequestedClose(),
       children: [calendar],
