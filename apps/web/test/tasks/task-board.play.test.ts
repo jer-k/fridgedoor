@@ -392,8 +392,8 @@ it.effect(
       expect(read()).toEqual([withTaskRevisions({ ...initial, title: "Brush and floss" })]);
 
       yield* play.click(renamed);
-      yield* play.click(HtmlLocator.role("button", { name: "Max" }));
-      yield* play.click(HtmlLocator.role("button", { name: "Sam" }));
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Max" }));
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Sam" }));
       yield* play.submit(save);
       expect(read()).toEqual([
         withTaskRevisions({

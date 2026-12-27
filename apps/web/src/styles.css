@@ -998,8 +998,7 @@ body {
   overflow-wrap: break-word;
 }
 
-.editor-button,
-.editor-chip {
+.editor-button {
   min-inline-size: 44px;
   min-block-size: var(--task-target, 44px);
   padding: 0.35rem 0.75rem;
@@ -1011,15 +1010,6 @@ body {
   cursor: pointer;
 }
 
-.editor-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: 999px;
-}
-
-.editor-chip[aria-pressed="true"],
 .editor-primary {
   border-color: var(--fd-orchard-accent);
   background: var(--fd-orchard-accent-surface);
@@ -1080,23 +1070,7 @@ body {
   clip-path: inset(50%);
 }
 
-.task-editor-members {
-  font: 1.0625rem / 1.45 var(--fd-orchard-font);
-  overflow-wrap: anywhere;
-}
-
-.task-editor-members .editor-chip:focus-visible {
-  outline: 2px solid var(--fd-orchard-accent);
-  outline-offset: 2px;
-}
-
-.task-editor-members .editor-chip:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-:is([data-density="wall"], .app[data-wall])
-  :is(.task-editor-group legend, .task-editor-note, .task-editor-members) {
+:is([data-density="wall"], .app[data-wall]) :is(.task-editor-group legend, .task-editor-note) {
   font-size: var(--fd-ui-text-body);
 }
 
