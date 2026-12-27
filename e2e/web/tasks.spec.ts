@@ -359,15 +359,11 @@ test.describe("task board read recovery", () => {
   });
 });
 
-test("creates, edits and deletes tasks and saved views", async ({ page, request }) => {
-  const suffix = randomUUID().slice(0, 8);
-  const title = `Wash towels ${suffix}`;
-  const updated = `Fold towels ${suffix}`;
-  const name = `Chores ${suffix}`;
-  const renamed = `Weekly chores ${suffix}`;
-
-  const member = await addHouseholdMember(request);
-  await page.goto("/tasks?view=by-person");
+test("creates, edits and deletes a recurring task", async ({ page, request, emptyHousehold }) => {
+  const title = "Wash towels";
+  const updated = "Fold towels";
+  const member = await addHouseholdMember(request, emptyHousehold);
+  await page.goto(`${emptyHousehold}/tasks?view=by-person`);
   await page.getByRole("button", { name: "Add task", exact: true }).tap();
 
   const task = page.getByRole("dialog", { name: "Add task" });
@@ -410,7 +406,13 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await confirm.getByRole("button", { name: "Confirm delete" }).tap();
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: updated, exact: true })).toHaveCount(0);
+});
 
+test("creates, edits and deletes a saved task view", async ({ page, request, emptyHousehold }) => {
+  const name = "Chores";
+  const renamed = "Weekly chores";
+  const member = await addHouseholdMember(request, emptyHousehold);
+  await page.goto(`${emptyHousehold}/tasks?view=by-person`);
   await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Add view" }).tap();
   const add = page.getByRole("dialog", { name: "Add view" });
@@ -435,7 +437,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(
     page.getByRole("button", { name: `Board view: ${name}`, exact: true }),
   ).toBeVisible();
-  const views = await (await request.get("/api/task-views")).json();
+  const views = await (await request.get(`${emptyHousehold}/api/task-views`)).json();
   const saved = views.find((entry: { name: string }) => entry.name === name);
   expect(saved).toMatchObject({
     groupBy: "due",

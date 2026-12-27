@@ -1,5 +1,5 @@
 {
-  "source": "App uses mean passing milliseconds per selected case across runs 52070609180 and 52132923548 plus 52144021807 for Chromium, restricted to retained profiles. Components use run 52057659646. Count runtime skips in the denominator and omit dependency projects.",
+  "source": "App uses mean passing milliseconds per selected case across runs 52070609180 and 52132923548 plus 52144021807 for Chromium, restricted to retained profiles. The two editor tests share the original combined duration in the tasks.spec.ts estimate. Components use run 52057659646. Count runtime skips in the denominator and omit dependency projects.",
   "millisecondsPerCase": {
     "app": {
       "chromium": {
@@ -40,7 +40,7 @@
         "web/task-row-steady.spec.ts": 12000,
         "web/task-tabs-steady.spec.ts": 3667,
         "web/tasks-onboarding.spec.ts": 2508,
-        "web/tasks.spec.ts": 3809,
+        "web/tasks.spec.ts": 3686,
         "web/temporal-fallback.spec.ts": 6333,
         "web/tonight.spec.ts": 4467,
         "web/wall-text.spec.ts": 20067,
@@ -84,7 +84,7 @@
         "web/task-row-steady.spec.ts": 13650,
         "web/task-tabs-steady.spec.ts": 5478,
         "web/tasks-onboarding.spec.ts": 3462,
-        "web/tasks.spec.ts": 4676,
+        "web/tasks.spec.ts": 4481,
         "web/temporal-fallback.spec.ts": 5850,
         "web/tonight.spec.ts": 7000,
         "web/wall-text.spec.ts": 21950,
