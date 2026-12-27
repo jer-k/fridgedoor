@@ -1,10 +1,11 @@
-import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { devices, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { Predicate, Schema } from "effect";
 import { AllowanceChore, AllowanceEntry } from "../../packages/domain/src/allowances.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
 import { viewports } from "../support/viewports.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
+import { asked, captureBack, measure } from "../support/discard-question.ts";
 
 test.use({ locale: "en-US", hasTouch: true });
 
@@ -69,6 +70,81 @@ async function complete(
     }),
   ).toBeOK();
 }
+
+test("asks about changed amounts and restores the input without posting", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await setup(request, origin);
+  await setBonus(request, origin, task.id, 500);
+  const writes: string[] = [];
+  page.on("request", (event) => {
+    if (event.method() !== "GET" && event.url().includes("/api/allowance"))
+      writes.push(event.method());
+  });
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.goto(origin + "/settings?density=wall");
+  await openAllowances(page);
+  await page.getByText("Chore bonuses", { exact: true }).tap();
+  const edit = page.getByRole("button", { name: /^Edit bonus for/ });
+  const dialog = page.getByRole("dialog", { name: "Edit chore bonus" });
+  const amount = dialog.getByRole("textbox", { name: "Amount" });
+  const { keep, discard, question } = asked(page);
+
+  for (const same of ["5", "5,00"]) {
+    await edit.tap();
+    await expect(amount).toHaveValue("5.00");
+    await amount.fill(same);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(question).toHaveCount(0);
+  }
+
+  await edit.tap();
+  await amount.fill("6.25");
+  await settledSheet(dialog);
+  const position = await measure(amount);
+  await page.keyboard.press("Escape");
+  await expect(keep).toBeFocused();
+  await keep.tap();
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveValue("6.25");
+  await expect.poll(() => measure(amount)).toEqual(position);
+  await amount.fill("6.255");
+  await dialog.getByRole("button", { name: "Close" }).tap();
+  await expect(question).toBeVisible();
+  await discard.tap();
+  await expect(edit).toBeFocused();
+  expect(writes).toEqual([]);
+});
+
+test.describe("weekly rate on Android", () => {
+  test.use({ userAgent: devices["Pixel 7"].userAgent });
+
+  test("Back asks before losing a rate and Back again keeps it", async ({
+    page,
+    request,
+    browserName,
+    emptyHousehold: origin,
+  }) => {
+    test.skip(browserName !== "chromium", "Android delivers Back through CloseWatcher.");
+    const back = await captureBack(page);
+    await setup(request, origin);
+    await page.goto(origin + "/settings");
+    await openAllowances(page);
+    await page.getByRole("button", { name: "Edit weekly rate for Ada Rose" }).tap();
+    const amount = page.getByRole("textbox", { name: "Amount" });
+    await amount.fill("5");
+    await back();
+    const { question } = asked(page);
+    await expect(question).toBeVisible();
+    await back();
+    await expect(question).toHaveCount(0);
+    await expect(amount).toHaveValue("5");
+    await expect(amount).toBeFocused();
+  });
+});
 
 test("reviews and retries an allowance posting before recording a separate payment @pg", async ({
   page,
@@ -164,6 +240,7 @@ test("reviews and retries an allowance posting before recording a separate payme
     ).toBeFocused();
     await expect(rate).toHaveValue("0.00");
     await button("Close").press("Enter");
+    await asked(page).discard.press("Enter");
     await expect(editBonus).toBeFocused();
   });
 
@@ -211,6 +288,13 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(page.getByText("Press Confirm approval again to continue.")).toBeVisible();
   expect(writes).toEqual([]);
   await confirmApproval.press("Enter");
+  await expect(button("Retry same request")).toBeVisible();
+  await button("Close").press("Enter");
+  const { question, keep } = asked(page);
+  await expect(question).toContainText("This may already be saved.");
+  await keep.press("Enter");
+  await expect(button("Close")).toBeFocused();
+  expect(writes).toHaveLength(1);
   await button("Retry same request").press("Enter");
   await expect(page.getByText("Selected earnings approved.")).toBeVisible();
   expect(writes).toHaveLength(2);
@@ -358,6 +442,11 @@ test("explains both blocked removals, then requires fresh confirmation after dec
   await button("Review decline").tap();
   await expect(page.getByRole("dialog", { name: "Decline earnings" })).toContainText("2.50");
   await page.getByRole("textbox", { name: "Reason" }).fill("Already covered by a weekly allowance");
+  await button("Close").press("Enter");
+  await asked(page).keep.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Reason" })).toHaveValue(
+    "Already covered by a weekly allowance",
+  );
   await button("Confirm decline").press("Enter");
   await expect(page.getByText("Selected earnings declined.")).toBeVisible();
   await page.getByText("Allowance history", { exact: true }).tap();
@@ -568,6 +657,10 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   await first("Confirm paid").press("Enter");
   await expect(first("Retry same request")).toBeVisible();
   await first("Close").press("Enter");
+  const { question, discard } = asked(page);
+  await expect(question).toContainText("This may already be saved.");
+  await discard.press("Enter");
+  await expect(place.getByRole("dialog", { includeHidden: true })).toHaveCount(0);
   await expect(place).toBeFocused();
   await expect(first("Mark paid for Ada Rose")).toHaveCount(0);
 });

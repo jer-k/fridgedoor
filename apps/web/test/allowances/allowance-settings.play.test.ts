@@ -329,6 +329,7 @@ for (const mode of ["wake", "timer", "outage"] as const) {
         yield* play.expect(Locator.text("This review changed", { exact: false })).toExist();
         expect(state.account.weekly.amountMinor).toBe(500);
         yield* play.click(button("Close"));
+        yield* play.click(button("Discard"));
         yield* play.expect(week).toExist();
         yield* play.click(button("Edit weekly rate for Ada Rose"));
         yield* play.expect(Locator.text("A new rate starts Monday 2026-12-28 in UTC.")).toExist();
