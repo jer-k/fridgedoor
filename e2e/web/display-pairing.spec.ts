@@ -19,6 +19,41 @@ async function approve(phone: Page, wall: Page, name: string) {
   await button(phone, "Approve display").press("Enter");
 }
 
+test("retains a partial pairing code across edits and clears a submitted code on refusal", async ({
+  page,
+}) => {
+  await isolatedHousehold(
+    page,
+    async (origin) => {
+      await page.goto(origin + "/admin");
+      await settledAdmin(page);
+      await button(page, "Manage displays").click();
+      const code = page.getByRole("textbox", { name: "Pairing code" });
+      const approveDisplay = button(page, "Approve display");
+      await code.fill("ABC");
+      await page.getByRole("textbox", { name: "Display name" }).fill("Kitchen");
+      await expect(code).toHaveValue("ABC");
+      await approveDisplay.click();
+      await expect(code).toBeFocused();
+      await expect(code).toHaveValue("ABC");
+      await expect(code).toHaveAccessibleDescription(/Enter all 8 characters/u);
+      await code.fill("abcd 23ef");
+      await approveDisplay.press("Enter");
+      await expect(page.getByText(/invalid, expired or already used/u)).toBeVisible();
+      await expect(code).toHaveValue("");
+      await expect(code).toBeDisabled();
+      const refresh = button(page, "Refresh displays");
+
+      await expect(refresh).toBeFocused();
+      await refresh.press("Enter");
+      await expect(code).toBeEnabled();
+      await expect(code).toHaveValue("");
+      await expect(page.getByRole("textbox", { name: "Display name" })).toHaveValue("Kitchen");
+    },
+    { adminDemo: true },
+  );
+});
+
 test("an admin phone links a wall without a wall login and changes only the next launch @phone @pg", async ({
   page: wall,
   browser,

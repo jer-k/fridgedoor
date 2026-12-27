@@ -26,6 +26,7 @@ const exampleProps = Schema.Struct({
   labelHidden: Schema.optional(Schema.Boolean),
   required: Schema.optional(Schema.Boolean),
   readOnly: Schema.optional(Schema.Boolean),
+  formOnly: Schema.optional(Schema.Boolean),
   save: Schema.optional(Schema.Boolean),
   maxLength: Schema.optional(Schema.Int),
   enterKey: Schema.optional(Schema.Literals(["done", "next", "search", "send"])),
@@ -63,9 +64,13 @@ export const InputExample = Html.component({
       control: (field) =>
         Input(h, {
           field,
-          value: model.typed ?? h.props.value ?? "",
-          onInput: (value) => Message.UpdatedValue({ value }),
-          kind: h.props.kind,
+          ...(h.props.formOnly === true
+            ? { formOnly: { name: "code", resetKey: "example" } }
+            : {
+                value: model.typed ?? h.props.value ?? "",
+                onInput: (value: string) => Message.UpdatedValue({ value }),
+                kind: h.props.kind,
+              }),
           placeholder: h.props.placeholder,
           required: h.props.required,
           maxLength: h.props.maxLength,
@@ -109,6 +114,7 @@ const filled = { ...dinner, value: "Sheet-pan chicken" } as const;
 /** Input props for the workbench, the story and tests. */
 export const inputExamples = {
   empty: { props: dinner },
+  formOnly: { props: { label: "Pairing code", formOnly: true, hint: "Enter a sample code." } },
   filled: { props: filled },
   hint: { props: { ...filled, hint: "Shown on the wall" } },
   error: { props: { ...dinner, error: "Give the dinner a name" } },
@@ -179,6 +185,7 @@ export const InputShowcase = Html.component({
         show("readOnly"),
       ),
       ShowcaseRow(h, "Kinds", show("search"), show("email"), show("url"), show("password")),
+      ShowcaseRow(h, "Read on submit", show("formOnly")),
       ShowcaseRow(h, "Amounts", show("numeric"), show("decimal"), show("negative")),
       ShowcaseRow(
         h,
