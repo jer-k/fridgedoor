@@ -320,9 +320,15 @@ export const SettingsPageNoDeps = Html.component({
                 gap: "large",
                 children: [
                   HouseholdSettings(h, {
-                    props: { live: false, ...(members !== undefined && { members }) },
+                    props: {
+                      live: false,
+                      headingLevel: 3,
+                      ...(members !== undefined && { members }),
+                    },
                   }),
-                  HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
+                  HouseholdTimeZoneSettings(h, {
+                    props: { ...h.props.householdTimeZone, headingLevel: 3 },
+                  }),
                 ],
               }),
             ),
