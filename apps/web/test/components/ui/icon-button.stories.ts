@@ -22,12 +22,16 @@ const meta: Meta = {
     keepFocusWhenDisabled: { control: "boolean" },
     pending: { control: "boolean" },
     opensDialog: { control: "boolean" },
-    kind: { control: "radio", options: ["week", "dialog", "disclosure"] },
+    kind: { control: "radio", options: ["week", "dialog", "disclosure", "lockable"] },
     narrow: { control: "boolean" },
   },
 };
 
 export default meta;
 
-/** Change the label, icon, variant and state with Controls. "disclosure" opens in place. */
+/**
+ * Change the label, icon, variant and state with Controls. "disclosure" opens in
+ * place. In "lockable", F2 on
+ * "List options" turns it and the menu trigger off and on.
+ */
 export const IconButton: StoryObj = {};

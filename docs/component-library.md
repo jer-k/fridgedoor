@@ -63,6 +63,10 @@ no press, submits and resets no form, and its `part` doesn't act. Test for
 A button that opens a dialog with `part: dialog.trigger` says so itself. When
 `onPress` sends the message that opens one, add `opensDialog: true`.
 
+A disabled `IconButton` leaves the tab order unless it has
+`keepFocusWhenDisabled`. Then it does what a disabled `Button` does, with
+`onPress` or `part`.
+
 `IconButton` takes `expanded`, `controls` and `opensDialog` as `Button` does,
 with `onPress` only. It draws nothing different for them: pass another icon,
 such as `chevronUp`, while the section is open.

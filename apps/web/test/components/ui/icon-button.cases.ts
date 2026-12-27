@@ -5,6 +5,7 @@ import { Case } from "effect/ui/testing";
 import { Button, buttonVariants } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { IconButton } from "../../../src/components/ui/icon-button.ts";
+import { Menu } from "../../../src/components/ui/menu.ts";
 import { chevronDown } from "../../../src/components/ui/icons/chevron-down.ts";
 import { chevronLeft } from "../../../src/components/ui/icons/chevron-left.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
@@ -26,6 +27,9 @@ const Message = UiSchema.TaggedEnum({
   OpenedByMessage: {},
   ClosedByMessage: {},
   ToggledDetails: {},
+  ToggledLock: {},
+  OpenedMenu: {},
+  ClosedMenu: {},
 });
 
 type Message = typeof Message.Type;
@@ -36,6 +40,8 @@ const model = Schema.Struct({
   open: Schema.Boolean,
   byMessage: Schema.Boolean,
   expanded: Schema.Boolean,
+  locked: Schema.Boolean,
+  menu: Schema.Boolean,
 });
 
 type Model = typeof model.Type;
@@ -46,6 +52,8 @@ const init = (): Model => ({
   open: false,
   byMessage: false,
   expanded: false,
+  locked: false,
+  menu: false,
 });
 
 const weeks = ["Dec 14 – 20", "Dec 21 – 27", "Dec 28 – Jan 3"];
@@ -110,6 +118,61 @@ const listDialog = (h: Html.H<Message>, open: boolean) =>
     actions: (close) => [Button(h, { label: "Done", part: close })],
   });
 
+/** A dialog and a menu trigger. F2 on the first turns both off, as does a button in its dialog. */
+const lockableDialog = (
+  h: Html.H<Message>,
+  options: {
+    readonly open: boolean;
+    readonly menu: boolean;
+    readonly disabled: boolean;
+    readonly keepFocusWhenDisabled: boolean | undefined;
+  },
+) => {
+  const { disabled, keepFocusWhenDisabled, menu, open } = options;
+
+  return h.div
+    .class("fd-showcase-row")
+    .on("keydown", ({ key }) => (key === "F2" ? Message.ToggledLock() : undefined))
+    .children(
+      Dialog(h, {
+        id: "icon-button-lockable",
+        open,
+        onOpen: Message.OpenedDialog(),
+        onClose: Message.ClosedDialog(),
+        trigger: (part) =>
+          IconButton(h, {
+            label: "List options",
+            icon: ellipsis,
+            disabled,
+            keepFocusWhenDisabled,
+            part,
+          }),
+        title: "Grocery list options",
+        children: [
+          h.div.children(
+            Button(h, { label: "Turn off list options", onPress: Message.ToggledLock() }),
+          ),
+        ],
+        actions: (close) => [Button(h, { label: "Done", part: close })],
+      }),
+      Menu(h, {
+        id: "icon-button-lockable-menu",
+        open: menu,
+        onOpen: Message.OpenedMenu(),
+        onClose: Message.ClosedMenu(),
+        trigger: (part) =>
+          IconButton(h, {
+            label: "List actions",
+            icon: pencil,
+            disabled,
+            keepFocusWhenDisabled,
+            part,
+          }),
+        items: [{ key: "clear", label: "Clear ticked", onPress: Message.PressedButton() }],
+      }),
+    );
+};
+
 const messageDialog = (h: Html.H<Message>, open: boolean) =>
   Dialog(h, {
     id: "icon-button-rename",
@@ -156,7 +219,7 @@ export const LibraryIconButtonExample = Html.component({
     keepFocusWhenDisabled: Schema.optional(Schema.Boolean),
     pending: Schema.optional(Schema.Boolean),
     opensDialog: Schema.optional(Schema.Boolean),
-    kind: Schema.optional(Schema.Literals(["week", "dialog", "disclosure"])),
+    kind: Schema.optional(Schema.Literals(["week", "dialog", "disclosure", "lockable"])),
     narrow: Schema.optional(Schema.Boolean),
   }),
   model,
@@ -171,8 +234,11 @@ export const LibraryIconButtonExample = Html.component({
     OpenedByMessage: ($) => $.evolve({ byMessage: true }),
     ClosedByMessage: ($) => $.evolve({ byMessage: false }),
     ToggledDetails: ($) => $.evolve({ expanded: !$.model.expanded }),
+    ToggledLock: ($) => $.evolve({ locked: !$.model.locked }),
+    OpenedMenu: ($) => $.evolve({ menu: true }),
+    ClosedMenu: ($) => $.evolve({ menu: false }),
   },
-  view: (h, { presses, week, open, byMessage, expanded }) => {
+  view: (h, { presses, week, open, byMessage, expanded, locked, menu }) => {
     const { label, variant, disabled, keepFocusWhenDisabled, pending, kind, narrow } = h.props;
     const { opensDialog } = h.props;
 
@@ -200,6 +266,13 @@ export const LibraryIconButtonExample = Html.component({
           return h.div.class("fd-showcase-row__examples").children(listDialog(h, open));
         case "disclosure":
           return disclosure(h, expanded);
+        case "lockable":
+          return lockableDialog(h, {
+            open,
+            menu,
+            disabled: disabled === true || locked,
+            keepFocusWhenDisabled,
+          });
         case undefined:
           return single();
       }
@@ -229,6 +302,11 @@ export const iconButtonExamples = {
   pending: { props: { label: "Saving dinner", icon: "plus", variant: "primary", pending: true } },
   week: { props: { ...more, kind: "week" } },
   dialog: { props: { ...more, kind: "dialog" } },
+  lockable: { props: { ...more, kind: "lockable", keepFocusWhenDisabled: true } },
+  lockedTrigger: {
+    props: { ...more, kind: "lockable", disabled: true, keepFocusWhenDisabled: true },
+  },
+  nativeTrigger: { props: { ...more, kind: "lockable", disabled: true } },
   opensDialog: {
     props: { label: "Rename", icon: "pencil", variant: "secondary", opensDialog: true },
   },
@@ -260,6 +338,9 @@ export const IconButtonShowcase = Html.component({
     OpenedByMessage: ($) => $.evolve({ byMessage: true }),
     ClosedByMessage: ($) => $.evolve({ byMessage: false }),
     ToggledDetails: ($) => $.evolve({ expanded: !$.model.expanded }),
+    ToggledLock: ($) => $.evolve({ locked: !$.model.locked }),
+    OpenedMenu: ($) => $.evolve({ menu: true }),
+    ClosedMenu: ($) => $.evolve({ menu: false }),
   },
   view: (h, { presses, week, open, expanded }) => {
     const press = Message.PressedButton();

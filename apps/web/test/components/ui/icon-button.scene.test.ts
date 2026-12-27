@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import type { ButtonElement } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
+import { TrackMenuRoot } from "../../../src/components/ui/menu.ts";
 import { IconButton } from "../../../src/components/ui/icon-button.ts";
 import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
 import { iconButtonExamples, LibraryIconButtonExample } from "./icon-button.cases.ts";
@@ -88,8 +89,12 @@ const closedApi = <M>(
   IconButton(h, { ...base, part: (element) => element, onPress: message });
   // @ts-expect-error: a part has no pending state.
   IconButton(h, { ...base, part: (element) => element, pending: true });
-  // @ts-expect-error: a part decides its own focus behavior.
-  IconButton(h, { ...base, part: (element) => element, keepFocusWhenDisabled: true });
+  IconButton(h, {
+    ...base,
+    part: (element) => element,
+    disabled: true,
+    keepFocusWhenDisabled: true,
+  });
   // @ts-expect-error: parts own their expansion state.
   IconButton(h, { ...base, part: withHints, expanded: false });
   // @ts-expect-error: parts own their controlled element.
@@ -163,6 +168,43 @@ describe("IconButton", () => {
         .expectIgnored()
         .expect(status)
         .toHaveText("Presses: 0");
+    }),
+  );
+
+  it.effect("keeps a disabled kit trigger focusable when asked to, and opens nothing", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.lockedTrigger.props,
+      );
+
+      scene
+        .expectMount(TrackMenuRoot({}))
+        .expect(button("List options"))
+        .toHaveAttributes({
+          disabled: false,
+          "aria-disabled": "true",
+          "aria-haspopup": "dialog",
+          "aria-expanded": "false",
+        })
+        .click(button("List options"))
+        .expectIgnored();
+    }),
+  );
+
+  it.effect("leaves a disabled kit trigger natively disabled unless asked", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.nativeTrigger.props,
+      );
+
+      scene
+        .expectMount(TrackMenuRoot({}))
+        .expect(button("List options"))
+        .toBeDisabled()
+        .expect(button("List options"))
+        .toHaveAttributes({ "aria-disabled": false, "aria-haspopup": "dialog" });
     }),
   );
 
