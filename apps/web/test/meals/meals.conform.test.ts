@@ -56,7 +56,7 @@ it.effect("conforms through confirmation, send timeout and exact weekly retry", 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
       const trace: Observation[] = [{ action: null, state: { phase: "editing" } }];
-      yield* play.click(button("Review week’s groceries"));
+      yield* play.click(button("Groceries for this week"));
       yield* play.click(HtmlLocator.role("combobox", { name: "Destination list" }));
       yield* play.click(HtmlLocator.role("option", { name: "Groceries" }));
       trace.push({ action: "Choose", params: [1] });
@@ -124,7 +124,7 @@ it.effect("closes an unconfirmed review before the admitted server request finis
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
-        yield* play.click(button("Review week’s groceries"));
+        yield* play.click(button("Groceries for this week"));
         yield* play.click(HtmlLocator.role("combobox", { name: "Destination list" }));
         yield* play.click(HtmlLocator.role("option", { name: "Groceries" }));
         yield* play.click(box("Add", /^2 limes, .*December 14.*Line 1$/));
@@ -141,7 +141,7 @@ it.effect("closes an unconfirmed review before the admitted server request finis
         expect(commits).toHaveLength(1);
         expect(commits[0]?.selectedIds).toEqual([firstLime]);
         yield* play.expect(HtmlLocator.role("status")).toBeAbsent();
-        yield* play.click(button("Review week’s groceries"));
+        yield* play.click(button("Groceries for this week"));
         yield* play.expect(button("Retry add")).toBeAbsent();
         expect(commits).toHaveLength(1);
       }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, delayed)));

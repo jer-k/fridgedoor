@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
@@ -33,6 +34,12 @@ const focusedDisabledFill: Record<ButtonVariant, string> = {
   danger: "focus-visible:bg-danger-surface/50",
 };
 
+/** A Button or IconButton part that allocates a fresh draft ID on activation. */
+export const pressWithId =
+  <M>(pressed: (id: string) => NoInfer<M>) =>
+  (element: ButtonElement<M>) =>
+    element.on("click", () => pressed(SecureRandom.uuidV4Unsafe()));
+
 /**
  * What a button shows and does. There is no way to add classes or styles:
  * choose a `variant`, and let density tokens size it.
@@ -66,7 +73,7 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly pending?: boolean | undefined;
       /** State of the disclosure controlled by this button. */
       readonly expanded?: boolean | undefined;
-      /** ID of the controlled element while it is mounted. */
+      /** ID of the mounted disclosure or the panel a submit button takes you to. */
       readonly controls?: string | undefined;
       /**
        * Tells assistive technology that pressing opens a dialog. Use it when
@@ -77,7 +84,7 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly opensDialog?: boolean | undefined;
       readonly part?: never;
     }
-  | {
+  | ({
       /**
        * Makes the button a kit trigger or close button, as in
        * `part: dialog.trigger`. The part handles the press, so there is no
@@ -88,9 +95,10 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly type?: never;
       readonly pending?: never;
       readonly expanded?: never;
-      readonly controls?: never;
-      readonly opensDialog?: never;
-    }
+    } & (
+      | { readonly opensDialog?: false; readonly controls?: never }
+      | { readonly opensDialog: true; readonly controls?: string | undefined }
+    ))
 );
 
 /**
@@ -139,14 +147,12 @@ export const Button = <M, const Label extends string, R = never>(
           onPress: options.onPress,
         });
 
-  if (options.part === undefined) {
-    if (options.expanded !== undefined)
-      button = button.attr("aria-expanded", options.expanded ? "true" : "false");
+  if (options.expanded !== undefined)
+    button = button.attr("aria-expanded", options.expanded ? "true" : "false");
 
-    if (options.controls !== undefined) button = button.attr("aria-controls", options.controls);
+  if (options.controls !== undefined) button = button.attr("aria-controls", options.controls);
 
-    if (options.opensDialog === true) button = button.attr("aria-haspopup", "dialog");
-  }
+  if (options.opensDialog === true) button = button.attr("aria-haspopup", "dialog");
 
   if (accessibleLabel !== undefined) button = button.attr("aria-label", accessibleLabel);
 

@@ -42,7 +42,7 @@ function slot(page: Page) {
 }
 
 function launcher(page: Page) {
-  return slot(page).getByRole("button", { name: `Add ingredients for ${label}`, exact: true });
+  return slot(page).getByRole("button", { name: `Dinner actions for ${label}`, exact: true });
 }
 
 function reviewDialog(page: Page) {
@@ -100,6 +100,114 @@ async function seed(request: APIRequestContext, origin: string) {
 
   return { meal, day, dinnerUrl, groceriesUrl, marketUrl };
 }
+
+test("lines up the week, keeps the menu beside the recipe and retires stale actions", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const { day, dinnerUrl } = await seed(request, emptyHousehold);
+  const name = "Roasted peppers with garlic, capers, toasted almonds and a lemon dressing";
+
+  await expect(
+    await request.post(`${emptyHousehold}/api/meals`, {
+      data: { id: "peppers", name, ingredients: [] },
+    }),
+  ).toBeOK();
+  await page.goto(`${emptyHousehold}/meals?date=${date}&density=wall`);
+
+  const open = launcher(page);
+  const plan = page.getByRole("region", { name: "Dinner plan" });
+
+  await expect(open).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+
+    const rows = await plan.getByRole("listitem").evaluateAll((items) =>
+      items.map((item) => {
+        const title = item.querySelector("p")!;
+        const rect = title.getBoundingClientRect();
+        const heading = item.querySelector("h3")!.getBoundingClientRect();
+
+        return {
+          x: rect.x,
+          gap: rect.left - heading.right,
+          overflow: item.scrollWidth - item.clientWidth,
+        };
+      }),
+    );
+
+    expect(rows).toHaveLength(7);
+
+    for (const row of rows) {
+      expect(row.x).toBeCloseTo(rows[0]!.x);
+      expect(row.gap).toBeGreaterThanOrEqual(8);
+      expect(row.overflow).toBe(0);
+    }
+
+    const wednesday = plan
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name: /^Wednesday/u }) });
+
+    const planned = wednesday.getByText("No dinner planned");
+    await expect(planned).toBeVisible();
+    expect(
+      await planned.evaluate((element) => {
+        const text = element.firstChild!;
+        const range = document.createRange();
+        range.setStart(text, "No dinner ".length);
+        range.setEnd(text, text.textContent!.length);
+
+        return range.getClientRects().length;
+      }),
+    ).toBe(1);
+
+    const more = await open.boundingBox();
+
+    const view = await slot(page)
+      .getByRole("button", { name: /^View recipe/u })
+      .boundingBox();
+
+    expect(more!.y).toBeCloseTo(view!.y);
+    expect(more!.x - view!.x - view!.width).toBeGreaterThanOrEqual(8);
+    expect(more!.width).toBeGreaterThanOrEqual(56);
+  }
+
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "24px";
+  });
+
+  const targets = await slot(page)
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+
+        return { center: rect.y + rect.height / 2, left: rect.left, right: rect.right };
+      }),
+    );
+
+  expect(targets[0]!.center).toBeCloseTo(targets[1]!.center);
+  expect(targets[0]!.right).toBeLessThan(targets[1]!.left);
+  expect(targets[1]!.right).toBeLessThanOrEqual(320);
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await open.tap();
+  await expect(page.getByRole("menuitem", { name: "Add ingredients" })).toBeVisible();
+  await expect(
+    await request.put(dinnerUrl, {
+      data: { version: day.version, dinner: { kind: "meal", mealId: "peppers" } },
+    }),
+  ).toBeOK();
+  await expect(slot(page).getByText(name)).toBeVisible();
+  await expect(page.getByRole("menu")).toBeHidden();
+  await open.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Edit dinner" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Add ingredients" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+});
 
 test("reviews pantry exclusions and exact matches by keyboard at 320px", async ({
   page,
@@ -164,8 +272,14 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   const open = launcher(page);
   const dialog = reviewDialog(page);
 
-  await expect(open).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(open).toHaveAttribute("aria-haspopup", "menu");
   await open.press("Enter");
+  await page.getByRole("menuitem", { name: "Edit dinner" }).press("Enter");
+  await expect(page.getByRole("combobox", { name: "Dinner type" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.press("Enter");
+  await page.getByRole("menuitem", { name: "Add ingredients" }).press("Enter");
   await expect(dialog).toBeVisible();
   await expect
     .poll(() => dialog.evaluate((element) => element.contains(document.activeElement)))
@@ -250,7 +364,9 @@ test("replays a committed wall-display send while another device changes the lis
 
     await expect(open).toHaveCSS("min-height", "56px");
     await open.tap();
+    await page.getByRole("menuitem", { name: "Add ingredients" }).tap();
     await launcher(other).click();
+    await other.getByRole("menuitem", { name: "Add ingredients" }).click();
     await chooseList(dialog, groceries.name);
     await chooseList(otherDialog, groceries.name);
     await dialog.getByRole("checkbox", { name: "1 can beans", exact: true }).tap();
@@ -320,7 +436,7 @@ test("replays a committed wall-display send while another device changes the lis
     await expect(page.getByText("Leftovers tonight", { exact: true })).toBeAttached();
     await expect(
       page.getByRole("button", {
-        name: `Add ingredients for ${label}`,
+        name: `Dinner actions for ${label}`,
         exact: true,
         includeHidden: true,
       }),

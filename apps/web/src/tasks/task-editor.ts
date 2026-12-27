@@ -22,10 +22,9 @@ import {
   EditorItemStatus,
   EditorNotice,
   EditorWriteError,
-  MemberChoices,
   editorError,
   partsOfDay,
-  toggleChoice,
+  memberOptions,
 } from "./editor-controls.ts";
 import {
   ScheduleDraft,
@@ -40,7 +39,7 @@ const isItemStatus = Schema.is(EditorItemStatus);
 export const TaskEditorMessage = UiSchema.TaggedEnum({
   UpdatedTitle: { value: Schema.String },
   PickedIcon: { icon: Schema.String },
-  ToggledAssignee: { id: Schema.String },
+  PickedAssignees: { assignees: Schema.Array(Schema.String) },
   PickedCompletion: { value: TaskDetails.fields.completion },
   PickedPreset: { preset: SchedulePreset },
   ClickedChangeSchedule: {},
@@ -454,7 +453,7 @@ export const TaskEditorNoDeps = Html.component({
   update: {
     UpdatedTitle: ($, { value }) => $.evolve({ title: value }),
     PickedIcon: ($, { icon }) => $.evolve({ icon }),
-    ToggledAssignee: ($, { id }) => $.evolve({ assignees: toggleChoice($.model.assignees, id) }),
+    PickedAssignees: ($, { assignees }) => $.evolve({ assignees }),
     PickedCompletion: ($, { value }) => $.evolve({ completion: value }),
     PickedPreset: ($, { preset }) => {
       const { draft } = $.model;
@@ -676,15 +675,20 @@ export const TaskEditorNoDeps = Html.component({
         (value) => TaskEditorMessage.PickedCompletion({ value }),
       );
 
-    const assigneeFields = h.fieldset
-      .key("assignees")
-      .class("task-editor-group task-editor-members")
-      .disabled(busy)
-      .children(
-        h.legend("Assignees"),
-        MemberChoices(h, members, assignees, (id) => TaskEditorMessage.ToggledAssignee({ id })),
-        assignees.length === 0 ? h.p.class("task-editor-note").children("Up for grabs") : null,
-      );
+    const assigneeFields = Field(h, {
+      key: "assignees",
+      label: "Assignees",
+      disabled: busy,
+      kind: "group",
+      hint: "With no assignees, the task is up for grabs.",
+      control: (field) =>
+        MultiChips(h, {
+          field,
+          values: assignees,
+          options: memberOptions(members, busy),
+          onChange: (assignees) => TaskEditorMessage.PickedAssignees({ assignees }),
+        }),
+    });
 
     const scheduleFields = ScheduleFields(h, draft, customSchedule?.schedule, h.props.today, busy);
 

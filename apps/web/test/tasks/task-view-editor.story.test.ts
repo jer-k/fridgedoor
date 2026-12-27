@@ -20,7 +20,7 @@ it.effect("persists selected members and day parts with the view settings", () =
       .send(TaskViewEditorMessage.PickedGrouping({ groupBy: "due" }))
       .send(TaskViewEditorMessage.PickedRange({ range: "week" }))
       .send(TaskViewEditorMessage.ToggledMemberFilter())
-      .send(TaskViewEditorMessage.ToggledMember({ id: "ada" }))
+      .send(TaskViewEditorMessage.PickedMembers({ members: ["ada"] }))
       .send(TaskViewEditorMessage.ToggledPartFilter())
       .send(TaskViewEditorMessage.PickedParts({ parts: ["morning"] }))
       .send(TaskViewEditorMessage.ToggledVisibility({ name: "showSkipped" }))
@@ -116,7 +116,7 @@ it.effect("rejects filters that cannot match any tasks", () =>
       .check(({ model }) =>
         expect(model.error).toBe("Choose at least one member or include unassigned tasks."),
       )
-      .send(TaskViewEditorMessage.ToggledMember({ id: "ada" }))
+      .send(TaskViewEditorMessage.PickedMembers({ members: ["ada"] }))
       .send(TaskViewEditorMessage.ToggledPartFilter())
       .send(TaskViewEditorMessage.SubmittedView())
       .expectNone()

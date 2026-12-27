@@ -41,10 +41,6 @@
   gap: var(--fd-orchard-gap);
 }
 
-.recipe-new-meal {
-  display: grid;
-}
-
 .recipe-card-edit {
   display: grid;
   white-space: nowrap;

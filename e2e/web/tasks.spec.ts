@@ -22,12 +22,15 @@ import { settledSheet } from "../support/settled-sheet.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
   const id = randomUUID();
+  const name = `Housemate ${id.slice(0, 8)}`;
 
   const response = await request.post(`${origin}/api/members`, {
-    data: { id, name: `Housemate ${id.slice(0, 8)}`, colour: "#27634c" },
+    data: { id, name, colour: "#27634c" },
   });
 
   expect(response.ok()).toBe(true);
+
+  return { id, name };
 }
 
 test("finishes, undoes and skips tasks, switches views and receives live changes @landscape", async ({
@@ -377,7 +380,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   const name = `Chores ${suffix}`;
   const renamed = `Weekly chores ${suffix}`;
 
-  await addHouseholdMember(request);
+  const member = await addHouseholdMember(request);
   await page.goto("/tasks?view=by-person");
   await page.getByRole("button", { name: "Add task", exact: true }).tap();
 
@@ -387,6 +390,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(task.getByRole("alert")).toHaveText("Enter a title.");
   await task.getByRole("textbox", { name: "Title" }).fill(title);
   await task.getByRole("radio", { name: "Laundry" }).tap();
+  await task.getByRole("checkbox", { name: member.name }).tap();
   const repeat = task.getByRole("combobox", { name: "Repeat" });
 
   expect((await repeat.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -402,6 +406,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await settledSheet(edit);
   await expect(edit.getByRole("combobox", { name: "Repeat" })).toHaveText("Daily");
   await expect(edit.getByRole("checkbox", { name: "Evening" })).toBeChecked();
+  await expect(edit.getByRole("checkbox", { name: member.name })).toBeChecked();
   await edit.getByRole("textbox", { name: "Title" }).fill(updated);
   await edit.getByRole("button", { name: "Save task" }).tap();
   await page.getByRole("button", { name: updated, exact: true }).tap();
@@ -436,6 +441,8 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
     await page.getByRole("option", { name: choice, exact: true }).tap();
   }
 
+  await add.getByRole("checkbox", { name: "Only selected members" }).check();
+  await add.getByRole("checkbox", { name: member.name }).press("Space");
   await add.getByRole("checkbox", { name: "Show completed tasks" }).uncheck();
   await add.getByRole("button", { name: "Save view" }).tap();
 
@@ -449,7 +456,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
     layout: "list",
     sort: "title",
     range: "week",
-    filter: { showCompleted: false },
+    filter: { showCompleted: false, members: [member.id] },
   });
   await expect(page).toHaveURL((url) => url.searchParams.get("view") === saved.id);
 
@@ -458,6 +465,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   const settings = page.getByRole("dialog", { name: "Edit view" });
   await settledSheet(settings);
   await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveText("This week");
+  await expect(settings.getByRole("checkbox", { name: member.name })).toBeChecked();
   await settings.getByRole("textbox", { name: "View name" }).fill(renamed);
   await settings.getByRole("button", { name: "Save view" }).tap();
   await expect(

@@ -1,5 +1,5 @@
 import { SectionHeader } from "#components/section-header";
-import { Button } from "#components/ui/button";
+import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import type { Meal } from "@fridgedoor/domain/dinners";
@@ -7,10 +7,6 @@ import type { Html } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
 
 type Message = typeof Message.Type;
-
-export function newMealId() {
-  return `meal-${crypto.getRandomValues(new Uint32Array(4)).join("-")}`;
-}
 
 export function mealLibraryTriggerId<M>(h: Html.H<M>) {
   return h.id("new-meal");
@@ -46,7 +42,6 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
   const view = Button(h, {
     label: "View recipe",
     accessibleLabel: `View recipe for ${meal.name}`,
-    variant: "primary",
     id: triggerId,
     opensDialog: true,
     controls: mealEditorId(h),
@@ -84,18 +79,13 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
 export function RecipeLibraryHeader(h: Html.H<Message>) {
   const triggerId = mealLibraryTriggerId(h);
 
-  const button = Button(h, {
+  const add = Button(h, {
     label: "New meal",
-    variant: "primary",
     id: triggerId,
     opensDialog: true,
     controls: mealEditorId(h),
+    part: pressWithId((id) => Message.OpenedNewMeal({ mealId: `meal-${id}`, triggerId })),
   });
-
-  const add = h.div
-    .class("recipe-new-meal")
-    .on("click", () => Message.OpenedNewMeal({ mealId: newMealId(), triggerId }))
-    .children(button);
 
   return SectionHeader(h, {
     level: 2,

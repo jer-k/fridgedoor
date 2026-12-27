@@ -466,6 +466,7 @@ test.describe("Meals planner", () => {
       "/tasks?view=by-person&density=wall",
     );
     await expect(newMeal).toHaveCSS("min-height", "56px");
+    await expect(newMeal).toHaveAttribute("aria-haspopup", "dialog");
     const dinnerPlan = page.getByRole("region", { name: "Dinner plan" });
 
     await expect(dinnerPlan.getByRole("listitem")).toHaveCount(7);
@@ -763,6 +764,9 @@ test.describe("Meals planner", () => {
     await expect(nameField).toBeFocused();
     await expect(save).toBeHidden();
     await expect(review).toHaveAttribute("type", "submit");
+    const panelId = await conflict.getAttribute("id");
+    expect(panelId).toBeTruthy();
+    await expect(review).toHaveAttribute("aria-controls", panelId!);
     await expect(review).toHaveCSS("min-height", "56px");
     await expect(review).toBeInViewport({ ratio: 1 });
     await editor.getByRole("button", { name: "Add step", exact: true }).press("Tab");
@@ -774,6 +778,7 @@ test.describe("Meals planner", () => {
     await expect(conflict).toBeFocused();
     expect(writes).toBe(0);
     await current.press("Enter");
+    await expect(save).not.toHaveAttribute("aria-controls");
     await expect(nameField).toHaveValue("Skillet tacos");
     await expect(portions).toHaveValue("6");
 
@@ -1576,7 +1581,9 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(drawer);
   await drawer.getByRole("textbox", { name: "Title" }).fill("Feed the cat");
-  await drawer.getByRole("button", { name: "Robin", exact: true }).tap();
+  const robin = drawer.getByRole("checkbox", { name: "Robin", exact: true });
+  await robin.tap();
+  await expect(robin).toBeChecked();
   await expectNoPageOverflow(page);
   await drawer.getByRole("button", { name: "Save task" }).tap();
   await expect(drawer).toHaveCount(0);
