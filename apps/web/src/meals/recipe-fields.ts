@@ -13,8 +13,6 @@ type TextField = (typeof RecipeEdit.cases.ChangedField.Type)["field"];
 
 export const AddCookingStep = Html.ref("AddCookingStep", "button");
 
-export const KeepRecipeDraft = Html.ref("KeepRecipeDraft", "button");
-
 const fieldInput = {
   name: Html.ref("RecipeName", "input"),
   prepMinutes: Html.ref("RecipePrepMinutes", "input"),

@@ -14,6 +14,8 @@ export const MealDraft = UiSchema.TaggedEnum({
     version,
     mealId: Schema.NullOr(MealId),
     originalMealName: Schema.NullOr(Schema.String),
+    originalMealId: Schema.NullOr(MealId),
+    originalText: Schema.String,
     text: Schema.String,
     hasDinner: Schema.Boolean,
     triggerId: Schema.String,
@@ -58,8 +60,9 @@ export const MealsMessage = UiSchema.TaggedEnum({
   EditedRecipe: { edit: RecipeEdit },
   CopiedRecipeDraft: { mealId: MealId },
   ReviewedRecipeChange: { version: Meal.fields.version, keepEdits: Schema.Boolean },
-  KeptRecipeDraft: {},
-  DiscardedRecipeDraft: {},
+  KeptMealDraft: {},
+  DiscardedMealDraft: {},
+  CancelledMealDraft: {},
   SubmittedDinnerEditor: {},
   ClickedClearDinner: {},
   RetriedDinnerWrite: {},
@@ -71,12 +74,17 @@ export const MealsMessage = UiSchema.TaggedEnum({
 });
 
 export function draftDinner({ date, dinner, version }: DinnerDay, triggerId: string) {
+  const mealId = dinner?.kind === "meal" ? dinner.meal.id : null;
+  const text = dinner?.kind === "text" ? dinner.text : "";
+
   return MealDraft.Dinner({
     date,
     version,
-    text: dinner?.kind === "text" ? dinner.text : "",
+    text,
+    originalText: text,
     hasDinner: dinner !== null,
-    mealId: dinner?.kind === "meal" ? dinner.meal.id : null,
+    mealId,
+    originalMealId: mealId,
     originalMealName: dinner?.kind === "meal" ? dinner.meal.name : null,
     triggerId,
   });

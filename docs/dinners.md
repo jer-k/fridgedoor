@@ -78,6 +78,8 @@ Under **Saved meals**, search by meal name or ingredient. **View recipe** opens 
 
 The page follows edits from other devices. If a refresh fails, the last confirmed recipe stays visible with **Retry**. A link to a missing recipe shows an unavailable message. Meals with no recipe details still work in the dinner planner. Use **New meal** or **Edit meal** to make changes. Enter one ingredient per line, including quantities, and use **Move up** or **Move down** to order the cooking steps. To clear saved prep time or portions, leave the corresponding field blank. Remove every step to clear the method.
 
+If you close a changed dinner or recipe, **Keep editing** returns to the draft and **Discard** closes it. **Cancel** closes without asking. When the last save is unconfirmed, **Close** warns that it may already have been saved and that closing gives up the retry.
+
 If another device changes the meal while you edit it, select **Review changes** at the foot of the form, then open **View current recipe** to review the latest version. **Keep my changes** retains your edited fields and brings in current values for the other fields. **Use current recipe** replaces your draft with the saved version. If a save is unconfirmed, **Retry save** sends the same change again. If a new recipe was saved and then edited elsewhere before the retry, **Keep my changes** reapplies only your edits since that first save attempt.
 
 Choose **Add ingredients** from the **…** menu beside **View recipe** on a meal with ingredient lines. [Review the ingredients](meal-groceries.md), choose a shared list and uncheck items you already have. To shop for several dinners at once, use [weekly groceries](#weekly-groceries).

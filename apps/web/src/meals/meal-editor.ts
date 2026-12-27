@@ -1,3 +1,4 @@
+import { DiscardQuestion } from "#components/discard-question";
 import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
 import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
@@ -16,7 +17,7 @@ import {
   dinnerTitle,
 } from "./meal-draft.ts";
 import { calendarDateLabel } from "#domain/day-range";
-import { KeepRecipeDraft, RecipeFields, SaveCopy } from "./recipe-fields.ts";
+import { RecipeFields, SaveCopy } from "./recipe-fields.ts";
 import { RecipeContent, mealEditorId } from "./recipe-library.ts";
 
 type Message = typeof Message.Type;
@@ -224,36 +225,6 @@ function RecipeConflict(
     .children(alert, review());
 }
 
-function DiscardRecipe(h: Html.H<Message>, unconfirmed: boolean) {
-  const alert = Alert(h, {
-    tone: "danger",
-    live: true,
-    message: unconfirmed
-      ? "The save may already have reached the server. Discard this local draft and close?"
-      : "Discard the changes to this recipe?",
-  });
-
-  const keep = Button(h, {
-    key: "keep-draft",
-    label: "Keep draft",
-    variant: "primary",
-    ref: KeepRecipeDraft,
-    onPress: Message.KeptRecipeDraft(),
-  });
-
-  const discard = Button(h, {
-    key: "discard-draft",
-    label: "Discard draft",
-    variant: "danger",
-    onPress: Message.DiscardedRecipeDraft(),
-  });
-
-  return h.div
-    .key("discard-recipe")
-    .class("meals-review")
-    .children(alert, h.div.class("meals-review-actions").children(keep, discard));
-}
-
 function WriteFailure(h: Html.H<Message>, status: "unconfirmed" | "missing", dinner: boolean) {
   const alert = Alert(h, {
     tone: "danger",
@@ -308,7 +279,7 @@ export function MealEditor(
   const status = attempt?.status;
   const busy = status === "saving";
   const unconfirmed = status === "unconfirmed";
-  const locked = discarding || busy || unconfirmed;
+  const locked = busy || unconfirmed;
 
   const clearing =
     attempt?.status === "saving" &&
@@ -334,7 +305,6 @@ export function MealEditor(
     const clear =
       dinner &&
       draft.hasDinner &&
-      !discarding &&
       h.div
         .key("clear")
         .class("meals-clear")
@@ -349,9 +319,7 @@ export function MealEditor(
         );
 
     return [
-      discarding && DiscardRecipe(h, unconfirmed),
-      !discarding &&
-        !dinner &&
+      !dinner &&
         recipeNeedsReview &&
         RecipeConflict(
           h,
@@ -360,8 +328,7 @@ export function MealEditor(
           attempt?.retried === true,
           locale,
         ),
-      !discarding &&
-        !dinner &&
+      !dinner &&
         invalid &&
         h.div.key("invalid").children(
           Alert(h, {
@@ -380,9 +347,7 @@ export function MealEditor(
             : RecipeFields(h, draft.recipe, invalid, locked),
         ),
       busy && h.p.key("saving").class("meals-note").attr("role", "status").children("Saving…"),
-      !discarding &&
-        (status === "unconfirmed" || status === "missing") &&
-        WriteFailure(h, status, dinner),
+      (status === "unconfirmed" || status === "missing") && WriteFailure(h, status, dinner),
       dinner && status === "conflict" && DinnerConflict(h, currentDinner),
       clear,
     ];
@@ -395,16 +360,16 @@ export function MealEditor(
     .children(content());
 
   const actions = (close: DialogPart<Message>) => {
-    if (discarding) return [];
-
     if (draft === null) return [Button(h, { key: "close", label: "Close", part: close })];
 
-    const cancel = Button(h, {
-      key: "cancel",
-      label: unconfirmed ? "Close" : "Cancel",
-      part: close,
-      disabled: busy,
-    });
+    const cancel = unconfirmed
+      ? Button(h, { key: "close", label: "Close", part: close })
+      : Button(h, {
+          key: "cancel",
+          label: "Cancel",
+          onPress: Message.CancelledMealDraft(),
+          disabled: busy,
+        });
 
     const save = Button(h, {
       key: "save",
@@ -428,7 +393,15 @@ export function MealEditor(
     keepOpenOnOutsidePress: true,
     onClose: Message.ClosedDinnerEditor(),
     onSubmit: Message.SubmittedDinnerEditor(),
-    children: [panel],
+    children: [
+      panel,
+      DiscardQuestion(h, {
+        open: discarding,
+        unconfirmed,
+        onKeep: Message.KeptMealDraft(),
+        onDiscard: Message.DiscardedMealDraft(),
+      }),
+    ],
     actions,
   });
 }

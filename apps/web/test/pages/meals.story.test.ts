@@ -26,6 +26,41 @@ it("uses seven calendar dates in the week containing the fall clock change", () 
   expect(period.dateIn(period.index + 1)).toBe("2026-11-08");
 });
 
+it.effect("compares a dinner with the draft opening, not a later household update", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(MealsPageNoDeps, props);
+    const day: DinnerDay = { date, version: null, dinner: null };
+    const open = Message.OpenedDinnerEditor({ day, triggerId: "dinner" });
+
+    story
+      .loaded("days", [day])
+      .loaded("meals", [beanTacos])
+      .send(open)
+      .send(Message.PickedMeal({ mealId: beanTacos.id }))
+      .send(Message.ClosedDinnerEditor())
+      .check(({ model }) => expect(model.discarding).toBe(true))
+      .send(Message.SubmittedDinnerEditor())
+      .expectNone()
+      .send(Message.KeptMealDraft())
+      .send(Message.PickedMeal({ mealId: null }))
+      .loaded("days", [
+        {
+          ...day,
+          version: "72c2684a-3c8c-4037-9002-73694ac41bd4",
+          dinner: { kind: "text", text: "Soup" },
+        },
+      ])
+      .send(Message.ClosedDinnerEditor())
+      .check(({ model }) => expect(model.draft).toBeNull())
+      .send(open)
+      .send(Message.ChangedDinnerText({ text: "Pasta" }))
+      .send(Message.CancelledMealDraft())
+      .expectNone();
+    expect(story.model.draft).toBeNull();
+    expect(story.model.discarding).toBe(false);
+  }),
+);
+
 it.effect(
   "blocks duplicate submissions and retries the original meal ID and ingredient lines",
   () =>
@@ -111,12 +146,10 @@ it.effect(
         .loaded("meals", [updatedBeanTacos])
         .loaded("currentMeal", updatedBeanTacos)
         .send(Message.ClosedDinnerEditor())
-        .resolve(HtmlCommand.Focus, { found: true })
+        .check(({ model }) => expect(model.discarding).toBe(true))
         .send(Message.RetriedDinnerWrite())
         .expectNone()
-        .send(Message.KeptRecipeDraft())
-        .resolve(HtmlCommand.Focus, { found: true })
-        .resolve(HtmlCommand.ScrollIntoView, { found: true })
+        .send(Message.KeptMealDraft())
         .send(Message.RetriedDinnerWrite())
         .expectExact(SaveDinnerWrite)
         .check(({ pending }) => expect(pending[0]?.command.args).toEqual(expected))

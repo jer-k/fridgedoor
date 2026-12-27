@@ -59,7 +59,6 @@ import {
 } from "../meals/meal-editor.ts";
 import {
   AddCookingStep,
-  KeepRecipeDraft,
   cookingStepInput,
   focusInvalidRecipeField,
   moveCookingStepButton,
@@ -146,6 +145,14 @@ function currentResource<A, E>(result: AsyncResult.AsyncResult<A, E>) {
 }
 
 type Message = typeof Message.Type;
+
+const closedEditor = {
+  draft: null,
+  attempt: null,
+  invalid: false,
+  recipeConflict: null,
+  discarding: false,
+};
 
 const focusMealPanel = HtmlCommand.focus(MealPanel, () => Component.noop);
 
@@ -454,7 +461,8 @@ export const MealsPageNoDeps = Html.component({
     ChangedDinnerText: ($, { text }) => {
       const { draft, attempt, invalid } = $.model;
 
-      if (!MealDraft.guards.Dinner(draft) || !canChangeDraft(attempt)) return $.model;
+      if ($.model.discarding || !MealDraft.guards.Dinner(draft) || !canChangeDraft(attempt))
+        return $.model;
 
       const next = { ...draft, text };
 
@@ -463,7 +471,7 @@ export const MealsPageNoDeps = Html.component({
     PickedMeal: ($, { mealId }) => {
       const { draft, attempt } = $.model;
 
-      return MealDraft.guards.Dinner(draft) && canChangeDraft(attempt)
+      return !$.model.discarding && MealDraft.guards.Dinner(draft) && canChangeDraft(attempt)
         ? $.evolve({
             draft: { ...draft, mealId },
             invalid: false,
@@ -568,6 +576,7 @@ export const MealsPageNoDeps = Html.component({
 
       if (
         !MealDraft.guards.Dinner(draft) ||
+        $.model.discarding ||
         !draft.hasDinner ||
         (attempt !== null && attempt.status !== "missing")
       )
@@ -606,12 +615,12 @@ export const MealsPageNoDeps = Html.component({
 
       return failed.run(HtmlCommand.focus(RecipeConflictPanel, () => Component.noop));
     },
-    SavedDinnerWrite: ($) =>
-      $.evolve({ draft: null, attempt: null, invalid: false, recipeConflict: null }),
+    SavedDinnerWrite: ($) => $.evolve(closedEditor),
     ReviewedDinnerConflict: ($, { version }) => {
       const { draft, attempt } = $.model;
 
-      if (!MealDraft.guards.Dinner(draft) || attempt?.status !== "conflict") return $.model;
+      if ($.model.discarding || !MealDraft.guards.Dinner(draft) || attempt?.status !== "conflict")
+        return $.model;
 
       const day = currentValue($.queries.currentDinner);
 
@@ -643,41 +652,22 @@ export const MealsPageNoDeps = Html.component({
         .run(focusMealPanel)
         .run(showMealPanelTop);
     },
-    KeptRecipeDraft: ($) =>
-      $.evolve({ discarding: false }).run(focusMealPanel).run(showMealPanelTop),
-    DiscardedRecipeDraft: ($) =>
-      $.model.discarding
-        ? $.evolve({
-            draft: null,
-            attempt: null,
-            invalid: false,
-            discarding: false,
-            recipeConflict: null,
-          })
-        : $.model,
+    KeptMealDraft: ($) => $.evolve({ discarding: false }),
+    DiscardedMealDraft: ($) => ($.model.discarding ? $.evolve(closedEditor) : $.model),
+    CancelledMealDraft: ($) =>
+      !$.model.discarding && canChangeDraft($.model.attempt) ? $.evolve(closedEditor) : $.model,
     ClosedDinnerEditor: ($) => {
       const { draft, attempt, discarding } = $.model;
 
-      if (attempt?.status === "saving") return $.model;
+      if (draft === null || discarding || attempt?.status === "saving") return $.model;
 
-      if (discarding)
-        return $.evolve({ discarding: false }).run(focusMealPanel).run(showMealPanelTop);
+      const changed = MealDraft.guards.Meal(draft)
+        ? recipeHasChanges(draft.recipe)
+        : draft.text !== draft.originalText || draft.mealId !== draft.originalMealId;
 
-      if (
-        MealDraft.guards.Meal(draft) &&
-        (recipeHasChanges(draft.recipe) || attempt?.status === "unconfirmed")
-      ) {
-        return $.evolve({ discarding: true }).run(
-          HtmlCommand.focus(KeepRecipeDraft, () => Component.noop),
-        );
-      }
-
-      return $.evolve({
-        draft: null,
-        attempt: null,
-        invalid: false,
-        recipeConflict: null,
-      });
+      return changed || attempt?.status === "unconfirmed"
+        ? $.evolve({ discarding: true })
+        : $.evolve(closedEditor);
     },
   },
   subscriptions: ({ model }) => [
