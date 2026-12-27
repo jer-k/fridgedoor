@@ -611,6 +611,33 @@ async function recordReminderPlaces(page: Page) {
   return () => page.evaluate<number[]>("window.reminderPlaces");
 }
 
+test("both weather inputs share one hint and keep separate names", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
+  await page.goto(`${origin}/settings`);
+  const weather = page.getByRole("region", { name: "Weather" });
+  const latitude = weather.getByRole("textbox", { name: "Latitude" });
+  const longitude = weather.getByRole("textbox", { name: "Longitude" });
+  const hint = weather.getByText(/^Use decimal degrees/);
+  await expect(hint).toHaveCount(1);
+  const id = await hint.getAttribute("id");
+
+  if (!id) throw new Error("Expected a shared hint ID");
+
+  for (const input of [latitude, longitude]) {
+    await expect(input).toHaveAttribute("aria-describedby", id);
+    await expect(input).toHaveAccessibleDescription(/^Use decimal degrees/);
+  }
+
+  await latitude.fill("0");
+  await latitude.press("Tab");
+  await expect(longitude).toBeFocused();
+  await longitude.fill("-14.3");
+  await expect(latitude).toHaveValue("0");
+});
+
 test("never moves the Reminders card when the Weather card's read answers last", async ({
   page,
   emptyHousehold: origin,

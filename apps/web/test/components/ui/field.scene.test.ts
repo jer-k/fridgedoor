@@ -136,6 +136,22 @@ describe("Field", () => {
       }),
     );
 
+    it.effect(`marks the ${fixture} without a missing error reference`, () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(FieldExample, { ...example.props, invalid: true });
+
+        if (fixture === "select") scene.expectMount(TrackSelectInput({}));
+
+        scene
+          .expect(fixture === "radios" ? role("radiogroup") : focused)
+          .toHaveAttribute("aria-invalid", "true")
+          .expect(focused)
+          .toHaveAttribute("aria-describedby", false)
+          .expect(role("alert"))
+          .toBeAbsent();
+      }),
+    );
+
     it.effect(`has no error or invalid state on a plain ${fixture}`, () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(FieldExample, example.props);
@@ -172,6 +188,45 @@ describe("Field", () => {
       }),
     );
   }
+
+  it.effect("shares one description without replacing individual labels", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(FieldExample, fieldExamples.shared.props);
+      scene
+        .expect(role("group", { name: "Names" }))
+        .toExist()
+        .expect(Locator.tag("p"))
+        .toHaveCount(1)
+        .expect(Locator.tag("p"))
+        .toHaveText("Shown on the wall");
+
+      for (const name of ["First name", "Second name"]) {
+        scene
+          .expect(role("textbox", { name }))
+          .toHaveAttribute("aria-describedby", /^\S*description\S*$/);
+      }
+    }),
+  );
+
+  it.effect("keeps shared hints and hides invalid state while the group is disabled", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(FieldExample, {
+        ...fieldExamples.shared.props,
+        invalid: true,
+        disabled: true,
+      });
+
+      for (const name of ["First name", "Second name"]) {
+        scene
+          .expect(role("textbox", { name }))
+          .toBeDisabled()
+          .expect(role("textbox", { name }))
+          .toHaveAttribute("aria-invalid", false)
+          .expect(role("textbox", { name }))
+          .toHaveAttribute("aria-describedby", /^\S*description\S*$/);
+      }
+    }),
+  );
 
   it.effect("puts Optional in the label and keeps a hidden label named", () =>
     Effect.gen(function* () {
