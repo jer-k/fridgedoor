@@ -364,7 +364,10 @@ export const AdminPageNoDeps = Html.component({
         const iconRefresh =
           !needsWords &&
           !(authorized && (guide === "overview" || guide === "calendars")) &&
-          h.div.key("refresh").class("admin-row-end").children(refresh);
+          h.div
+            .key(authorized && guide !== null && guide !== "name" ? "step-refresh" : "refresh")
+            .class("admin-row-end")
+            .children(refresh);
 
         const nameCard = Card(h, {
           children: [
