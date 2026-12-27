@@ -1,5 +1,9 @@
 import { DiscardQuestion } from "#components/discard-question";
 import { IconButton } from "#components/ui/icon-button";
+import { Stack } from "#components/ui/stack";
+import { Row } from "#components/ui/row";
+import { Text } from "#components/ui/text";
+import { pencil } from "#components/ui/icons/pencil";
 import { plus } from "#components/ui/icons/plus";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
@@ -28,7 +32,6 @@ import { List, ListRow } from "#components/ui/list-row";
 import { calendarDateLabel } from "#domain/day-range";
 import { CountdownsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import "./countdown-settings.css";
 
 const fields = { name: Schema.String, date: Schema.String };
 
@@ -160,12 +163,17 @@ function settledRow(
 }
 
 function CountdownDetails(h: Html.H<Message>, row: Countdown, locale: string) {
-  return h.div
-    .class("countdown-details")
-    .children(
-      h.strong.attr("dir", "auto").children(row.name),
-      h.time.attr("datetime", row.date).children(calendarDateLabel(row.date, locale)),
-    );
+  return Stack(h, {
+    gap: "xsmall",
+    children: [
+      Text(h, { element: h.strong.attr("dir", "auto"), strong: true, children: [row.name] }),
+      Text(h, {
+        element: h.time.attr("datetime", row.date),
+        tone: "muted",
+        children: [calendarDateLabel(row.date, locale)],
+      }),
+    ],
+  });
 }
 
 function editorProblem(draft: typeof Draft.Type, status: typeof Status.Type) {
@@ -195,8 +203,7 @@ function ConflictReview(
 ) {
   const current = settledRow(result, draft.original.id);
 
-  if (current === null)
-    return h.p.class("countdown-note").children("This countdown is no longer available.");
+  if (current === null) return Text(h, { children: ["This countdown is no longer available."] });
 
   if (current !== undefined && current.version !== draft.original.version) {
     const review = Button(h, {
@@ -204,25 +211,26 @@ function ConflictReview(
       onPress: Message.ReviewedVersion({ version: current.version }),
     });
 
-    return h.div
-      .key("conflict")
-      .class("countdown-conflict")
-      .children(
-        h.p.class("countdown-note").children("Current version"),
+    return Stack(h, {
+      element: h.div.key("conflict"),
+      gap: "small",
+      children: [
+        Text(h, { strong: true, children: ["Current version"] }),
         CountdownDetails(h, current, locale),
-        h.div.children(review),
-      );
+        Row(h, { justify: "end", children: [review] }),
+      ],
+    });
   }
 
   if (readWaiting(result))
-    return h.p
-      .class("countdown-note")
-      .attr("role", "status")
-      .children("Loading the current version…");
+    return Text(h, {
+      element: h.p.attr("role", "status"),
+      children: ["Loading the current version…"],
+    });
 
   const reload = Button(h, { label: "Reload current version", onPress: Message.ClickedReload() });
 
-  return h.div.children(reload);
+  return Row(h, { justify: "end", children: [reload] });
 }
 
 const countdownEditorId = (h: Html.H<Message>) => h.id("countdown-editor");
@@ -251,6 +259,17 @@ function dateOptions(shown: typeof Draft.Type, draft: typeof DateDraft.Type, loc
   };
 }
 
+/** Explain the range only when the text already describes a calendar day. */
+function dateError(options: ReturnType<typeof dateOptions>) {
+  const bounded = checkDate(options);
+
+  if (bounded.error === undefined) return undefined;
+  const { draft, value, locale, required } = options;
+  const typed = checkDate({ draft, value, locale, required });
+
+  return typed.error ?? bounded.error;
+}
+
 function CountdownEditor(
   h: Html.H<Message>,
   { draft, dateDraft, closing, asking, status: openStatus, openMethod, today }: EditorState,
@@ -269,15 +288,11 @@ function CountdownEditor(
   const canSubmit = status === null || status === "invalid";
   const locked = busy || retrying || status === "missing";
   const options = dateOptions(shown, dateDraft, locale);
-  const { error } = checkDate(options);
-  const action = removing ? "Delete countdown" : "Save countdown";
+  const error = dateError(options);
+  const action = removing ? "Delete" : "Save";
   const problem = editorProblem(shown, status);
 
-  const title = removing
-    ? "Delete countdown?"
-    : Draft.guards.Edit(shown)
-      ? "Edit countdown"
-      : "New countdown";
+  const title = removing ? "Delete date?" : Draft.guards.Edit(shown) ? "Edit date" : "New date";
 
   const nameField =
     !Draft.guards.Delete(shown) &&
@@ -316,10 +331,10 @@ function CountdownEditor(
 
   const progress =
     busy &&
-    h.p
-      .class("countdown-note")
-      .attr("role", "status")
-      .children(removing ? "Deleting…" : "Saving…");
+    Text(h, {
+      element: h.p.attr("role", "status"),
+      children: [removing ? "Deleting…" : "Saving…"],
+    });
 
   const review =
     status === "conflict" &&
@@ -330,10 +345,9 @@ function CountdownEditor(
 
   const description =
     Draft.guards.Delete(shown) &&
-    h.p
-      .id(descriptionId)
-      .class("countdown-delete-description")
-      .children(
+    Text(h, {
+      element: h.p.id(descriptionId),
+      children: [
         "Permanently delete ",
         h.strong.attr("dir", "auto").children(shown.original.name),
         " on ",
@@ -341,7 +355,8 @@ function CountdownEditor(
           .attr("datetime", shown.original.date)
           .children(calendarDateLabel(shown.original.date, locale)),
         "?",
-      );
+      ],
+    });
 
   return Dialog(h, {
     id: countdownEditorId(h),
@@ -378,6 +393,7 @@ function CountdownEditor(
       const submit = Button(h, {
         key: "submit",
         label: retrying ? (removing ? "Retry delete" : "Retry save") : action,
+        accessibleLabel: retrying ? undefined : `${action} countdown`,
         variant: removing ? "danger" : "primary",
         type: retrying ? "button" : "submit",
         onPress: retrying ? Message.RetriedWrite() : undefined,
@@ -606,7 +622,11 @@ export const CountdownSettingsNoDeps = Html.component({
 
     const loading =
       AsyncResult.isInitial(countdowns) &&
-      h.p.class("settings-card-note").attr("role", "status").children("Loading countdowns…");
+      Text(h, {
+        element: h.p.attr("role", "status"),
+        tone: "muted",
+        children: ["Loading countdowns…"],
+      });
 
     const reload = Button(h, {
       label: "Reload countdowns",
@@ -624,7 +644,7 @@ export const CountdownSettingsNoDeps = Html.component({
     const empty =
       shownReadValue(countdowns) !== undefined &&
       rows.length === 0 &&
-      h.p.class("settings-card-note").children("No countdowns yet.");
+      Text(h, { tone: "muted", children: ["No countdowns yet."] });
 
     const list =
       rows.length > 0 &&
@@ -637,30 +657,37 @@ export const CountdownSettingsNoDeps = Html.component({
               Message.OpenedRow({ id: row.id, mode, triggerId, method, today: today() }),
             );
 
-            return Button(h, {
+            const common = {
               key: mode,
               id: triggerId,
-              label: mode,
-              accessibleLabel: `${mode} ${row.name}`,
-              variant: mode === "Delete" ? "danger" : "secondary",
               disabled: !AsyncResult.isSuccess(countdowns),
               part: open,
-            });
+            };
+
+            return mode === "Edit"
+              ? IconButton(h, { ...common, icon: pencil, label: `Edit ${row.name}` })
+              : Button(h, {
+                  ...common,
+                  label: mode,
+                  accessibleLabel: `Delete ${row.name}`,
+                  variant: "danger",
+                });
           });
 
           return ListRow(h, {
             key: row.id,
             title: row.name,
             detail: calendarDateLabel(row.date, locale),
-            trailing: h.div.class("countdown-row-actions").children(edit, remove),
+            trailing: Row(h, { justify: "end", gap: "small", children: [edit, remove] }),
           });
         }),
       });
 
     const card = Card(h, {
       title: "Countdowns",
+      headingLevel: 3,
       action: add,
-      children: [h.div.class("countdown-body").children(loading, loadAlert, empty, list)],
+      children: [Stack(h, { children: [loading, loadAlert, empty, list] })],
     });
 
     const editor = CountdownEditor(h, model, countdowns, locale);
