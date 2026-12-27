@@ -596,6 +596,7 @@ test("both weather inputs share one hint and keep separate names", async ({
   const latitude = weather.getByRole("textbox", { name: "Latitude" });
   const longitude = weather.getByRole("textbox", { name: "Longitude" });
   const hint = weather.getByText(/^Use decimal degrees/);
+  await expect(weather.getByRole("heading", { name: "Weather", level: 3 })).toBeVisible();
   await expect(hint).toHaveCount(1);
   const id = await hint.getAttribute("id");
 
