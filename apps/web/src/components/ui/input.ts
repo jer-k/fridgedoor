@@ -39,6 +39,13 @@ const kinds = {
     inputmode: undefined,
     enterKey: undefined,
   },
+  numeric: {
+    type: "text",
+    dir: "ltr",
+    ...identifier,
+    inputmode: "numeric",
+    enterKey: undefined,
+  },
   decimal: {
     type: "text",
     dir: "ltr",
@@ -51,10 +58,9 @@ const kinds = {
 /**
  * What is being typed, which picks the keyboard and how the browser helps.
  *
- * `decimal` is for numbers with a fraction, such as money. It asks for the
- * keypad with a decimal separator and keeps the text exactly as typed. It
- * does not parse, format, limit or check it, so the page does. For whole
- * numbers, use `NumberInput`.
+ * `numeric` asks for digits and `decimal` asks for a decimal separator too.
+ * Both keep the text as typed. The page parses and validates it.
+ * Use `NumberInput` when people should also step the value up or down.
  */
 export type InputKind = keyof typeof kinds;
 
@@ -65,6 +71,7 @@ export const inputKinds: ReadonlyArray<InputKind> = [
   "email",
   "url",
   "password",
+  "numeric",
   "decimal",
 ];
 
@@ -82,7 +89,7 @@ export interface InputOptions<M> {
   readonly value: string;
   /** The message an edit sends. Apply it in `update` at once, not after a Command. */
   readonly onInput: (value: string) => M;
-  /** Defaults to `text`. Whole numbers, dates and times have their own components. */
+  /** Defaults to `text`. Use `numeric` for a whole-number keypad. */
   readonly kind?: InputKind | undefined;
   /** An example of what to type, such as "Sheet-pan chicken". It never replaces the label. */
   readonly placeholder?: string | undefined;

@@ -88,6 +88,15 @@ const attributes = {
     spellcheck: "false",
     enterkeyhint: false,
   },
+  numeric: {
+    type: "text",
+    dir: "ltr",
+    inputmode: "numeric",
+    autocapitalize: "none",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: false,
+  },
   decimal: {
     type: "text",
     dir: "ltr",

@@ -67,6 +67,12 @@ A button that opens a dialog with `part: dialog.trigger` says so itself. When
 with `onPress` only. It draws nothing different for them: pass another icon,
 such as `chevronUp`, while the section is open.
 
+Use `Input` with `kind: "numeric"` to request a whole-number keypad for
+fields such as portions and prep minutes. Use `decimal` for amounts with a
+fraction. Both keep the exact text, including an empty draft, leading zeros
+and pasted characters. Validate the value on the page. Use `NumberInput`
+when people should also be able to step the value up and down.
+
 ## Tokens
 
 `components/ui/theme.css` maps the Orchard variables into Tailwind with
