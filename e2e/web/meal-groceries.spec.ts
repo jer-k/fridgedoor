@@ -296,7 +296,14 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   await expect(ingredient(dialog, "4 limes", 1)).toBeDisabled();
   await expect(ingredient(dialog, "4 limes", 1)).toHaveAccessibleDescription("Repeated ingredient");
   await expect(ingredient(dialog, "6 tortillas")).toBeChecked();
-  await dialog.getByRole("checkbox", { name: "1 can beans", exact: true }).press("Space");
+  const beans = ingredient(dialog, "1 can beans");
+  await beans.press("Space");
+  await expect(beans).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  await question.getByRole("button", { name: "Keep editing" }).press("Enter");
+  await expect(beans).toBeFocused();
+  await expect(beans).not.toBeChecked();
   await dialog
     .getByRole("button", { name: "Review selected ingredients", exact: true })
     .press("Enter");
@@ -414,7 +421,11 @@ test("replays a committed wall-display send while another device changes the lis
     await expect(dialog.getByRole("alert")).toHaveText(/Couldn’t confirm the add to Groceries/);
     await expect(dialog).toHaveAttribute("data-open", "");
     await page.keyboard.press("Escape");
+    const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+    await expect(question).toContainText("This may already be saved.");
+    await question.getByRole("button", { name: "Keep editing" }).tap();
     await expect(dialog).toBeVisible();
+    expect(batches).toHaveLength(1);
     await expect(ingredient(otherDialog, "6 tortillas")).toBeDisabled();
     await expect(ingredient(otherDialog, "6 tortillas")).toHaveAccessibleDescription(
       "Already on the list",

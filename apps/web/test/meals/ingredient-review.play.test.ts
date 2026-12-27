@@ -127,6 +127,39 @@ const option = (name: string) => HtmlLocator.role("option", { name });
 
 const alert = HtmlLocator.role("alert");
 
+it.effect("closes an untouched review directly and asks before dropping a destination", () =>
+  Effect.gen(function* () {
+    const { calls, http } = yield* fixture();
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal });
+      const close = button("Close");
+      const question = HtmlLocator.role("alertdialog", { name: "Discard your changes?" });
+
+      yield* play.click(close);
+      yield* play.expect(question).toBeAbsent();
+      expect(play.root.emitted).toEqual([IngredientReviewEvents.Closed()]);
+
+      yield* play.click(list);
+      yield* play.click(option("Groceries"));
+      yield* play.click(close);
+      yield* play.expect(question).toExist();
+      yield* play.click(button("Keep editing"));
+      yield* play.expect(list).toHaveText("Groceries");
+      yield* play.click(review);
+      yield* play.click(close);
+      yield* play.expect(question).toExist();
+      expect(play.root.emitted).toHaveLength(1);
+      yield* play.click(button("Discard"));
+      expect(play.root.emitted).toEqual([
+        IngredientReviewEvents.Closed(),
+        IngredientReviewEvents.Closed(),
+      ]);
+      expect(calls).toEqual([]);
+    }).pipe(Effect.provide(http));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
 it.effect(
   "reviews exact matches and pantry exclusions, then retries the original batch after a lost response",
   () =>
