@@ -45,8 +45,8 @@ test("keeps the full date and touch targets in view at phone and wall densities"
   page,
 }) => {
   for (const [caseName, width, height, target] of [
-    ["day", 320, 640, "44px"],
-    ["wall", 1366, 768, "56px"],
+    ["day", 320, 640, 44],
+    ["wall", 1366, 768, 56],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`${exampleURL}${caseName}?bare`);
@@ -62,8 +62,13 @@ test("keeps the full date and touch targets in view at phone and wall densities"
     for (const name of [`Previous ${period}`, `Next ${period}`, "Today"]) {
       const button = page.getByRole("button", { name });
       await expect(button).toBeInViewport({ ratio: 1 });
-      await expect(button).toHaveCSS("min-width", target);
-      await expect(button).toHaveCSS("min-height", target);
+      await expect
+        .poll(async () => {
+          const box = await button.boundingBox();
+
+          return Math.min(box?.width ?? 0, box?.height ?? 0);
+        })
+        .toBeGreaterThanOrEqual(target);
     }
 
     if (isDay) {

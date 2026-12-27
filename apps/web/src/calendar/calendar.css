@@ -58,6 +58,12 @@
   margin-block-start: var(--fd-orchard-gap);
 }
 
+@media (width < 26rem) {
+  .calendar-jump-month {
+    margin-inline: -1.25rem;
+  }
+}
+
 .calendar-jump-month .fd-mini-month[data-calendar-root][data-view="mini-month"] {
   inline-size: 100%;
   border: 0;
