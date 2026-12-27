@@ -2,6 +2,12 @@ import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
@@ -206,7 +212,8 @@ export const PairingSettingsNoDeps = Html.component({
     const unlinking = running === "unlink";
     const reviewing = confirming !== null || unlinking;
 
-    const note = (text: string) => h.p.class("settings-card-note").children(text);
+    const note = (text: string, role?: "status") =>
+      Text(h, { element: role ? h.p.attr("role", role) : h.p, tone: "muted", children: [text] });
 
     const issueAlert = Alert(h, {
       tone: "danger",
@@ -216,8 +223,9 @@ export const PairingSettingsNoDeps = Html.component({
 
     const retryButton =
       (issue !== null || running === "retry") &&
-      Button(h, {
+      IconButton(h, {
         key: "retry",
+        icon: refreshCw,
         label: "Check pairing status",
         pending: running === "retry",
         disabled: busy,
@@ -228,7 +236,8 @@ export const PairingSettingsNoDeps = Html.component({
       linked &&
       Button(h, {
         key: "review",
-        label: reviewing ? "Cancel" : "Unlink this display",
+        label: reviewing ? "Cancel" : "Unlink",
+        accessibleLabel: reviewing ? undefined : "Unlink this display",
         disabled: busy,
         onPress: reviewing ? Message.ClickedCancel() : Message.ClickedUnlink(),
       });
@@ -250,8 +259,9 @@ export const PairingSettingsNoDeps = Html.component({
       (status !== null || running === "check") &&
       Button(h, {
         key: "code",
-        label: pending || expired ? "Get new pairing code" : "Get pairing code",
-        variant: "primary",
+        label: pending || expired ? "New code" : "Get code",
+        accessibleLabel:
+          pending || expired ? "New code for display pairing" : "Get code for display pairing",
         pending: running === "start",
         disabled: busy,
         onPress: Message.ClickedGetCode(),
@@ -261,27 +271,37 @@ export const PairingSettingsNoDeps = Html.component({
       pending &&
       !expired &&
       !busy &&
-      h.div.class("pairing-approval").children(
-        h.div
-          .class("pairing-approval")
-          .attr("role", "status")
-          .children(
-            code !== null
-              ? [
-                  h.p("Enter this code in household administration on your other device."),
-                  h.strong.class("pairing-code").children(`${code.slice(0, 4)} ${code.slice(4)}`),
-                ]
-              : h.p("Waiting for approval. If you don’t have the code, request a new one."),
+      Stack(h, {
+        children: [
+          Stack(h, {
+            element: h.div.attr("role", "status"),
+            children:
+              code !== null
+                ? [
+                    Text(h, {
+                      children: [
+                        "Enter this code in household administration on your other device.",
+                      ],
+                    }),
+                    h.strong.class("pairing-code").children(`${code.slice(0, 4)} ${code.slice(4)}`),
+                  ]
+                : [
+                    Text(h, {
+                      children: [
+                        "Waiting for approval. If you don’t have the code, request a new one.",
+                      ],
+                    }),
+                  ],
+          }),
+          note(
+            status.remainingMs <= 60_000
+              ? "Code expires in under a minute."
+              : `Code expires in about ${Math.ceil(status.remainingMs / 60_000)} minutes.`,
           ),
-        h.p(
-          status.remainingMs <= 60_000
-            ? "Code expires in under a minute."
-            : `Code expires in about ${Math.ceil(status.remainingMs / 60_000)} minutes.`,
-        ),
-      );
+        ],
+      });
 
     return h.div
-      .class("settings-card pairing-settings")
       .attrs({ role: "group", "aria-label": "Display pairing", tabindex: "-1" })
       .onMount(
         KeepPanelFocus({
@@ -291,44 +311,42 @@ export const PairingSettingsNoDeps = Html.component({
       .children(
         Card(h, {
           title: "Display pairing",
+          headingLevel: 3,
           children: [
             h.props.demo &&
               note("Public demo. Anyone can approve a display. Use sample data only."),
             linked
-              ? h.p
-                  .class("settings-card-note")
-                  .attr("role", "status")
-                  .children("Linked as ", h.strong(status.name))
+              ? Text(h, {
+                  element: h.p.attr("role", "status"),
+                  tone: "muted",
+                  children: ["Linked as ", h.strong(status.name)],
+                })
               : status === null && running === "check"
-                ? h.p
-                    .class("settings-card-note")
-                    .attr("role", "status")
-                    .children("Checking pairing…")
+                ? note("Checking pairing…", "status")
                 : note(
                     "Give this browser a name so you can manage its display settings from household administration.",
                   ),
             status === null &&
               running === "retry" &&
-              h.p
-                .class("settings-card-status")
-                .attr("role", "status")
-                .children("Checking pairing…"),
+              HiddenText(h, {
+                element: h.p.attr("role", "status"),
+                children: ["Checking pairing…"],
+              }),
             approval,
             expired &&
               !busy &&
-              h.p
-                .class("settings-card-note")
-                .attr("role", "status")
-                .children("Pairing code expired. Request a new code to try again."),
+              note("Pairing code expired. Request a new code to try again.", "status"),
             reviewing &&
               note(
                 "Unlink this browser from household administration? Its settings and private photos will stay on this device.",
               ),
             issueAlert,
-            h.div
-              .key("actions")
-              .class("pairing-actions")
-              .children(retryButton, reviewButton, confirmButton, codeButton),
+            Row(h, {
+              element: h.div.key("actions"),
+              justify: "end",
+              gap: "small",
+              children: [retryButton, reviewButton, confirmButton, codeButton],
+            }),
           ],
         }),
       );

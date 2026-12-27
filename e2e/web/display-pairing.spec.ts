@@ -8,7 +8,7 @@ const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: true });
 
 async function approve(phone: Page, wall: Page, name: string) {
-  await button(wall, "Get pairing code").click();
+  await button(wall, "Get code for display pairing").click();
   const value = wall.locator(".pairing-code");
   await expect(value).toBeVisible();
   const code = (await value.innerText()).toLowerCase();
@@ -108,7 +108,7 @@ test("an admin phone links a wall without a wall login and changes only the next
         await expect(unlink).toBeFocused();
         await unlink.click();
         await button(wall, "Confirm unlink").click();
-        await expect(button(wall, "Get pairing code")).toBeEnabled();
+        await expect(button(wall, "Get code for display pairing")).toBeEnabled();
         await button(phone, "Refresh displays").click();
         await expect(phone.getByText("No displays linked yet.")).toBeVisible();
         await wall.goto(origin + "/");
@@ -191,7 +191,7 @@ test("recovers a lost approval and refuses a stale edit after re-pairing the sam
           });
         });
         await wall.reload();
-        await expect(button(wall, "Get pairing code")).toBeVisible();
+        await expect(button(wall, "Get code for display pairing")).toBeVisible();
         expect(
           await wall.evaluate(() => localStorage.getItem("fridgedoor.display-id")),
         ).not.toEqual(oldId);
@@ -214,7 +214,7 @@ test("serializes pairing starts across tabs and keeps the code through an access
     page,
     async (origin) => {
       await page.goto(origin + "/settings");
-      await expect(button(page, "Get pairing code")).toBeEnabled();
+      await expect(button(page, "Get code for display pairing")).toBeEnabled();
       const other = await page.context().newPage();
       const held = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
@@ -222,16 +222,16 @@ test("serializes pairing starts across tabs and keeps the code through an access
 
       try {
         await other.goto(origin + "/settings");
-        await expect(button(other, "Get pairing code")).toBeEnabled();
+        await expect(button(other, "Get code for display pairing")).toBeEnabled();
         await page.context().route("**/api/display-pairing/start", async (route) => {
           starts++;
           held.resolve();
           await release.promise;
           await route.continue();
         });
-        await button(page, "Get pairing code").click();
+        await button(page, "Get code for display pairing").click();
         await held.promise;
-        await button(other, "Get pairing code").click();
+        await button(other, "Get code for display pairing").click();
         await expect(other.getByText(/Pairing may still be finishing/u)).toBeVisible();
         expect(starts).toBe(1);
         release.resolve();
@@ -273,9 +273,9 @@ test("a stale Settings tab cannot reuse a revoked browser proof for the next lin
       try {
         const settings = origin + "/settings";
         await wall.goto(settings);
-        await expect(button(wall, "Get pairing code")).toBeEnabled();
+        await expect(button(wall, "Get code for display pairing")).toBeEnabled();
         await stale.goto(settings);
-        await expect(button(stale, "Get pairing code")).toBeEnabled();
+        await expect(button(stale, "Get code for display pairing")).toBeEnabled();
         await phone.goto(origin + "/admin");
         await settledAdmin(phone);
         await button(phone, "Manage displays").click();

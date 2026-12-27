@@ -29,9 +29,9 @@ const pending = { state: "pending", expiresAt: 300_000, remainingMs: 300_000 };
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-const start = button("Get pairing code");
+const start = button("Get code for display pairing");
 
-const rotate = button("Get new pairing code");
+const rotate = button("New code for display pairing");
 
 const unlink = button("Unlink this display");
 

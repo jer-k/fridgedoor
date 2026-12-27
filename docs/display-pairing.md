@@ -7,7 +7,7 @@ or remove links, so use sample data only.
 
 ## Pair from a phone
 
-1. On the wall, open **Settings → Display pairing → Get pairing code**.
+1. On the wall, open **Settings → Display pairing → Get code**.
    Keep Settings open. The two groups of four characters are valid for five
    minutes. The wall needs no administrator sign-in.
 2. On your phone, open **Household administration → Manage displays**.
@@ -19,7 +19,7 @@ or remove links, so use sample data only.
    Read the result before trying again.
 
 Reloading Settings hides the code. If approval hasn't happened, choose
-**Get new pairing code**. A new code replaces the previous one. A pending
+**New code**. A new code replaces the previous one. A pending
 request belongs to one browser. Another tab clears a replaced code after it
 checks the current pairing status. Successful status checks also resynchronize
 the displayed lifetime with the server. Settings accounts for the time spent
@@ -35,7 +35,7 @@ apply on an already open wall page, subject to the normal idle and edit checks.
 An older edit cannot overwrite newer preferences or a replacement link. If the
 display changed, refresh, compare the draft with the saved values and reopen it.
 
-Confirm **Unlink** on the phone or **Unlink this display** on the wall.
+Choose **Unlink** on the phone or wall, then confirm.
 The display keeps its preferences, local photos and playback approval. Clearing
 site data instead erases local storage, including photos and pairing proof.
 The old name stays listed until you remove it. Pair the new browser explicitly.
