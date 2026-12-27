@@ -212,6 +212,7 @@ test("the removal question and the discard question are never open together", as
   await page.keyboard.press("Escape");
   await expect(question).toBeVisible();
   await expect(removal).toHaveCount(0);
+  await settledSheet(question);
   await keep.tap();
   await expect(question).toHaveCount(0);
   await expect(title).toHaveValue("Dentist and hygienist");

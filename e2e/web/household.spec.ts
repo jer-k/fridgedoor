@@ -139,7 +139,7 @@ test.describe("Shared lists", () => {
     await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
   });
 
-  test("adds a batch once and checks and undoes items across a phone and a wall display", async ({
+  test("adds a batch once and checks and undoes items across a phone and a wall display @fixed-app", async ({
     page,
     browser,
     emptyHousehold,
@@ -301,7 +301,7 @@ test.describe("Meals planner", () => {
       });
   }
 
-  test("keeps all six destinations readable at 320px with enlarged fallback text", async ({
+  test("keeps all six destinations readable at 320px with enlarged fallback text @fixed-app", async ({
     page,
     emptyHousehold,
   }) => {
@@ -351,7 +351,7 @@ test.describe("Meals planner", () => {
     }
   });
 
-  test("opens a dated week at 320px and edits and clears a text dinner by keyboard", async ({
+  test("opens a dated week at 320px and edits and clears a text dinner by keyboard @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -578,7 +578,7 @@ test.describe("Meals planner", () => {
     await expect(clearedReader.getByText("No cooking steps saved.")).toBeVisible();
   });
 
-  test("opens the editor at its top and saves nothing on a second tap on Edit meal", async ({
+  test("opens the editor at its top and saves nothing on a second tap on Edit meal @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -625,7 +625,7 @@ test.describe("Meals planner", () => {
     expect(writes).toBe(0);
   });
 
-  test("keeps focus on failed reads and reviews recipe conflicts by keyboard at 320px wall", async ({
+  test("keeps focus on failed reads and reviews recipe conflicts by keyboard at 320px wall @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -1599,7 +1599,7 @@ test("sets up a household, assigns the first task, completes it and undoes it", 
   await expectNoPageOverflow(page);
 });
 
-test("switching custom colors keeps member and calendar actions in place", async ({
+test("switching custom colors keeps member and calendar actions in place @fixed-app", async ({
   page,
   request,
   emptyHousehold,
@@ -1738,7 +1738,7 @@ test("refreshes remote members and recovers from stale edits and removals", asyn
 test.describe("Calendar Agenda route", () => {
   test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
 
-  test("shares dates and people, restores browser history and refreshes real events", async ({
+  test("shares dates and people, restores browser history and refreshes real events @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -1950,7 +1950,7 @@ test.describe("Calendar Agenda route", () => {
     await expect(train).toBeVisible();
   });
 
-  test("jumps to a leap day and keeps the date filters on a narrow wall display", async ({
+  test("jumps to a leap day and keeps the date filters on a narrow wall display @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -2043,7 +2043,7 @@ test.describe("Calendar time views", () => {
   }
 
   for (const view of ["Day", "Week"]) {
-    test(`keeps a pinned ${view} slot and scroll position through local midnight @tablet`, async ({
+    test(`keeps a pinned ${view} slot and scroll position through local midnight @fixed-app`, async ({
       page,
       emptyHousehold,
     }) => {
@@ -2086,7 +2086,7 @@ test.describe("Calendar time views", () => {
       await expect(page).toHaveURL(url);
     });
 
-    test(`keeps early focus in view when the ${view} clock starts`, async ({
+    test(`keeps early focus in view when the ${view} clock starts @fixed-app`, async ({
       page,
       emptyHousehold,
     }) => {
@@ -2131,7 +2131,7 @@ test.describe("Calendar time views", () => {
     });
   }
 
-  test("keeps all 24 hours and weekday headings readable on a narrow calendar", async ({
+  test("keeps all 24 hours and weekday headings readable on a narrow calendar @fixed-app", async ({
     page,
     emptyHousehold,
   }) => {
@@ -2191,7 +2191,7 @@ test.describe("Calendar time views", () => {
     }
   });
 
-  test("pages three consecutive dates on touch phones and scrolls the schedule vertically", async ({
+  test("pages three consecutive dates on touch phones and scrolls the schedule vertically @fixed-app", async ({
     page,
     browserName,
     emptyHousehold,
@@ -2247,7 +2247,7 @@ test.describe("Calendar time views", () => {
   test.describe("a skipped date", () => {
     test.use({ timezoneId: "Pacific/Apia" });
 
-    test("returns keyboard focus to the later bar and pages from a week slot", async ({
+    test("returns keyboard focus to the later bar and pages from a week slot @fixed-app", async ({
       page,
       request,
       emptyHousehold,
@@ -2408,7 +2408,7 @@ test.describe("Calendar month view", () => {
     }
   });
 
-  test("shows adjacent dates, restores event and keyboard focus, and opens Agenda through history", async ({
+  test("shows adjacent dates, restores event and keyboard focus, and opens Agenda through history @fixed-app", async ({
     page,
     emptyHousehold,
   }) => {
@@ -2550,7 +2550,7 @@ test.describe("Calendar month view", () => {
     await expect(page.getByRole("button", { name: /New Year brunch/ })).toBeVisible();
   });
 
-  test("swipes between real calendar months on a phone", async ({
+  test("swipes between real calendar months on a phone @fixed-app", async ({
     page,
     browserName,
     emptyHousehold,
@@ -3160,7 +3160,7 @@ test.describe("Wall idle return", () => {
 });
 
 test.describe("Calendar settings", () => {
-  test("sets up a provisioned ICS feed and retries with the same choices", async ({
+  test("sets up a provisioned ICS feed and retries with the same choices @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -3653,7 +3653,7 @@ test.describe("Local event editor", () => {
     return editor;
   }
 
-  test("creates a timed event and edits it from the Calendar views", async ({
+  test("creates a timed event and edits it from the Calendar views @fixed-app", async ({
     page,
     request,
     emptyHousehold,
@@ -3794,7 +3794,7 @@ test.describe("Local event editor", () => {
     await expect(page.getByRole("button", { name: "Add event" })).toBeFocused();
   });
 
-  test("creates and updates all-day events using inclusive dates in the drawer", async ({
+  test("creates and updates all-day events using inclusive dates in the drawer @fixed-app", async ({
     page,
     request,
     emptyHousehold,

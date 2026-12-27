@@ -366,10 +366,18 @@ test("vertical scrolling stays inside the current schedule", async ({ page, brow
 
 test("a horizontal trackpad burst moves live and requests exactly one page", async ({ page }) => {
   const { root, viewport } = await openPager(page, "unbounded");
+  const track = viewport.locator(':scope > [data-part="track"]');
   await viewport.hover();
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1000));
   await page.mouse.wheel(100, 0);
   await expect(root).toHaveAttribute("data-swiping", "");
+  const first = await track.evaluate((element) => getComputedStyle(element).transform);
   await page.mouse.wheel(150, 0);
+  await expect(track).not.toHaveCSS("transform", first);
+  await expect(root.getByRole("status")).toBeEmpty();
+  await page.clock.resume();
+  await expect(root).not.toHaveAttribute("data-swiping");
   await expect(root.getByRole("status")).toHaveText(tuesday);
   await expect(root).not.toHaveAttribute("data-settling");
   await expect(root.getByRole("heading", { name: tuesday })).toBeVisible();

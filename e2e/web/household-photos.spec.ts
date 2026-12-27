@@ -33,8 +33,7 @@ async function upload(phone: Page, buffers: Buffer[]) {
   );
 }
 
-test("a phone prepares a rotated camera JPEG and keeps both successes in a mixed batch @phone", async ({
-  page,
+test("a phone prepares a rotated camera JPEG and keeps both successes in a mixed batch @fixed-app", async ({
   browser,
 }) => {
   const phone = await browser.newPage({
@@ -43,56 +42,52 @@ test("a phone prepares a rotated camera JPEG and keeps both successes in a mixed
   });
 
   await isolatedHousehold(
-    page,
+    phone,
     async (origin) => {
-      try {
-        const camera = await syntheticCameraPhoto();
-        expect(camera.byteLength).toBeGreaterThan(2 * 1024 * 1024);
-        const uploads: number[] = [];
-        phone.on("request", (request) => {
-          if (request.url().endsWith("/api/admin/photos/upload"))
-            uploads.push(request.postDataBuffer()?.byteLength ?? 0);
-        });
-        await openLibrary(phone, origin);
-        await upload(phone, [camera, Buffer.from("not a JPEG"), await syntheticSlide()]);
-        await expect(phone.getByText("2 of 3 uploaded.")).toBeVisible();
-        await expect(phone.getByText(/Photo 2 · Export as JPEG/u)).toBeVisible();
-        await expect(button(phone, "Garden (2)")).toBeEnabled();
-        expect(uploads).toHaveLength(2);
-        expect(Math.max(...uploads)).toBeLessThan(710000);
-        const thumb = phone.getByRole("img", { name: "Photo 1", exact: true });
-        await expect
-          .poll(() =>
-            thumb.evaluate((canvas) => {
-              if (
-                !(canvas instanceof HTMLCanvasElement) ||
-                canvas.height !== 192 ||
-                canvas.width !== 144
-              )
-                return false;
-              const context = canvas.getContext("2d");
+      const camera = await syntheticCameraPhoto();
+      expect(camera.byteLength).toBeGreaterThan(2 * 1024 * 1024);
+      const uploads: number[] = [];
+      phone.on("request", (request) => {
+        if (request.url().endsWith("/api/admin/photos/upload"))
+          uploads.push(request.postDataBuffer()?.byteLength ?? 0);
+      });
+      await openLibrary(phone, origin);
+      await upload(phone, [camera, Buffer.from("not a JPEG"), await syntheticSlide()]);
+      await expect(phone.getByText("2 of 3 uploaded.")).toBeVisible();
+      await expect(phone.getByText(/Photo 2 · Export as JPEG/u)).toBeVisible();
+      await expect(button(phone, "Garden (2)")).toBeEnabled();
+      expect(uploads).toHaveLength(2);
+      expect(Math.max(...uploads)).toBeLessThan(710000);
+      const thumb = phone.getByRole("img", { name: "Photo 1", exact: true });
+      await expect
+        .poll(() =>
+          thumb.evaluate((canvas) => {
+            if (
+              !(canvas instanceof HTMLCanvasElement) ||
+              canvas.height !== 192 ||
+              canvas.width !== 144
+            )
+              return false;
+            const context = canvas.getContext("2d");
 
-              if (!context) return false;
-              const top = context.getImageData(72, 45, 1, 1).data;
-              const bottom = context.getImageData(72, 145, 1, 1).data;
+            if (!context) return false;
+            const top = context.getImageData(72, 45, 1, 1).data;
+            const bottom = context.getImageData(72, 145, 1, 1).data;
 
-              return (
-                Number(top[0]) > Number(top[2]) + 60 && Number(bottom[2]) > Number(bottom[0]) + 60
-              );
-            }),
-          )
-          .toBe(true);
-        expect(
-          await phone.evaluate(() => document.documentElement.scrollWidth),
-        ).toBeLessThanOrEqual(320);
-        await button(phone, "Remove from album · Photo 1").click();
-        await expect(button(phone, "Garden (1)")).toBeEnabled();
-        await button(phone, "Add to album · Photo 1").click();
-        await expect(button(phone, "Garden (2)")).toBeEnabled();
-        expect(uploads).toHaveLength(2);
-      } finally {
-        await phone.close();
-      }
+            return (
+              Number(top[0]) > Number(top[2]) + 60 && Number(bottom[2]) > Number(bottom[0]) + 60
+            );
+          }),
+        )
+        .toBe(true);
+      expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        320,
+      );
+      await button(phone, "Remove from album · Photo 1").click();
+      await expect(button(phone, "Garden (1)")).toBeEnabled();
+      await button(phone, "Add to album · Photo 1").click();
+      await expect(button(phone, "Garden (2)")).toBeEnabled();
+      expect(uploads).toHaveLength(2);
     },
     { householdPhotos: true, adminCredentials },
   );
@@ -492,42 +487,37 @@ test("hides household controls when protected with only browser photos enabled @
   );
 });
 
-test("keeps the gallery page and keyboard focus through membership changes and clamps when emptied @phone", async ({
-  page,
+test("keeps the gallery page and keyboard focus through membership changes and clamps when emptied @fixed-app", async ({
   browser,
 }) => {
   const phone = await adminPhone(browser);
   await isolatedHousehold(
-    page,
+    phone,
     async (origin) => {
-      try {
-        await openLibrary(phone, origin);
-        const jpeg = await syntheticSlide();
-        await upload(
-          phone,
-          Array.from({ length: 9 }, () => jpeg),
-        );
-        await expect(button(phone, "Garden (9)")).toBeEnabled();
-        await button(phone, "More photos").click();
-        await button(phone, "Remove from album · Photo 9").press("Enter");
-        const add = button(phone, "Add to album · Photo 9");
-        await expect(add).toBeEnabled();
-        await expect(add).toBeFocused();
-        await add.press("Enter");
-        await expect(button(phone, "Remove from album · Photo 9")).toBeFocused();
-        await expect(button(phone, "Garden (9)")).toBeEnabled();
-        await button(phone, "Refresh library").press("Enter");
-        await expect(button(phone, "Remove from album · Photo 9")).toBeEnabled();
-        await expect(button(phone, "Refresh library")).toBeFocused();
-        await button(phone, "Delete photo · Photo 9").click();
-        await button(phone, "Confirm").press("Enter");
-        await expect(button(phone, "Garden (8)")).toBeEnabled();
-        await expect(button(phone, "Delete photo · Photo 8")).toBeVisible();
-        await expect(button(phone, "Previous photos")).toHaveCount(0);
-        await expect(button(phone, "More photos")).toHaveCount(0);
-      } finally {
-        await phone.close();
-      }
+      await openLibrary(phone, origin);
+      const jpeg = await syntheticSlide();
+      await upload(
+        phone,
+        Array.from({ length: 9 }, () => jpeg),
+      );
+      await expect(button(phone, "Garden (9)")).toBeEnabled();
+      await button(phone, "More photos").click();
+      await button(phone, "Remove from album · Photo 9").press("Enter");
+      const add = button(phone, "Add to album · Photo 9");
+      await expect(add).toBeEnabled();
+      await expect(add).toBeFocused();
+      await add.press("Enter");
+      await expect(button(phone, "Remove from album · Photo 9")).toBeFocused();
+      await expect(button(phone, "Garden (9)")).toBeEnabled();
+      await button(phone, "Refresh library").press("Enter");
+      await expect(button(phone, "Remove from album · Photo 9")).toBeEnabled();
+      await expect(button(phone, "Refresh library")).toBeFocused();
+      await button(phone, "Delete photo · Photo 9").click();
+      await button(phone, "Confirm").press("Enter");
+      await expect(button(phone, "Garden (8)")).toBeEnabled();
+      await expect(button(phone, "Delete photo · Photo 8")).toBeVisible();
+      await expect(button(phone, "Previous photos")).toHaveCount(0);
+      await expect(button(phone, "More photos")).toHaveCount(0);
     },
     { householdPhotos: true, adminCredentials },
   );

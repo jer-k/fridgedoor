@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "../support/isolated-household.ts";
 
 const meal = { id: "soup", name: "Soup", ingredients: ["Stock"], instructions: ["Simmer."] };
@@ -46,61 +46,28 @@ async function showReminder(page: Page) {
   );
 }
 
-const rows = [
-  {
-    path: "/lists",
-    text: (page: Page) =>
-      page
-        .getByRole("complementary", { name: "Reminders" })
-        .getByText("School play", { exact: true }),
-    sizes: ["28px", "36px"],
-  },
-  {
-    path: "/meals",
-    text: (page: Page) => page.getByRole("heading", { name: "Soup" }),
-    sizes: ["30.8px", "36px"],
-  },
-  {
-    path: "/lists",
-    text: (page: Page) => page.getByText("Milk", { exact: true }),
-    sizes: ["22px", "28px"],
-  },
-  {
-    path: "/lists",
-    text: (page: Page) => page.getByRole("heading", { name: "Groceries" }),
-    sizes: ["40px", "43px"],
-  },
-  {
-    path: "/meals",
-    text: async (page: Page) => (await openReader(page)).getByText("Simmer."),
-    sizes: ["22px", "28px"],
-  },
-  {
-    path: "/meals",
-    text: async (page: Page) => (await openReader(page)).getByText("Prep time"),
-    sizes: ["18px", "23px"],
-  },
-  {
-    path: "/today",
-    text: async (page: Page) => {
-      await page.getByRole("button", { name: /^Kitchen timers/u }).click();
+async function fontSize(text: Locator, pixels: number) {
+  await expect
+    .poll(() => text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)), {
+      message: `Font size of ${text} at ${text.page().viewportSize()?.width}px`,
+    })
+    .toBeCloseTo(pixels, 2);
+}
 
-      return page.getByRole("dialog").getByText("Eggs", { exact: true });
-    },
-    sizes: ["22px", "28px"],
-  },
-  {
-    path: "/today",
-    text: async (page: Page) => {
-      await page.getByRole("button", { name: /^View all/u }).click();
+async function wallSizes(
+  page: Page,
+  ...samples: [text: Locator, at1280: number, at1920: number][]
+) {
+  await page.setViewportSize({ width: 1280, height: 900 });
 
-      return page.getByRole("dialog").getByText("Bins tonight.");
-    },
-    sizes: ["22px", "28px"],
-  },
-] as const;
+  for (const [text, at1280] of samples) await fontSize(text, at1280);
 
-test("grows page text with the library's only on walls 1280px wide and up", async ({
+  await page.setViewportSize({ width: 1920, height: 900 });
+
+  for (const [text, , at1920] of samples) await fontSize(text, at1920);
+}
+
+test("grows page text with the library's only on walls 1280px wide and up @fixed-app", async ({
   page,
   request,
   emptyHousehold,
@@ -117,21 +84,35 @@ test("grows page text with the library's only on walls 1280px wide and up", asyn
   await post("announcements", { data: { id: "bins", text: "Bins tonight." } });
   await showReminder(page);
 
-  const check = async (row: (typeof rows)[number], width: number, query: string, size: string) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${emptyHousehold}${row.path}${query}`);
-    const text = await row.text(page);
-    await expect
-      .poll(() => text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)))
-      .toBeCloseTo(parseFloat(size), 2);
-  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${emptyHousehold}/lists?density=wall`);
+  const reminders = page.getByRole("complementary", { name: "Reminders" });
+  await wallSizes(
+    page,
+    [reminders.getByText("School play", { exact: true }), 28, 36],
+    [page.getByText("Milk", { exact: true }), 22, 28],
+    [page.getByRole("heading", { name: "Groceries" }), 40, 43],
+  );
 
-  for (const row of rows) {
-    await check(row, 1280, "?density=wall", row.sizes[0]);
-    await check(row, 1920, "?density=wall", row.sizes[1]);
-  }
+  await page.goto(`${emptyHousehold}/meals?density=wall`);
+  await wallSizes(page, [page.getByRole("heading", { name: "Soup" }), 30.8, 36]);
+  const reader = await openReader(page);
+  const step = reader.getByText("Simmer.");
+  await wallSizes(page, [step, 22, 28], [reader.getByText("Prep time"), 18, 23]);
+  await page.setViewportSize({ width: 820, height: 900 });
+  await fontSize(step, 17);
 
-  const step = rows[4];
-  await check(step, 820, "?density=wall", "17px");
-  await check(step, 1280, "", "17px");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${emptyHousehold}/meals`);
+  await fontSize((await openReader(page)).getByText("Simmer."), 17);
+
+  await page.goto(`${emptyHousehold}/today?density=wall`);
+  await page.getByRole("button", { name: /^Kitchen timers/u }).click();
+  const timers = page.getByRole("dialog", { name: "Kitchen timers" });
+  await wallSizes(page, [timers.getByText("Eggs", { exact: true }), 22, 28]);
+  await timers.getByRole("button", { name: "Close" }).click();
+  await expect(timers).toBeHidden();
+
+  await page.getByRole("button", { name: /^View all/u }).click();
+  await wallSizes(page, [page.getByRole("dialog").getByText("Bins tonight."), 22, 28]);
 });

@@ -11,6 +11,7 @@ import { asked } from "../support/discard-question.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test as isolatedTest } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
+import { customizeTodayButton } from "../support/today-layout.ts";
 
 function displaySettings(page: Page) {
   const panel = page.getByRole("region", { name: "Display" });
@@ -358,7 +359,7 @@ isolatedTest(
     const url = `${emptyHousehold}/today?density=wall`;
 
     await page.goto(url);
-    const open = page.getByRole("button", { name: "Customize Today" });
+    const open = customizeTodayButton(page);
     const dialog = page.getByRole("dialog", { name: "Customize Today" });
     const save = dialog.getByRole("button", { name: "Save layout" });
     const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
@@ -571,7 +572,7 @@ isolatedTest(
     await notes.getByRole("button", { name: "Close" }).tap();
     await expect(notes).toBeHidden();
     await expect(post).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Customize Today" })).toBeFocused();
+    await expect(customizeTodayButton(page)).toBeFocused();
 
     const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
     await timers.tap();
@@ -663,7 +664,7 @@ isolatedTest(
     await page.setViewportSize({ width: 320, height: 568 });
     await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), id);
     await page.goto(`${emptyHousehold}/today`);
-    const open = page.getByRole("button", { name: "Customize Today" });
+    const open = customizeTodayButton(page);
     await open.tap();
     const dialog = page.getByRole("dialog", { name: "Customize Today" });
     const save = dialog.getByRole("button", { name: "Save layout" });
@@ -717,7 +718,7 @@ isolatedTest(
     const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
 
     await page.goto(`${emptyHousehold}/today`);
-    const open = page.getByRole("button", { name: "Customize Today" });
+    const open = customizeTodayButton(page);
     const dialog = page.getByRole("dialog", { name: "Customize Today" });
     const tonight = dialog.getByRole("checkbox", { name: "Show Tonight’s dinner" });
     const chores = dialog.getByRole("checkbox", { name: "Show Chores" });
@@ -886,7 +887,7 @@ isolatedTest(
     await expect(post).toHaveCount(0);
     initialRead.resolve();
 
-    const open = page.getByRole("button", { name: "Customize Today" });
+    const open = customizeTodayButton(page);
     await open.tap();
     const dialog = page.getByRole("dialog", { name: "Customize Today" });
     const showAnnouncements = dialog.getByRole("checkbox", { name: "Show Announcements" });

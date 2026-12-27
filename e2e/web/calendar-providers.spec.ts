@@ -420,7 +420,9 @@ test.describe("Google writes", () => {
     await page.goto(origin + "/settings");
     const allow = page.getByRole("button", { name: "Allow Google writes" });
     const confirm = page.getByRole("button", { name: "Confirm as admin" });
-    await allow.focus();
+    await expect(allow).toBeVisible();
+    await page.getByRole("button", { name: "Add calendar", exact: true }).press("Tab");
+    await expect(allow).toBeFocused();
     await page.keyboard.down("Enter");
     await expect(confirm).toBeFocused();
     await page.keyboard.down("Enter");

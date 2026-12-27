@@ -6,6 +6,7 @@ import { defaultTodayWidgets } from "../../packages/domain/src/displays.ts";
 import { asked, captureBack, measure, tapOutside } from "../support/discard-question.ts";
 import { test } from "../support/isolated-household.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
+import { customizeTodayButton } from "../support/today-layout.ts";
 
 const note = "Bins go out tonight.";
 
@@ -34,7 +35,7 @@ function layout(page: Page) {
 
   return {
     editor,
-    open: page.getByRole("button", { name: "Customize Today" }),
+    open: customizeTodayButton(page),
     agenda: editor.getByRole("checkbox", { name: "Show Agenda" }),
     save: editor.getByRole("button", { name: "Save layout" }),
     close: editor.getByRole("button", { name: "Close", exact: true }),
