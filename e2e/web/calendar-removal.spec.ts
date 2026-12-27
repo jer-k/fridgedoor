@@ -64,7 +64,7 @@ async function openEditor(page: Page, title: string) {
   return editor;
 }
 
-test("confirms a one-off deletion and restores focus to Calendar @pg-tablet", async ({
+test("confirms a one-off deletion and restores focus to Calendar @chromium-tablet", async ({
   page,
   request,
   calendar,
@@ -184,7 +184,7 @@ test("cancels the selected moved occurrence with its original key", async ({
   expect(current.value.overrides).toEqual([{ ...moved, cancelled: true }]);
 });
 
-test("reviews and confirms whole-series removal with saved exceptions after a same-count conflict @pg", async ({
+test("reviews and confirms whole-series removal with saved exceptions after a same-count conflict", async ({
   page,
   request,
   calendar,

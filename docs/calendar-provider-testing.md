@@ -14,9 +14,8 @@ engine. For a shorter run, add `--project 'chromium / phone portrait'`
 or `--project 'webkit / wall display'`. Use
 `E2E_SUITE=calendar pnpm verify --workers=1` to also run the repo checks
 and build. The SQLite app matrix includes the three read-only provider flows and Google publication cases.
-The private verification cases run only in the standalone suite. The
-quick and full app Postgres matrices skip both groups. Run them on
-Postgres through the standalone suite below. The reports label each
+The private verification cases run only in the standalone suite. When `TEST_DATABASE_URL` is set, the Node app suite excludes provider
+fixtures. Run them on Postgres through the standalone suite below. The reports label each
 provider fixture with its database.
 
 ## Disposable Postgres

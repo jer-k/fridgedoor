@@ -58,7 +58,7 @@ async function atRest(target: Locator) {
     .toBe(true);
 }
 
-test("saves a goal, confirms once and replays a lost reply without spending twice @pg", async ({
+test("saves a goal, confirms once and replays a lost reply without spending twice", async ({
   page,
   request,
   emptyHousehold: origin,

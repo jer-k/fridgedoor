@@ -54,20 +54,14 @@ test("keeps the optional rewards slot across legacy Today writes on workerd", as
   expect(await (await request.get(path)).json()).toEqual(expected);
 });
 
-test("uses a synthetic admin demo and checks browser writes on workerd", async ({
-  page,
-  request,
-}) => {
+test("requires the admin header for demo writes on workerd", async ({ request }) => {
   expect(await (await request.get("/api/admin/access")).json()).toEqual({ mode: "demo" });
   const { version } = await (await request.get("/api/admin")).json();
   const name = "Demo " + crypto.randomUUID();
   const data = { name, version };
   expect((await request.put("/api/admin", { data })).status()).toBe(403);
-  await page.goto("/admin");
-  const field = page.getByRole("textbox", { name: "Household name" });
-  await field.fill(name);
-  await page.getByRole("button", { name: "Save name" }).click();
-  await expect(page.getByText("Household name saved.")).toBeVisible();
+  const saved = await request.put("/api/admin", { headers: { "x-fridgedoor-admin": "1" }, data });
+  await expect(saved).toBeOK();
   expect(await (await request.get("/api/admin")).json()).toEqual({ name, version: version + 1 });
 });
 

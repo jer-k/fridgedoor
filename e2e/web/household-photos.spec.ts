@@ -33,7 +33,7 @@ async function upload(phone: Page, buffers: Buffer[]) {
   );
 }
 
-test("a phone prepares a rotated camera JPEG and keeps both successes in a mixed batch @phone @pg", async ({
+test("a phone prepares a rotated camera JPEG and keeps both successes in a mixed batch @phone", async ({
   page,
   browser,
 }) => {
@@ -168,7 +168,7 @@ async function sleep(wall: Page, origin: string) {
   await wall.clock.resume();
 }
 
-test("the linked wall approves an album separately and follows edits and revocation without a login @phone @pg", async ({
+test("the linked wall approves an album separately and follows edits and revocation without a login @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -228,7 +228,7 @@ async function copies(wall: Page, store: "trust" | "slides" = "slides") {
   );
 }
 
-test("offline approval expires after sleep and reconnect purges a removed photo @phone @pg", async ({
+test("offline approval expires after sleep and reconnect purges a removed photo @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -271,7 +271,7 @@ test("offline approval expires after sleep and reconnect purges a removed photo 
   );
 });
 
-test("a reassignment needs new wall consent but no second code and a later stop clears copies @phone @pg", async ({
+test("a reassignment needs new wall consent but no second code and a later stop clears copies @phone @landscape", async ({
   page: wall,
   browser,
 }) => {
@@ -317,7 +317,7 @@ test("a reassignment needs new wall consent but no second code and a later stop 
   );
 });
 
-test("a late approved slide cannot return after a revocation, and browser-only photos remain @phone @pg", async ({
+test("a late approved slide cannot return after a revocation, and browser-only photos remain @phone", async ({
   page: wall,
   browser,
 }, info) => {
@@ -391,7 +391,7 @@ test("a late approved slide cannot return after a revocation, and browser-only p
   );
 });
 
-test("an interrupted approval reconciles once and a replacement link never inherits the photos @phone @pg", async ({
+test("an interrupted approval reconciles once and a replacement link never inherits the photos @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -451,7 +451,7 @@ const adminPhone = (browser: Browser) =>
     httpCredentials: { username: adminCredentials.email, password: adminCredentials.password },
   });
 
-test("hides household controls when protected with only browser photos enabled @phone @pg", async ({
+test("hides household controls when protected with only browser photos enabled @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -485,7 +485,7 @@ test("hides household controls when protected with only browser photos enabled @
   );
 });
 
-test("keeps the gallery page and keyboard focus through membership changes and clamps when emptied @phone @pg", async ({
+test("keeps the gallery page and keyboard focus through membership changes and clamps when emptied @phone", async ({
   page,
   browser,
 }) => {
@@ -526,7 +526,7 @@ test("keeps the gallery page and keyboard focus through membership changes and c
   );
 });
 
-test("a stale code tab cannot replace a working album approval @phone @pg", async ({
+test("a stale code tab cannot replace a working album approval @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -574,7 +574,7 @@ test("a stale code tab cannot replace a working album approval @phone @pg", asyn
   );
 });
 
-test("distinguishes equal albums in selection, assignment and deletion @phone @pg", async ({
+test("distinguishes equal albums in selection, assignment and deletion @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -618,7 +618,7 @@ for (const stop of [true, false]) {
     (stop
       ? "Stop during a failed access check"
       : "A confirmed shutdown after a failed access check") +
-      " removes offline photos despite an outstanding album read @phone @pg",
+      " removes offline photos despite an outstanding album read @phone",
     async ({ page: wall, browser }) => {
       const phone = await adminPhone(browser);
       const held = Promise.withResolvers<void>();

@@ -2,14 +2,22 @@
 
 The PR goal is five minutes from push to the final required result, including
 queue time. Job timeouts are separate safeguards. A slow run should leave
-enough time for a failure report.
+enough time for a failure report. Browser shards stop after 15 minutes
+inside a 20-minute job so Playwright can save traces and upload the report.
+A newer push cancels superseded checks on its PR or on main. Scheduled and
+manual E2E runs have separate concurrency groups. Deployment still queues
+each main revision.
 
 ## Which tests run
 
 - Check runs formatting, lint, type checks, Effect diagnostics, the Storybook
-  package and accessibility tests and a Docker smoke test. The Vitest job always supplies
-  `TEST_DATABASE_URL`. Database suites register SQLite unconditionally and
-  add Postgres when that variable is set. Keep testing each API over HTTP.
+  package and accessibility tests and a Docker smoke test.
+  Vitest runs three disjoint groups in parallel.
+  The server and calendar job sets `TEST_DATABASE_URL` to exercise SQLite and
+  Postgres. CPU-heavy model searches run in `fridgedoor-models`. All other
+  projects run in the unit and UI job. The model globs in
+  [vitest.config.ts](../vitest.config.ts) are for database-independent
+  searches. Keep SQL and HTTP replay tests in the database projects.
   The MCP package checks that every API endpoint has a tool or a documented
   exclusion. The server integration exercises MCP tools against the real
   HTTP API on both databases.
@@ -19,22 +27,26 @@ enough time for a failure report.
   DOM and headless tests), server tests and SQL tests keep file isolation.
   The setup guard rejects DOM tests in the headless projects, so add new DOM
   files to the headless UI glob exclusions in `vitest.config.ts` to keep them isolated.
-- On pull requests and pushes to main, E2E runs the quick matrix. Chromium
-  covers the phone app and portrait tablet workbench. WebKit covers the wall.
-  Both also run the landscape theme checks. Chromium exercises the task spec
-  on a portrait tablet for native touch on both databases. The static
-  workbench runs once. The workerd suite runs on Durable Object SQLite and
-  Hyperdrive Postgres, including the ordered roster cases. The smoke starts
-  both Workers and checks that an MCP write is visible through the app API.
-  The [calendar provider harness](calendar-provider-testing.md) runs in the SQLite
-  app matrix and has a standalone run for disposable Postgres.
-- Component projects depend on a warm-up that opens one workbench case per
-  browser, so the server has compiled its modules before the first test. Each
-  shard runs its own.
+- On pull requests and pushes to main, E2E runs browser tests on Node
+  SQLite. Chromium covers the phone app and portrait tablet workbench.
+  WebKit covers the wall. Tags below select additional profiles, including
+  both landscape theme checks. Each engine installs only its own browser.
+  The [calendar provider harness](calendar-provider-testing.md) runs in the
+  app suite and also supports standalone verification with disposable Postgres.
+- Quick app jobs use five Chromium and ten WebKit shards with two workers
+  each. WebKit has more tagged cases and longer browser interactions. The
+  live workbench uses five shards per engine. Each starts Vite and warms
+  one case before assertions begin. A separate job builds and tests the
+  static workbench once.
+- Two independent jobs start the app and MCP Workers, one on Durable Object
+  SQLite and one on Hyperdrive Postgres. They exercise requests directly,
+  including the admin write guard, ordered roster cases, static serving and
+  an MCP write read back through the app API. Neither job needs a browser.
 - The full E2E matrix runs nightly at 09:23 UTC and from **Actions → E2E →
-  Run workflow**. It includes every supported project on both Node stores,
-  all workbench sizes and both workerd stores. Use it before releases and
-  for broad changes to storage, input handling or responsive layout.
+  Run workflow**. It expands both engines to all supported app and workbench
+  viewports, with ten app shards per engine. Cases that set their own size
+  or require a specific input device keep the same profiles. CI covers both
+  SQL dialects through the server, calendar and workerd jobs on every run.
 
 ## Which PRs get a Preview
 
@@ -92,33 +104,42 @@ New cases in these files and the workbench run automatically in both engines.
 Keep native input skips explicit. If a case only executes in a particular
 project, ensure that project runs it in the quick matrix.
 
-Use a tag at the end of a test title to repeat a regression on a specific
-profile. Prefer a targeted repeat when an expanded run finds a real bug.
+Tag the test title only when the browser or device changes what it proves.
+A regression should run on the profile that exposed it. If the failure is
+about transactions, retries or conflicts, extend the direct API or store
+suite. Cover response order with controlled reads and a test clock. Keep
+visible layout, real input, focus and cross-device wiring in Playwright.
 
-| Tag             | Additional quick coverage                                       |
-| --------------- | --------------------------------------------------------------- |
-| `@pg`           | Postgres, Chromium phone                                        |
-| `@pg-tablet`    | Postgres, Chromium tablet portrait                              |
-| `@pg-webkit`    | Postgres, WebKit tablet portrait                                |
-| `@pg-landscape` | Postgres, Chromium tablet landscape                             |
-| `@landscape`    | Both SQLite engines and Postgres Chromium on a landscape tablet |
-| `@tablet`       | SQLite, WebKit tablet portrait                                  |
-| `@phone`        | SQLite, WebKit phone                                            |
+| Tag                | Selection                                                                    |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `@landscape`       | Add both landscape tablets in quick CI                                       |
+| `@tablet`          | Add WebKit tablet portrait in quick CI                                       |
+| `@chromium-tablet` | Add Chromium tablet portrait in quick CI                                     |
+| `@phone`           | Add WebKit phone in quick app CI                                             |
+| `@native-tablet`   | Run only on Chromium tablet portrait for CDP touch                           |
+| `@fixed-app`       | App sets its own size. Run only on Chromium phone and WebKit wall            |
+| `@fixed-workbench` | Case sets its own size. Run only on Chromium tablet portrait and WebKit wall |
 
 ## Local runs
 
-`pnpm verify` uses the full matrix by default with the configured store.
-To reproduce the quick browser jobs, start without `TEST_DATABASE_URL` for
-SQLite. For Postgres, use disposable databases and the [Hyperdrive test
-settings](cloudflare.md). The smoke tests write data.
+`pnpm verify` runs the full matrix by default. To match CI, leave
+`TEST_DATABASE_URL` unset for browser runs. A configured Node Postgres
+database is still available for local diagnosis. Use only disposable
+databases. For the second Worker run, set the [Hyperdrive test
+settings](cloudflare.md) before running the cloudflare command.
 
 ```sh
 pnpm build
-E2E_SUITE=cloudflare pnpm test:e2e
+E2E_SUITE=cloudflare pnpm test:e2e --workers=2
+E2E_SUITE=static pnpm test:e2e --workers=2
 E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e --workers=2
 E2E_MATRIX=quick E2E_SUITE=components pnpm test:e2e --workers=2
 ```
 
-Append `--list --reporter=list` to check selection without launching browsers.
-For a single shard, use the same project and shard arguments as
-[the workflow](../.github/workflows/e2e.yml).
+Append `--list --reporter=list` to compare selection before and after a
+change. To reproduce one WebKit app shard, append
+`--project 'webkit / *' --shard 1/10`. Use the same project and total as
+[the workflow](../.github/workflows/e2e.yml). Check actual results for
+runtime skips and keep traces for failures. When tuning shards, measure
+push to last result, queue, setup, slowest shard and summed job minutes.
+Count failures and cancellations separately from successful timings.

@@ -112,7 +112,7 @@ runs:
           sleep 5
         done
 
-        sudo -n DEBIAN_FRONTEND=noninteractive "$(command -v node)" "$playwright_cli" install-deps "${browsers[@]}"
+        sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --no-download -- "${packages[@]}"
         sudo -n apt-get autoclean
         sudo -n find "$APT_ARCHIVES" -maxdepth 1 -type f -name '*.deb' \
           -exec chown "$(id -u):$(id -g)" {} + -exec chmod 0644 {} +

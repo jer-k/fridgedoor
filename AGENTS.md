@@ -111,19 +111,21 @@ changes behavior. A change with no runtime effect says so instead. See
 [Preview verification](docs/preview-verification.md). For UI changes,
 complete the [visual review](#visual-review-for-ui-changes) before marking ready.
 
-CI runs static checks, one Vitest job with both SQLite and Postgres, the
-Storybook package and accessibility tests and the Docker smoke test in `check.yml`. On PRs
-and pushes to main, `e2e.yml` runs the quick matrix. It runs every browser
-scenario on representative devices, repeats selected workflows on Postgres
-and tests both workerd stores. Nightly and manual E2E runs exercise every
-combination. Local Playwright defaults to the full matrix. See
-[CI coverage](docs/ci.md) for project selection and local commands.
+CI runs static checks, parallel Vitest jobs, Storybook package and
+accessibility tests and the Docker smoke test in `check.yml`. Test store
+and HTTP behavior on both SQLite and Postgres. In `e2e.yml`, browser tests
+use SQLite. Separate HTTP jobs exercise both workerd stores. On PRs and
+pushes to main, the quick matrix uses representative devices in both
+engines. Nightly and manual runs expand viewport coverage. Local Playwright
+defaults to the full matrix. See [CI coverage](docs/ci.md) for selectors
+and local commands.
 `deploy-main.yml` deploys the app, MCP and Storybook base Workers from `main`.
 `preview.yml` deploys the named Previews for same-repository PRs that are
 ready for review, links them in one PR comment and removes them when the PR
 closes. It skips drafts and PRs that change only tests or docs. The workflows publish public URLs.
 App PR Previews start with demo data.
-Set `E2E_SUITE=components` or `E2E_SUITE=app` to run one group locally.
+Set `E2E_SUITE=components`, `E2E_SUITE=static` or `E2E_SUITE=app` to run the
+live workbench, built workbench or Node app locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
 
 For the deployment workflows, actionlint 1.7.12 needs an exclusion for the
@@ -372,11 +374,13 @@ draft. An editor with a nested confirmation needs its own regression case.
   behavior. Continue the visual review below at all affected sizes.
 - Check [the current selectors](playwright.config.ts) and [tag table](docs/ci.md#adding-coverage).
   The quick matrix already selects both engines for ordinary specs.
-  Tags add runs. For example, `@landscape` also selects Postgres today.
+  Use tags for extra viewports and to constrain native or fixed-size cases.
+  Never replay UI workflows to test another database in CI.
   Avoid whole-file repeats for one case and extra size projects when a test
   sets its own viewport. Check the actual viewport, density and input mode.
 - For selection changes, compare Playwright `--list --reporter=list` before
-  and after across quick and full, including both app stores and components.
+  and after across quick and full, including app, components, the static
+  workbench and both workerd stores.
   Run affected cases on the retained profiles. Discovery alone misses
   runtime skips. In the PR, name the risk, changed execution counts and
   where each removed assertion or profile is still covered.
@@ -389,7 +393,7 @@ draft. An editor with a nested confirmation needs its own regression case.
 ### CI cleanup plan
 
 This is a sequence for assigned cleanup work. Keep feature changes scoped
-to their own coverage. The phases below describe proposed changes to CI.
+to their own coverage. Repeat the measurements as coverage changes.
 
 1. **Refresh the baseline after in-flight work lands.** Sync the planning
    branch with `main`. Record the base SHA, selected and executed cases by

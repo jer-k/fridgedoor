@@ -128,7 +128,7 @@ test("keeps the countdown on the rotating outer carousel", async ({ page }) => {
   expect((await countdownStyles(innerDot)).name).toBe("none");
 });
 
-test("reveals the active album thumbnail on a phone", async ({ page }) => {
+test("reveals the active album thumbnail on a phone @fixed-workbench", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openDemo(page, "LightboxDemo/album");
@@ -164,7 +164,7 @@ test("reveals the active album thumbnail on a phone", async ({ page }) => {
 for (const demo of demos) {
   const path = demo.path;
 
-  test(`${path} renders real photos without overflow`, async ({ page }, testInfo) => {
+  test(`${path} renders real photos without overflow @landscape`, async ({ page }, testInfo) => {
     const errors: Error[] = [];
     page.on("pageerror", (error) => errors.push(error));
 
@@ -277,7 +277,7 @@ for (const demo of demos) {
   });
 }
 
-test("slideshow caption, tabs and controls do not intersect", async ({ page }) => {
+test("slideshow caption, tabs and controls do not intersect @fixed-workbench", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 
   for (const viewport of [
@@ -315,7 +315,7 @@ test("slideshow caption, tabs and controls do not intersect", async ({ page }) =
   }
 });
 
-test("theme and density inherit independently", async ({ page }) => {
+test("theme and density inherit independently @fixed-workbench", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const root = await openDemo(page, "AgendaDemo/home");
   const carousel = root.getByRole("region", { name: "Recent photos" });

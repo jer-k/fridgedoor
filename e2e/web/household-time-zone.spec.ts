@@ -23,7 +23,7 @@ async function setZone(
   expect(await saved.json()).toEqual({ timeZone, version: version + 1 });
 }
 
-test("uses the household spring and fall days for calendar, dinner and chore reads @pg", async ({
+test("uses the household spring and fall days for calendar, dinner and chore reads", async ({
   page,
   request,
   emptyHousehold,

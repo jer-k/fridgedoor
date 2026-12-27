@@ -180,7 +180,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
   }
 });
 
-test("recovers from stale catalog writes and a lost placement response @pg", async ({
+test("recovers from stale catalog writes and a lost placement response", async ({
   page,
   request,
   emptyHousehold,

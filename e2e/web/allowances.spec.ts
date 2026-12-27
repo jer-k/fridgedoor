@@ -146,7 +146,7 @@ test.describe("weekly rate on Android", () => {
   });
 });
 
-test("reviews and retries an allowance posting before recording a separate payment @pg", async ({
+test("reviews and retries an allowance posting before recording a separate payment", async ({
   page,
   request,
   emptyHousehold: origin,
@@ -398,7 +398,7 @@ test("fits the earnings review and dialog at phone, tablet and wall sizes", asyn
   }
 });
 
-test("explains both blocked removals, then requires fresh confirmation after declining a bonus @pg", async ({
+test("explains both blocked removals, then requires fresh confirmation after declining a bonus", async ({
   page,
   request,
   emptyHousehold: origin,
@@ -603,7 +603,7 @@ test("returns focus to the opening button when the page is still inert as the di
   await expect(review).toBeFocused();
 });
 
-test("returns focus to Allowances when a peer settles an open confirmation @pg", async ({
+test("returns focus to Allowances when a peer settles an open confirmation", async ({
   page,
   request,
   emptyHousehold: origin,
@@ -665,7 +665,7 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   await expect(first("Mark paid for Ada Rose")).toHaveCount(0);
 });
 
-test("distinguishes members with the same name and balance throughout payment and correction @pg", async ({
+test("distinguishes members with the same name and balance throughout payment and correction", async ({
   page,
   request,
   emptyHousehold: origin,

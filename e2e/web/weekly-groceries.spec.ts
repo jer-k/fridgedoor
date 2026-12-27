@@ -504,7 +504,7 @@ test("rechecks a fresh press after the confirmation footer recovers or re-enable
   expect(commits).toBe(1);
 });
 
-test("retries the exact weekly request after a lost receipt and a peer plan change @pg", async ({
+test("retries the exact weekly request after a lost receipt and a peer plan change", async ({
   page,
   request,
   emptyHousehold,

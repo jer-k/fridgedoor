@@ -8,7 +8,7 @@ const test = base.extend<{ adminHousehold: string }>({
   adminHousehold: ({ page }, use) => isolatedHousehold(page, use, { adminDemo: true }),
 });
 
-test("edits the public demo with deliberate writes and reviews a competing name @pg", async ({
+test("edits the public demo with deliberate writes and reviews a competing name", async ({
   page,
   request,
   adminHousehold,
@@ -185,7 +185,7 @@ test("Save name keeps keyboard focus after a failed save and a successful retry 
   await expect(name).toHaveValue("Keyboard household");
 });
 
-test("setup keeps drafts on their own steps across peer changes and uses the saved calendar zone @pg @wall", async ({
+test("setup keeps drafts on their own steps across peer changes and uses the saved calendar zone @wall", async ({
   page,
   adminHousehold,
   request,

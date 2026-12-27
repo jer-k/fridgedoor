@@ -223,7 +223,7 @@ test("keeps a draft editable offline and sends it after reconnecting", async ({
   await expect(list.getByText("Take the library books on Friday.")).toBeVisible();
 });
 
-test("the wall dim clock waits for an announcement draft and confirmation", async ({
+test("the wall dim clock waits for an announcement draft and confirmation @phone", async ({
   page,
   request,
   emptyHousehold,
