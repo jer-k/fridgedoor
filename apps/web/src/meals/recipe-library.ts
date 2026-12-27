@@ -4,10 +4,74 @@ import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import type { Meal } from "@fridgedoor/domain/dinners";
+import { Component, Mount } from "effect/ui";
+import { Effect, Schema, Stream } from "effect";
 import type { Html } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
 
 type Message = typeof Message.Type;
+
+/**
+ * Someone can search the library while the week above it loads. If that
+ * week collapses to a retry or grows with long titles, hold the visible
+ * field in place. A scroll away or focus change releases the anchor.
+ */
+export const KeepLibraryPosition = Mount.make(
+  "KeepLibraryPosition",
+  { args: { plan: Schema.Literals(["loading", "error", "retained", "ready"]) } },
+  (library: HTMLElement, initial, changes) => {
+    const page = library.ownerDocument;
+    const browser = page.defaultView;
+
+    if (!browser) return Effect.succeed(Component.noop);
+    let plan = initial.plan;
+    let anchor: { control: Element; top: number } | undefined;
+
+    const remember = () => {
+      anchor = undefined;
+
+      if (plan !== "loading" && plan !== "error") return;
+      const control = page.activeElement;
+
+      if (!control || !library.contains(control)) return;
+      const { top, bottom } = control.getBoundingClientRect();
+
+      if (top >= 0 && bottom <= browser.innerHeight) anchor = { control, top };
+    };
+
+    const afterRead = () => {
+      if (anchor && page.activeElement === anchor.control && library.contains(anchor.control)) {
+        const shift = anchor.control.getBoundingClientRect().top - anchor.top;
+
+        if (Math.abs(shift) >= 1) browser.scrollBy({ top: shift, behavior: "instant" });
+      }
+
+      remember();
+    };
+
+    return Effect.acquireRelease(
+      Effect.sync(() => {
+        library.addEventListener("focusin", remember);
+        browser.addEventListener("scroll", remember);
+      }),
+      () =>
+        Effect.sync(() => {
+          library.removeEventListener("focusin", remember);
+          browser.removeEventListener("scroll", remember);
+        }),
+    ).pipe(
+      Effect.andThen(
+        Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            plan = next.plan;
+            afterRead();
+          }),
+        ),
+      ),
+      Effect.as(Component.noop),
+    );
+  },
+);
 
 export function mealLibraryTriggerId<M>(h: Html.H<M>) {
   return h.id("new-meal");

@@ -979,6 +979,13 @@ test.describe("Meals planner", () => {
 
       return failDetailRead && method === "GET" ? route.fulfill({ status: 503 }) : route.continue();
     });
+    const weekRead = Promise.withResolvers<void>();
+    const weeks = "**/api/dinners?*";
+
+    await page.route(weeks, async (route) => {
+      await weekRead.promise;
+      await route.abort();
+    });
     await page.setViewportSize({ width: 320, height: 740 });
     await Promise.all([
       page.waitForResponse(
@@ -998,6 +1005,32 @@ test.describe("Meals planner", () => {
     await expect(edit).toHaveCSS("min-height", "56px");
     await expect(view).toHaveCSS("min-height", "56px");
     await page.evaluate(() => document.fonts.ready);
+
+    const plan = page.getByRole("region", { name: "Dinner plan" });
+    const position = () => search.evaluate((input) => input.getBoundingClientRect().top);
+    const onPage = () => search.evaluate((input) => input.getBoundingClientRect().top + scrollY);
+
+    await expect(plan.getByRole("status")).toHaveText("Loading dinner plan…");
+    await expect(plan.getByRole("button", { name: /Add dinner/ })).toHaveCount(0);
+    await search.fill("limes");
+    await search.evaluate((input) => input.scrollIntoView({ block: "center" }));
+    await expect(search).toBeInViewport({ ratio: 1 });
+    const top = await position();
+    const pending = await onPage();
+
+    weekRead.resolve();
+    await expect(plan.getByRole("alert")).toContainText("Couldn’t load dinner plan.");
+    await expect(search).toBeFocused();
+    await expect(search).toBeInViewport({ ratio: 1 });
+    expect(Math.abs((await position()) - top)).toBeLessThanOrEqual(1);
+    await failReadsUntilNextClick(page, "/api/dinners");
+    await page.unroute(weeks);
+    await plan.getByRole("button", { name: "Retry" }).press("Enter");
+    await expect(plan.getByRole("listitem")).toHaveCount(7);
+    await expect(plan).toBeFocused();
+    await expect(search).toHaveValue("limes");
+    expect(await onPage()).toBeCloseTo(pending, 0);
+    await search.clear();
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 740 });

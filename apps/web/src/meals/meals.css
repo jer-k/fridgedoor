@@ -50,8 +50,23 @@
   background: var(--fd-orchard-accent-surface);
 }
 
+.meals-loading-title {
+  display: grid;
+  grid-template-areas: "title";
+}
+
+.meals-title-stand-in {
+  grid-area: title;
+}
+
+.meals-title-measure {
+  grid-area: title;
+  visibility: hidden;
+}
+
 .meals-day-actions {
   display: flex;
+  min-block-size: var(--fd-orchard-target-size);
   align-items: center;
   gap: 0.5rem;
   min-inline-size: 0;
