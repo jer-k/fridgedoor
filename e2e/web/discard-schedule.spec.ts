@@ -5,6 +5,7 @@ import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { InvalidCalendarRequest, StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { asked, captureBack, tapOutside } from "../support/discard-question.ts";
 import { test as base } from "../support/isolated-household.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 const timeZone = "UTC";
 
@@ -139,6 +140,7 @@ test("asks before Escape loses a new time, and Cancel never asks @phone @tablet 
   await expect(question).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
+  await settledSheet(question);
   await axe(page, "[role=alertdialog]");
 
   if (browserName === "chromium") {
