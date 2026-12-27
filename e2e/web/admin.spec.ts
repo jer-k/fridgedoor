@@ -209,9 +209,11 @@ test("setup keeps drafts on their own steps across peer changes and uses the sav
   await expect(button("Edit Robin")).toBeVisible();
   await expect(member).toHaveValue("Rowan");
   await button("Setup overview").click();
-  await expect(button(/^Family members 1 member Unsaved changes/)).toBeVisible();
+  await expect(button("Family members")).toBeVisible();
+  await expect(button("Family members")).toHaveAccessibleDescription("1 member · Unsaved changes");
   await expect(finish).toHaveCount(0);
-  await button(/^Time zone .*Unsaved changes/).click();
+  await expect(button("Time zone")).toHaveAccessibleDescription(/Unsaved changes$/u);
+  await button("Time zone").click();
   await expect(zone).toHaveText("Asia/Tokyo");
   await button("Save time zone").click();
   await expect(page.getByText("Household time zone saved.")).toBeVisible();
@@ -226,12 +228,14 @@ test("setup keeps drafts on their own steps across peer changes and uses the sav
   await calendarName.fill("School days");
   await button("Review setup").click();
   await expect(finish).toHaveCount(0);
-  await button(/^Calendars None yet Unsaved changes/).click();
+  await expect(button("Calendars")).toHaveAccessibleDescription("None yet · Unsaved changes");
+  await button("Calendars").click();
   await expect(calendarName).toHaveValue("School days");
   await button("Create calendar").click();
   await expect(page.getByText("Calendar created.")).toBeVisible();
   await button("Review setup").click();
-  await expect(button(/^Calendars 1 calendar/)).toBeVisible();
+  await expect(button("Calendars")).toBeVisible();
+  await expect(button("Calendars")).toHaveAccessibleDescription("1 calendar");
   await expect(finish).toHaveAttribute("href", "/today?density=wall");
 });
 
@@ -243,11 +247,17 @@ test("failed setup reads stay distinct from empty lists and recover on request @
   await page.route(calendars, (r) => r.abort());
   await page.goto(adminHousehold + "/admin");
   await page.getByRole("button", { name: "Guided setup" }).click();
-  await expect(page.getByRole("button", { name: /Calendars Couldn’t load/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Calendars", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Calendars", exact: true }),
+  ).toHaveAccessibleDescription("Couldn’t load");
   await failReadsUntilNextClick(page, "/api/calendars");
   await page.unroute(calendars);
   await page.getByRole("button", { name: "Retry lists" }).press("Enter");
-  await expect(page.getByRole("button", { name: /Calendars None yet/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Calendars", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Calendars", exact: true }),
+  ).toHaveAccessibleDescription("None yet");
   await expect(page.getByRole("region", { name: "Setup overview" })).toBeFocused();
   await page.getByRole("button", { name: "Close guide" }).press("Enter");
   await expect(page.getByRole("button", { name: "Guided setup" })).toBeFocused();
@@ -277,7 +287,8 @@ test("setup keeps the chosen ICS feed and defaults to the effective board zone @
   const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
   await page.goto(adminHousehold + "/admin");
   await button("Guided setup").click();
-  await button(/^Calendars None yet/).click();
+  await expect(button("Calendars")).toHaveAccessibleDescription("None yet");
+  await button("Calendars").click();
   await expect(page.getByText("Couldn’t check for available ICS feeds.")).toBeVisible();
   await failReadsUntilNextClick(page, "/api/ics-feed-aliases");
   failing = false;
@@ -295,7 +306,8 @@ test("setup keeps the chosen ICS feed and defaults to the effective board zone @
   await expect(button("Retry subscription")).toBeVisible();
   await button("Review setup").click();
   await expect(page.getByRole("link", { name: "Finish and open Today" })).toHaveCount(0);
-  await button(/^Calendars .*Unsaved changes/).click();
+  await expect(button("Calendars")).toHaveAccessibleDescription(/Unsaved changes$/u);
+  await button("Calendars").click();
   await expect(feed).toHaveText(alias.label);
   expect(writes).toEqual([{ ownerId: null, timeZone }]);
   await setup.getByRole("button", { name: "Cancel" }).click();

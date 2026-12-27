@@ -6,11 +6,13 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Text } from "#components/ui/text";
+import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { PageHeader } from "#components/ui/page-header";
 import { AdminAccess, AdminHousehold } from "@fridgedoor/domain/admin";
 import { Effect, Layer, Predicate, Schema } from "effect";
-import { Command, Component, Head, UiSchema, type View } from "effect/ui";
+import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { SetupSummary } from "../household/setup-summary.ts";
@@ -40,7 +42,7 @@ const guideSteps = {
   calendars: { title: "4 of 4 · Connect calendars", next: "overview", action: "Review setup" },
 } satisfies Record<
   typeof SetupStep.Type,
-  { title: string; next: typeof Guide.Type; action: string }
+  { title: string; next: typeof Guide.Type; action: `Next: ${string}` | "Review setup" }
 >;
 
 const Message = UiSchema.TaggedEnum({
@@ -277,7 +279,7 @@ export const AdminPageNoDeps = Html.component({
               onPress: Message.RequestedAccess(),
             })
           : IconButton(h, {
-              key: "refresh",
+              key: authorized && guide !== null && guide !== "name" ? "step-refresh" : "refresh",
               id: retry,
               label: "Refresh access",
               icon: refreshCw,
@@ -293,10 +295,10 @@ export const AdminPageNoDeps = Html.component({
           onPress: Message.ChoseGuideStep({ step: "overview" }),
         });
 
-        const note = (text: string) => h.p.class("settings-card-note").children(text);
+        const note = (text: string) => Text(h, { tone: "muted", children: [text] });
 
         const status = (text: string) =>
-          h.p.class("settings-card-note").attr("role", "status").children(text);
+          Text(h, { tone: "muted", element: h.p.attr("role", "status"), children: [text] });
 
         const nameField =
           authorized &&
@@ -339,19 +341,22 @@ export const AdminPageNoDeps = Html.component({
 
         const keep = Button(h, {
           key: "keep",
-          label: "Keep my draft",
+          label: "Keep",
+          accessibleLabel: "Keep my draft",
           onPress: Message.KeptName(),
         });
 
         const discard = Button(h, {
           key: "discard",
-          label: "Discard draft",
+          label: "Discard",
+          accessibleLabel: "Discard draft",
           onPress: Message.DiscardedName(),
         });
 
         const save = Button(h, {
           key: "save",
-          label: "Save name",
+          label: "Save",
+          accessibleLabel: "Save name",
           variant: "primary",
           type: "submit",
           ref: saveButton,
@@ -359,16 +364,10 @@ export const AdminPageNoDeps = Html.component({
           pending: saving,
         });
 
-        const fill = (key: string, button: View.Element<typeof Message.Type>) =>
-          h.div.key(key).children(button);
-
         const iconRefresh =
           !needsWords &&
           !(authorized && (guide === "overview" || guide === "calendars")) &&
-          h.div
-            .key(authorized && guide !== null && guide !== "name" ? "step-refresh" : "refresh")
-            .class("admin-row-end")
-            .children(refresh);
+          refresh;
 
         const nameCard = Card(h, {
           children: [
@@ -382,18 +381,20 @@ export const AdminPageNoDeps = Html.component({
             saving && status("Saving household name…"),
             phase === "saved" && authorized && status("Household name saved."),
             issue,
-            h.div
-              .key("actions")
-              .class("admin-actions")
-              .children(
-                needsWords && fill("refresh", refresh),
-                phase === "review" && fill("keep", keep),
-                saved !== null &&
-                  draft !== null &&
-                  (phase === "review" || phase === "editing" || phase === "failed") &&
-                  fill("discard", discard),
-                authorized && fill("save", save),
-              ),
+            (authorized || needsWords) &&
+              Row(h, {
+                element: h.div.key("actions"),
+                justify: "end",
+                children: [
+                  needsWords && refresh,
+                  phase === "review" && keep,
+                  saved !== null &&
+                    draft !== null &&
+                    (phase === "review" || phase === "editing" || phase === "failed") &&
+                    discard,
+                  authorized && save,
+                ],
+              }),
           ],
         });
 
@@ -407,15 +408,15 @@ export const AdminPageNoDeps = Html.component({
         const next =
           step !== null &&
           Button(h, {
-            label: step.action,
-            variant: "primary",
+            label: step.next === "overview" ? "Review" : "Next",
+            accessibleLabel: step.action,
             onPress: Message.ChoseGuideStep({ step: step.next }),
           });
 
-        const intro = (text: string) => h.p.class("admin-note").children(text);
+        const intro = (text: string) => Text(h, { children: [text] });
 
         return h.div
-          .class("settings-page admin-page")
+          .class("settings-page")
           .onMount(
             KeepPanelFocus({
               controls: [authorized ? "name" : "", needsWords ? "words" : "icon"],
@@ -425,141 +426,161 @@ export const AdminPageNoDeps = Html.component({
           .attr("data-density", h.props.wall ? "wall" : undefined)
           .children(
             h.div.class("settings-header").children(header),
-            authorized &&
-              mode === "demo" &&
-              h.p
-                .key("demo")
-                .class("admin-note")
-                .attr("role", "status")
-                .children(
-                  "Open public demo. Anyone can edit this household. Use sample data only.",
-                ),
-            saved !== null &&
-              !signIn &&
-              phase !== "unavailable" &&
-              h.div
-                .key("guide")
-                .class("setup-row")
-                .children(
-                  authorized &&
-                    (guide === null
-                      ? h.div.key("start").children(guideStart)
-                      : h.h2
-                          .key("step")
-                          .id(heading)
-                          .ref(guideHeading)
-                          .attr("tabindex", "-1")
-                          .class("setup-title")
-                          .children(step?.title ?? "Set up your household")),
-                  iconRefresh,
-                ),
-            authorized &&
-              guide === "overview" &&
-              SetupSummary(h, {
-                props: {
-                  name: saved.name,
-                  zone,
-                  wall: h.props.wall,
-                  boardView: h.props.boardView,
-                  drafts,
-                },
-                onEmit: {
-                  ChoseStep: ({ step }) => Message.ChoseGuideStep({ step }),
-                  ClosedGuide: () => Message.ClosedGuide(),
-                },
-              }),
-            h.form
-              .key("household-name")
-              .attr("hidden", authorized && guide !== null && guide !== "name" ? "" : undefined)
-              .class("settings-card")
-              .on("submit", Message.SubmittedName())
-              .children(nameCard),
-            saved !== null &&
-              h.div
-                .key("household-editors")
-                .class("admin-editors")
-                .attr(
-                  "hidden",
-                  authorized && guide !== "overview" && guide !== "name" ? undefined : "",
-                )
-                .children(
-                  h.div
-                    .attr("hidden", guide === null || guide === "members" ? undefined : "")
-                    .children(
-                      guide === "members" &&
-                        intro(
-                          "Add the people who share your home. Members can own chores and calendars without signing in.",
-                        ),
-                      HouseholdSettings(h, {
-                        key: "members",
-                        props: { live: true, reserveRoster: true },
-                      }),
-                    ),
-                  h.div
-                    .attr("hidden", guide === null || guide === "zone" ? undefined : "")
-                    .children(
-                      guide === "zone" &&
-                        intro(
-                          "Keep each device’s local time or save one time zone for the household.",
-                        ),
-                      HouseholdTimeZoneSettings(h, { key: "zone", props: zone }),
-                    ),
-                  guide !== null &&
-                    h.div.attr("hidden", guide === "calendars" ? undefined : "").children(
-                      intro(
-                        "Anyone on your household network can manage calendars. Create a shared calendar or add an ICS subscription if a feed is available. You can also skip this step.",
-                      ),
-                      Alert(h, {
-                        tone: "danger",
-                        live: true,
-                        message: zone.failed
-                          ? "Couldn’t check the board time zone. Open Time zone from the setup overview to retry before adding a calendar."
-                          : undefined,
-                      }),
-                      h.details
-                        .class("setup-instructions")
-                        .children(
-                          h.summary("Google Calendar and CalDAV"),
-                          intro(
-                            "Ask the server operator to connect Google with the Google Calendar helper or connect CalDAV through the API. Then use the calendar API to add calendars from that account.",
-                          ),
-                          intro(
-                            "See the Google and CalDAV setup guides in the project documentation. Keep account details and private links out of the demo.",
-                          ),
-                        ),
-                      CalendarSettings(h, {
-                        props: {
-                          live: true,
-                          timeZone:
-                            zone.failed || zone.saved === null
-                              ? null
-                              : (zone.saved.timeZone ?? zone.deviceTimeZone),
-                        },
-                      }),
-                    ),
-                ),
-            saved !== null &&
-              h.div
-                .key("displays")
-                .attr("hidden", authorized && guide === null ? undefined : "")
-                .children(
-                  Stack(h, {
-                    gap: "large",
+            Stack(h, {
+              gap: "large",
+              children: [
+                authorized &&
+                  mode === "demo" &&
+                  Text(h, {
+                    element: h.p.key("demo").attr("role", "status"),
                     children: [
-                      NamedDisplays(h, {}),
-                      authorized && mode === "protected" && model.photos && LibraryAdmin(h, {}),
+                      "Open public demo. Anyone can edit this household. Use sample data only.",
                     ],
                   }),
-                ),
-            authorized &&
-              step !== null &&
-              h.div
-                .key("step-controls")
-                .class("admin-actions setup-actions")
-                .children(
-                  guide !== "calendars" && fill("overview", overview),
-                  next && fill("next", next),
-                ),
+                saved !== null &&
+                  !signIn &&
+                  phase !== "unavailable" &&
+                  Row(h, {
+                    element: h.div.key("guide"),
+                    grow: authorized && guide !== null && iconRefresh ? "first" : undefined,
+                    justify: "between",
+                    children: [
+                      authorized &&
+                        (guide === null
+                          ? guideStart
+                          : h.h2
+                              .key("step")
+                              .id(heading)
+                              .ref(guideHeading)
+                              .attr("tabindex", "-1")
+                              .class("setup-title")
+                              .children(step?.title ?? "Set up your household")),
+                      iconRefresh,
+                    ],
+                  }),
+                authorized &&
+                  guide === "overview" &&
+                  SetupSummary(h, {
+                    props: {
+                      name: saved.name,
+                      zone,
+                      wall: h.props.wall,
+                      boardView: h.props.boardView,
+                      drafts,
+                    },
+                    onEmit: {
+                      ChoseStep: ({ step }) => Message.ChoseGuideStep({ step }),
+                      ClosedGuide: () => Message.ClosedGuide(),
+                    },
+                  }),
+                h.form
+                  .key("household-name")
+                  .attr("hidden", authorized && guide !== null && guide !== "name" ? "" : undefined)
+                  .on("submit", Message.SubmittedName())
+                  .children(nameCard),
+                saved !== null &&
+                  h.div
+                    .key("household-editors")
+
+                    .attr(
+                      "hidden",
+                      authorized && guide !== "overview" && guide !== "name" ? undefined : "",
+                    )
+                    .children(
+                      Stack(h, {
+                        gap: "large",
+                        children: [
+                          h.div
+                            .attr("hidden", guide === null || guide === "members" ? undefined : "")
+                            .children(
+                              Stack(h, {
+                                children: [
+                                  guide === "members" &&
+                                    intro(
+                                      "Add the people who share your home. Members can own chores and calendars without signing in.",
+                                    ),
+                                  HouseholdSettings(h, {
+                                    key: "members",
+                                    props: { live: true, reserveRoster: true },
+                                  }),
+                                ],
+                              }),
+                            ),
+                          h.div
+                            .attr("hidden", guide === null || guide === "zone" ? undefined : "")
+                            .children(
+                              Stack(h, {
+                                children: [
+                                  guide === "zone" &&
+                                    intro(
+                                      "Keep each device’s local time or save one time zone for the household.",
+                                    ),
+                                  HouseholdTimeZoneSettings(h, { key: "zone", props: zone }),
+                                ],
+                              }),
+                            ),
+                          guide !== null &&
+                            h.div.attr("hidden", guide === "calendars" ? undefined : "").children(
+                              Stack(h, {
+                                children: [
+                                  intro(
+                                    "Anyone on your household network can manage calendars. Create a shared calendar or add an ICS subscription if a feed is available. You can also skip this step.",
+                                  ),
+                                  Alert(h, {
+                                    tone: "danger",
+                                    live: true,
+                                    message: zone.failed
+                                      ? "Couldn’t check the board time zone. Open Time zone from the setup overview to retry before adding a calendar."
+                                      : undefined,
+                                  }),
+                                  h.details
+                                    .class("setup-instructions")
+                                    .children(
+                                      h.summary("Google Calendar and CalDAV"),
+                                      intro(
+                                        "Ask the server operator to connect Google with the Google Calendar helper or connect CalDAV through the API. Then use the calendar API to add calendars from that account.",
+                                      ),
+                                      intro(
+                                        "See the Google and CalDAV setup guides in the project documentation. Keep account details and private links out of the demo.",
+                                      ),
+                                    ),
+                                  CalendarSettings(h, {
+                                    props: {
+                                      live: true,
+                                      timeZone:
+                                        zone.failed || zone.saved === null
+                                          ? null
+                                          : (zone.saved.timeZone ?? zone.deviceTimeZone),
+                                    },
+                                  }),
+                                ],
+                              }),
+                            ),
+                        ],
+                      }),
+                    ),
+                saved !== null &&
+                  h.div
+                    .key("displays")
+                    .attr("hidden", authorized && guide === null ? undefined : "")
+                    .children(
+                      Stack(h, {
+                        gap: "large",
+                        children: [
+                          NamedDisplays(h, {}),
+                          authorized && mode === "protected" && model.photos && LibraryAdmin(h, {}),
+                        ],
+                      }),
+                    ),
+                authorized &&
+                  step !== null &&
+                  Row(h, {
+                    element: h.div.key("step-controls"),
+                    justify: "between",
+                    children: [guide !== "calendars" && overview, next],
+                  }),
+              ],
+            }),
           );
       },
     });

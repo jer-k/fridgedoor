@@ -101,9 +101,12 @@ test.describe("browser HTTP Basic", () => {
     await page.getByRole("link", { name: "Open household administration" }).tap();
     await start.tap();
     await expect(page.getByRole("heading", { name: "Set up your household" })).toBeFocused();
-    await expect(button(/Family members None yet/)).toBeVisible();
-    await expect(button(/Time zone Each device’s time zone/)).toBeVisible();
-    await button(/Household name Not named yet/).tap();
+    await expect(button("Family members")).toBeVisible();
+    await expect(button("Family members")).toHaveAccessibleDescription("None yet");
+    await expect(button("Time zone")).toBeVisible();
+    await expect(button("Time zone")).toHaveAccessibleDescription("Each device’s time zone");
+    await expect(button("Household name")).toHaveAccessibleDescription("Not named yet");
+    await button("Household name").tap();
     await page.getByRole("textbox", { name: "Household name" }).fill("Cedar House");
     await button("Save name").tap();
     await expect(page.getByText("Household name saved.")).toBeVisible();
@@ -113,8 +116,10 @@ test.describe("browser HTTP Basic", () => {
     await page.reload();
     await start.tap();
     const resumedReads = reads.length;
-    await expect(button(/Household name Cedar House/)).toBeVisible();
-    await button(/Family members None yet/).tap();
+    await expect(button("Household name")).toBeVisible();
+    await expect(button("Household name")).toHaveAccessibleDescription("Cedar House");
+    await expect(button("Family members")).toHaveAccessibleDescription("None yet");
+    await button("Family members").tap();
     await button("Add member").tap();
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Jules");
     await button("Save member").tap();
@@ -122,8 +127,10 @@ test.describe("browser HTTP Basic", () => {
     await button("Next: Calendars").tap();
     await expect(page.getByText(/Anyone on your household network/)).toBeVisible();
     await button("Review setup").tap();
-    await expect(button(/Family members 1 member/)).toBeVisible();
-    await expect(button(/Calendars None yet/)).toBeVisible();
+    await expect(button("Family members")).toBeVisible();
+    await expect(button("Family members")).toHaveAccessibleDescription("1 member");
+    await expect(button("Calendars")).toBeVisible();
+    await expect(button("Calendars")).toHaveAccessibleDescription("None yet");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
     );

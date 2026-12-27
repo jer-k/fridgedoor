@@ -234,8 +234,7 @@ it.effect("keeps name edits separate from saved setup values without another sig
     const play = yield* HtmlPlay.make(AdminPage, props);
     yield* play.type(name, "Birch House");
     yield* play.click(button("Guided setup"));
-    yield* play.expect(Locator.text("Elm House")).toExist();
-    yield* play.expect(Locator.text("Unsaved changes")).toExist();
+    yield* play.expect(Locator.text("Elm House · Unsaved changes")).toExist();
     yield* play.expect(Locator.text("Finish and open Today")).toBeAbsent();
     yield* play.click(button("Close guide"));
     yield* play.expect(name).toHaveValue("Birch House");
