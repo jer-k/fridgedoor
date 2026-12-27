@@ -22,8 +22,10 @@ import {
   caldavAccountsTable,
   demoInitializationTable,
   googleAccountsTable,
+  membersTable,
+  tasksTable,
 } from "./migrations/index.ts";
-import { previewCalendar } from "./preview-calendar.ts";
+import { previewCalendar, previewCalendarId } from "./preview-calendar.ts";
 import { TaskStore } from "./tasks/store.ts";
 
 export const DemoDataEnabled = Config.Literals(["true", "false"], "FRIDGEDOOR_DEMO_DATA");
@@ -136,18 +138,45 @@ const seedCalendars = Effect.fnUntraced(function* (date: typeof DateValue.Type, 
       yield* store.createEvent({ event: { ...event, calendarId: calendar.id }, overrides: [] });
     }
   }
+});
 
-  const preview = yield* Config.Literals(["true", "false"], "FRIDGEDOOR_PREVIEW_CALENDAR").pipe(
-    Config.withDefault("false"),
-  );
+const seedPreviewCalendar = Effect.gen(function* () {
+  const store = yield* CalendarStore;
+  const householdCalendars = yield* HouseholdCalendarStore;
+  const { calendar, events } = previewCalendar();
 
-  if (preview === "true") {
-    const { calendar, events } = previewCalendar();
-    yield* store.createCalendar(calendar);
-    yield* householdCalendars.setOwner(calendar.id, null, "google");
+  const created = yield* store
+    .createCalendar(calendar)
+    .pipe(Effect.catchTag("StaleWrite", () => Effect.succeed(undefined)));
 
-    for (const event of events) yield* store.createEvent({ event, overrides: [] });
-  }
+  if (!created) return;
+
+  yield* householdCalendars.setOwner(calendar.id, null, "google");
+
+  for (const event of events) yield* store.createEvent({ event, overrides: [] });
+});
+
+/** Older demos have the initialization marker and starter chores but may have no calendars. */
+const backfillPreviewCalendar = Effect.gen(function* () {
+  const store = yield* CalendarStore;
+
+  const existing = yield* store
+    .getCalendar(previewCalendarId)
+    .pipe(Effect.catchTag("NotFound", () => Effect.succeed(undefined)));
+
+  if (existing) return;
+
+  const sql = yield* SqlClient.SqlClient;
+
+  const demo = yield* sql`
+    SELECT 1 WHERE EXISTS (
+      SELECT 1 FROM ${sql(membersTable)} WHERE id IN (${robin.id}, ${jules.id}, ${kit.id})
+    ) AND EXISTS (
+      SELECT 1 FROM ${sql(tasksTable)} WHERE id IN ('demo-dishes', 'demo-backpack', 'demo-dog', 'demo-towels', 'demo-plants', 'demo-table')
+    )
+  `;
+
+  if (demo.length > 0) yield* seedPreviewCalendar;
 });
 
 const seed = Effect.gen(function* () {
@@ -266,7 +295,18 @@ export const initializeDemoData = Effect.gen(function* () {
       ON CONFLICT (id) DO NOTHING RETURNING id
     `;
 
-      if (marker.length === 0 || enabled === "false") return false;
+      if (enabled === "false") return false;
+
+      const preview = yield* Config.Literals(
+        ["true", "false", "backfill"],
+        "FRIDGEDOOR_PREVIEW_CALENDAR",
+      ).pipe(Config.withDefault("false"));
+
+      if (marker.length === 0) {
+        if (preview === "backfill") yield* backfillPreviewCalendar;
+
+        return false;
+      }
 
       if ((yield* memberStore.list()).length > 0 || (yield* tasks.listTasks()).length > 0)
         return false;
@@ -291,6 +331,8 @@ export const initializeDemoData = Effect.gen(function* () {
         return false;
 
       yield* seed;
+
+      if (preview !== "false") yield* seedPreviewCalendar;
 
       return true;
     }),

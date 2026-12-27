@@ -44,7 +44,7 @@ const server = (
   url: string,
   demo?: "true" | "false" | "skip",
   timeZone?: string,
-  preview?: "true",
+  preview?: "true" | "backfill",
 ) => {
   const initialization = demo === "skip" ? Layer.empty : DemoInitialization;
 
@@ -167,6 +167,92 @@ describe.each(
       const start = () => read.pipe(Effect.provide(server(url, "true", "Asia/Tokyo", "true")));
       const version = yield* start();
       assert.equal(yield* start(), version);
+    }),
+  );
+
+  it.effect("includes the snapshot alongside all four calendars on a fresh main demo", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* TestClock.setTime(now);
+
+      const start = () =>
+        readHousehold.pipe(Effect.provide(server(url, "true", undefined, "backfill")));
+
+      const household = yield* start();
+      assert.lengthOf(household.calendars, 5);
+      assert.include(
+        household.calendars.map(({ value }) => value.id),
+        "demo-google-preview",
+      );
+      assert.deepEqual(yield* start(), household);
+    }),
+  );
+
+  it.effect("adds only the snapshot to the long-lived demo and preserves its data on restart", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* TestClock.setTime(now);
+      const original = yield* readHousehold.pipe(Effect.provide(server(url, "true")));
+
+      yield* Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        for (const { value, version } of original.calendars) {
+          yield* client.calendars.remove({ params: { calendarId: value.id }, query: { version } });
+        }
+      }).pipe(Effect.provide(server(url, "true")));
+
+      const before = { ...original, calendars: [], calendarOccurrences: [] };
+
+      const start = (demo: "true" | "false", preview: "true" | "backfill") =>
+        readHousehold.pipe(Effect.provide(server(url, demo, undefined, preview)));
+
+      assert.deepEqual(yield* start("true", "true"), before);
+      assert.deepEqual(yield* start("false", "backfill"), before);
+      const after = yield* start("true", "backfill");
+      assert.deepEqual({ ...after, calendars: [] }, before);
+      assert.lengthOf(after.calendars, 1);
+      assert.equal(after.calendars[0]?.value.id, "demo-google-preview");
+      assert.equal(after.calendars[0]?.source, "google");
+      assert.deepEqual(yield* start("true", "backfill"), after);
+
+      const events = yield* Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        return yield* client.events.list({ params: { calendarId: "demo-google-preview" } });
+      }).pipe(Effect.provide(server(url, "true", undefined, "backfill")));
+
+      assert.lengthOf(events, 61);
+    }),
+  );
+
+  it.effect("preserves an existing local calendar with the snapshot ID", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* TestClock.setTime(now);
+
+      const before = yield* Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        yield* client.calendars.create({
+          payload: {
+            value: {
+              id: "demo-google-preview",
+              name: "Existing",
+              colour: "navy",
+              timeZone: today.timeZone,
+            },
+            source: "local",
+            ownerId: null,
+          },
+        });
+
+        return yield* readHousehold;
+      }).pipe(Effect.provide(server(url, "true")));
+
+      assert.deepEqual(
+        yield* readHousehold.pipe(Effect.provide(server(url, "true", undefined, "backfill"))),
+        before,
+      );
     }),
   );
 
@@ -502,6 +588,10 @@ describe.each(
         assert.deepEqual(empty.calendars, []);
         assert.deepEqual(empty.calendarOccurrences, []);
         assert.deepEqual(yield* readHousehold.pipe(Effect.provide(server(url, "true"))), empty);
+        assert.deepEqual(
+          yield* readHousehold.pipe(Effect.provide(server(url, "true", undefined, "backfill"))),
+          empty,
+        );
       }),
   );
 });

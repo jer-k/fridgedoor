@@ -9,7 +9,11 @@ export function demoDataForStage(
   );
 }
 
-/** Only deployed PR demos get the public, read-only Google snapshot. */
+/** The public main demo can predate calendar seeding. PR demos seed only on first use. */
 export function previewCalendarForStage(stage: string, dev: boolean, demo: boolean) {
-  return demo && !dev && /^pr-[1-9][0-9]*$/u.test(stage);
+  if (dev || !demo) return "false";
+
+  if (stage === "main") return "backfill";
+
+  return /^pr-[1-9][0-9]*$/u.test(stage) ? "true" : "false";
 }

@@ -18,12 +18,16 @@ describe.each([
   });
 });
 
-it("reserves the snapshot for deployed PRs with demo data", () => {
-  assert.isTrue(previewCalendarForStage("pr-42", false, true));
-  assert.isFalse(previewCalendarForStage("pr-42", true, true));
-  assert.isFalse(previewCalendarForStage("pr-42", false, false));
+it("backfills only the deployed main demo and seeds fresh PR demos", () => {
+  assert.equal(previewCalendarForStage("main", false, true), "backfill");
+  assert.equal(previewCalendarForStage("pr-42", false, true), "true");
 
-  for (const stage of ["main", "e2e", "dev", "pr-42-extra", "pr-0"]) {
-    assert.isFalse(previewCalendarForStage(stage, false, true));
+  for (const stage of ["main", "pr-42"]) {
+    assert.equal(previewCalendarForStage(stage, true, true), "false");
+    assert.equal(previewCalendarForStage(stage, false, false), "false");
+  }
+
+  for (const stage of ["e2e", "dev", "pr-42-extra", "pr-0"]) {
+    assert.equal(previewCalendarForStage(stage, false, true), "false");
   }
 });

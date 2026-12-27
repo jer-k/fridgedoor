@@ -272,6 +272,6 @@ To record a new fingerprint:
 The fingerprint is a SHA-256 over each covered path and its contents,
 computed by `coverageFingerprint` in `sync-scheduler-spec.ts`.
 
-The PR demo snapshot has no subscription row. It never enters the scheduling set. The service rejects changes to that copy before edits or rescheduling.
+The main and PR demo snapshot has no subscription row. It never enters the scheduling set. The service rejects changes to that copy before edits or rescheduling.
 
-**Covered fingerprint:** `sha256:45ef37cde14661d3f2f915ad84aadc7b710f07472b361f91612ebc54e87b1aee`
+**Covered fingerprint:** `sha256:2c66aeedd1b17515bf0e7a8a7637fc2fcd1d021ce31aca6bee8ff5f16aecaeae`

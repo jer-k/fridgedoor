@@ -127,7 +127,7 @@ export default Alchemy.Stack(
         ...admin,
         FRIDGEDOOR_STORE: store,
         FRIDGEDOOR_DEMO_DATA: demo ? "true" : "false",
-        FRIDGEDOOR_PREVIEW_CALENDAR: previewCalendarForStage(stage, dev, demo) ? "true" : "false",
+        FRIDGEDOOR_PREVIEW_CALENDAR: previewCalendarForStage(stage, dev, demo),
         HOUSEHOLD: Cloudflare.DurableObject("Household", { storage: "sqlite" }),
         ...storageBindings,
       },
