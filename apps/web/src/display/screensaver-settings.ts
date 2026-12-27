@@ -13,6 +13,9 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { HiddenText } from "#components/ui/hidden-text";
 import { Field } from "#components/ui/field";
 import { NumberInput } from "#components/ui/number-input";
 import { Switch } from "#components/ui/switch";
@@ -301,7 +304,8 @@ export const ScreensaverSettingsNoDeps = Html.component({
     const slideField = timing("slideSeconds", "Change every (seconds)", 10, 120, invalidSlide);
 
     const reloadButton = Button(h, {
-      label: "Reload saved settings",
+      label: "Reload",
+      accessibleLabel: "Reload saved settings",
       disabled: readWaiting(result),
       onPress: Message.RequestedRefresh(),
     });
@@ -322,7 +326,8 @@ export const ScreensaverSettingsNoDeps = Html.component({
       latest !== null &&
       Button(h, {
         key: "use-saved",
-        label: "Use saved settings",
+        label: "Use saved",
+        accessibleLabel: "Use saved settings",
         onPress: Message.ClickedUseSaved({ version: latest.version }),
       });
 
@@ -336,8 +341,8 @@ export const ScreensaverSettingsNoDeps = Html.component({
 
     const saveButton = Button(h, {
       key: "save",
-      label: "Save screensaver",
-      variant: "primary",
+      label: "Save",
+      accessibleLabel: "Save screensaver",
       type: "submit",
       ref: SaveButton,
       pending: saving,
@@ -345,12 +350,13 @@ export const ScreensaverSettingsNoDeps = Html.component({
     });
 
     const discardButton =
-      draft !== null &&
-      !saving &&
       (!conflict || latest === null) &&
       Button(h, {
         key: "discard",
-        label: "Discard changes",
+        disabled: draft === null || saving,
+        variant: "quiet",
+        label: "Discard",
+        accessibleLabel: "Discard changes",
         onPress: Message.ClickedDiscardDraft(),
       });
 
@@ -364,7 +370,8 @@ export const ScreensaverSettingsNoDeps = Html.component({
     });
 
     const retryButton = Button(h, {
-      label: "Retry loading screensaver",
+      label: "Retry",
+      accessibleLabel: "Retry loading screensaver",
       disabled: readWaiting(result),
       onPress: Message.RequestedRefresh(),
     });
@@ -382,40 +389,46 @@ export const ScreensaverSettingsNoDeps = Html.component({
       action: h.props.unavailable ? undefined : retryButton,
     });
 
-    const form = h.form
-      .class("screensaver-settings-form")
-      .on("submit", Message.SubmittedScreensaver(), { preventDefault: true })
-      .children(
+    const form = Stack(h, {
+      element: h.form.on("submit", Message.SubmittedScreensaver(), { preventDefault: true }),
+      children: [
         enabledField,
         h.div.class("screensaver-settings-timings").children(idleField, slideField),
         conflictAlert,
         !saving &&
           latest !== null &&
-          h.div.class("screensaver-settings-actions").children(useSavedButton, keepButton),
-        h.div
-          .key("actions")
-          .class("screensaver-settings-actions")
-          .children(saveButton, discardButton),
-      );
+          Row(h, {
+            element: h.div.key("conflict"),
+            justify: "end",
+            children: [useSavedButton, keepButton],
+          }),
+        Row(h, {
+          element: h.div.key("actions"),
+          justify: "end",
+          children: [discardButton, saveButton],
+        }),
+      ],
+    });
 
-    return h.div.class("settings-card").children(
-      Card(h, {
-        title: "Photo screensaver",
-        children: [
-          form,
-          saving &&
-            h.p.class("settings-card-note").attr("role", "status").children("Saving screensaver…"),
-          unconfirmedAlert,
-          AsyncResult.isInitial(result) &&
-            !h.props.unavailable &&
-            h.p
-              .class("settings-card-status")
-              .attr("role", "status")
-              .children("Loading screensaver settings…"),
-          loadAlert,
-        ],
-      }),
-    );
+    return Card(h, {
+      title: "Photo screensaver",
+      headingLevel: 3,
+      children: [
+        form,
+        HiddenText(h, {
+          element: h.p.attr("role", "status"),
+          children: [
+            saving
+              ? "Saving screensaver…"
+              : AsyncResult.isInitial(result) &&
+                !h.props.unavailable &&
+                "Loading screensaver settings…",
+          ],
+        }),
+        unconfirmedAlert,
+        loadAlert,
+      ],
+    });
   },
 });
 

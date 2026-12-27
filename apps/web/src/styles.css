@@ -169,10 +169,6 @@ body {
   white-space: nowrap;
 }
 
-.settings-card-code {
-  font-size: var(--fd-ui-text-caption);
-}
-
 .member-colour {
   display: block;
   inline-size: 1.1rem;
