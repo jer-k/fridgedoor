@@ -119,6 +119,15 @@ items: [
 ];
 ```
 
+## Color picker
+
+Use `ColorPicker(h, { key, value, onSelect })` for a member or calendar
+color. It includes its own “Color” field. Pass the saved string unchanged.
+The eleven named swatches share one Tab stop. Arrow keys move and select.
+A saved color outside the palette has its own checked swatch. The plus
+opens the device color chooser. Only change the draft on `onSelect`.
+Set `disabled` to disable both the swatches and the chooser.
+
 ## Density
 
 Density comes from tokens, never from a prop or variant. Under
