@@ -112,9 +112,15 @@ it.effect("queries on demand and retries exact star writes after lost replies", 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(RecognitionSettings, { timeZone: "UTC" });
 
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Household stars", level: 3 }))
+        .toExist();
       expect(state.reads).toBe(0);
       expect(state.streams).toBe(0);
       yield* play.click(button("Review stars"));
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Stars by member", level: 3 }))
+        .toExist();
       yield* play.expect(Locator.text("No new personal task completions to review yet.")).toExist();
       yield* play
         .expect(

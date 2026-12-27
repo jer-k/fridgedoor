@@ -1,12 +1,3 @@
-.recognition-content,
-.recognition-list,
-.recognition-review {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  overflow-wrap: anywhere;
-}
-
 .recognition-heading {
   margin: 0;
   border-radius: 8px;
@@ -20,70 +11,9 @@
   outline-offset: 2px;
 }
 
-.recognition-text,
-.recognition-credit {
-  margin: 0;
-}
-
-.recognition-credit {
-  font-weight: 600;
-}
-
-.recognition-details {
-  display: grid;
-  gap: 0.125rem;
-}
-
-.recognition-timestamp {
-  color: var(--fd-orchard-muted);
-}
-
-.recognition-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recognition-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-  padding-block: 0.75rem;
+.recognition-row + .recognition-row {
+  padding-block-start: 0.75rem;
   border-block-start: 1px solid var(--fd-orchard-line);
-}
-
-.recognition-row:first-child {
-  border-block-start: 0;
-  padding-block-start: 0;
-}
-
-.recognition-row:last-child {
-  padding-block-end: 0;
-}
-
-.recognition-row-details {
-  flex: 1 1 10rem;
-  min-inline-size: 0;
-}
-
-.recognition-row-action {
-  margin-inline-start: auto;
-}
-
-.recognition-retry {
-  display: flex;
-}
-
-.recognition-refresh {
-  display: flex;
-  flex: none;
-}
-
-.recognition-footer-action {
-  display: grid;
-  min-inline-size: 0;
 }
 
 @media (width >= 40rem) {
