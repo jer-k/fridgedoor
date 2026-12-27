@@ -209,6 +209,15 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   suggest. Adding an icon file to `icons/` needs no approval. See
   [Component library](docs/component-library.md).
 
+- **Buttons: icons first, few words**
+  - Don't repeat what's beside the button. A "Calendars" card gets "+", not "Add calendar".
+  - Use `IconButton` for familiar actions: add, close, edit, back, next, refresh and "…". Use a chevron for a card
+    that only opens something. Its `label` still gives the full name for screen readers, such as "Add dinner for Monday".
+  - Keep words when an icon alone would be a guess: Save, Cancel, Discard, anything that deletes, and a page's
+    main action. Use one or two words, with an icon where it helps, such as a cart and "Groceries".
+  - Buttons repeated down a list or a column of cards are the same size and line up on the right.
+  - One green button per screen or dialog. The rest are quiet.
+
 - **Storybook library**: keep `packages/storybook-effect-ui` independent of fridgedoor.
   Workspace consumers use TypeScript source. The npm tarball uses JavaScript
   and declarations from `dist/`, built by `prepack`. See the

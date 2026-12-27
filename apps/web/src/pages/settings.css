@@ -34,6 +34,23 @@
   gap: 0.75rem;
 }
 
+.settings-card-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.settings-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.settings-card-title-row > :last-child {
+  margin-block: -0.5rem;
+  margin-inline-start: auto;
+}
+
 .settings-card-heading {
   margin: 0;
   min-inline-size: 0;
@@ -129,9 +146,29 @@
   font-size: var(--fd-ui-text-body);
 }
 
-.setup-button,
+.setup-row,
 .setup-instructions {
   margin-block-end: 1rem;
+}
+
+.setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-row-end {
+  margin-inline-start: auto;
+}
+
+.setup-row:empty {
+  display: none;
+}
+
+.setup-row > h2 {
+  flex: 1 1 10em;
+  min-inline-size: 0;
 }
 
 .setup-instructions summary {

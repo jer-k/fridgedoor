@@ -30,6 +30,9 @@ import { ForwardToSelect } from "#components/forward-to-select";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { guardConfirmationPress } from "#components/confirmation-press";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { chevronDown } from "../components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import "./rewards-settings.css";
 
 const CatalogDraft = Schema.Struct({
@@ -1500,12 +1503,15 @@ function RewardsView(h: RewardsH, model: Model) {
       ? h.id(`review-${finalReviewId}`)
       : toggleId;
 
-  const toggle = Button(h, {
+  const toggle = IconButton(h, {
     id: toggleId,
-    label: open ? "Hide rewards" : "Manage rewards",
+    label: "Manage rewards",
+    icon: open ? chevronUp : chevronDown,
+    variant: "quiet",
     expanded: open,
     controls: panelId,
     disabled: draft !== null || archive !== null || goalDraft !== null || catalogBusy || goalBusy,
+    keepFocusWhenDisabled: true,
     onPress: Message.ToggledRewards(),
   });
 

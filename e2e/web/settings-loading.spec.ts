@@ -165,7 +165,7 @@ for (const [name, path] of Object.entries(reads)) {
     await expect(page.getByText("Administration is off.")).toHaveCount(
       name === "administrator access" ? 0 : 1,
     );
-    const link = page.getByRole("link", { name: "Household administration" });
+    const link = page.getByRole("link", { name: "Open household administration" });
     const still = await Promise.all([watch(reviewStars(page)), watch(link)]);
 
     await read.release();
@@ -254,7 +254,7 @@ async function recordReviewStars(page: Page) {
 
     const sample = () => {
       const button = [...document.querySelectorAll("button")].find(
-        ({ textContent }) => textContent === "Review stars",
+        (element) => element.getAttribute("aria-label") === "Review stars",
       );
 
       if (button?.checkVisibility()) {

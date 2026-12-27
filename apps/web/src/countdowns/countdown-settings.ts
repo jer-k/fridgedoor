@@ -1,3 +1,5 @@
+import { IconButton } from "#components/ui/icon-button";
+import { plus } from "#components/ui/icons/plus";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
@@ -509,10 +511,10 @@ export const CountdownSettingsNoDeps = Html.component({
           onPress: ({ method }) => opened(method),
         });
 
-    const add = Button(h, {
+    const add = IconButton(h, {
       id: addId,
       label: "Add countdown",
-      variant: "primary",
+      icon: plus,
       part: trigger(addId, (method) =>
         Message.OpenedCreate({
           id: SecureRandom.uuidV4Unsafe(),

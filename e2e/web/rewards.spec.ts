@@ -136,7 +136,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await button("Retry later").press("Enter");
   await expect(button("Resume redemption")).toBeVisible();
   await expect(review).toBeDisabled();
-  await button("Hide rewards").press("Enter");
+  await button("Manage rewards").press("Enter");
   await page.reload();
   await button("Resume redemption").press("Enter");
   await expect(retry).toBeEnabled();
