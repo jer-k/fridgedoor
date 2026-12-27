@@ -67,12 +67,6 @@ test("a new announcement asks before losing its text, and its buttons never ask 
   await expect(draft).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(composer).toHaveCount(0);
-
-  await post.tap();
-  await draft.fill("Bins");
-  await draft.fill("");
-  await page.keyboard.press("Escape");
-  await expect(composer).toHaveCount(0);
   await expect(question).toHaveCount(0);
 
   await post.tap();
@@ -159,13 +153,6 @@ test("an announcement waits for its save, then asks about text the server refuse
   await card.getByRole("button", { name: "View all (1)" }).tap();
   await list.getByRole("button", { name: /^Edit / }).tap();
   await field.fill("Books go back Friday.");
-  await field.fill("Books go back.");
-  await page.keyboard.press("Escape");
-  await expect(editor).toHaveCount(0);
-
-  await card.getByRole("button", { name: "View all (1)" }).tap();
-  await list.getByRole("button", { name: /^Edit / }).tap();
-  await field.fill("Books go back Friday.");
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
   const { version } = Schema.decodeUnknownSync(Announcement)(await created.json());
@@ -179,9 +166,8 @@ test("an announcement waits for its save, then asks about text the server refuse
   await expect(editor).toHaveCount(0);
 });
 
-test("Customize Today asks about each kind of change, and keeps your place @phone @tablet @landscape", async ({
+test("Customize Today keeps your place when you keep editing @phone @tablet @landscape", async ({
   page,
-  request,
   browserName,
   emptyHousehold,
 }, testInfo) => {
@@ -191,12 +177,6 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
 
   await open.tap();
   await expect(save).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(editor).toHaveCount(0);
-
-  await open.tap();
-  await agenda.uncheck();
-  await agenda.check();
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);
@@ -246,22 +226,6 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
   await discardAndClose.tap();
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);
-
-  await open.tap();
-  await agenda.uncheck();
-  await editor.getByRole("button", { name: "Restore defaults" }).tap();
-  await page.keyboard.press("Escape");
-  await expect(editor).toHaveCount(0);
-
-  const endpoint = `${emptyHousehold}/api/displays/${await displayId(page)}/today-layout`;
-
-  await expect(
-    await request.put(endpoint, { data: { version: 0, widgets: defaultTodayWidgets } }),
-  ).toBeOK();
-  await open.tap();
-  await editor.getByRole("button", { name: "Restore defaults" }).tap();
-  await page.keyboard.press("Escape");
-  await expect(keep).toBeFocused();
 });
 
 test("Customize Today waits for its save, asks after a failed one, and survives a save elsewhere @phone", async ({

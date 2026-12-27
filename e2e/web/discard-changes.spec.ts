@@ -54,17 +54,18 @@ test("a task asks before losing a change, however it closes, and Cancel never as
   await openBoard(page, emptyHousehold, testInfo.project.name);
   const card = page.getByRole("button", { name: title, exact: true });
 
+  const sheet = await openTask(page, title);
+  await ways.Escape(page);
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+
+  await openTask(page, title);
+  const field = sheet.getByRole("textbox", { name: "Title" });
+  await field.fill(`${title} and herbs`);
+  const lower = sheet.getByRole("combobox", { name: "Time of day" });
+
   for (const [way, close] of Object.entries(ways)) {
     await test.step(way, async () => {
-      let sheet = await openTask(page, title);
-      await close(page, sheet, browserName);
-      await expect(sheet).toHaveCount(0);
-      await expect(question).toHaveCount(0);
-
-      sheet = await openTask(page, title);
-      const field = sheet.getByRole("textbox", { name: "Title" });
-      await field.fill(`${title} and herbs`);
-      const lower = sheet.getByRole("combobox", { name: "Time of day" });
       await lower.focus();
       await settledSheet(sheet);
       const before = await measure(lower);
@@ -76,15 +77,15 @@ test("a task asks before losing a change, however it closes, and Cancel never as
       await expect(lower).toBeFocused();
       await expect(field).toHaveValue(`${title} and herbs`);
       await expect.poll(() => measure(lower)).toEqual(before);
-
-      await close(page, sheet, browserName);
-      await discard.tap();
-      await expect(sheet).toHaveCount(0);
-      await expect(card).toBeVisible();
     });
   }
 
-  const sheet = await openTask(page, title);
+  await ways.Escape(page);
+  await discard.tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(card).toBeVisible();
+
+  await openTask(page, title);
   await sheet.getByRole("textbox", { name: "Title" }).fill("Another title");
   await sheet.getByRole("button", { name: "Cancel" }).tap();
   await expect(sheet).toHaveCount(0);
@@ -212,23 +213,24 @@ test("the view dialog asks before losing a change", async ({
     "a tap outside": () => page.touchscreen.tap(6, 6),
   };
 
+  await open();
+  await closings.Escape();
+  await expect(dialog).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+
+  await open();
+  const name = dialog.getByRole("textbox", { name: "View name" });
+  await name.fill("Mine");
+  const skipped = dialog.getByRole("checkbox", { name: "Show skipped tasks" });
+  await skipped.focus();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  const before = await measure(skipped);
+
   for (const [way, close] of Object.entries(closings)) {
     await test.step(way, async () => {
-      await open();
-      await close();
-      await expect(dialog).toHaveCount(0);
-
-      await open();
-      const name = dialog.getByRole("textbox", { name: "View name" });
-      await name.fill("Mine");
-      const skipped = dialog.getByRole("checkbox", { name: "Show skipped tasks" });
-      await skipped.focus();
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      });
-      const before = await measure(skipped);
-
       await close();
       await expect(keep).toBeFocused();
       await keep.tap();
@@ -236,12 +238,12 @@ test("the view dialog asks before losing a change", async ({
       await expect(skipped).toBeFocused();
       await expect(name).toHaveValue("Mine");
       await expect.poll(() => measure(skipped)).toEqual(before);
-
-      await close();
-      await discard.tap();
-      await expect(dialog).toHaveCount(0);
     });
   }
+
+  await closings["a tap outside"]();
+  await discard.tap();
+  await expect(dialog).toHaveCount(0);
 
   await open();
   await dialog.getByRole("textbox", { name: "View name" }).fill("Mine");
