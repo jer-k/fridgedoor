@@ -31,6 +31,9 @@ const panels = [
   },
 ];
 
+/** WebKit can miss a scroll key released in the same frame it was pressed. */
+const scrollKey = { delay: 80 };
+
 const tall = { width: 820, height: 1180 };
 
 /** Opens an overlay from the keyboard and waits for it to take focus. */
@@ -103,7 +106,7 @@ for (const panel of panels) {
     await scrolled(body).toBe(0);
 
     for (const key of ["ArrowDown", "PageDown", "Space"]) {
-      await page.keyboard.press(key);
+      await page.keyboard.press(key, scrollKey);
       await scrolled(body).toBeGreaterThan(0);
       await scrollStopped(body);
       await page.keyboard.press("Home");
@@ -116,7 +119,7 @@ for (const panel of panels) {
     ] as const) {
       await page.keyboard.press(forth);
       await fromEnd(body).toBeLessThan(1);
-      await page.keyboard.press(back);
+      await page.keyboard.press(back, scrollKey);
       await fromEnd(body).toBeGreaterThan(0);
       await scrollStopped(body);
     }

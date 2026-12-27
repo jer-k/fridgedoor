@@ -16,7 +16,7 @@ test("a box that turns read-only during a save keeps focus and caret, then takes
   await expect(box).not.toBeEditable();
   await expect(box).toBeEnabled();
   await page.keyboard.type("zz");
-  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Delete");
   await expect(box).toHaveValue("Sheet-pan chicken");
   await expect(box).toBeFocused();
   await expect(box).toHaveJSProperty("selectionStart", "Sheet-pan chick".length);

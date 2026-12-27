@@ -100,6 +100,7 @@ for (const setup of setups) {
         await save.tap();
         await expect(field).toHaveAttribute("aria-invalid", "true");
         await expect(field).toBeFocused();
+        await page.evaluate(() => new Promise(requestAnimationFrame));
         await wholly(field).toBe(true);
         await wholly(error).toBe(true);
 

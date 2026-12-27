@@ -8,11 +8,6 @@ const proxy = {
   "/api": { target: `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`, changeOrigin: false },
 };
 
-const cacheDirs = new Map([
-  ["workbench-test", "node_modules/.vite-workbench-test"],
-  ["verify", "node_modules/.vite-verify"],
-]);
-
 const fields = ["reason", "index", "step", "motion", "playing"];
 
 /**
@@ -69,7 +64,7 @@ const workbenchClientId = normalizePath(
 );
 
 /** Use the web app as the module's base while Vite emits the workbench HTML at the site root. */
-const staticWorkbench: Plugin = {
+const staticWorkbench = (testing: boolean): Plugin => ({
   name: "fridgedoor-static-workbench",
   apply: "build",
   resolveId(id) {
@@ -80,9 +75,11 @@ const staticWorkbench: Plugin = {
 
     const cases = workbenchCases.map((glob) => (glob.startsWith("test/") ? `./${glob}` : glob));
 
-    const setup = [...workbenchBase, ...workbenchDefaults, ...workbenchFixtures].map((path) =>
-      path.startsWith("/") ? `.${path}` : path,
-    );
+    const setup = [
+      ...workbenchBase,
+      ...(testing ? [] : workbenchDefaults),
+      ...workbenchFixtures,
+    ].map((path) => (path.startsWith("/") ? `.${path}` : path));
 
     return [
       ...setup.map((path) => `import ${JSON.stringify(path)};`),
@@ -91,40 +88,58 @@ const staticWorkbench: Plugin = {
       `void DevTools.workbench(import.meta.glob(${JSON.stringify(cases)}));`,
     ].join("\n");
   },
-};
+});
 
-const devtoolsPort = (mode: string) => {
-  if (mode === "verify") return Number(process.env["VERIFY_DEVTOOLS_PORT"] ?? 4776);
-
-  return mode === "workbench-test" ? 4775 : undefined;
+/**
+ * A case page imports the entire catalog. Ship one script per page and keep themes opt-in.
+ * Match the dev server's CSS semantics. Minification rewrites :dir(rtl) into :lang selectors,
+ * which ignore a direction inherited from an ancestor with no language attribute.
+ */
+const componentBuild = {
+  outDir: "../build/workbench-e2e",
+  cssMinify: false,
+  rolldownOptions: {
+    input: {
+      index: fileURLToPath(new URL("./workbench/index.html", import.meta.url)),
+      calendar: fileURLToPath(import.meta.resolve("@fridgedoor/calendar/ui/default.css")),
+      carousel: fileURLToPath(import.meta.resolve("@fridgedoor/components/carousel/default.css")),
+      lightbox: fileURLToPath(import.meta.resolve("@fridgedoor/components/lightbox/default.css")),
+    },
+    output: {
+      codeSplitting: { groups: [{ name: "cases", test: /\.[cm]?[tj]s$/ }] },
+      assetFileNames: "assets/[name][extname]",
+    },
+  },
 };
 
 export default defineConfig(({ mode }) => {
-  if (mode === "workbench-static") {
+  const testing = mode === "workbench-e2e";
+
+  if (mode === "workbench-static" || testing) {
     return {
       root: fileURLToPath(new URL("./workbench", import.meta.url)),
       publicDir: "../public",
-      plugins: [legacyLayer(), tailwindcss(), staticWorkbench],
-      build: { outDir: "../dist-workbench", emptyOutDir: true },
+      ...(testing && { cacheDir: "../node_modules/.vite-workbench-e2e" }),
+      plugins: [legacyLayer(), tailwindcss(), staticWorkbench(testing)],
+      build: {
+        emptyOutDir: true,
+        ...(testing ? componentBuild : { outDir: "../dist-workbench" }),
+      },
     };
   }
 
   return {
-    cacheDir: cacheDirs.get(mode) ?? "node_modules/.vite",
+    cacheDir: mode === "verify" ? "node_modules/.vite-verify" : "node_modules/.vite",
     plugins: [
       legacyLayer(),
       tailwindcss(),
       DevToolsVite.plugin({
-        port: devtoolsPort(mode),
+        port: mode === "verify" ? Number(process.env["VERIFY_DEVTOOLS_PORT"] ?? 4776) : undefined,
         dispatch: true,
         fields,
         workbench: {
           cases: workbenchCases.map((glob) => (glob.startsWith("test/") ? `/${glob}` : glob)),
-          setup: [
-            ...workbenchBase,
-            ...(mode === "workbench-test" ? [] : workbenchDefaults),
-            ...workbenchFixtures,
-          ],
+          setup: [...workbenchBase, ...workbenchDefaults, ...workbenchFixtures],
         },
       }),
     ],
