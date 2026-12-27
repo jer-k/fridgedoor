@@ -16,6 +16,7 @@ import { Card } from "#components/ui/card";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Text } from "#components/ui/text";
 import { List, ListRow } from "#components/ui/list-row";
 import { MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -190,12 +191,14 @@ const Draft = Schema.Struct({
 /**
  * `members` is the list a page already holds. The card shows it until its own
  * read answers, so it is drawn at its full height from the first frame.
+ * Administration instead reserves three rows while the list loads.
  */
 export const HouseholdSettingsNoDeps = Html.component({
   name: "HouseholdSettings",
   props: Schema.Struct({
     live: Schema.Boolean,
     members: Schema.optionalKey(Schema.Array(Member)),
+    reserveRoster: Schema.optionalKey(Schema.Boolean),
   }),
   model: Schema.Struct({
     live: Schema.Boolean,
@@ -304,35 +307,45 @@ export const HouseholdSettingsNoDeps = Html.component({
 
     const list = AsyncResult.match(members, {
       onInitial: () =>
-        h.p.class("settings-card-status").attr("role", "status").children("Loading members…"),
+        Text(h, {
+          element: h.p.attr("role", "status"),
+          tone: "muted",
+          children: ["Loading members…"],
+        }),
       onFailure: () => false as const,
       onSuccess: ({ value }) =>
         value.length === 0
-          ? h.p
-              .class("settings-card-note member-empty")
-              .children("Your household has no members yet.")
-          : h.div.class("member-list").children(
-              List(h, {
-                children: value.map((member) =>
-                  ListRow(h, {
-                    key: member.id,
-                    title: member.name,
-                    leading: h.span
-                      .class("member-colour")
-                      .attr("aria-hidden", "true")
-                      .style({ backgroundColor: member.colour }),
-                    trailing: IconButton(h, {
-                      label: `Edit ${member.name}`,
-                      icon: pencil,
-                      disabled: draft !== null,
-                      keepFocusWhenDisabled: true,
-                      onPress: Message.ClickedEditMember({ member }),
-                    }),
+          ? Text(h, { tone: "muted", children: ["Your household has no members yet."] })
+          : List(h, {
+              children: value.map((member) =>
+                ListRow(h, {
+                  key: member.id,
+                  title: member.name,
+                  leading: h.span
+                    .class("member-colour")
+                    .attr("aria-hidden", "true")
+                    .style({ backgroundColor: member.colour }),
+                  trailing: IconButton(h, {
+                    label: `Edit ${member.name}`,
+                    icon: pencil,
+                    disabled: draft !== null,
+                    keepFocusWhenDisabled: true,
+                    onPress: Message.ClickedEditMember({ member }),
                   }),
-                ),
-              }),
-            ),
+                }),
+              ),
+            }),
     });
+
+    const more =
+      h.props.reserveRoster &&
+      AsyncResult.isSuccess(members) &&
+      members.value.length > 3 &&
+      Text(h, {
+        size: "caption",
+        tone: "muted",
+        children: [`Scroll for all ${members.value.length} members`],
+      });
 
     const errorAlert = Alert(h, {
       tone: "danger",
@@ -424,9 +437,15 @@ export const HouseholdSettingsNoDeps = Html.component({
 
     return h.div.class("settings-card").children(
       Card(h, {
-        title: "Household",
+        title: "Members",
         action: form ? undefined : addButton,
-        children: [list, loadAlert, errorAlert, form],
+        children: [
+          h.div
+            .class(h.props.reserveRoster ? "member-roster" : "member-list")
+            .children(more, list, loadAlert),
+          errorAlert,
+          form,
+        ],
       }),
     );
   },
