@@ -200,7 +200,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await expect(
     today.getByRole("progressbar", { name: "Stars toward your reward goal" }),
   ).toHaveAttribute("aria-valuenow", "0");
-  await expect(today.getByRole("button", { name: "Browse rewards" })).toHaveCount(0);
+  await expect(today.getByRole("button", { name: "Show rewards" })).toHaveCount(0);
 
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
   await page.getByRole("tab", { name: "My routine" }).press("Enter");
@@ -261,7 +261,7 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
   await person.press("Enter");
   const mark = routine.getByRole("button", { name: `Mark done: ${step}` });
   const progress = routine.getByRole("region", { name: "Rewards progress" });
-  await progress.getByRole("button", { name: "Browse rewards" }).press("Enter");
+  await progress.getByRole("button", { name: "Show rewards" }).press("Enter");
   const balance = progress.getByText("1 star available", { exact: true });
   const price = progress.getByText("2 stars", { exact: true });
   await expect(balance).toBeVisible();
@@ -348,6 +348,22 @@ async function checkRewardFocus(
   const progress = routine.getByRole("region", { name: "Rewards progress" });
   const heading = progress.getByRole("heading", { name: "Rewards progress" });
   const hide = progress.getByRole("button", { name: "Hide rewards" });
+  const show = progress.getByRole("button", { name: "Show rewards" });
+
+  const expectOneLine = async (target: Locator) => {
+    await expect
+      .poll(() =>
+        target.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+
+          return (
+            range.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1.1);
+  };
 
   const expectInView = async (target: Locator) => {
     await expect(target).toBeFocused();
@@ -404,9 +420,11 @@ async function checkRewardFocus(
     });
     await page.getByRole("tab", { name: "My routine" }).tap();
     await routine.getByRole("button", { name: member.name, exact: true }).tap();
-    await progress.getByRole("button", { name: "Browse rewards" }).tap();
+    await expectOneLine(show);
+    await show.tap();
     await expect(progress.getByRole("alert")).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expectOneLine(hide);
     const retry = progress.getByRole("button", { name });
     await expect(retry).toBeEnabled();
     await retry.focus();

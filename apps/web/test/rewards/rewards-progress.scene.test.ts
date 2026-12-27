@@ -13,7 +13,7 @@ import {
 
 const routine = { memberId: "ada", mode: "routine" } as const;
 
-const browse = HtmlLocator.role("button", { name: "Browse rewards" });
+const browse = HtmlLocator.role("button", { name: "Show rewards" });
 
 const celebrating = Locator.attr("data-celebrating");
 

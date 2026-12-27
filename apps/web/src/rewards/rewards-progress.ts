@@ -8,6 +8,8 @@ import { Text } from "#components/ui/text";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Progress } from "#components/ui/progress";
 import { readWaiting } from "#queries/retry-failed-read";
 import { GetMemberRewards, ListRewards } from "#queries/rewards";
@@ -299,8 +301,9 @@ export const RewardsProgressNoDeps = Html.component({
     const heading = mode === "routine" ? h.h3 : h.h2;
 
     const retry = (area: typeof RetryArea.Type, label: string) => {
-      const button = Button(h, {
+      const button = IconButton(h, {
         label,
+        icon: refreshCw,
         disabled: retrying !== null && retrying !== area,
         pending: retrying === area,
         onPress: Message.ClickedRetry({ area }),
@@ -466,7 +469,8 @@ export const RewardsProgressNoDeps = Html.component({
     };
 
     const toggle = Button(h, {
-      label: browsing ? "Hide rewards" : "Browse rewards",
+      label: browsing ? "Hide" : "Show",
+      accessibleLabel: browsing ? "Hide rewards" : "Show rewards",
       ref: BrowseCatalog,
       expanded: browsing,
       controls: catalogId,

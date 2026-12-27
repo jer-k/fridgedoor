@@ -352,7 +352,7 @@ it.effect("opens the routine tab through TaskBoardNoDeps with synthetic services
     yield* play.expect(Locator.text("You have no personal steps today.")).toExist();
     yield* play.expect(Locator.text("2 stars available")).toExist();
     yield* play.expect(idleBlocker).toBeAbsent();
-    yield* play.click(HtmlLocator.role("button", { name: "Browse rewards" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Show rewards" }));
     yield* play
       .expect(Locator.inside(HtmlLocator.role("list"), Locator.text(longReward.name)))
       .toExist();
