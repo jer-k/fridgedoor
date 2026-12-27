@@ -1,6 +1,8 @@
 import { MiniMonth, MiniMonthEvents } from "#components/mini-month";
 import { Button } from "#components/ui/button";
 import { Dialog } from "#components/ui/dialog";
+import { IconButton } from "#components/ui/icon-button";
+import { calendar as calendarIcon } from "#components/ui/icons/calendar";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
@@ -49,7 +51,7 @@ export const JumpToDate = Html.component({
 
     const ready = date !== undefined && now !== null;
 
-    const calendar =
+    const days =
       ready &&
       h.div.class("calendar-jump-month").children(
         MiniMonth(h, {
@@ -72,10 +74,17 @@ export const JumpToDate = Html.component({
     return Dialog(h, {
       open: month !== null,
       title: "Jump to date",
-      trigger: (part) => Button(h, { label: "Jump to date", disabled: !ready, part }),
+      trigger: (part) =>
+        IconButton(h, {
+          icon: calendarIcon,
+          label: "Jump to date",
+          disabled: !ready,
+          keepFocusWhenDisabled: true,
+          part,
+        }),
       onOpen: Message.RequestedOpen(),
       onClose: Message.RequestedClose(),
-      children: [calendar],
+      children: [days],
       actions: (close) => [Button(h, { label: "Cancel", part: close })],
     });
   },

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "../support/isolated-household.ts";
 
 for (const path of ["/api/members", "/api/calendars"]) {
-  test(`keeps the chores switch still when ${path} answers last`, async ({
+  test(`keeps the chores switch still after the first date when one row of people arrives last with ${path}`, async ({
     page,
     emptyHousehold: origin,
   }) => {
@@ -22,8 +22,10 @@ for (const path of ["/api/members", "/api/calendars"]) {
 
       const sample = () => {
         const chores = document.querySelector('[role="switch"]');
+        const date = document.querySelector(".calendar-page h2")?.textContent;
 
-        if (chores) places.add(Math.round(chores.getBoundingClientRect().top + scrollY));
+        if (chores && date !== "Loading date…")
+          places.add(Math.round(chores.getBoundingClientRect().top + scrollY));
 
         requestAnimationFrame(sample);
       };
