@@ -1,4 +1,5 @@
 import { readWaiting } from "#queries/retry-failed-read";
+import { DiscardQuestion } from "#components/discard-question";
 import { DragArea, DragAreaEvents, reorder } from "#components/drag-area";
 import { GetTodayLayout } from "#queries/get-today-layout";
 import {
@@ -41,6 +42,8 @@ const Message = UiSchema.TaggedEnum({
   OpenedEditor: {},
   ClosedEditor: {},
   DiscardedAndClosedEditor: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   ToggledWidget: { id: TodayWidgetId },
   PickedSize: { id: TodayWidgetId, size: TodayWidgetSize },
   MovedWidget: { id: TodayWidgetId, step: Schema.Literals([-1, 1]) },
@@ -57,6 +60,8 @@ const Message = UiSchema.TaggedEnum({
   SavedLayout: {},
   FailedSave: { issue: Issue },
 });
+
+export { Message as TodayLayoutEditorMessage };
 
 const RefreshLayout = Command.make("display/RetryTodayLayout", {}, () =>
   GetTodayLayout.invalidate(),
@@ -98,6 +103,19 @@ const sameWidgets = Schema.toEquivalence(TodayWidgets);
 
 const sameRevision = (draft: typeof Draft.Type, saved: typeof TodayLayout.Type) =>
   draft.id === saved.id && draft.version === saved.version;
+
+/**
+ * Whether closing would lose a change. A draft that was changed and changed
+ * back has nothing to lose. One made for another display, or whose saved layout
+ * can't be read, counts as changed.
+ */
+function hasChanges(draft: typeof Draft.Type | null, saved: typeof TodayLayout.Type | null) {
+  if (draft === null) return false;
+
+  if (saved === null || saved.id !== draft.id) return true;
+
+  return draft.widgets === null ? saved.customized : !sameWidgets(draft.widgets, saved.widgets);
+}
 
 function requiresReset(
   issue: typeof Issue.Type | null,
@@ -153,7 +171,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
     saved: Schema.Boolean,
     issue: Schema.NullOr(Issue),
     moved: Schema.NullOr(TodayWidgetId),
-    refusedClose: Schema.Boolean,
+    asking: Schema.Boolean,
   }),
   message: Message,
   restore: false,
@@ -165,16 +183,24 @@ export const TodayLayoutEditorNoDeps = Html.component({
     saved: false,
     issue: null,
     moved: null,
-    refusedClose: false,
+    asking: false,
   }),
   update: {
-    OpenedEditor: ($) => $.evolve({ open: true, refusedClose: false }),
-    ClosedEditor: ($) =>
-      $.model.saving || $.model.draft !== null
-        ? $.evolve({ refusedClose: true })
-        : $.evolve({ open: false, saved: false }),
+    OpenedEditor: ($) => $.evolve({ open: true }),
+    ClosedEditor: ($) => {
+      const { draft, saving } = $.model;
+
+      if (saving) return $.model;
+
+      return hasChanges(draft, Option.getOrNull(AsyncResult.value($.props.layout)))
+        ? $.evolve({ asking: true })
+        : $.evolve({ open: false, draft: null, issue: null, saved: false });
+    },
     DiscardedAndClosedEditor: ($) =>
       $.model.saving ? $.model : $.evolve({ open: false, draft: null, issue: null, saved: false }),
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
+    ClickedDiscard: ($) =>
+      $.evolve({ open: false, draft: null, issue: null, saved: false, asking: false }),
     ToggledWidget: ($, { id }) => {
       if ($.model.saving) return $.model;
 
@@ -283,7 +309,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
 
       const { id, ...payload } = draft;
 
-      return $.evolve({ saving: true, issue: null, refusedClose: false }).run(
+      return $.evolve({ saving: true, issue: null }).run(
         SaveTodayLayout.make({ id, payload }).pipe(
           Command.match({
             onSuccess: () => Message.SavedLayout(),
@@ -294,7 +320,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
       );
     },
     SavedLayout: ($) =>
-      $.evolve({ saving: false, draft: null, saved: true, issue: null, refusedClose: false }),
+      $.evolve({ saving: false, draft: null, saved: true, issue: null, asking: false }),
     FailedSave: ($, { issue }) => $.evolve({ saving: false, issue }),
   },
   subscriptions: ({ model: { draft, issue }, props: { layout } }) => [
@@ -308,7 +334,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
         : layout.value.customized && sameWidgets(draft.widgets, layout.value.widgets)) &&
       Subscription.make("confirmed-layout", Stream.succeed(Message.SavedLayout())),
   ],
-  view: (h, { open, draft, saving, saved, issue, moved, refusedClose }) => {
+  view: (h, { open, draft, saving, saved, issue, moved, asking }) => {
     const result = h.props.layout;
     const layout = Option.getOrNull(AsyncResult.value(result));
     const widgets = draft === null ? layout?.widgets : (draft.widgets ?? defaultTodayWidgets);
@@ -530,14 +556,6 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       h.p
                         .attr("role", "alert")
                         .children("Couldn’t confirm the save. Your edits are still here."),
-                    !conflict &&
-                      !resetRequired &&
-                      refusedClose &&
-                      draft !== null &&
-                      !saving &&
-                      h.p
-                        .attr("role", "status")
-                        .children("Save your changes or choose Discard and close."),
                     h.p
                       .class(quiet ? "today-layout-status sr-only" : "today-layout-status")
                       .attr("role", "status")
@@ -568,6 +586,11 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       .children("Save layout"),
                   ),
                 ),
+                DiscardQuestion(h, {
+                  open: asking,
+                  onKeep: Message.ClickedKeepEditing(),
+                  onDiscard: Message.ClickedDiscard(),
+                }),
               ),
             ),
           ),

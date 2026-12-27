@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { Schema } from "effect";
 import { Announcement } from "../../packages/domain/src/announcements.ts";
+import { asked } from "../support/discard-question.ts";
 import { test } from "../support/isolated-household.ts";
 
 const readAnnouncements = Schema.decodeUnknownSync(Schema.Array(Announcement));
@@ -213,6 +214,7 @@ test("keeps a draft editable offline and sends it after reconnecting", async ({
   await draft.fill("Take the library books on Friday.");
   await expect(submit).toBeDisabled();
   await page.keyboard.press("Escape");
+  await asked(page).keep.tap();
   await expect(draft).toHaveValue("Take the library books on Friday.");
   await context.setOffline(false);
   await expect(submit).toBeEnabled();

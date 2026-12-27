@@ -75,6 +75,7 @@ const appSpecs = [
   "departure-preparation.spec.ts",
   "countdowns.spec.ts",
   "announcements.spec.ts",
+  "discard-today.spec.ts",
   "tonight.spec.ts",
   "outage-display.spec.ts",
   "settings-loading.spec.ts",
