@@ -11,11 +11,14 @@
     "playwright.config.ts",
     "e2e",
     "test/support",
+    "tools/ci",
+    "tools/ci/*.json",
     "tools/oxlint/fridgedoor"
   ],
   "references": [{ "path": "apps/mcp" }, { "path": "apps/server" }, { "path": "apps/web" }],
   "compilerOptions": {
     "types": ["node"],
+    "resolveJsonModule": true,
     "lib": [
       "ES2024",
       "ESNext.Temporal",

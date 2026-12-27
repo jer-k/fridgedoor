@@ -104,7 +104,7 @@ const fixture = Effect.fnUntraced(function* () {
   return { state, writes, changed, http: Layer.succeed(HttpClient.HttpClient, client) };
 });
 
-it.effect("queries only during review and retries the exact award after a lost response", () =>
+it.effect("queries on demand and retries exact star writes after lost replies", () =>
   Effect.gen(function* () {
     const { state, writes, changed, http } = yield* fixture();
     state.completions = [];
@@ -148,7 +148,31 @@ it.effect("queries only during review and retries the exact award after a lost r
       yield* play.click(review);
       yield* play.expect(button("Remove star")).toExist();
       yield* play.expect(button("Close")).toBeAbsent();
+
+      state.response = new Response(null, { status: 503 });
+      yield* play.click(button("Remove star"));
+      yield* play.expect(alert).toHaveText(/Couldn’t confirm the change/);
+
+      const removed = {
+        ...credited,
+        recognitionVersion: "00000000-0000-4000-8000-000000000012",
+        starredAt: null,
+      };
+
+      state.completions = [removed];
+      state.response = Response.json(removed);
+      yield* changed;
+      yield* play.click(button("Retry removal"));
+      const { completedAt: _completedAt, starredAt: _removedAt, ...removalTarget } = credited;
+      expect(writes).toHaveLength(4);
+      expect(writes[2]).toBe(writes[3]);
+      expect(writes.slice(2).map((body) => readBody(body))).toEqual([
+        { ...removalTarget, starred: false },
+        { ...removalTarget, starred: false },
+      ]);
+      yield* play.expect(HtmlLocator.role("status")).toHaveText("Star removed.");
       yield* play.click(button("Back"));
+      yield* play.expect(Locator.text("0 stars", { exact: true })).toExist();
       yield* play.click(button("Close"));
 
       const reads = state.reads;
@@ -182,9 +206,11 @@ it.effect(
           starred: false,
         });
 
-        state.completions = [completion];
+        state.completions = [
+          { ...credited, recognitionVersion: "00000000-0000-4000-8000-000000000012" },
+        ];
         yield* changed;
-        yield* play.expect(button("Award 1 star")).toBeAbsent();
+        yield* play.expect(button("Remove star")).toHaveAttribute("aria-disabled", "true");
         yield* play.click(button("Back"));
         yield* play.click(review);
 
@@ -192,9 +218,14 @@ it.effect(
           { ...completion, completionVersion: "00000000-0000-4000-8000-000000000002" },
         ];
         yield* changed;
-        yield* play.expect(button("Award 1 star")).toHaveAttribute("aria-disabled", "true");
-        yield* play.click(button("Award 1 star"));
+        yield* play.expect(alert).toHaveText(/Go back and review/);
+        yield* play.expect(button("Remove star")).toHaveAttribute("aria-disabled", "true");
+        yield* play.click(button("Remove star"));
         yield* play.expectIgnored();
+        yield* play.click(button("Back"));
+        yield* play.expect(Locator.text("0 stars credited")).toExist();
+        yield* play.click(review);
+        yield* play.expect(button("Award 1 star")).toBeDisabled(false);
         yield* play.click(button("Back"));
 
         state.members = [];

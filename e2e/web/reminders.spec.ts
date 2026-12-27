@@ -1057,6 +1057,10 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
         );
 
       expect(await hitsChooser()).toBe(true);
+      let picks = 0;
+      page.on("filechooser", () => {
+        picks += 1;
+      });
 
       if (input !== null)
         await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
@@ -1075,12 +1079,9 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
 
       if (arrival !== "settings") expect(await height()).toBe(0);
 
-      if (arrival === "blur" || arrival === "scroll") {
-        let picks = 0;
-        page.on("filechooser", () => {
-          picks += 1;
-        });
+      expect(picks).toBe(0);
 
+      if (arrival === "blur" || arrival === "scroll") {
         if (input !== null) {
           const before = await page.evaluate(() => scrollY);
 
@@ -1120,9 +1121,11 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
       if (touch) await choose.tap();
       else await choose.click();
       await (await fresh).setFiles([]);
+      expect(picks).toBe(2);
     } finally {
       respond.resolve();
-      await input?.detach();
+
+      if (!page.isClosed()) await input?.detach();
     }
   });
 }

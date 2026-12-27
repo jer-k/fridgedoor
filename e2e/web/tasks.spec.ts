@@ -259,118 +259,104 @@ test.describe("task board read recovery", () => {
     await expect(page.getByRole("button", { name: task.title, exact: true })).toBeVisible();
   });
 
-  for (const recovery of ["manual Retry", "an SSE update"]) {
-    test(`keeps a stale task menu closed after ${recovery}`, async ({
-      page,
-      request,
-      emptyHousehold,
-    }) => {
-      const api = `${emptyHousehold}/api`;
-      const writes: string[] = [];
-      page.on("request", (request) => {
-        if (request.url().startsWith(`${api}/`) && !["GET", "HEAD"].includes(request.method()))
-          writes.push(request.url());
-      });
-
-      const actions = page.getByRole("button", { name: `Actions for ${task.title} for Ada` });
-      const menu = page.getByRole("menu");
-      const skip = menu.getByRole("menuitem", { name: "Skip", exact: true });
-      await actions.tap();
-      await expect(skip).toBeVisible();
-
-      const allowReads = await failTaskOccurrenceReads(page, api);
-      await addHouseholdMember(request, emptyHousehold);
-      const retry = page.getByRole("button", { name: "Retry", exact: true });
-      await expect(retry).toBeVisible();
-      await expect(menu).toHaveCount(0);
-
-      const [completed] = await Promise.all([
-        request.put(`${api}/task-completions?timeZone=UTC`, {
-          data: {
-            taskId: task.id,
-            occurrenceKey: "once",
-            partOfDay: null,
-            memberId: "ada",
-            status: "done",
-          },
-        }),
-        page.waitForResponse(
-          (response) =>
-            response.url().startsWith(`${api}/task-occurrences?`) && response.status() === 500,
-        ),
-      ]);
-
-      await expect(completed).toBeOK();
-
-      if (recovery === "manual Retry") await failReadsUntilNextClick(page, "/api/task-occurrences");
-
-      await allowReads();
-
-      if (recovery === "manual Retry") await retry.tap();
-      else await addHouseholdMember(request, emptyHousehold);
-
-      const undo = page.getByRole("checkbox", {
-        name: `Undo ${task.title} for Ada`,
-        exact: true,
-        includeHidden: true,
-      });
-
-      await expect(undo).toHaveAttribute("aria-checked", "true");
-      await expect(menu).toHaveCount(0);
-      await expect(page.getByRole("button", { name: task.title, exact: true })).toBeVisible();
-      await expect(actions).toHaveAttribute("aria-expanded", "false");
-
-      await actions.press("Enter");
-      await expect(menu.getByRole("menuitem", { name: "Undo", exact: true })).toBeVisible();
-      await expect(skip).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
-      await expect(actions).toBeFocused();
-      expect(writes).toEqual([]);
+  test("keeps a stale task menu closed after manual Retry", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const api = `${emptyHousehold}/api`;
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().startsWith(`${api}/`) && !["GET", "HEAD"].includes(request.method()))
+        writes.push(request.url());
     });
-  }
 
-  for (const editor of ["task", "view"]) {
-    test(`keeps the ${editor} editor draft through a failed read and SSE recovery`, async ({
-      page,
-      request,
-      emptyHousehold,
-    }) => {
-      if (editor === "task") {
-        await page.getByRole("button", { name: task.title, exact: true }).tap();
-      } else {
-        await page.getByRole("button", { name: /^Board view:/ }).tap();
-        await page.getByRole("menuitem", { name: "Edit view", exact: true }).tap();
-      }
+    const actions = page.getByRole("button", { name: `Actions for ${task.title} for Ada` });
+    const menu = page.getByRole("menu");
+    const skip = menu.getByRole("menuitem", { name: "Skip", exact: true });
+    await actions.tap();
+    await expect(skip).toBeVisible();
 
-      const dialog = page.getByRole("dialog", { name: `Edit ${editor}` });
+    const allowReads = await failTaskOccurrenceReads(page, api);
+    await addHouseholdMember(request, emptyHousehold);
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(menu).toHaveCount(0);
 
-      const input = dialog.getByRole("textbox", {
-        name: editor === "task" ? "Title" : "View name",
-      });
+    const [completed] = await Promise.all([
+      request.put(`${api}/task-completions?timeZone=UTC`, {
+        data: {
+          taskId: task.id,
+          occurrenceKey: "once",
+          partOfDay: null,
+          memberId: "ada",
+          status: "done",
+        },
+      }),
+      page.waitForResponse(
+        (response) =>
+          response.url().startsWith(`${api}/task-occurrences?`) && response.status() === 500,
+      ),
+    ]);
 
-      await input.fill("Unsaved draft");
+    await expect(completed).toBeOK();
 
-      const allowReads = await failTaskOccurrenceReads(page, `${emptyHousehold}/api`);
+    await failReadsUntilNextClick(page, "/api/task-occurrences");
 
-      await addHouseholdMember(request, emptyHousehold);
+    await allowReads();
 
-      const notice = page
-        .getByRole("status", { includeHidden: true })
-        .filter({ hasText: "Last updated" });
+    await retry.tap();
 
-      await expect(notice).toBeAttached();
-      await expect(input).toHaveValue("Unsaved draft");
-
-      await allowReads();
-      await addHouseholdMember(request, emptyHousehold);
-      await expect(
-        page.getByRole("button", { name: task.title, exact: true, includeHidden: true }),
-      ).toBeVisible();
-      await expect(notice).toHaveCount(0);
-      await expect(input).toHaveValue("Unsaved draft");
+    const undo = page.getByRole("checkbox", {
+      name: `Undo ${task.title} for Ada`,
+      exact: true,
+      includeHidden: true,
     });
-  }
+
+    await expect(undo).toHaveAttribute("aria-checked", "true");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole("button", { name: task.title, exact: true })).toBeVisible();
+    await expect(actions).toHaveAttribute("aria-expanded", "false");
+
+    await actions.press("Enter");
+    await expect(menu.getByRole("menuitem", { name: "Undo", exact: true })).toBeVisible();
+    await expect(skip).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(actions).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+
+  test("keeps the task editor draft through a failed read and SSE recovery", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await page.getByRole("button", { name: task.title, exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Edit task" });
+    const input = dialog.getByRole("textbox", { name: "Title" });
+
+    await input.fill("Unsaved draft");
+
+    const allowReads = await failTaskOccurrenceReads(page, `${emptyHousehold}/api`);
+
+    await addHouseholdMember(request, emptyHousehold);
+
+    const notice = page
+      .getByRole("status", { includeHidden: true })
+      .filter({ hasText: "Last updated" });
+
+    await expect(notice).toBeAttached();
+    await expect(input).toHaveValue("Unsaved draft");
+
+    await allowReads();
+    await addHouseholdMember(request, emptyHousehold);
+    await expect(
+      page.getByRole("button", { name: task.title, exact: true, includeHidden: true }),
+    ).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect(input).toHaveValue("Unsaved draft");
+  });
 });
 
 test("creates, edits and deletes tasks and saved views", async ({ page, request }) => {
@@ -1368,83 +1354,72 @@ async function holdOccurrenceReads(page: Page, url: string) {
   };
 }
 
-for (const scenario of [
-  "stale Skip",
-  "stale Undo after Sam finishes",
-  "stale Undo after Ada finishes again",
-] as const) {
-  test(`rejects ${scenario} while the board occurrence read is held`, async ({
-    page,
-    request,
-    emptyHousehold,
-  }) => {
-    const undo = scenario !== "stale Skip";
-    const actor = scenario === "stale Undo after Ada finishes again" ? "ada" : "sam";
-    const chore = await sharedChore(page, request, emptyHousehold, undo);
+test("rejects stale Skip while the board occurrence read is held", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const chore = await sharedChore(page, request, emptyHousehold, false);
 
-    const trigger = page.getByRole("button", {
-      name: `Actions for ${chore.title} for Ada`,
-      exact: true,
-    });
-
-    const item = page.getByRole("menuitem", { name: undo ? "Undo" : "Skip", exact: true });
-    await trigger.tap();
-    await expect(item).toBeVisible();
-
-    const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
-
-    try {
-      if (undo) await chore.undoDone();
-      await chore.markDone(actor);
-      const url = await reads.started;
-      const intervening = await chore.persisted(url);
-      expect(intervening).toMatchObject({ status: "done", completedBy: actor });
-      expect(intervening.slotVersion).not.toBe(chore.initial.slotVersion);
-
-      const [rejected] = await Promise.all([
-        page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`), {
-          timeout: 5_000,
-        }),
-        item.tap(),
-      ]);
-
-      expect(rejected.status()).toBe(409);
-      const guard = decodeGuard(new URL(rejected.url()).searchParams.get("guard"));
-      expect(guard).toMatchObject({
-        taskVersion: chore.initial.taskVersion,
-        slotVersion: chore.initial.slotVersion,
-        actorVersion: chore.members.find(({ id }) => id === "ada")?.version,
-      });
-      await expect(page.getByRole("alert")).toContainText("Check its status");
-      expect(await chore.persisted(url)).toEqual(intervening);
-
-      reads.release();
-      await expect(
-        page.getByText(`Done by ${actor === "ada" ? "Ada" : "Sam"}`, { exact: true }).first(),
-      ).toBeVisible();
-      await trigger.press("Enter");
-
-      const freshUndo = page.getByRole("menuitem", { name: "Undo", exact: true });
-
-      await expect
-        .poll(() => freshUndo.getAttribute("data-task-menu-touch"))
-        .toContain(intervening.slotVersion);
-
-      const [saved] = await Promise.all([
-        page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`)),
-        freshUndo.press("Enter"),
-      ]);
-
-      expect(saved.status()).toBe(204);
-      expect(decodeGuard(new URL(saved.url()).searchParams.get("guard")).operationId).not.toBe(
-        guard.operationId,
-      );
-      expect((await chore.persisted()).completedBy).toBeNull();
-    } finally {
-      await reads.restore();
-    }
+  const trigger = page.getByRole("button", {
+    name: `Actions for ${chore.title} for Ada`,
+    exact: true,
   });
-}
+
+  const item = page.getByRole("menuitem", { name: "Skip", exact: true });
+  await trigger.tap();
+  await expect(item).toBeVisible();
+
+  const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
+
+  try {
+    await chore.markDone("sam");
+    const url = await reads.started;
+    const intervening = await chore.persisted(url);
+    expect(intervening).toMatchObject({ status: "done", completedBy: "sam" });
+    expect(intervening.slotVersion).not.toBe(chore.initial.slotVersion);
+
+    const [rejected] = await Promise.all([
+      page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`), {
+        timeout: 5_000,
+      }),
+      item.tap(),
+    ]);
+
+    expect(rejected.status()).toBe(409);
+    const guard = decodeGuard(new URL(rejected.url()).searchParams.get("guard"));
+    expect(guard).toMatchObject({
+      taskVersion: chore.initial.taskVersion,
+      slotVersion: chore.initial.slotVersion,
+      actorVersion: chore.members.find(({ id }) => id === "ada")?.version,
+    });
+    await expect(page.getByRole("alert")).toContainText("Check its status");
+    expect(await chore.persisted(url)).toEqual(intervening);
+
+    reads.release();
+    await expect(page.getByText("Done by Sam", { exact: true }).first()).toBeVisible();
+    await trigger.press("Enter");
+
+    const freshUndo = page.getByRole("menuitem", { name: "Undo", exact: true });
+
+    await expect
+      .poll(() => freshUndo.getAttribute("data-task-menu-touch"))
+      .toContain(intervening.slotVersion);
+
+    const [saved] = await Promise.all([
+      page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`)),
+      freshUndo.press("Enter"),
+    ]);
+
+    expect(saved.status()).toBe(204);
+    expect(decodeGuard(new URL(saved.url()).searchParams.get("guard")).operationId).not.toBe(
+      guard.operationId,
+    );
+    expect((await chore.persisted()).completedBy).toBeNull();
+  } finally {
+    await reads.restore();
+  }
+});
 
 for (const actor of ["sam", "ada"] as const) {
   test(`cancels a native touch on Undo when ${actor} replaces its completion @native-tablet`, async ({

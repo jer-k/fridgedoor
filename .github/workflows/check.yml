@@ -13,15 +13,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
-  static:
-    name: Static
+  quality:
+    name: Static, unit and UI
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
+        id: setup
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: node --test tools/ci/quick-shard.test.ts
+      - name: Test unit and UI
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        run: >-
+          pnpm test --run
+          --project='!@fridgedoor/server' --project='!@fridgedoor/calendar'
 
   test:
     name: Test (SQLite + Postgres)
@@ -47,36 +54,19 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test --run --project=@fridgedoor/server --project=@fridgedoor/calendar
 
-  test-unit:
-    name: Test (unit and UI)
+  storybook:
+    name: Storybook package and accessibility
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
-      - run: >-
-          pnpm test --run
-          --project='!@fridgedoor/server' --project='!@fridgedoor/calendar'
-
-  storybook-package:
-    name: Storybook package
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
+        id: setup
         with:
           browsers: chromium
       - run: pnpm --filter @fridgedoor/storybook-effect-ui verify:package
-
-  storybook-accessibility:
-    name: Storybook accessibility
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-        with:
-          browsers: chromium
       - run: pnpm test:storybook
+        if: "!cancelled() && steps.setup.outcome == 'success'"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() && hashFiles('playwright-report/storybook/index.html') != '' }}
         with:

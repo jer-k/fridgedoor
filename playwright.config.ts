@@ -25,10 +25,7 @@ export const cloudflareMcpURL = `http://127.0.0.1:${mcpPort}/mcp`;
 
 const staticWorkbenchSpec = "static-workbench.spec.ts";
 
-/**
- * Opens one workbench case before the component projects. The first page a fresh server
- * answers has to compile every module, which can outlast an assertion in CI.
- */
+/** Verify the bundled case catalog loads before running a shard's component tests. */
 const workbenchWarmUp = "workbench-warm-up.setup.ts";
 
 const calendarHarnessSpec = "calendar-providers.spec.ts";
@@ -222,17 +219,8 @@ if (usesWorkers) {
   });
 }
 
-/**
- * Linux WebKit (#107) and Chromium (#109) lost the Vite host to a Node
- * 26.13.1 V8 fast API deoptimization abort in Buffer.byteLength while
- * sending the optimized Effect module. Only disable fast API calls for this
- * process. NODE_OPTIONS rejects the flag. Restore the root pnpm dev:web
- * command and remove cwd after a Node upgrade fixes the abort and both
- * affected Linux shards pass without this workaround.
- */
 const workbenchServer = {
-  command: `node --no-turbo-fast-api-calls node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${workbenchPort} --strictPort --mode workbench-test`,
-  cwd: "apps/web",
+  command: `pnpm --filter @fridgedoor/web exec vite build --mode workbench-e2e && pnpm --filter @fridgedoor/web preview --host 127.0.0.1 --port ${workbenchPort} --strictPort --mode workbench-e2e`,
   url: workbenchURL,
 };
 

@@ -1,5 +1,5 @@
 import { test as base, type Page } from "@playwright/test";
-import { Effect, Predicate } from "effect";
+import { Effect, Schema } from "effect";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
@@ -12,10 +12,16 @@ interface HouseholdOptions {
   readonly adminCredentials?: { readonly email: string; readonly password: string };
 }
 
-async function withHouseholdServer(
-  page: Page,
-  databaseUrl: string,
-  use: (origin: string) => Promise<void>,
+const serverDeadline = 10_000;
+
+/** Bound the warm process's memory growth on long Playwright runs. */
+const householdsPerProcess = 20;
+
+const ServerPort = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }));
+
+const ServerStopped = Schema.Literal("stopped");
+
+function spawnHouseholdServer(
   {
     demoData = false,
     allowLocalCalendarFeed = false,
@@ -23,8 +29,13 @@ async function withHouseholdServer(
     adminDemo = false,
     adminCredentials,
   }: HouseholdOptions,
+  databaseUrl?: string,
 ) {
-  const server = spawn(process.execPath, ["apps/server/test/isolated-household-server.ts"], {
+  const args = ["apps/server/test/isolated-household-server.ts"];
+
+  if (databaseUrl === undefined) args.push("--repeat");
+
+  const server = spawn(process.execPath, args, {
     env: {
       ...process.env,
       ...(allowLocalCalendarFeed && { CALENDAR_ALLOWED_HOSTS: "127.0.0.1" }),
@@ -42,47 +53,111 @@ async function withHouseholdServer(
 
   const closed = new Promise<void>((resolve) => server.once("close", () => resolve()));
   let logs = "";
-  server.stdout?.on("data", (chunk: Buffer) => {
-    logs += chunk.toString();
-  });
-  server.stderr?.on("data", (chunk: Buffer) => {
-    logs += chunk.toString();
-  });
 
-  try {
-    const signal = AbortSignal.timeout(10_000);
+  const append = (chunk: Buffer | Error) => {
+    logs = (logs + chunk.toString()).slice(-64_000);
+  };
 
-    const ready = async () => {
-      const [port] = await once(server, "message", { signal });
+  server.stdout?.on("data", append);
+  server.stderr?.on("data", append);
+  server.on("error", append);
 
-      if (!Predicate.isNumber(port) || !Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error("Expected the bound household server port");
-      }
+  const close = async () => {
+    server.kill("SIGTERM");
+    const deadline = setTimeout(() => server.kill("SIGKILL"), 3000);
+
+    try {
+      await closed;
+    } finally {
+      clearTimeout(deadline);
+    }
+  };
+
+  const receive = async <A>(
+    schema: Schema.Decoder<A>,
+    signal: AbortSignal,
+    command?: string,
+  ): Promise<A> => {
+    if (!server.connected) throw new Error("Household server disconnected");
+
+    const controller = new AbortController();
+    const pending = AbortSignal.any([signal, controller.signal]);
+
+    try {
+      const message = once(server, "message", { signal: pending }).then(([value]) =>
+        Schema.decodeUnknownSync(schema)(value),
+      );
+
+      const exited = once(server, "disconnect", { signal: pending }).then(() => {
+        throw new Error("Household server disconnected");
+      });
+
+      const response = Promise.race([message, exited]);
+
+      if (command !== undefined) server.send(command);
+
+      return await response;
+    } finally {
+      controller.abort();
+    }
+  };
+
+  return {
+    close,
+    start: async (url?: string) => {
+      const signal = AbortSignal.timeout(serverDeadline);
+      const port = await receive(ServerPort, signal, url);
 
       const origin = `http://127.0.0.1:${port}`;
       const response = await fetch(`${origin}/api/health`, { signal });
+      await response.arrayBuffer();
 
       if (!response.ok) throw new Error(`Household health check failed with ${response.status}`);
 
       return origin;
-    };
+    },
+    stop: async () => {
+      try {
+        await receive(ServerStopped, AbortSignal.timeout(serverDeadline), "stop");
+      } catch (cause) {
+        await close();
+        throw cause;
+      }
+    },
+    clearLogs: () => {
+      logs = "";
+    },
+    error: (cause: unknown) => new Error(`Household test server logs:\n${logs}`, { cause }),
+  };
+}
 
-    const exited = once(server, "close").then(([code, reason]) => {
-      throw new Error(`Household server exited during startup (${code ?? reason})`);
-    });
+async function withHouseholdServer(
+  page: Page,
+  databaseUrl: string,
+  use: (origin: string) => Promise<void>,
+  options: HouseholdOptions,
+  workerServer?: ReturnType<typeof spawnHouseholdServer>,
+) {
+  const server = workerServer ?? spawnHouseholdServer(options, databaseUrl);
+  let origin: string | undefined;
 
-    const origin = await Promise.race([ready(), exited]);
-    await use(origin);
-  } catch (cause) {
-    throw new Error(`Household test server logs:\n${logs}`, { cause });
-  } finally {
+  try {
     try {
-      await page.close();
+      origin = await server.start(workerServer === undefined ? undefined : databaseUrl);
+      await use(origin);
     } finally {
-      server.kill("SIGTERM");
-      await closed;
+      try {
+        await page.close();
+      } finally {
+        if (workerServer === undefined || origin === undefined) await server.close();
+        else await server.stop();
+      }
     }
+  } catch (cause) {
+    throw server.error(cause);
   }
+
+  server.clearLogs();
 }
 
 export async function isolatedHousehold(
@@ -113,8 +188,39 @@ export async function withIsolatedHouseholdDatabase(
   );
 }
 
-export const test = base.extend<{ emptyHousehold: string; allowLocalCalendarFeed: boolean }>({
+export const test = base.extend<
+  { emptyHousehold: string; allowLocalCalendarFeed: boolean },
+  { householdWorker: () => Promise<ReturnType<typeof spawnHouseholdServer>> }
+>({
+  householdWorker: [
+    // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright requires a destructured fixture parameter.
+    async ({}, use) => {
+      let server: ReturnType<typeof spawnHouseholdServer> | undefined;
+      let households = 0;
+
+      try {
+        await use(async () => {
+          if (server === undefined || households === householdsPerProcess) {
+            await server?.close();
+            server = spawnHouseholdServer({});
+            households = 0;
+          }
+
+          households += 1;
+
+          return server;
+        });
+      } finally {
+        await server?.close();
+      }
+    },
+    { scope: "worker" },
+  ],
   allowLocalCalendarFeed: [false, { option: true }],
-  emptyHousehold: ({ page, allowLocalCalendarFeed }, use) =>
-    isolatedHousehold(page, use, { allowLocalCalendarFeed }),
+  emptyHousehold: ({ page, allowLocalCalendarFeed, householdWorker }, use) =>
+    allowLocalCalendarFeed
+      ? isolatedHousehold(page, use, { allowLocalCalendarFeed })
+      : withIsolatedHouseholdDatabase(process.env["TEST_DATABASE_URL"], ":memory:", async (url) =>
+          withHouseholdServer(page, url, use, {}, await householdWorker()),
+        ),
 });
