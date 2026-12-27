@@ -4,6 +4,7 @@ import {
   type Meta,
   type StoryObj,
 } from "@fridgedoor/storybook-effect-ui";
+import { expect, waitFor, within } from "storybook/test";
 import { AppearanceCases } from "./appearance-settings.cases.ts";
 
 const presets = {
@@ -28,4 +29,9 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-export const Appearance: StoryObj<Args> = {};
+export const Appearance: StoryObj<Args> = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole("radio", { name: "System" })).toBeEnabled());
+  },
+};
