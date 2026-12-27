@@ -1,3 +1,8 @@
+import { Heading } from "#components/ui/heading";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import {
@@ -13,7 +18,7 @@ import { List, ListRow } from "#components/ui/list-row";
 import { TaskRecognition, TaskRecognitionWrite } from "@fridgedoor/domain/task-recognition";
 import { DateTime, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { MembersApi, TaskRecognitionApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -190,25 +195,29 @@ function CompletionDetails(
 ) {
   const date = DateTime.make(completedAt);
 
-  return h.div.class("recognition-details").children(
-    h.strong(title),
-    h.span(member),
-    h.span.class("recognition-timestamp").children(
-      "Completed ",
-      Option.isSome(date) && timeZone !== null
-        ? h.time.attr("datetime", completedAt).children(
-            DateTime.format(date.value, {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone,
-            }),
-          )
-        : "at an unavailable time",
-    ),
-    h.span
-      .class("recognition-timestamp")
-      .children(partOfDay === null ? "No set part of day" : partNames[partOfDay]),
-  );
+  const completed =
+    Option.isSome(date) && timeZone !== null
+      ? h.time.attr("datetime", completedAt).children(
+          DateTime.format(date.value, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone,
+          }),
+        )
+      : "at an unavailable time";
+
+  return Stack(h, {
+    gap: "xsmall",
+    children: [
+      Text(h, { strong: true, children: [title] }),
+      Text(h, { children: [member] }),
+      Text(h, { tone: "muted", children: ["Completed ", completed] }),
+      Text(h, {
+        tone: "muted",
+        children: [partOfDay === null ? "No set part of day" : partNames[partOfDay]],
+      }),
+    ],
+  });
 }
 
 const stars = (count: number) => `${count} ${count === 1 ? "star" : "stars"}`;
@@ -244,16 +253,8 @@ function StarButton(
   });
 }
 
-function Heading(h: Html.H<typeof Message.Type>, title: string) {
-  return h.h3.class("recognition-heading").children(title);
-}
-
-function Note(h: Html.H<typeof Message.Type>, message: string) {
-  return h.p.class("recognition-text").children(message);
-}
-
 function Status(h: Html.H<typeof Message.Type>, message: string) {
-  return h.p.class("recognition-text").attr("role", "status").children(message);
+  return Text(h, { element: h.p.key("status").attr("role", "status"), children: [message] });
 }
 
 function CompletionRow(
@@ -279,26 +280,26 @@ function CompletionRow(
       onPress: Message.ClickedReviewCompletion({ completionVersion, recognitionVersion }),
     });
 
+  const details = Stack(h, {
+    element: h.div.id(detailsId),
+    gap: "xsmall",
+    children: [
+      CompletionDetails(
+        h,
+        title ?? "Unavailable task",
+        name ?? unavailableMember(memberId),
+        completedAt,
+        partOfDay,
+        timeZone,
+      ),
+      Text(h, { strong: true, children: [credit(record)] }),
+    ],
+  });
+
   return h.li
     .key(completionVersion)
     .class("recognition-row")
-    .children(
-      h.div
-        .id(detailsId)
-        .class("recognition-row-details")
-        .children(
-          CompletionDetails(
-            h,
-            title ?? "Unavailable task",
-            name ?? unavailableMember(memberId),
-            completedAt,
-            partOfDay,
-            timeZone,
-          ),
-          h.p.class("recognition-credit").children(credit(record)),
-        ),
-      review && h.div.class("recognition-row-action").children(review),
-    );
+    .children(Row(h, { grow: "first", justify: "end", children: [details, review] }));
 }
 
 function ReviewList(
@@ -336,25 +337,23 @@ function ReviewList(
     ),
   );
 
-  return h.div
-    .key("list")
-    .class("recognition-list")
-    .attr("aria-busy", waiting ? "true" : "false")
-    .children(
-      Heading(h, "Stars by member"),
-      totals.size === 0 ? Note(h, "No household members to show.") : totalList,
+  return Stack(h, {
+    element: h.div.key("list").attr("aria-busy", waiting ? "true" : "false"),
+    children: [
+      totals.size === 0 ? Text(h, { children: ["No household members to show."] }) : totalList,
       h.h3
         .class("recognition-heading")
         .ref(CompletionsHeading)
         .attr("tabindex", "-1")
         .children("Completed personal tasks"),
       data.completions.length === 0
-        ? Note(h, "No new personal task completions to review yet.")
-        : h.ul
-            .class("recognition-rows")
-            .attrs({ role: "list", "aria-label": "Completed personal tasks" })
-            .children(rows),
-    );
+        ? Text(h, { children: ["No new personal task completions to review yet."] })
+        : Stack(h, {
+            element: h.ul.attr("aria-label", "Completed personal tasks"),
+            children: rows,
+          }),
+    ],
+  });
 }
 
 function SelectionDetails(
@@ -390,17 +389,16 @@ function SelectionDetails(
     retry: true,
   });
 
-  return h.div
-    .key("selection")
-    .class("recognition-review")
-    .children(
+  return Stack(h, {
+    element: h.div.key("selection"),
+    children: [
       h.h3
         .class("recognition-heading")
         .ref(ReviewHeading)
         .attr("tabindex", "-1")
         .children(payload.starred ? "Award one star?" : "Remove this star?"),
       CompletionDetails(h, taskTitle, memberName, completedAt, payload.partOfDay, timeZone),
-      current && h.p.class("recognition-credit").children(credit(current)),
+      current && Text(h, { strong: true, children: [credit(current)] }),
       phase === "saving"
         ? Status(h, "Saving…")
         : phase === "confirmed"
@@ -408,8 +406,9 @@ function SelectionDetails(
           : changed
             ? changedAlert
             : unconfirmed && unconfirmedAlert,
-      unconfirmed && h.div.class("recognition-retry").children(retryButton),
-    );
+      unconfirmed && Row(h, { children: [retryButton] }),
+    ],
+  });
 }
 
 export const RecognitionSettingsNoDeps = Html.component({
@@ -540,7 +539,9 @@ export const RecognitionSettingsNoDeps = Html.component({
 
     const loadError = failed && h.div.key("load-error").children(loadAlert);
 
-    const refreshButton = Button(h, {
+    const refreshButton = IconButton(h, {
+      icon: refreshCw,
+      variant: "quiet",
       label: "Refresh",
       ref: RefreshButton,
       onPress: Message.ClickedRefresh(),
@@ -548,18 +549,22 @@ export const RecognitionSettingsNoDeps = Html.component({
 
     const refresh =
       (selected === null || failed) &&
-      h.div
-        .key("refresh")
-        .class("recognition-refresh")
-        .attr("data-recognition-refresh", "")
-        .children(refreshButton);
+      Row(h, {
+        element: h.div.key("refresh").attr("data-recognition-refresh", ""),
+        justify: "end",
+        grow: selected === null ? "first" : undefined,
+        children: [
+          selected === null && Heading(h, { level: 3, children: ["Stars by member"] }),
+          refreshButton,
+        ],
+      });
 
     const status = AsyncResult.match(review, {
-      onInitial: () => Status(h, "Loading completions…").key("status"),
+      onInitial: () => Status(h, "Loading completions…"),
       onFailure: () => null,
       onSuccess: ({ waiting }) =>
         selected !== null && waiting && !busy
-          ? Status(h, "Checking the current completion…").key("status")
+          ? Status(h, "Checking the current completion…")
           : null,
     });
 
@@ -570,19 +575,16 @@ export const RecognitionSettingsNoDeps = Html.component({
 
     const description =
       selected === null &&
-      h.p
-        .key("description")
-        .class("recognition-text recognition-timestamp")
-        .children("Personal tasks completed after the household server upgrade appear here.");
+      Text(h, {
+        element: h.p.key("description"),
+        tone: "muted",
+        children: ["Personal tasks completed after the household server upgrade appear here."],
+      });
 
     const body = h.div
       .class("recognition-content")
       .onMount(FollowRefresh({ chosen: selected !== null, failed }))
-      .children(description, selection, loadError, refresh, status, list);
-
-    /** Both footer buttons are wrapped, so that they share the row equally on a phone. */
-    const footerAction = (key: string, button: View.Element<typeof Message.Type>) =>
-      h.div.key(key).class("recognition-footer-action").children(button);
+      .children(Stack(h, { children: [description, selection, loadError, refresh, status, list] }));
 
     const starButton = (selected: Selection) => {
       const button = StarButton(h, selected, {
@@ -591,7 +593,10 @@ export const RecognitionSettingsNoDeps = Html.component({
         retry: false,
       });
 
-      return footerAction("star", button).attr("data-recognition-star", "");
+      return Stack(h, {
+        element: h.div.key("star").attr("data-recognition-star", ""),
+        children: [button],
+      });
     };
 
     const backButton = Button(h, {
@@ -615,16 +620,24 @@ export const RecognitionSettingsNoDeps = Html.component({
           part,
         });
 
-        return Card(h, { title: "Household stars", action: trigger, children: [] });
+        return Card(h, {
+          title: "Household stars",
+          headingLevel: 3,
+          action: trigger,
+          children: [],
+        });
       },
       children: [body],
       actions: (close) =>
         selected === null
           ? [Button(h, { label: "Close", key: "close", part: close })]
-          : [footerAction("back", backButton), starButton(selected)],
+          : [
+              Stack(h, { element: h.div.key("back"), children: [backButton] }),
+              starButton(selected),
+            ],
     });
 
-    return h.div.class("settings-card").children(dialog);
+    return dialog;
   },
 });
 
