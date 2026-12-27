@@ -513,6 +513,11 @@ isolatedTest(
     const customized = () =>
       heading.evaluate((title) => title.closest("[data-custom-layout]") !== null);
 
+    const settleFocus = () =>
+      page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+
     for (const [version, label] of ["Timer name", "Minutes", "Seconds"].entries()) {
       await page.goto(`${emptyHousehold}/today`);
       await page.getByRole("button", { name: "Kitchen timers", exact: true }).tap();
@@ -526,8 +531,32 @@ isolatedTest(
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("7");
 
+      const seconds = dialog.getByLabel("Seconds", { exact: true });
+
+      if (label === "Minutes") {
+        await field.press("Tab");
+        await expect(seconds).toBeFocused();
+      } else if (label === "Seconds") {
+        await seconds.fill("8");
+        await seconds.blur();
+        await settleFocus();
+        await expect(seconds).not.toBeFocused();
+      }
+
       const reset = { version: version * 2 + 1, widgets: null };
       await expect(await request.put(endpoint, { data: reset })).toBeOK();
+
+      if (label === "Minutes") {
+        await expect.poll(customized).toBe(false);
+        await expect(seconds).toBeFocused();
+        await expect(field).toHaveValue("7");
+      } else if (label === "Seconds") {
+        await expect.poll(customized).toBe(false);
+        await settleFocus();
+        await expect(seconds).not.toBeFocused();
+        await expect(dialog.getByLabel("Minutes", { exact: true })).not.toBeFocused();
+        await expect(seconds).toHaveValue("8");
+      }
     }
   },
 );
