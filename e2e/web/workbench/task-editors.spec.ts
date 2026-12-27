@@ -17,13 +17,13 @@ test("edits a task in a scrollable phone drawer and cancels deletion", async ({ 
   const max = drawer.getByRole("checkbox", { name: "Max" });
 
   await expect(ada).toBeChecked();
+  expect((await ada.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await ada.press("Space");
   await expect(ada).not.toBeChecked();
   await expect(ada).toBeFocused();
   await expect(max).toBeChecked();
   await ada.tap();
   await expect(ada).toBeChecked();
-  expect((await ada.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await drawer.getByRole("button", { name: "Replace schedule" }).tap();
   const repeat = drawer.getByRole("combobox", { name: "Repeat" });
@@ -56,7 +56,22 @@ test("changes view filters and keeps the draft after a failed save", async ({ pa
   await settledSheet(view);
   await view.getByRole("checkbox", { name: "Only selected members" }).check();
   const ada = view.getByRole("checkbox", { name: "Ada" });
+  const parts = view.getByRole("checkbox", { name: "Only selected parts of day" });
+
+  const offset = async () => {
+    const person = await ada.boundingBox();
+    const filter = await parts.boundingBox();
+
+    if (person === null || filter === null) throw new Error("Missing filter");
+
+    return filter.y - person.y;
+  };
+
+  await page.evaluate(() => document.fonts.ready);
+  const before = await offset();
   await ada.tap();
+  await expect(ada).toBeChecked();
+  await expect.poll(offset).toBe(before);
   await view.getByRole("button", { name: "Save view" }).tap();
 
   await expect(view.getByRole("alert")).toHaveText("Couldn’t save this view.");

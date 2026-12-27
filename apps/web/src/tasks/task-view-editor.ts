@@ -532,16 +532,21 @@ export const TaskViewEditorNoDeps = Html.component({
         memberFilter,
         filter.members === null
           ? null
-          : MultiChips(h, {
+          : Field(h, {
               key: "members",
+              kind: "group",
               label: "Selected members",
-              values: filter.members,
-              options: memberOptions(members, busy),
-              onChange: (members) => TaskViewEditorMessage.PickedMembers({ members }),
+              labelHidden: true,
+              disabled: busy,
+              hint: "For up-for-grabs tasks only, select no one and include unassigned tasks.",
+              control: (field) =>
+                MultiChips(h, {
+                  field,
+                  values: filter.members ?? [],
+                  options: memberOptions(members, busy),
+                  onChange: (members) => TaskViewEditorMessage.PickedMembers({ members }),
+                }),
             }),
-        filter.members?.length === 0 && filter.includeUnassigned
-          ? h.p.class("task-editor-note").children("This view will show only up-for-grabs tasks.")
-          : null,
         partFilter,
         partChips,
         visibilityFields,

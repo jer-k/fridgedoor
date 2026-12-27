@@ -30,7 +30,11 @@ it.effect("shows selectable members when the member filter is enabled", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TaskViewEditorNoDeps, viewEditorProps);
     const member = HtmlLocator.role("checkbox", { name: "Ada" });
-    const hint = Locator.text("This view will show only up-for-grabs tasks.", { exact: true });
+
+    const hint = Locator.text(
+      "For up-for-grabs tasks only, select no one and include unassigned tasks.",
+      { exact: true },
+    );
 
     for (let index = 0; index < 4; index++) {
       scene.expectMount(select(index), libraryMount("TrackSelectInput")());
@@ -49,8 +53,8 @@ it.effect("shows selectable members when the member filter is enabled", () =>
       .toExist()
       .expect(hint)
       .toExist()
-      .childEmit(CheckboxGroup, "members", CheckboxGroupEvents.Updated({ value: ["ada"] }))
+      .childEmit(CheckboxGroup, "chips", CheckboxGroupEvents.Updated({ value: ["ada"] }))
       .expect(hint)
-      .toBeAbsent();
+      .toExist();
   }),
 );
