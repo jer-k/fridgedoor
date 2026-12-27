@@ -27,6 +27,10 @@ each main revision.
   DOM and headless tests), server tests and SQL tests keep file isolation.
   The setup guard rejects DOM tests in the headless projects, so add new DOM
   files to the headless UI glob exclusions in `vitest.config.ts` to keep them isolated.
+- Use `pnpm exec vitest list --staticParse=false` to audit registered tests.
+  Static parsing misses cases that Oxlint's RuleTester registers at runtime.
+  The vendored spacing CLI probe runs assertions at startup. A named Vitest
+  test runs it with Node so an empty suite still fails locally and in CI.
 - On pull requests and pushes to main, E2E runs browser tests on Node
   SQLite. Chromium covers the phone app and portrait tablet workbench.
   WebKit covers the wall. Tags below select additional profiles, including

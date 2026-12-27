@@ -41,7 +41,6 @@ const modelTests = {
 
 export default defineConfig({
   test: {
-    passWithNoTests: !process.env["CI"],
     projects: [
       {
         test: {
@@ -139,7 +138,14 @@ export default defineConfig({
         test: {
           name: "anti-slop",
           globals: true,
-          include: ["tools/oxlint/anti-slop/**/*.test.ts"],
+          include: [
+            "tools/oxlint/anti-slop/**/*.test.ts",
+            "test/support/require-readable-spacing-cli.test.ts",
+          ],
+          exclude: [
+            ...defaultExclude,
+            "tools/oxlint/anti-slop/rules/require-readable-spacing-cli.test.ts",
+          ],
         },
       },
     ],
