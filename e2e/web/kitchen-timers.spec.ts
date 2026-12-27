@@ -12,6 +12,8 @@ const readTimers = Schema.decodeUnknownSync(KitchenTimerList);
 
 const readTimer = Schema.decodeUnknownSync(KitchenTimerSnapshot);
 
+const summaryRow = (page: Page) => page.getByRole("list", { name: "Timer summary" });
+
 const opener = (page: Page) => page.getByRole("button", { name: "Kitchen timers", exact: true });
 
 const manager = (page: Page) => page.getByRole("dialog", { name: "Kitchen timers" });
@@ -86,7 +88,7 @@ test.describe("dim clock timers", () => {
 
       await page.goto(url);
 
-      if (path === "today") await expect(opener(page)).toContainText("Bread");
+      if (path === "today") await expect(summaryRow(page)).toContainText("Bread");
       await waitForIdle(1);
       await page.clock.runFor(119_000);
       await expect(wake).toBeHidden();
@@ -149,13 +151,13 @@ test.describe("dim clock timers", () => {
       if (path === "today") {
         await page.keyboard.press("Tab");
         await expect(wake).toBeHidden();
-        const summary = opener(page).getByText("1 finished", { exact: true });
+        const summary = summaryRow(page).getByText("1 finished", { exact: true });
 
         for (const colorScheme of ["light", "dark"] as const) {
           await page.emulateMedia({ colorScheme });
           await expect(summary).toBeVisible();
-          await expect(summary).toHaveClass("kitchen-timer-finished");
-          expect((await contrast(summary, "button")).ratio).toBeGreaterThanOrEqual(4.5);
+          await expect(opener(page)).toHaveAccessibleDescription("1 finished");
+          expect((await contrast(summary, ".app")).ratio).toBeGreaterThanOrEqual(4.5);
         }
 
         await waitForIdle(2);
@@ -245,8 +247,57 @@ test.describe("dim clock timers", () => {
       ).toBeVisible();
       await expect(page).toHaveURL(url);
 
-      if (path === "today") await expect(opener(page)).not.toContainText("1 finished");
+      if (path === "today") await expect(summaryRow(page)).not.toContainText("1 finished");
     });
+  }
+});
+
+test("names finished timers on focus and opens from the visible counts", async ({
+  page,
+  request,
+  emptyHousehold,
+}, info) => {
+  const start = async (name: string, durationMs: number) =>
+    expect(
+      await request.post(`${emptyHousehold}/api/kitchen-timers`, {
+        data: { id: name.toLowerCase(), name, durationMs },
+      }),
+    ).toBeOK();
+
+  await start("Tea", 1000);
+  await page.goto(
+    `${emptyHousehold}/today${info.project.name.includes("wall") ? "?density=wall" : ""}`,
+  );
+
+  for (const counts of ["1 finished", "1 running · 1 finished · Soup"]) {
+    if (counts !== "1 finished") await start("Soup", 600_000);
+
+    const trigger = opener(page);
+    await trigger.focus();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAccessibleDescription(counts);
+    const detail = summaryRow(page).getByText(counts, { exact: true });
+    await detail.scrollIntoViewIfNeeded();
+
+    const point = await detail.evaluate((element) => {
+      const text = element.firstChild;
+
+      if (text === null) throw new Error("Missing timer summary");
+
+      const index = element.textContent.indexOf("finished");
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + "finished".length);
+      const { x, y, width, height } = range.getBoundingClientRect();
+
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+
+    await page.touchscreen.tap(point.x, point.y);
+    const timers = manager(page);
+    await expect(timers.getByRole("button", { name: "Dismiss Tea" })).toBeEnabled();
+    await timers.getByRole("button", { name: "Close" }).tap();
+    await expect(trigger).toBeFocused();
   }
 });
 
@@ -269,7 +320,7 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
     await page.clock.setFixedTime(new Date("2027-02-03T10:00:00Z"));
     await peer.clock.setFixedTime(new Date("2024-09-09T04:00:00Z"));
     await Promise.all([page.goto(url), peer.goto(url)]);
-    await expect(opener(page)).toContainText("No timers");
+    await expect(summaryRow(page)).toContainText("No timers");
     await opener(page).tap();
     const timers = manager(page);
     await expect(timers).toBeVisible();
@@ -353,7 +404,7 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
     await expect(peerPasta).toHaveCount(0);
     await peer.keyboard.press("Escape");
     await expect(opener(peer)).toBeFocused();
-    await expect(opener(peer)).toContainText("No timers");
+    await expect(summaryRow(peer)).toContainText("No timers");
     await opener(peer).tap();
     await expect(manager(peer).getByRole("textbox", { name: "Timer name" })).toHaveValue(
       "Keep my draft",
