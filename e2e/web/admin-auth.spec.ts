@@ -120,7 +120,7 @@ test.describe("browser HTTP Basic", () => {
     await page.getByRole("link", { name: "Add household members" }).tap();
     await expect(page.getByText(/for guided setup/)).toBeVisible();
     expect(reads).toHaveLength(0);
-    await page.getByRole("link", { name: "Household administration" }).tap();
+    await page.getByRole("link", { name: "Open household administration" }).tap();
     await start.tap();
     await expect(page.getByRole("heading", { name: "Set up your household" })).toBeFocused();
     await expect(button(/Family members None yet/)).toBeVisible();

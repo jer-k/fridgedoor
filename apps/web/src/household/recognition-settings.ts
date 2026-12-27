@@ -1,3 +1,5 @@
+import { IconButton } from "#components/ui/icon-button";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import {
   GetRecognitionReview,
   type RecognitionReadFailed,
@@ -606,7 +608,12 @@ export const RecognitionSettingsNoDeps = Html.component({
       onOpen: Message.RequestedOpenReview(),
       onClose: Message.RequestedCloseReview(),
       trigger: (part) => {
-        const trigger = Button(h, { label: "Review stars", variant: "primary", part });
+        const trigger = IconButton(h, {
+          label: "Review stars",
+          icon: chevronRight,
+          variant: "quiet",
+          part,
+        });
 
         return Card(h, { title: "Household stars", action: trigger, children: [] });
       },

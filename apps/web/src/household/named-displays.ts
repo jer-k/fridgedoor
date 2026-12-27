@@ -7,7 +7,7 @@ import {
   DisplayWrite,
 } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "../components/ui/alert.ts";
 import { Button } from "../components/ui/button.ts";
@@ -18,6 +18,10 @@ import { Input } from "../components/ui/input.ts";
 import { Select } from "../components/ui/select.ts";
 import { NamedDisplaysApi } from "../services/api.ts";
 import { adminWriteError } from "./admin-error.ts";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { chevronDown } from "../components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../components/ui/icons/chevron-up.ts";
+import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
 import "./named-displays.css";
 
 const link = { linkId: DisplayId, revision: DisplayVersion };
@@ -392,18 +396,25 @@ export const NamedDisplaysNoDeps = Html.component({
     const open = phase !== "closed";
     const panel = h.id("display-panel");
 
-    const toggle = Button(h, {
-      label: open ? "Close displays" : "Manage displays",
+    const toggle = IconButton(h, {
+      key: "toggle",
+      label: "Manage displays",
+      icon: open ? chevronUp : chevronDown,
+      variant: "quiet",
       expanded: open,
       controls: panel,
       disabled: busy(model) || draft !== null,
+      keepFocusWhenDisabled: true,
       onPress: open ? Message.ClosedDisplays() : Message.RequestedDisplays(),
     });
 
-    const reload = Button(h, {
+    const reload = IconButton(h, {
+      key: "reload",
       label: "Refresh displays",
+      icon: refreshCw,
       ref: refresh,
       disabled: phase === "writing",
+      keepFocusWhenDisabled: true,
       pending: phase === "loading",
       onPress: Message.RequestedDisplays(),
     });
@@ -457,12 +468,8 @@ export const NamedDisplaysNoDeps = Html.component({
 
     const card = Card(h, {
       title: "Displays",
-      children: [
-        h.div
-          .class("named-display-actions")
-          .children(h.div.children(toggle), open && h.div.children(reload)),
-        body,
-      ],
+      action: View.build(h.div.class("settings-card-buttons").children(open && reload, toggle), []),
+      children: [body],
     });
 
     return h.div.class("settings-card named-displays").children(card);

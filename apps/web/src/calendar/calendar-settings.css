@@ -7,7 +7,7 @@
 .calendar-settings-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
   padding-block: 0.75rem;
   border-block-end: 1px solid var(--fd-orchard-line);
@@ -15,7 +15,7 @@
 }
 
 .calendar-settings-details {
-  flex: 1 1 14em;
+  flex: 1 1 11em;
   min-inline-size: 0;
 }
 
@@ -69,12 +69,10 @@
 .calendar-settings-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
   max-inline-size: 100%;
-}
-
-.calendar-settings-form .calendar-settings-actions {
-  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 
 .calendar-settings-form {

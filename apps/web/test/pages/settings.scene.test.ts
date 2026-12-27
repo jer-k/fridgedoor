@@ -60,7 +60,7 @@ it.effect(
       scene.loaded("access", { mode: "protected" }).keepPending("health").keepPending("members");
       scene.keepPending("weather").keepPending("calendars").keepPending("feeds");
       scene
-        .expect(HtmlLocator.role("link", { name: "Household administration" }))
+        .expect(HtmlLocator.role("link", { name: "Open household administration" }))
         .toHaveAttributes({ href: "/admin?view=family&density=wall" });
       scene.expect(Locator.text("Sign in to edit")).toExist();
     }),

@@ -1,3 +1,6 @@
+import { IconButton } from "#components/ui/icon-button";
+import { plus } from "#components/ui/icons/plus";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { readWaiting } from "#queries/retry-failed-read";
 import { SetupProgress } from "../household/setup-progress.ts";
@@ -25,6 +28,7 @@ import { calendarTimeZones } from "./calendar-time-zones.ts";
 import { ForwardToSelect } from "../components/forward-to-select.ts";
 import { GoogleWriteSettings } from "./google-write-settings.ts";
 import { IcsFeedSetup } from "./ics-feed-setup.ts";
+import { pencil } from "../components/ui/icons/pencil.ts";
 import "./calendar-settings.css";
 
 const owner = Schema.NullOr(Id);
@@ -537,9 +541,9 @@ export const CalendarSettingsNoDeps = Html.component({
 
     const refreshing = refresh?.outcome === "refreshing";
 
-    const addButton = Button(h, {
+    const addButton = IconButton(h, {
       label: "Add calendar",
-      variant: "primary",
+      icon: plus,
       ref: AddCalendar,
       disabled: draft !== null || h.props.timeZone === null,
       part: (element) =>
@@ -656,18 +660,20 @@ export const CalendarSettingsNoDeps = Html.component({
                   canChangeOwner(calendar) &&
                   h.div.class("calendar-settings-actions").children(
                     isIcs &&
-                      Button(h, {
-                        label: "Refresh now",
-                        accessibleLabel: `Refresh now for ${label}`,
+                      IconButton(h, {
+                        label: `Refresh now for ${label}`,
+                        icon: refreshCw,
                         pending: refreshing && refresh?.id === id,
                         disabled: refreshing && refresh?.id !== id,
+                        keepFocusWhenDisabled: true,
                         onPress: Message.ClickedRefreshSubscription({ id }),
                       }),
-                    Button(h, {
-                      label: "Change owner",
-                      accessibleLabel: `Change owner for ${label}`,
+                    IconButton(h, {
+                      label: `Change owner for ${label}`,
+                      icon: pencil,
                       ref: changeOwnerButton(id),
                       disabled: draft !== null,
+                      keepFocusWhenDisabled: true,
                       onPress: Message.ClickedChangeOwner({ id }),
                     }),
                   );

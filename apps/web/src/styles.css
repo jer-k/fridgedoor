@@ -185,6 +185,10 @@ body {
   border-radius: 50%;
 }
 
+.member-list {
+  padding-block-start: 0.5rem;
+}
+
 .member-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
