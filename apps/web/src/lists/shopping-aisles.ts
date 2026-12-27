@@ -14,6 +14,12 @@ import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Heading } from "#components/ui/heading";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Select } from "#components/ui/select";
@@ -413,11 +419,9 @@ function editorForm(
     onPress: Message.ClickedCancel(),
   });
 
-  return h.form
-    .class("lists-fields lists-aisle-editor")
-    .on("submit", Message.SubmittedEditor())
-    .children(
-      context && h.p(context),
+  const card = Card(h, {
+    children: [
+      context && Text(h, { children: [context] }),
       name,
       destination &&
         h.div
@@ -426,12 +430,15 @@ function editorForm(
           .onMount(ForwardToSelect())
           .children(destination),
       failure,
-      h.p
-        .class("lists-progress")
-        .attr("role", "status")
-        .children(busy ? "Saving…" : ""),
-      h.div.class("lists-actions").children(save, cancel),
-    );
+      HiddenText(h, {
+        element: h.p.attr("role", "status"),
+        children: [busy ? "Saving…" : ""],
+      }),
+      Row(h, { gap: "small", children: [save, cancel] }),
+    ],
+  });
+
+  return h.form.on("submit", Message.SubmittedEditor()).children(card);
 }
 
 function manageAisles(
@@ -485,18 +492,20 @@ function manageAisles(
           }),
         });
 
+        const actions = Row(h, {
+          gap: "small",
+          children: [
+            reorder("up", index === 0),
+            reorder("down", index === list.aisles.length - 1),
+            rename,
+            remove,
+          ],
+        });
+
         return h.li
           .key(id)
           .children(
-            h.span(label),
-            h.div
-              .class("lists-actions")
-              .children(
-                reorder("up", index === 0),
-                reorder("down", index === list.aisles.length - 1),
-                rename,
-                remove,
-              ),
+            Stack(h, { gap: "small", children: [Text(h, { children: [label] }), actions] }),
           );
       }),
     );
@@ -519,47 +528,49 @@ function groupedItems(
     { key: "unassigned", name: "Unassigned", items: list.unassigned },
   ];
 
-  return h.div.class("lists-aisle-groups").children(
+  const stillSaved =
     list.aisles.length > 0 &&
-      sections.every(({ items }) => items.length === 0) &&
-      h.p.class("lists-empty").children("This list is empty. Your aisles are still saved."),
-    sections.map(({ key, name, items }) =>
-      h.section
-        .key(key)
-        .class("lists-aisle")
-        .attr("aria-label", name)
-        .children(
-          h.h3(name),
-          items.length === 0
-            ? h.p.class("lists-empty").children("No items in this aisle.")
-            : listItems(
-                h,
-                list.id,
-                name,
-                items,
-                (id) => !checkable || pendingItems.includes(id),
-                (item) => Message.ClickedItem({ listId: list.id, item }),
-                list.aisles.length > 0
-                  ? (item) =>
-                      Button(h, {
-                        label: "Move",
-                        accessibleLabel: `Move ${item.text}`,
-                        ref: moveButton(item.id),
-                        disabled: placementBlocked,
-                        onPress: Message.OpenedEditor({
-                          listId: list.id,
-                          editor: Editor.Move({
-                            itemId: item.id,
-                            aisleId: item.aisleId,
-                            assignmentVersion: item.assignmentVersion,
-                          }),
+    sections.every(({ items }) => items.length === 0) &&
+    Text(h, { tone: "muted", children: ["This list is empty. Your aisles are still saved."] });
+
+  const aisles = sections.map(({ key, name, items }) =>
+    Stack(h, {
+      gap: "small",
+      element: h.section.key(key).attr("aria-label", name),
+      children: [
+        Heading(h, { level: 3, children: [name] }),
+        items.length === 0
+          ? Text(h, { tone: "muted", children: ["No items in this aisle."] })
+          : listItems(
+              h,
+              list.id,
+              name,
+              items,
+              (id) => !checkable || pendingItems.includes(id),
+              (item) => Message.ClickedItem({ listId: list.id, item }),
+              list.aisles.length > 0
+                ? (item) =>
+                    Button(h, {
+                      label: "Move",
+                      accessibleLabel: `Move ${item.text}`,
+                      ref: moveButton(item.id),
+                      disabled: placementBlocked,
+                      onPress: Message.OpenedEditor({
+                        listId: list.id,
+                        editor: Editor.Move({
+                          itemId: item.id,
+                          aisleId: item.aisleId,
+                          assignmentVersion: item.assignmentVersion,
                         }),
-                      })
-                  : undefined,
-              ),
-        ),
-    ),
+                      }),
+                    })
+                : undefined,
+            ),
+      ],
+    }),
   );
+
+  return Stack(h, { children: [stillSaved, aisles] });
 }
 
 export const ShoppingAislesNoDeps = Html.component({
@@ -777,14 +788,18 @@ export const ShoppingAislesNoDeps = Html.component({
       });
 
       return [
-        h.div
-          .key(current.listId)
-          .class("lists-fields")
-          .children(
-            h.p.attr("role", "status").children("A list with an aisle draft was removed."),
+        Stack(h, {
+          gap: "small",
+          element: h.div.key(current.listId),
+          children: [
+            Text(h, {
+              element: h.p.attr("role", "status"),
+              children: ["A list with an aisle draft was removed."],
+            }),
             name,
-            h.div.class("lists-actions").children(discard),
-          ),
+            Row(h, { children: [discard] }),
+          ],
+        }),
       ];
     });
 
@@ -825,7 +840,7 @@ export const ShoppingAislesNoDeps = Html.component({
           onPress: Message.ClickedManage(),
         });
 
-      return h.div.class("lists-actions").children(grouping, add, manage);
+      return Row(h, { gap: "small", children: [grouping, add, manage] });
     };
 
     const retryAisles = Button(h, { label: "Retry aisles", onPress: Message.ClickedRetry() });
@@ -844,18 +859,20 @@ export const ShoppingAislesNoDeps = Html.component({
         ? Alert(h, { tone: "danger", live: true, message: view.error })
         : null;
 
-    return h.div
-      .class("lists-shopping")
-      .attr("data-prevent-idle", views.some(hasWork) ? "" : undefined)
-      .children(
+    return Stack(h, {
+      element: h.div
+        .attr("hidden", visible || removedDrafts.length > 0 ? undefined : "")
+        .attr("data-prevent-idle", views.some(hasWork) ? "" : undefined),
+      children: [
         removedDrafts,
         visible && toolbar(),
         visible && view
           ? [
               AsyncResult.isInitial(result) &&
-                h.p.attr("role", "status").children("Loading aisles…"),
+                Text(h, { element: h.p.attr("role", "status"), children: ["Loading aisles…"] }),
               readFailure,
-              view.status && h.p.attr("role", "status").children(view.status),
+              view.status &&
+                Text(h, { element: h.p.attr("role", "status"), children: [view.status] }),
               view.editor
                 ? editorForm(h, view.editor, view.busy, fresh, list, labels, view.error)
                 : writeFailure,
@@ -864,7 +881,8 @@ export const ShoppingAislesNoDeps = Html.component({
                 groupedItems(h, list, labels, pendingItems, AsyncResult.isSuccess(result), blocked),
             ]
           : h.slots.flat,
-      );
+      ],
+    });
   },
 });
 
