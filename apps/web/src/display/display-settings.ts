@@ -13,6 +13,8 @@ import { Html } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Text } from "#components/ui/text";
 import { Field } from "#components/ui/field";
 import { Select, type SelectOption } from "#components/ui/select";
 import { Switch } from "#components/ui/switch";
@@ -195,32 +197,35 @@ export const DisplaySettingsNoDeps = Html.component({
       action: Button(h, { label: "Retry", onPress: Message.ClickedRetry() }),
     });
 
-    return h.div.class("settings-card").children(
-      Card(h, {
-        title: "Display",
-        children: [
-          launchField,
-          densityField,
-          idleField,
-          id !== null &&
-            h.p
-              .class("settings-card-note")
-              .children("Display ID ", h.code.class("settings-card-code").children(id)),
-          pending !== null &&
-            h.p
-              .class("settings-card-note")
-              .attr("aria-live", "polite")
-              .children("Saving display preferences…"),
-          saveAlert,
-          AsyncResult.isInitial(result) &&
-            h.p
-              .class("settings-card-status")
-              .attr("role", "status")
-              .children("Loading display preferences…"),
-          loadAlert,
-        ],
-      }),
-    );
+    return Card(h, {
+      title: "Display",
+      headingLevel: 3,
+      children: [
+        launchField,
+        densityField,
+        idleField,
+        id !== null &&
+          Text(h, {
+            tone: "muted",
+            children: [
+              "Display ID ",
+              Text(h, { element: h.code, tone: "muted", size: "caption", children: [id] }),
+            ],
+          }),
+        pending !== null &&
+          Text(h, {
+            tone: "muted",
+            element: h.p.attr("aria-live", "polite"),
+            children: ["Saving display preferences…"],
+          }),
+        saveAlert,
+        HiddenText(h, {
+          element: h.p.attr("role", "status"),
+          children: [AsyncResult.isInitial(result) && "Loading display preferences…"],
+        }),
+        loadAlert,
+      ],
+    });
   },
 });
 

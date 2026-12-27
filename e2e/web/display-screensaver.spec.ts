@@ -61,7 +61,15 @@ test("reviews live per-display settings before saving a pending change", async (
   await expect(form.idle).toHaveValue("300");
   await expect(form.slide).toHaveValue("30");
 
+  const discard = form.panel.getByRole("button", { name: "Discard changes" });
+  await expect(discard).toBeDisabled();
+  await page.evaluate(() => document.fonts.ready);
+  const height = () => form.panel.evaluate((card) => card.getBoundingClientRect().height);
+  const cleanHeight = await height();
+
   await form.toggle.tap();
+  await expect(discard).toBeEnabled();
+  expect(await height()).toBe(cleanHeight);
   await form.idle.fill("");
   await expect(form.idle).toHaveAttribute("aria-invalid", "true");
   await expect(
@@ -102,7 +110,8 @@ test("reviews live per-display settings before saving a pending change", async (
     });
 
   await form.slide.fill("20");
-  await form.panel.getByRole("button", { name: "Discard changes" }).tap();
+  await discard.tap();
+  await expect(discard).toBeDisabled();
   await expect(form.save).toBeFocused();
   await expect(form.slide).toHaveValue("10");
 });

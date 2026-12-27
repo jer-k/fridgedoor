@@ -1,16 +1,6 @@
-.night-schedule-form,
-.screensaver-settings-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
-.night-schedule-hours,
 .screensaver-settings-timings,
-.screensaver-settings-actions,
 .pairing-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.75rem;
 }
 

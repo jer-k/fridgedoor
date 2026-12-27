@@ -12,12 +12,15 @@ import { Html } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Grid } from "#components/ui/grid";
+import { HiddenText } from "#components/ui/hidden-text";
 import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { TimeInput } from "#components/ui/time-input";
 import { DisplayClient } from "./display-preferences.ts";
 import { wallIdleMinutes } from "./wall-idle-preference.ts";
-import "./display-settings.css";
 
 const Issue = Schema.Literals(["conflict", "unconfirmed"]);
 
@@ -184,8 +187,8 @@ export const NightScheduleSettingsNoDeps = Html.component({
     });
 
     const saveButton = Button(h, {
-      label: "Save schedule",
-      variant: "primary",
+      label: "Save",
+      accessibleLabel: "Save schedule",
       type: "submit",
       pending: saving,
       disabled: !AsyncResult.isSuccess(result) || draft === null || invalid,
@@ -196,7 +199,11 @@ export const NightScheduleSettingsNoDeps = Html.component({
       live: true,
       message:
         issue === "conflict" || updated ? "The saved schedule changed elsewhere." : undefined,
-      action: Button(h, { label: "Use saved schedule", onPress: Message.ClickedReset() }),
+      action: Button(h, {
+        label: "Use saved",
+        accessibleLabel: "Use saved schedule",
+        onPress: Message.ClickedReset(),
+      }),
     });
 
     const unconfirmedAlert = Alert(h, {
@@ -212,40 +219,41 @@ export const NightScheduleSettingsNoDeps = Html.component({
       tone: "danger",
       live: true,
       message: AsyncResult.isFailure(result) ? "Couldn’t load the night schedule." : undefined,
-      action: Button(h, { label: "Retry loading schedule", onPress: Message.ReceivedChange() }),
+      action: Button(h, {
+        label: "Retry",
+        accessibleLabel: "Retry loading schedule",
+        onPress: Message.ReceivedChange(),
+      }),
     });
 
-    const form = h.form
-      .class("night-schedule-form")
-      .on("submit", Message.SubmittedSchedule(), { preventDefault: true })
-      .children(
+    const form = Stack(h, {
+      element: h.form.on("submit", Message.SubmittedSchedule(), { preventDefault: true }),
+      children: [
         enabledField,
-        h.div.class("night-schedule-hours").children(startField, endField),
+        Grid(h, { minColumn: "medium", children: [startField, endField] }),
         invalidAlert,
-        saveButton,
-      );
+        Row(h, { justify: "end", children: [saveButton] }),
+      ],
+    });
 
-    return h.div.class("settings-card").children(
-      Card(h, {
-        title: "Dim clock",
-        children: [
-          form,
-          saving &&
-            h.p
-              .class("settings-card-note")
-              .attr("role", "status")
-              .children("Saving night schedule…"),
-          conflictAlert,
-          unconfirmedAlert,
-          AsyncResult.isInitial(result) &&
-            h.p
-              .class("settings-card-status")
-              .attr("role", "status")
-              .children("Loading night schedule…"),
-          loadAlert,
-        ],
-      }),
-    );
+    return Card(h, {
+      title: "Dim clock",
+      headingLevel: 3,
+      children: [
+        form,
+        HiddenText(h, {
+          element: h.p.attr("role", "status"),
+          children: [
+            saving
+              ? "Saving night schedule…"
+              : AsyncResult.isInitial(result) && "Loading night schedule…",
+          ],
+        }),
+        conflictAlert,
+        unconfirmedAlert,
+        loadAlert,
+      ],
+    });
   },
 });
 
