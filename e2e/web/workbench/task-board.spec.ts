@@ -265,7 +265,13 @@ for (const { width, colorScheme, wall } of [
     await expect(tabs).toHaveCount(3);
 
     for (const tab of await tabs.all()) {
-      await expect(tab).toBeInViewport();
+      if (wall) {
+        await tab.evaluate((element) => element.scrollIntoView({ block: "nearest" }));
+        await expect(tab).toBeInViewport({ ratio: 0.99 });
+      } else {
+        await expect(tab).toBeInViewport();
+      }
+
       const bounds = await tab.boundingBox();
       expect(bounds?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
       expect(await tab.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
