@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
@@ -8,6 +9,7 @@ import {
   ButtonSpinner,
   type ButtonVariant,
 } from "./internal/button-look.ts";
+import { disabledPart } from "./internal/disabled-part.ts";
 import "./button.css";
 
 export type { ButtonVariant } from "./internal/button-look.ts";
@@ -31,6 +33,12 @@ const focusedDisabledFill: Record<ButtonVariant, string> = {
   quiet: "",
   danger: "focus-visible:bg-danger-surface/50",
 };
+
+/** A Button or IconButton part that allocates a fresh draft ID on activation. */
+export const pressWithId =
+  <M>(pressed: (id: string) => NoInfer<M>) =>
+  (element: ButtonElement<M>) =>
+    element.on("click", () => pressed(SecureRandom.uuidV4Unsafe()));
 
 /**
  * What a button shows and does. There is no way to add classes or styles:
@@ -65,7 +73,7 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly pending?: boolean | undefined;
       /** State of the disclosure controlled by this button. */
       readonly expanded?: boolean | undefined;
-      /** ID of the controlled element while it is mounted. */
+      /** ID of the mounted disclosure or the panel a submit button takes you to. */
       readonly controls?: string | undefined;
       /**
        * Tells assistive technology that pressing opens a dialog. Use it when
@@ -76,7 +84,7 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly opensDialog?: boolean | undefined;
       readonly part?: never;
     }
-  | {
+  | ({
       /**
        * Makes the button a kit trigger or close button, as in
        * `part: dialog.trigger`. The part handles the press, so there is no
@@ -87,39 +95,11 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly type?: never;
       readonly pending?: never;
       readonly expanded?: never;
-      readonly controls?: never;
-      readonly opensDialog?: never;
-    }
+    } & (
+      | { readonly opensDialog?: false; readonly controls?: never }
+      | { readonly opensDialog: true; readonly controls?: string | undefined }
+    ))
 );
-
-/** Drops what a finished button does on an event, whether it or a kit part on it would act. */
-const silence = <M, R>(element: ButtonElement<M, R>): ButtonElement<M, R> =>
-  View.withFields(element, {
-    handlers: {},
-    eventOptions: {},
-    owned: element.owned.map((layer) => ({ ...layer, handlers: {}, eventOptions: {} })),
-  });
-
-/**
- * Applies a part to a disabled button, keeping what it says and dropping what
- * it does: the button stays focusable, so it still receives the events a part
- * answers. The part reads `disabled`, which the kit's button swaps for
- * `aria-disabled`.
- *
- * `forward` hooks run last set first. So the part's own hook runs before the
- * silence, and the kit's button cancels presses after it.
- */
-const disabledPart = <M, R>(
-  h: Html.H<M>,
-  bare: ButtonElement<M>,
-  part: (element: ButtonElement<M>) => ButtonElement<M, R>,
-): ButtonElement<M, R> =>
-  part(
-    KitButton(h, {
-      element: bare,
-      props: { disabled: true, focusableWhenDisabled: true },
-    }).forward(silence),
-  );
 
 /**
  * The library's button: a native button with an Orchard look, built on the
@@ -167,14 +147,12 @@ export const Button = <M, const Label extends string, R = never>(
           onPress: options.onPress,
         });
 
-  if (options.part === undefined) {
-    if (options.expanded !== undefined)
-      button = button.attr("aria-expanded", options.expanded ? "true" : "false");
+  if (options.expanded !== undefined)
+    button = button.attr("aria-expanded", options.expanded ? "true" : "false");
 
-    if (options.controls !== undefined) button = button.attr("aria-controls", options.controls);
+  if (options.controls !== undefined) button = button.attr("aria-controls", options.controls);
 
-    if (options.opensDialog === true) button = button.attr("aria-haspopup", "dialog");
-  }
+  if (options.opensDialog === true) button = button.attr("aria-haspopup", "dialog");
 
   if (accessibleLabel !== undefined) button = button.attr("aria-label", accessibleLabel);
 

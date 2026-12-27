@@ -7,12 +7,11 @@ import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
 import { Member, MemberDetails } from "@fridgedoor/domain/members";
 import { Effect, Layer, Predicate, Schema, Stream } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
-import { Button } from "#components/ui/button";
+import { Button, pressWithId } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import { Field } from "#components/ui/field";
@@ -344,8 +343,7 @@ export const HouseholdSettingsNoDeps = Html.component({
     const addButton = IconButton(h, {
       label: "Add member",
       icon: plus,
-      part: (element) =>
-        element.on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() })),
+      part: pressWithId((id) => Message.ClickedAddMember({ id })),
     });
 
     const nameField =

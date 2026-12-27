@@ -63,15 +63,36 @@ no press, submits and resets no form, and its `part` doesn't act. Test for
 A button that opens a dialog with `part: dialog.trigger` says so itself. When
 `onPress` sends the message that opens one, add `opensDialog: true`.
 
+A disabled `IconButton` leaves the tab order unless it has
+`keepFocusWhenDisabled`. Then it does what a disabled `Button` does, with
+`onPress` or `part`.
+
 `IconButton` takes `expanded`, `controls` and `opensDialog` as `Button` does,
 with `onPress` only. It draws nothing different for them: pass another icon,
 such as `chevronUp`, while the section is open.
+
+For a fresh draft on each activation of a Button or IconButton, pass
+`part: pressWithId((id) => Message.ClickedAddMember({ id }))`. This makes a
+UUID when someone presses the button. Keep that ID for the life of the draft,
+including retries. A Button whose custom part opens a dialog can set
+`opensDialog: true` and name that dialog with `controls`.
+
+On a submit button, use `controls` to name a mounted panel that submitting
+will focus, such as the current recipe when a save needs review. Remove
+the reference once the panel closes.
 
 Use `Input` with `kind: "numeric"` to request a whole-number keypad for
 fields such as portions and prep minutes. Use `decimal` for amounts with a
 fraction. Both keep the exact text, including an empty draft, leading zeros
 and pasted characters. Validate the value on the page. Use `NumberInput`
 when people should also be able to step the value up and down.
+
+For codes that must stay out of the model, pass `formOnly: { name, resetKey }`
+to `Input` instead of `value` and `onInput`. Only the native form holds the
+entry. Read it on submit and wrap it in `Redacted` before sending a message.
+Keep the key stable through edits and local validation. Change it when the
+entry should be cleared. This is a visible code field with spelling,
+autocorrection and autocomplete off. Use synthetic values for tests.
 
 ## Tokens
 

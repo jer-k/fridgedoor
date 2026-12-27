@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DialogTrigger, Form } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
-import { Button, buttonVariants } from "../../../src/components/ui/button.ts";
+import { Button, buttonVariants, pressWithId } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
@@ -20,7 +20,7 @@ const Message = UiSchema.TaggedEnum({
   PressedButton: {},
   OpenedDialog: {},
   ClosedDialog: {},
-  OpenedByMessage: {},
+  OpenedByMessage: { id: Schema.optional(Schema.String) },
   ClosedByMessage: {},
 });
 
@@ -28,9 +28,10 @@ const model = Schema.Struct({
   presses: Schema.Int,
   open: Schema.Boolean,
   byMessage: Schema.Boolean,
+  draftId: Schema.NullOr(Schema.String),
 });
 
-const init = () => ({ presses: 0, open: false, byMessage: false });
+const init = () => ({ presses: 0, open: false, byMessage: false, draftId: null });
 
 const dialogExample = <M>(
   h: Html.H<M>,
@@ -50,13 +51,24 @@ const dialogExample = <M>(
   });
 
 /** A dialog that a message opens, so it has no trigger of its own. */
-const messageDialog = <M>(h: Html.H<M>, options: { readonly open: boolean; readonly onClose: M }) =>
+const messageDialog = <M>(
+  h: Html.H<M>,
+  options: { readonly open: boolean; readonly onClose: M; readonly draftId?: string | null },
+) =>
   Dialog(h, {
     id: "button-rename",
     open: options.open,
     onClose: options.onClose,
-    title: "Rename",
-    children: [h.p.style({ margin: "0" }).children("A press sent the message that opened this.")],
+    title: options.draftId ? "New draft" : "Rename",
+    children: [
+      h.p
+        .style({ margin: "0" })
+        .children(
+          options.draftId
+            ? `Draft ${options.draftId.slice(0, 8)} is ready to edit.`
+            : "A press sent the message that opened this.",
+        ),
+    ],
     actions: (close) => [Button(h, { label: "Done", variant: "primary", part: close })],
   });
 
@@ -72,6 +84,7 @@ export const ButtonExample = Html.component({
     pending: Schema.optional(Schema.Boolean),
     opensDialog: Schema.optional(Schema.Boolean),
     kitTrigger: Schema.optional(Schema.Boolean),
+    newDraft: Schema.optional(Schema.Boolean),
     narrow: Schema.optional(Schema.Boolean),
   }),
   model,
@@ -82,10 +95,10 @@ export const ButtonExample = Html.component({
     PressedButton: ($) => $.evolve({ presses: $.model.presses + 1 }),
     OpenedDialog: ($) => $.evolve({ open: true }),
     ClosedDialog: ($) => $.evolve({ open: false }),
-    OpenedByMessage: ($) => $.evolve({ byMessage: true }),
+    OpenedByMessage: ($, { id }) => $.evolve({ byMessage: true, draftId: id ?? null }),
     ClosedByMessage: ($) => $.evolve({ byMessage: false }),
   },
-  view: (h, { presses, open, byMessage }) => {
+  view: (h, { presses, open, byMessage, draftId }) => {
     const { label, variant, accessibleLabel, disabled, pending, opensDialog } = h.props;
 
     return h.div
@@ -93,30 +106,39 @@ export const ButtonExample = Html.component({
       .style({ padding: "1rem" })
       .children(
         h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
-          h.props.kitTrigger === true
-            ? dialogExample(h, {
-                open,
-                onOpen: Message.OpenedDialog(),
-                onClose: Message.ClosedDialog(),
+          h.props.newDraft === true
+            ? Button(h, {
+                label: "New draft",
+                disabled,
+                variant,
+                part: pressWithId((id) => Message.OpenedByMessage({ id })),
+                opensDialog: true,
+                controls: "button-rename",
               })
-            : h.div.children(
-                Button(h, {
-                  label,
-                  variant,
-                  accessibleLabel,
-                  disabled,
-                  pending,
-                  opensDialog,
-                  icon: iconGlyphs.get(h.props.icon ?? ""),
-                  trailingIcon: iconGlyphs.get(h.props.trailingIcon ?? ""),
-                  onPress:
-                    opensDialog === true ? Message.OpenedByMessage() : Message.PressedButton(),
-                }),
-              ),
+            : h.props.kitTrigger === true
+              ? dialogExample(h, {
+                  open,
+                  onOpen: Message.OpenedDialog(),
+                  onClose: Message.ClosedDialog(),
+                })
+              : h.div.children(
+                  Button(h, {
+                    label,
+                    variant,
+                    accessibleLabel,
+                    disabled,
+                    pending,
+                    opensDialog,
+                    icon: iconGlyphs.get(h.props.icon ?? ""),
+                    trailingIcon: iconGlyphs.get(h.props.trailingIcon ?? ""),
+                    onPress:
+                      opensDialog === true ? Message.OpenedByMessage({}) : Message.PressedButton(),
+                  }),
+                ),
         ),
-        opensDialog === true &&
-          messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage() }),
-        h.output(`Presses: ${presses}`),
+        (opensDialog === true || h.props.newDraft === true) &&
+          messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage(), draftId }),
+        h.output(draftId === null ? `Presses: ${presses}` : `Draft: ${draftId.slice(0, 8)}`),
       );
   },
 });
@@ -136,6 +158,8 @@ export const buttonExamples = {
   disabled: { props: { ...plain, disabled: true } },
   pending: { props: { label: "Save dinner", variant: "primary", pending: true } },
   dialog: { props: { ...plain, kitTrigger: true } },
+  newDraft: { props: { ...plain, newDraft: true } },
+  disabledDraft: { props: { ...plain, newDraft: true, disabled: true } },
   opensDialog: { props: { label: "Rename", variant: "secondary", opensDialog: true } },
   short: { props: { label: "OK", variant: "primary" } },
   long: {
@@ -385,7 +409,7 @@ export const ButtonShowcase = Html.component({
       ShowcaseRow(
         h,
         "Opens a dialog by message",
-        Button(h, { label: "Rename", opensDialog: true, onPress: Message.OpenedByMessage() }),
+        Button(h, { label: "Rename", opensDialog: true, onPress: Message.OpenedByMessage({}) }),
         messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage() }),
       ),
       ShowcaseRow(

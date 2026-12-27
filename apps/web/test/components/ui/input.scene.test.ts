@@ -28,6 +28,12 @@ const closedApi = <M>(h: Html.H<M>, field: FieldControl, onInput: (value: string
   Input(h, { field, onInput });
   // @ts-expect-error: the input handler is required.
   Input(h, { field, value: "" });
+  const formOnly = { name: "code", resetKey: "1" };
+
+  // @ts-expect-error: a form-only code cannot echo model text.
+  Input(h, { field, formOnly, value: "" });
+  // @ts-expect-error: edits to a form-only code cannot send messages.
+  Input(h, { field, formOnly, onInput });
   // @ts-expect-error: numbers have their own component.
   Input(h, { ...options, kind: "number" });
   // @ts-expect-error: dates have their own component.
@@ -167,6 +173,31 @@ describe("Input", () => {
       scene.expect(box).toHaveAttributes({ readonly: "", disabled: false });
 
       expect(() => scene.type(box, "Tacos")).toThrow(/nothing handles "input"/);
+    }),
+  );
+
+  it.effect("leaves a form-only code to the browser without sending edits", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, inputExamples.formOnly.props);
+      const box = textbox("Pairing code");
+      scene.expect(box).toHaveAttributes({
+        name: "code",
+        type: "text",
+        value: false,
+        autocomplete: "off",
+        autocorrect: "off",
+        autocapitalize: "characters",
+        spellcheck: "false",
+        "aria-describedby": /description/,
+      });
+      expect(() => scene.type(box, "ABC")).toThrow(/nothing handles "input"/);
+
+      const disabled = yield* HtmlScene.make(InputExample, {
+        ...inputExamples.formOnly.props,
+        disabled: true,
+      });
+
+      disabled.expect(box).toBeDisabled();
     }),
   );
 

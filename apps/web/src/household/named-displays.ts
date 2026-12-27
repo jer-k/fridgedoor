@@ -188,6 +188,8 @@ class UnlinkDisplay extends Command.Service<UnlinkDisplay>()("household/UnlinkDi
 
 const isName = Schema.is(DisplayName);
 
+const codeRule = "Enter all 8 characters. Codes never use I, O, 0 or 1.";
+
 const nameRule = "Use 1–64 characters for the display name.";
 
 const busy = ({ phase }: Model) => phase === "loading" || phase === "writing";
@@ -285,7 +287,7 @@ export const NamedDisplaysNoDeps = Html.component({
         )
       )
         return $.evolve({
-          error: "Enter all 8 characters. Codes never use I, O, 0 or 1.",
+          error: codeRule,
           notice: null,
         }).run(focusCode);
 
@@ -492,8 +494,6 @@ type H = Html.H<typeof Message.Type>;
 function ApprovalForm(h: H, { phase, approvalName, codeAttempt, error }: Model) {
   const disabled = phase !== "ready";
   const valid = isName(approvalName.trim());
-  const hint = h.id("pairing-help");
-  const issue = h.id("pairing-issue");
   const showIssue = phase === "ready" && error !== null;
 
   const name = Field(h, {
@@ -513,26 +513,20 @@ function ApprovalForm(h: H, { phase, approvalName, codeAttempt, error }: Model) 
     key: "code",
     label: "Pairing code",
     disabled,
+    hint: "Only approve a display you recognize. Enter the 8-character code shown in Settings on that display.",
+    error: showIssue && error === codeRule ? codeRule : undefined,
     control: (field) =>
-      field
-        .part(h.input.class("named-display-code"))
-        .key(String(codeAttempt))
-        .ref(codeField)
-        .attrs({
-          name: "code",
-          autocomplete: "off",
-          autocapitalize: "characters",
-          spellcheck: "false",
-          "aria-describedby": showIssue ? `${hint} ${issue}` : hint,
-          "aria-invalid": undefined,
-        })
-        .disabled(field.disabled),
+      Input(h, {
+        field,
+        formOnly: { name: "code", resetKey: String(codeAttempt) },
+        ref: codeField,
+      }),
   });
 
   const issueAlert = Alert(h, {
     tone: "danger",
     live: true,
-    message: showIssue ? error : undefined,
+    message: showIssue && error !== codeRule ? error : undefined,
   });
 
   const approve = Button(h, {
@@ -552,15 +546,9 @@ function ApprovalForm(h: H, { phase, approvalName, codeAttempt, error }: Model) 
     )
     .children(
       h.h3.class("named-display-heading").children("Approve a display"),
-      h.p
-        .id(hint)
-        .class("settings-card-note")
-        .children(
-          "Only approve a display you recognize. Enter the 8-character code shown in Settings on that display.",
-        ),
       name,
       code,
-      h.div.id(issue).class("named-display-issue").children(issueAlert),
+      issueAlert,
       approve,
     );
 }

@@ -1,4 +1,4 @@
-import { Button } from "#components/ui/button";
+import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Textarea } from "#components/ui/textarea";
@@ -6,7 +6,6 @@ import { validateRecipe, type RecipeDraft, RecipeEdit } from "#domain/recipe-dra
 import { Component } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
-import { newMealId } from "./recipe-library.ts";
 
 type Message = typeof Message.Type;
 
@@ -53,13 +52,11 @@ function Edited(edit: typeof RecipeEdit.Type) {
   return Message.EditedRecipe({ edit });
 }
 
-/** A button that gives the draft a new ID at each press, which `onPress` can't. */
 export function SaveCopy(h: Html.H<Message>) {
   return Button(h, {
     key: "copy",
     label: "Start a new copy",
-    part: (element) =>
-      element.on("click", () => Message.CopiedRecipeDraft({ mealId: newMealId() })),
+    part: pressWithId((id) => Message.CopiedRecipeDraft({ mealId: `meal-${id}` })),
   });
 }
 
