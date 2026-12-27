@@ -532,7 +532,9 @@ export const KitchenTimersNoDeps = Html.component({
             ],
           }),
         HiddenText(h, {
-          element: h.span.attr("role", "status").onMount(KeepFocusThroughMove()),
+          element: h.span
+            .attr("role", "status")
+            .onMount(KeepFocusThroughMove({ restoreInputImmediately: true })),
           children: [status],
         }),
         offlineAlert,
