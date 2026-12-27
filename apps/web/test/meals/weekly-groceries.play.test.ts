@@ -14,7 +14,7 @@ import {
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-const open = button("Review week’s groceries");
+const open = button("Groceries for this week");
 
 const list = HtmlLocator.role("combobox", { name: "Destination list" });
 

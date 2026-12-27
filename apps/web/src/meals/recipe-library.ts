@@ -42,7 +42,6 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
   const view = Button(h, {
     label: "View recipe",
     accessibleLabel: `View recipe for ${meal.name}`,
-    variant: "primary",
     id: triggerId,
     opensDialog: true,
     controls: mealEditorId(h),
@@ -82,7 +81,6 @@ export function RecipeLibraryHeader(h: Html.H<Message>) {
 
   const add = Button(h, {
     label: "New meal",
-    variant: "primary",
     id: triggerId,
     opensDialog: true,
     controls: mealEditorId(h),
