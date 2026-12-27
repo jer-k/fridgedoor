@@ -40,11 +40,13 @@ each main revision.
   database and Docker jobs stay separate. Preview deployment can add one
   job on a ready PR. Two simultaneous PRs can use up to 40 slots before
   any other workflows are counted.
-- Quick browser jobs run four workers per shard. The app uses three Chromium
-  and five WebKit shards. Components use two per engine. Each component
-  shard builds a base-only workbench with opt-in themes and opens one case
-  before assertions begin. A separate Chromium job tests the public themed
-  workbench. Its assets and output directory stay separate.
+- Quick app jobs run three Chromium shards with four workers each and seven
+  WebKit shards with three workers each. Four concurrent WebKit app tests
+  on one hosted runner slowed down multi-page flows enough to time out.
+- Quick components use one Chromium and two WebKit shards with four workers
+  each. Each shard builds a base-only workbench with opt-in themes and opens
+  one case before assertions begin. The first Chromium shard also tests the
+  public themed workbench with a separate build and failure report.
 - The `emptyHousehold` fixture reuses loaded server modules for at most 20
   households in one worker. It closes the page and server scope between tests.
   Each case has its own listener and database. Custom server options keep
@@ -168,8 +170,8 @@ change. To reproduce a full WebKit app shard, use
 For quick CI use the same shard count as [the workflow](../.github/workflows/e2e.yml).
 
 ```sh
-E2E_MATRIX=quick E2E_SUITE=app node tools/ci/quick-shard.ts webkit 1/5
-E2E_MATRIX=quick E2E_SUITE=components node tools/ci/quick-shard.ts chromium 1/2 --list
+E2E_MATRIX=quick E2E_SUITE=app node tools/ci/quick-shard.ts webkit 1/7
+E2E_MATRIX=quick E2E_SUITE=components node tools/ci/quick-shard.ts chromium 1/1 --list
 ```
 
 The [quick planner](../tools/ci/quick-shard.ts) lists the selected projects

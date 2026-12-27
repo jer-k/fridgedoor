@@ -3681,12 +3681,14 @@ test.describe("Local event editor", () => {
     let title = "Pottery class";
 
     for (const [view, newTitle] of [
-      ["day", "Clay workshop"],
-      ["week", "Pottery workshop"],
-      ["month", "Family ceramics"],
+      ["Day", "Clay workshop"],
+      ["Week", "Pottery workshop"],
+      ["Month", "Family ceramics"],
     ] as const) {
-      if (view === "month") await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(url(emptyHousehold, view));
+      if (view === "Month") await page.setViewportSize({ width: 1440, height: 900 });
+      const option = page.getByRole("radio", { name: view, exact: true });
+      await option.click();
+      await expect(option).toBeChecked();
       const edit = await openEdit(page, title);
       await expect(edit.getByRole("button", { name: /^Start time/u })).toHaveText("10:00 AM");
       await edit.getByRole("textbox", { name: "Title" }).fill(newTitle);

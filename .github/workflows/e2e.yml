@@ -25,15 +25,14 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        browser: [chromium, webkit]
-        shard: >-
-          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-            && '["1/5","2/5","3/5","4/5","5/5"]'
-            || '["1/2","2/2"]') }}
+      matrix: >-
+        ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && '{"browser":["chromium","webkit"],"shard":["1/5","2/5","3/5","4/5","5/5"]}'
+          || '{"include":[{"browser":"chromium","shard":"1/1"},{"browser":"webkit","shard":"1/2"},{"browser":"webkit","shard":"2/2"}]}') }}
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
+        id: setup
         with:
           browsers: ${{ matrix.browser }}
       - name: Run browser shard
@@ -52,25 +51,21 @@ jobs:
         with:
           name: playwright-report-components-${{ matrix.browser }}-${{ strategy.job-index }}
           path: playwright-report/
-
-  static:
-    name: Static workbench
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-        with:
-          browsers: chromium
-      - run: pnpm test:e2e --workers=2
+      - name: Test the themed static workbench
+        id: static
+        if: >-
+          !cancelled() && steps.setup.outcome == 'success' &&
+          matrix.browser == 'chromium' && startsWith(matrix.shard, '1/')
+        run: pnpm test:e2e --workers=2
         env:
           E2E_SUITE: static
           E2E_MATRIX: full
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-static
       - uses: actions/upload-artifact@v6
-        if: failure() && hashFiles('playwright-report/index.html') != ''
+        if: failure() && steps.static.outcome == 'failure' && hashFiles('playwright-report-static/index.html') != ''
         with:
           name: playwright-report-static
-          path: playwright-report/
+          path: playwright-report-static/
 
   app-chromium:
     name: App (${{ matrix.browser }}, ${{ matrix.shard }})
@@ -113,7 +108,7 @@ jobs:
         shard: >-
           ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
             && '["1/10","2/10","3/10","4/10","5/10","6/10","7/10","8/10","9/10","10/10"]'
-            || '["1/5","2/5","3/5","4/5","5/5"]') }}
+            || '["1/7","2/7","3/7","4/7","5/7","6/7","7/7"]') }}
     steps: *app-steps
 
   workers:

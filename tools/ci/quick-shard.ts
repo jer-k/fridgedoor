@@ -102,7 +102,7 @@ function runShard() {
     "test",
     `--project=${browser} / *`,
     "--forbid-only",
-    "--workers=4",
+    suite === "app" && browser === "webkit" ? "--workers=3" : "--workers=4",
     "--global-timeout=900000",
   ];
 

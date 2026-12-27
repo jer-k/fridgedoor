@@ -672,12 +672,12 @@ for (const result of ["lost", "confirmed"] as const) {
     });
 
     try {
-      const refreshed = page.waitForResponse(
-        (response) =>
+      const refreshed = page.waitForEvent(
+        "requestfinished",
+        (read) =>
           writes === 1 &&
-          response.request().method() === "GET" &&
-          response.url().startsWith(`${emptyHousehold}/api/departure-preparation?`) &&
-          response.ok(),
+          read.method() === "GET" &&
+          read.url().startsWith(`${emptyHousehold}/api/departure-preparation?`),
       );
 
       const reply = result === "confirmed" ? page.waitForResponse(completion) : undefined;
@@ -698,7 +698,9 @@ for (const result of ["lost", "confirmed"] as const) {
         await expect(complete).toBeDisabled();
       }
 
-      expect(await (await refreshed).json()).toMatchObject([
+      const response = await (await refreshed).response();
+      expect(response?.ok()).toBe(true);
+      expect(await response?.json()).toMatchObject([
         { items: [{ status: result === "confirmed" ? "done" : "pending" }] },
       ]);
       await expect(dialog.getByRole("list")).toHaveAttribute("aria-busy", "false");
