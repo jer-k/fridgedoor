@@ -249,4 +249,4 @@ The coverage file list is in `apps/server/test/allowances/allowances-spec.ts`.
 The fingerprint hashes paths and contents with LF line endings. Review
 affected models and replays before replacing it.
 
-**Covered fingerprint:** `sha256:50f34e52a2762feb6a9353cf61ec03db2784f5f5b11e721206762abd756ee6d0`
+**Covered fingerprint:** `sha256:0d1a8d79ab7997feb21c21820ff6756874a64050e702185ec1d11da844cb9fc4`

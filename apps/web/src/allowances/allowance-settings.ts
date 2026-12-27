@@ -17,6 +17,7 @@ import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { DiscardQuestion } from "#components/discard-question";
 import { Select } from "#components/ui/select";
 import { allowanceAmount, parseAllowanceAmount } from "#domain/allowance-amount";
 import { guardConfirmationPress } from "../components/confirmation-press.ts";
@@ -54,7 +55,8 @@ const Message = UiSchema.TaggedEnum({
   PickedMember: { id: Schema.String },
   ToggledCandidate: { candidate: AllowanceCandidate },
   Opened: { draft: Draft, triggerId: Schema.String },
-  Closed: {},
+  RequestedClose: { discard: Schema.Boolean },
+  ClickedKeepEditing: {},
   Edited: { value: Schema.String },
   Confirmed: {},
   IgnoredConfirmationPress: {},
@@ -71,6 +73,7 @@ const Model = Schema.Struct({
   triggerId: Schema.NullOr(Schema.String),
   value: Schema.String,
   busy: Schema.Boolean,
+  asking: Schema.Boolean,
   outcome: Schema.NullOr(Outcome),
   requestId: Schema.NullOr(Schema.String),
   notice: Schema.String,
@@ -86,7 +89,9 @@ const saveStatus = Html.ref("AllowanceSaveStatus", "p");
 
 /**
  * Return focus to the trigger, or to the card once the trigger is gone. The page
- * can still be inert when the dialog's content goes, so wait for that to end.
+ * can still be inert when the dialog's content goes. After Discard, the
+ * closing editor can briefly take focus back from the question. Wait for
+ * the editor to leave before deciding whether focus has already moved.
  */
 const returnFocus = (card: HTMLDivElement, triggerId: string) =>
   Effect.callback<void>((resume, signal) => {
@@ -95,10 +100,12 @@ const returnFocus = (card: HTMLDivElement, triggerId: string) =>
     const attempt = () => {
       if (signal.aborted) return;
 
+      if (card.isConnected && card.querySelector("[role=dialog]") !== null) return;
+
       if (card.isConnected && doc.activeElement === doc.body) {
         const trigger = doc.getElementById(triggerId);
 
-        if (trigger !== null && trigger.closest("[inert]") !== null) return;
+        if ((trigger ?? card).closest("[inert]") !== null) return;
         trigger?.focus();
 
         if (doc.activeElement === doc.body) card.focus();
@@ -110,6 +117,7 @@ const returnFocus = (card: HTMLDivElement, triggerId: string) =>
 
     const observer = new MutationObserver(attempt);
     observer.observe(doc, { subtree: true, attributes: true, attributeFilter: ["inert"] });
+    observer.observe(card, { subtree: true, childList: true });
     signal.addEventListener("abort", () => observer.disconnect());
     queueMicrotask(attempt);
   });
@@ -321,6 +329,15 @@ const initialValue = Draft.match({
   Correction: () => "",
 });
 
+function changed(draft: Draft, value: string) {
+  if (Draft.guards.Weekly(draft))
+    return parseAllowanceAmount(value) !== draft.account.weekly.amountMinor;
+
+  if (Draft.guards.Chore(draft)) return parseAllowanceAmount(value) !== draft.chore.amountMinor;
+
+  return needsReason(draft) && value !== "";
+}
+
 const savedNotice = Draft.match({
   Weekly: () => "Weekly allowance saved.",
   Chore: () => "Chore bonus saved.",
@@ -404,6 +421,7 @@ export const AllowanceSettingsNoDeps = Html.component({
     triggerId: null,
     value: "",
     busy: false,
+    asking: false,
     outcome: null,
     requestId: null,
     notice: "",
@@ -464,14 +482,23 @@ export const AllowanceSettingsNoDeps = Html.component({
         : $.evolve({ value, outcome: null, ignoredPress: false });
     },
     IgnoredConfirmationPress: ($) => $.evolve({ ignoredPress: true }),
-    Closed: ($) => {
-      return $.model.busy ? $.model : $.evolve({ draft: null, outcome: null, requestId: null });
+    RequestedClose: ($, { discard }) => {
+      const { busy, draft, value, outcome } = $.model;
+
+      if (busy || draft === null) return $.model;
+
+      if (!discard && (outcome === "uncertain" || changed(draft, value)))
+        return $.evolve({ asking: true });
+
+      return $.evolve({ draft: null, outcome: null, requestId: null, asking: false });
     },
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
     Confirmed: ($) => {
       const { draft, value, busy, requestId, outcome } = $.model;
 
       if (
         draft === null ||
+        $.model.asking ||
         busy ||
         !valid(draft, value) ||
         (outcome !== null && requestId === null)
@@ -1123,8 +1150,19 @@ function confirmation(
     keepOpenOnOutsidePress: true,
     focusTitle: true,
     triggerId: model.triggerId,
-    onClose: Message.Closed(),
-    children: shown === null ? [] : [shown.content],
+    onClose: Message.RequestedClose({ discard: false }),
+    children:
+      shown === null
+        ? []
+        : [
+            shown.content,
+            DiscardQuestion(h, {
+              open: model.asking,
+              unconfirmed: outcome === "uncertain",
+              onKeep: Message.ClickedKeepEditing(),
+              onDiscard: Message.RequestedClose({ discard: true }),
+            }),
+          ],
     actions: (close) => (shown === null ? [] : [dismiss(close), shown.guarded]),
   });
 }
@@ -1280,16 +1318,12 @@ function allowanceView(h: AllowanceView, model: Model) {
 
   const card = Card(h, { title: "Allowances", action: toggle, children: [body] });
 
-  const place = h.div
+  return h.div
     .ref(cardPlace)
-    .class("allowance-card")
+    .class("settings-card allowance-card")
     .attrs({ role: "group", "aria-label": "Allowances", tabindex: "-1" })
     .onMount(RestoreAllowanceFocus({ open: model.draft !== null, triggerId: model.triggerId }))
-    .children(card);
-
-  return h.div
-    .class("settings-card")
-    .children(place, confirmation(h, model, locale, timeZone, memberLabel));
+    .children(card, confirmation(h, model, locale, timeZone, memberLabel));
 }
 
 export const AllowanceSettings = AllowanceSettingsNoDeps.pipe(
