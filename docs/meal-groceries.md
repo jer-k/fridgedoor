@@ -28,6 +28,8 @@ The server checks exact active text again during the atomic batch. If another de
 
 ## Web integration
 
+In both **Add ingredients** and **Weekly groceries**, choosing a destination or changing the selection starts a draft. Closing asks whether to discard it. **Keep editing** preserves the choices. If a send is unconfirmed, keeping the draft preserves the original request for retry. **Close without confirming** skips the question. A send in progress must finish before the dialog can close.
+
 The planner passes the selected, versioned `Meal` and display density to `IngredientReview`. It keeps the same dialog instance while meal and dinner data refresh. Closing returns focus to the **…** menu button, or to the dinner editor button if that action disappeared after a plan change. The dialog uses the same open markup that the wall idle controller recognizes.
 
 When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. **Close without confirming** discards the in-memory request, as does reloading or leaving the page. Items may already be saved, so check the original list before sending another batch.
