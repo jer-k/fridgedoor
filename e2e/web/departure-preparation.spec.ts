@@ -336,7 +336,7 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   const countdown = page.getByRole("region", { name: "Countdown", exact: true });
   const chores = page.getByRole("region", { name: "Chores" });
 
-  const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
+  const timers = page.getByRole("list", { name: "Timer summary" });
   await expect(timers).toContainText("Warm tortillas for family dinner");
   await expect(leave).toHaveText("Leave by 6:15 PM");
   await expect(countdown).toContainText("Family trip");

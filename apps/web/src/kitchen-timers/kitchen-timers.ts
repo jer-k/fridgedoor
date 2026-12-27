@@ -14,10 +14,16 @@ import { Button } from "#components/ui/button";
 import { Dialog } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Grid } from "#components/ui/grid";
+import { HiddenText } from "#components/ui/hidden-text";
+import { List, ListRow } from "#components/ui/list-row";
+import { Row } from "#components/ui/row";
+import { Separator } from "#components/ui/separator";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { NumberInput } from "#components/ui/number-input";
 import { KitchenTimersApi } from "../services/api.ts";
 import { timerDisplay, timerTime } from "./timer-display.ts";
-import "./kitchen-timers.css";
 
 const Draft = Schema.Struct({
   name: Schema.String,
@@ -182,41 +188,59 @@ function timerRows(
   disabled: boolean,
   running: typeof Write.cases.Action.Type | null,
 ) {
-  return h.ul.class("kitchen-timer-list").children(
-    timers.map(({ timer, remaining, state }) =>
-      h.li
-        .key(timer.id)
-        .class("kitchen-timer-row")
-        .children(
-          h.div
-            .class("kitchen-timer-reading")
-            .children(
-              h.bdi.children(timer.name),
-              state === "expired"
-                ? h.strong.class("kitchen-timer-finished").children("Finished")
-                : h.span.children(
-                    state === "paused" && "Paused · ",
-                    h.span
-                      .class("kitchen-timer-time")
-                      .attrs({ role: "timer", "aria-live": "off", "aria-label": timer.name })
-                      .children(timerTime(remaining)),
-                  ),
-            ),
-          h.div.class("kitchen-timer-actions").children(
-            availableActions(state).map((action) =>
-              Button(h, {
-                key: action,
-                label: actionLabel[action],
-                accessibleLabel: `${actionLabel[action]} ${timer.name}`,
-                disabled,
-                pending: running?.id === timer.id && running.action === action,
-                onPress: Message.ClickedAction({ action, id: timer.id, version: timer.version }),
+  return Stack(h, {
+    element: h.ul,
+    children: timers.map(({ timer, remaining, state }) =>
+      Stack(h, {
+        element: h.li.key(timer.id),
+        children: [
+          Row(h, {
+            gap: "small",
+            grow: "first",
+            justify: "end",
+            children: [
+              Stack(h, {
+                gap: "xsmall",
+                children: [
+                  Text(h, { strong: true, element: h.bdi, children: [timer.name] }),
+                  state === "expired"
+                    ? Text(h, { strong: true, tone: "accent", children: ["Finished"] })
+                    : Text(h, {
+                        numbers: true,
+                        children: [
+                          state === "paused" && "Paused · ",
+                          h.span
+                            .attrs({ role: "timer", "aria-live": "off", "aria-label": timer.name })
+                            .children(timerTime(remaining)),
+                        ],
+                      }),
+                ],
               }),
-            ),
-          ),
-        ),
+              Row(h, {
+                gap: "small",
+                justify: "end",
+                children: availableActions(state).map((action) =>
+                  Button(h, {
+                    key: action,
+                    label: actionLabel[action],
+                    accessibleLabel: `${actionLabel[action]} ${timer.name}`,
+                    disabled,
+                    pending: running?.id === timer.id && running.action === action,
+                    onPress: Message.ClickedAction({
+                      action,
+                      id: timer.id,
+                      version: timer.version,
+                    }),
+                  }),
+                ),
+              }),
+            ],
+          }),
+          Separator(h),
+        ],
+      }),
     ),
-  );
+  });
 }
 
 export const KitchenTimersNoDeps = Html.component({
@@ -360,9 +384,6 @@ export const KitchenTimersNoDeps = Html.component({
       .filter(Boolean)
       .join(" · ");
 
-    const finishedLabel =
-      finishedCount !== null && h.strong.class("kitchen-timer-finished").children(finishedCount);
-
     const unavailable = presentRead(result).state === "error";
 
     const status =
@@ -373,7 +394,7 @@ export const KitchenTimersNoDeps = Html.component({
     const attempt = unconfirmed === null ? saving : null;
     const current = AsyncResult.isSuccess(result) && !result.waiting;
 
-    const statusId = h.id("kitchen-timer-status");
+    const triggerId = h.id("kitchen-timer-trigger");
 
     const alertsOnly = h.props.alertsOnly === true;
     const showTrigger = !alertsOnly || finished > 0;
@@ -471,85 +492,90 @@ export const KitchenTimersNoDeps = Html.component({
         attempt !== null && Write.guards.Action(attempt) ? attempt : null,
       );
 
-    return Dialog(h, {
+    const summary = List(h, {
+      label: "Timer summary",
+      children: [
+        ListRow(h, {
+          key: "timers",
+          id: triggerId,
+          title: "Kitchen timers",
+          detail: next === undefined ? status : `${status} · ${next.timer.name}`,
+          trailing:
+            next === undefined
+              ? undefined
+              : Text(h, {
+                  size: "caption",
+                  numbers: true,
+                  children: [timerTime(next.remaining)],
+                }),
+          onPress: Message.OpenedTimers(),
+        }),
+      ],
+    });
+
+    const dialog = Dialog(h, {
       id: h.props.dialogId,
       open,
       title: "Kitchen timers",
       keepOpenOnOutsidePress: true,
       focusTitle: !enteredForm,
-      onOpen: Message.OpenedTimers(),
+      triggerId,
+      onSubmit: Message.SubmittedStart(),
       onClose: Message.ClosedTimers(),
-      trigger: (part) =>
-        View.build(
-          h.div
-            .class(showTrigger ? "kitchen-timers" : "kitchen-timers-hidden")
-            .attr("data-prevent-idle", saving === null ? undefined : ""),
-          [
-            (showTrigger || open) && reportReadOutage(h, [result], open),
-            showTrigger &&
-              part(h.button.class("kitchen-timer-trigger"))
-                .attrs({
-                  "aria-label": alertsOnly ? `${triggerLabel} · Kitchen timers` : "Kitchen timers",
-                  "aria-describedby": open || alertsOnly ? undefined : statusId,
-                })
-                .children(
-                  h.strong.children(alertsOnly ? triggerLabel : "Kitchen timers"),
-                  !alertsOnly &&
-                    h.span
-                      .class("kitchen-timer-summary")
-                      .attr("aria-hidden", "true")
-                      .children(
-                        next !== undefined
-                          ? [
-                              h.bdi.children(next.timer.name),
-                              h.span
-                                .class("kitchen-timer-time")
-                                .children(timerTime(next.remaining)),
-                              finishedLabel,
-                            ]
-                          : finishedCount !== null
-                            ? [pausedCount !== null && `${pausedCount} ·`, finishedLabel]
-                            : status,
-                      ),
-                ),
-            h.span
-              .class("kitchen-timer-announcement")
-              .id(statusId)
-              .attrs({ role: "status", "aria-hidden": open ? "true" : undefined })
-              .children(!open && (alertsOnly ? finished > 0 && triggerLabel : status)),
-          ],
-        ),
       children: [
         alertsOnly &&
-          h.p
-            .class("kitchen-timer-note")
-            .attr("role", "status")
-            .children(
+          Text(h, {
+            tone: "muted",
+            element: h.p.attr("role", "status"),
+            children: [
               "Kitchen timers are hidden on this display. Finished timers still appear on Today.",
-            ),
-        h.span
-          .class("kitchen-timer-announcement")
-          .attr("role", "status")
-          .onMount(KeepFocusThroughMove())
-          .children(status),
+            ],
+          }),
+        HiddenText(h, {
+          element: h.span.attr("role", "status").onMount(KeepFocusThroughMove()),
+          children: [status],
+        }),
         offlineAlert,
         unavailableAlert,
         timerList,
         writeAlert,
-        unconfirmed !== null &&
-          h.div.class("kitchen-timer-actions").children(retryButton, stopButton),
-        h.form
-          .class("kitchen-timer-form")
-          .on("submit", Message.SubmittedStart())
-          .on("focusin", Message.FocusedTimerForm())
-          .children(
+        unconfirmed !== null && Row(h, { children: [retryButton, stopButton] }),
+        Stack(h, {
+          element: h.div.on("focusin", Message.FocusedTimerForm()),
+          children: [
             nameField,
-            h.div.class("kitchen-timer-duration").children(minutesField, secondsField),
-            h.div.class("kitchen-timer-start").children(startButton),
-          ),
+            Grid(h, { minColumn: "medium", children: [minutesField, secondsField] }),
+          ],
+        }),
       ],
-      actions: (close) => [Button(h, { label: "Close", part: close })],
+      actions: (close) => [Button(h, { label: "Close", part: close }), startButton],
     });
+
+    const trigger = !alertsOnly
+      ? summary
+      : showTrigger &&
+        Button(h, {
+          id: triggerId,
+          label: triggerLabel,
+          accessibleLabel: `${triggerLabel} · Kitchen timers`,
+          opensDialog: true,
+          onPress: Message.OpenedTimers(),
+        });
+
+    return View.build(
+      h.div
+        .attr("data-prevent-idle", saving === null ? undefined : "")
+        .attr("hidden", !showTrigger && !open ? "" : undefined),
+      [
+        (showTrigger || open) && reportReadOutage(h, [result], open),
+        trigger,
+        HiddenText(h, {
+          element: h.span.attrs({ role: "status", "aria-hidden": open ? "true" : undefined }),
+          children: [!open && (alertsOnly ? finished > 0 && triggerLabel : status)],
+        }),
+        dialog,
+      ],
+    );
   },
 });
 

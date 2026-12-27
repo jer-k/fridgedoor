@@ -179,7 +179,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
       yield* play.expect(chore("Chore for everyone")).toBeAbsent();
       yield* play.expect(HtmlLocator.role("button", { name: "Post announcement" })).toExist();
       yield* play
-        .expect(HtmlLocator.role("button", { name: "Kitchen timers" }))
+        .expect(HtmlLocator.role("list", { name: "Timer summary" }))
         .toHaveText("Kitchen timersNo timers");
       expect(timerReads).toBe(1);
       expect(reads).toEqual([["ada"], ["ada"]]);
@@ -619,10 +619,10 @@ it.effect("replaces a superseded timer read on household changes", () =>
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
-      const timer = HtmlLocator.role("button", { name: "Kitchen timers" });
+      const timer = HtmlLocator.role("list", { name: "Timer summary" });
 
       yield* play.expect(chore("Chore for everyone")).toExist();
-      yield* play.expect(timer).toHaveText("Kitchen timersPasta1:00");
+      yield* play.expect(timer).toHaveText("Kitchen timers1 running · Pasta1:00");
       yield* changed;
       yield* Effect.yieldNow;
       yield* TestHost.settle;
