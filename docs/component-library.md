@@ -161,6 +161,14 @@ A chip for a person can draw their color as a `dot` in place of an `avatar`:
 { value: member.id, label: member.name, dot: member.color }
 ```
 
+### Progress captions
+
+Use `Progress` with `valueHidden: true` when nearby text already explains the
+result, as for a reached reward goal. The bar keeps its numeric value and
+`aria-valuetext`, including custom `valueText`. Set `labelHidden` independently
+when the label also repeats nearby text. With both hidden, only the track
+takes up space. Both captions are visible by default.
+
 ## Motion
 
 | Token                             | Value                                |

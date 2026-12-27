@@ -113,6 +113,10 @@ it.effect("sets and clears a goal without spending, and keeps archived rewards i
     yield* play.click(stargazingOption);
     yield* play.click(button("Set goal"));
     yield* play.expect(Locator.text("Goal reached. Review redemption to spend stars.")).toExist();
+    yield* play.expect(Locator.text("100%")).toBeAbsent();
+    yield* play
+      .expect(HtmlLocator.role("progressbar", { name: "Reward goal progress" }))
+      .toHaveAttribute("aria-valuetext", "100%");
     expect(redemptions).toEqual([]);
 
     yield* play.click(button("Archive reward"));
