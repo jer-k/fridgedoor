@@ -341,6 +341,7 @@ export const SettingsPageNoDeps = Html.component({
                 }),
                 AllowanceSettings(h, {
                   props: {
+                    headingLevel: 3,
                     locale,
                     timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
                   },
