@@ -15,6 +15,12 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
+import { Stack } from "#components/ui/stack";
+import { Heading } from "#components/ui/heading";
+import { Text } from "#components/ui/text";
+import { Row } from "#components/ui/row";
+import { pencil } from "#components/ui/icons/pencil";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { DiscardQuestion } from "#components/discard-question";
@@ -388,7 +394,11 @@ const refreshOnMonday = (deadline: number) =>
 
 export const AllowanceSettingsNoDeps = Html.component({
   name: "AllowanceSettings",
-  props: Schema.Struct({ locale: Schema.String, timeZone: Schema.String }),
+  props: Schema.Struct({
+    locale: Schema.String,
+    timeZone: Schema.String,
+    headingLevel: Schema.optionalKey(Schema.Literal(3)),
+  }),
   model: Model,
   message: Message,
   restore: false,
@@ -545,6 +555,7 @@ export const AllowanceSettingsNoDeps = Html.component({
 
 type AllowanceView = Html.H<Message> & {
   readonly props: {
+    readonly headingLevel?: 3;
     readonly locale: string;
     readonly timeZone: string;
   };
@@ -580,14 +591,20 @@ const reviewButton = <const Label extends string>(
     readonly accessibleLabel?: `${string}${NoInfer<Label>}${string}`;
     readonly describedBy?: string;
   } = {},
-) =>
-  Button(h, {
+) => {
+  const trigger = {
     id,
-    label,
     opensDialog: true,
     onPress: Message.Opened({ draft, triggerId: id }),
-    ...options,
-  });
+    disabled: options.disabled,
+    describedBy: options.describedBy,
+  };
+
+  if (Draft.guards.Weekly(draft) || Draft.guards.Chore(draft))
+    return IconButton(h, { ...trigger, icon: pencil, label: options.accessibleLabel ?? label });
+
+  return Button(h, { ...trigger, label, accessibleLabel: options.accessibleLabel });
+};
 
 const choreContext = (chore: AllowanceChore) =>
   [chore.assigneeNames.join(", "), chore.partsOfDay.join(", ")].filter(Boolean).join(" · ");
@@ -705,6 +722,7 @@ function reviewView(
   model: Model,
   locale: string,
   memberLabel: MemberLabel,
+  level: 2 | 3,
 ) {
   const { account, candidates } = review;
   const name = memberLabel(account);
@@ -712,87 +730,127 @@ function reviewView(
   const waiting = selected.length === 0 || selected.length > 50;
   const balance = allowanceAmount(Math.abs(account.balanceMinor));
 
-  return h.div.class("allowance-stack").children(
-    h.div.class("allowance-summary").children(
-      name !== account.memberName && h.p.children(h.strong(name)),
-      h.p.children(h.strong(balance), account.balanceMinor < 0 ? " credit" : " owed"),
-      h.p.children(
-        `Weekly rate ${allowanceAmount(account.weekly.amountMinor)}`,
-        account.weekly.effectiveFrom === null
-          ? null
-          : ` · From Monday ${account.weekly.effectiveFrom}`,
-        h.span.class("allowance-meta").children(wrapLabel(h, account.weekly.timeZone)),
-      ),
-      h.div.class("allowance-actions").children(
-        reviewButton(h, "allowance-weekly", "Edit weekly rate", Draft.Weekly({ account }), {
-          accessibleLabel: `Edit weekly rate for ${name}`,
-        }),
-        account.balanceMinor > 0 &&
-          reviewButton(h, "allowance-payment", "Mark paid", Draft.Payment({ account }), {
-            accessibleLabel: `Mark paid for ${name}`,
-          }),
-        account.balanceMinor < 0 &&
-          reviewButton(h, "allowance-credit", "Clear credit", Draft.ClearCredit({ account }), {
-            accessibleLabel: `Clear credit for ${name}`,
-          }),
-      ),
-    ),
-    h.h3.class("allowance-subheading").children("Review earnings"),
-    candidates.length === 0
-      ? h.p("No earnings are waiting for approval.")
-      : h.div.class("allowance-stack").children(
-          h.ul.class("allowance-list").children(
-            candidates.map((candidate) => {
-              const details = sourceDetails(locale, candidate.source);
-              const amount = allowanceAmount(candidate.amountMinor);
-
-              return h.li.key(candidate.id).children(
-                h.label.class("allowance-candidate").children(
-                  Checkbox(h, {
-                    key: candidate.id,
-                    label: [sourceLabel(candidate.source), details, amount]
-                      .filter(Boolean)
-                      .join(" ")
-                      .replaceAll("\u00a0", " "),
-                    checked: selected.some((pick) => samePick(candidate, pick)),
-                    onToggle: () => Message.ToggledCandidate({ candidate }),
+  return Stack(h, {
+    children: [
+      h.div.class("allowance-row").children(
+        Stack(h, {
+          gap: "small",
+          children: [
+            name !== account.memberName && Text(h, { children: [h.strong(name)] }),
+            Row(h, {
+              justify: "end",
+              grow: "first",
+              gap: "small",
+              children: [
+                Text(h, {
+                  children: [h.strong(balance), account.balanceMinor < 0 ? " credit" : " owed"],
+                }),
+                account.balanceMinor > 0 &&
+                  reviewButton(h, "allowance-payment", "Mark paid", Draft.Payment({ account }), {
+                    accessibleLabel: `Mark paid for ${name}`,
                   }),
-                  h.span.children(
-                    wrapLabel(h, sourceLabel(candidate.source)),
-                    details === ""
-                      ? null
-                      : h.span.class("allowance-meta").children(wrapLabel(h, details)),
+                account.balanceMinor < 0 &&
+                  reviewButton(
+                    h,
+                    "allowance-credit",
+                    "Clear credit",
+                    Draft.ClearCredit({ account }),
+                    {
+                      accessibleLabel: `Clear credit for ${name}`,
+                    },
                   ),
-                  h.strong(amount),
-                ),
-              );
+              ],
             }),
-          ),
-          selected.length > 50 && h.p("Select up to 50 earnings at a time."),
-          h.div.class("allowance-actions").children(
-            reviewButton(
-              h,
-              "allowance-approval",
-              "Review selected earnings",
-              Draft.Approval({ account, candidates: selected }),
-              { disabled: waiting },
-            ),
-            reviewButton(
-              h,
-              "allowance-decline",
-              "Review decline",
-              Draft.Decline({ account, candidates: selected }),
-              {
-                disabled: waiting,
-              },
-            ),
-            h.p
-              .class("allowance-status")
-              .attr("role", "status")
-              .children(`${selected.length} selected · ${allowanceAmount(total(selected))}`),
-          ),
-        ),
-  );
+            Row(h, {
+              justify: "end",
+              grow: "first",
+              gap: "small",
+              children: [
+                Text(h, {
+                  children: [
+                    `Weekly rate ${allowanceAmount(account.weekly.amountMinor)}`,
+                    account.weekly.effectiveFrom === null
+                      ? null
+                      : ` · From Monday ${account.weekly.effectiveFrom}`,
+                    h.span.class("allowance-meta").children(wrapLabel(h, account.weekly.timeZone)),
+                  ],
+                }),
+                reviewButton(h, "allowance-weekly", "Edit weekly rate", Draft.Weekly({ account }), {
+                  accessibleLabel: `Edit weekly rate for ${name}`,
+                }),
+              ],
+            }),
+          ],
+        }),
+      ),
+      Heading(h, { level: level === 3 ? 4 : 3, children: ["Review earnings"] }),
+      candidates.length === 0
+        ? Text(h, { children: ["No earnings are waiting for approval."] })
+        : Stack(h, {
+            children: [
+              Stack(h, {
+                element: h.ul,
+                gap: "small",
+                children: [
+                  candidates.map((candidate) => {
+                    const details = sourceDetails(locale, candidate.source);
+                    const amount = allowanceAmount(candidate.amountMinor);
+
+                    return h.li.key(candidate.id).children(
+                      h.label.class("allowance-candidate").children(
+                        Checkbox(h, {
+                          key: candidate.id,
+                          label: [sourceLabel(candidate.source), details, amount]
+                            .filter(Boolean)
+                            .join(" ")
+                            .replaceAll("\u00a0", " "),
+                          checked: selected.some((pick) => samePick(candidate, pick)),
+                          onToggle: () => Message.ToggledCandidate({ candidate }),
+                        }),
+                        h.span.children(
+                          wrapLabel(h, sourceLabel(candidate.source)),
+                          details === ""
+                            ? null
+                            : h.span.class("allowance-meta").children(wrapLabel(h, details)),
+                        ),
+                        h.strong(amount),
+                      ),
+                    );
+                  }),
+                ],
+              }),
+              selected.length > 50 &&
+                Text(h, { children: ["Select up to 50 earnings at a time."] }),
+              h.p
+                .class("allowance-status")
+                .attr("role", "status")
+                .children(`${selected.length} selected · ${allowanceAmount(total(selected))}`),
+              Row(h, {
+                justify: "end",
+                gap: "small",
+                children: [
+                  reviewButton(
+                    h,
+                    "allowance-approval",
+                    "Review",
+                    Draft.Approval({ account, candidates: selected }),
+                    { accessibleLabel: "Review selected earnings", disabled: waiting },
+                  ),
+                  reviewButton(
+                    h,
+                    "allowance-decline",
+                    "Review decline",
+                    Draft.Decline({ account, candidates: selected }),
+                    {
+                      disabled: waiting,
+                    },
+                  ),
+                ],
+              }),
+            ],
+          }),
+    ],
+  });
 }
 
 function historyView(
@@ -814,84 +872,99 @@ function historyView(
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
 
   return entries.length === 0
-    ? h.p("No allowance entries have been posted.")
-    : h.ol.class("allowance-list").children(
-        entries.map((entry) => {
-          const linked = Predicate.isTagged(entry.source, "Correction")
-            ? byId.get(entry.source.entryId)
-            : undefined;
+    ? Text(h, { children: ["No allowance entries have been posted."] })
+    : Stack(h, {
+        element: h.ol,
+        gap: "small",
+        children: [
+          entries.map((entry) => {
+            const linked = Predicate.isTagged(entry.source, "Correction")
+              ? byId.get(entry.source.entryId)
+              : undefined;
 
-          const root = entryRoot(entry, byId);
-          const previous = accounts !== undefined && !currentMembers.has(entry.memberIncarnation);
-          const canCorrect = accounts !== undefined && !previous && !reversed.has(entry.id);
-          const details = sourceDetails(locale, root.source);
+            const root = entryRoot(entry, byId);
+            const previous = accounts !== undefined && !currentMembers.has(entry.memberIncarnation);
+            const canCorrect = accounts !== undefined && !previous && !reversed.has(entry.id);
+            const details = sourceDetails(locale, root.source);
 
-          const original =
-            root === entry
-              ? ""
-              : `${sourceLabel(root.source)} · ${entryDate(locale, timeZone, root)}`;
+            const original =
+              root === entry
+                ? ""
+                : `${sourceLabel(root.source)} · ${entryDate(locale, timeZone, root)}`;
 
-          return h.li
-            .key(entry.id)
-            .class("allowance-row")
-            .children(
-              h.div.children(
-                h.strong(wrapLabel(h, entryLabel(entry))),
-                entry.decline &&
-                  h.span.class("allowance-meta").children(`Reason: ${entry.decline.reason}`),
-                h.span
-                  .class("allowance-meta")
-                  .children(
-                    memberLabel(entry),
-                    previous ? " · Previous membership" : null,
-                    " · Recorded ",
-                    h.time
-                      .attr("datetime", entry.recordedAt)
-                      .children(entryDate(locale, timeZone, entry)),
-                  ),
-                linked !== undefined &&
-                  h.span
-                    .class("allowance-meta")
-                    .children(
-                      wrapLabel(
-                        h,
-                        `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, timeZone, linked)}`,
-                      ),
+            return h.li
+              .key(entry.id)
+              .class("allowance-row")
+              .children(
+                Row(h, {
+                  justify: "end",
+                  grow: "first",
+                  children: [
+                    h.div.children(
+                      h.strong(wrapLabel(h, entryLabel(entry))),
+                      entry.decline &&
+                        h.span.class("allowance-meta").children(`Reason: ${entry.decline.reason}`),
+                      h.span
+                        .class("allowance-meta")
+                        .children(
+                          memberLabel(entry),
+                          previous ? " · Previous membership" : null,
+                          " · Recorded ",
+                          h.time
+                            .attr("datetime", entry.recordedAt)
+                            .children(entryDate(locale, timeZone, entry)),
+                        ),
+                      linked !== undefined &&
+                        h.span
+                          .class("allowance-meta")
+                          .children(
+                            wrapLabel(
+                              h,
+                              `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, timeZone, linked)}`,
+                            ),
+                          ),
+                      root !== entry &&
+                        h.span
+                          .class("allowance-meta")
+                          .children(wrapLabel(h, `Original entry: ${original}`)),
+                      details !== "" &&
+                        h.span.class("allowance-meta").children(wrapLabel(h, details)),
                     ),
-                root !== entry &&
-                  h.span
-                    .class("allowance-meta")
-                    .children(wrapLabel(h, `Original entry: ${original}`)),
-                details !== "" && h.span.class("allowance-meta").children(wrapLabel(h, details)),
-              ),
-              h.div.class("allowance-actions").children(
-                h.strong(allowanceAmount(entry.amountMinor)),
-                reversed.has(entry.id) && h.span("Reversed"),
-                canCorrect &&
-                  reviewButton(
-                    h,
-                    `allowance-correct-${entry.id}`,
-                    "Correct entry",
-                    Draft.Correction({
-                      entry,
-                      original: root === entry ? null : root,
+                    Row(h, {
+                      justify: "end",
+                      gap: "small",
+                      children: [
+                        h.strong(allowanceAmount(entry.amountMinor)),
+                        reversed.has(entry.id) && h.span("Reversed"),
+                        canCorrect &&
+                          reviewButton(
+                            h,
+                            `allowance-correct-${entry.id}`,
+                            "Correct entry",
+                            Draft.Correction({
+                              entry,
+                              original: root === entry ? null : root,
+                            }),
+                            {
+                              accessibleLabel: `Correct entry ${[
+                                `${entryLabel(entry)} for ${memberLabel(entry)}`,
+                                entryDate(locale, timeZone, entry),
+                                original,
+                                details,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")
+                                .replaceAll("\u00a0", " ")}`,
+                            },
+                          ),
+                      ],
                     }),
-                    {
-                      accessibleLabel: `Correct entry ${[
-                        `${entryLabel(entry)} for ${memberLabel(entry)}`,
-                        entryDate(locale, timeZone, entry),
-                        original,
-                        details,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                        .replaceAll("\u00a0", " ")}`,
-                    },
-                  ),
-              ),
-            );
-        }),
-      );
+                  ],
+                }),
+              );
+          }),
+        ],
+      });
 }
 
 function reviewedEarnings(
@@ -899,22 +972,32 @@ function reviewedEarnings(
   candidates: readonly AllowanceCandidate[],
   locale: string,
 ) {
-  return h.ul.class("allowance-list").children(
-    candidates.map((candidate) =>
-      h.li
-        .key(candidate.id)
-        .class("allowance-row")
-        .children(
-          h.div.children(
-            h.strong(wrapLabel(h, sourceLabel(candidate.source))),
-            h.span
-              .class("allowance-meta")
-              .children(wrapLabel(h, sourceDetails(locale, candidate.source))),
+  return Stack(h, {
+    element: h.ul,
+    gap: "small",
+    children: [
+      candidates.map((candidate) =>
+        h.li
+          .key(candidate.id)
+          .class("allowance-row")
+          .children(
+            Row(h, {
+              justify: "end",
+              grow: "first",
+              children: [
+                h.div.children(
+                  h.strong(wrapLabel(h, sourceLabel(candidate.source))),
+                  h.span
+                    .class("allowance-meta")
+                    .children(wrapLabel(h, sourceDetails(locale, candidate.source))),
+                ),
+                h.strong(allowanceAmount(candidate.amountMinor)),
+              ],
+            }),
           ),
-          h.strong(allowanceAmount(candidate.amountMinor)),
-        ),
-    ),
-  );
+      ),
+    ],
+  });
 }
 
 function correctionReview(
@@ -931,25 +1014,29 @@ function correctionReview(
       ? `Add ${amount} to the balance. This can increase the amount owed.`
       : `Subtract ${amount} from the balance. This can create a credit.`;
 
-  return h.div
-    .class("allowance-stack")
-    .children(
-      h.p(
-        wrapLabel(
-          h,
-          `Reverse ${entryLabel(entry)} · ${allowanceAmount(entry.amountMinor)} · recorded ${entryDate(locale, timeZone, entry)}?`,
-        ),
-      ),
-      original &&
-        h.p(
+  return Stack(h, {
+    children: [
+      Text(h, {
+        children: [
           wrapLabel(
             h,
-            `Original entry: ${sourceLabel(original.source)} · recorded ${entryDate(locale, timeZone, original)}.`,
+            `Reverse ${entryLabel(entry)} · ${allowanceAmount(entry.amountMinor)} · recorded ${entryDate(locale, timeZone, entry)}?`,
           ),
-        ),
-      h.p(wrapLabel(h, sourceDetails(locale, (original ?? entry).source))),
-      h.p(direction),
-    );
+        ],
+      }),
+      original &&
+        Text(h, {
+          children: [
+            wrapLabel(
+              h,
+              `Original entry: ${sourceLabel(original.source)} · recorded ${entryDate(locale, timeZone, original)}.`,
+            ),
+          ],
+        }),
+      Text(h, { children: [wrapLabel(h, sourceDetails(locale, (original ?? entry).source))] }),
+      Text(h, { children: [direction] }),
+    ],
+  });
 }
 
 function confirmation(
@@ -1047,80 +1134,101 @@ function confirmation(
           }),
       });
 
-    const content = h.div.class("allowance-stack allowance-review").children(
-      h.p.children(
-        h.strong(name),
-        Draft.guards.Chore(draft) &&
-          h.span
-            .class("allowance-meta")
-            .children(
-              choreContext(draft.chore),
-              h.span.class("allowance-meta").children(`Chore ${draft.chore.taskId}`),
-            ),
-      ),
-      Draft.match(draft, {
-        Weekly: ({ account }) =>
-          h.div
-            .class("allowance-stack")
-            .children(
-              h.p(
-                wrapLabel(
-                  h,
-                  `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${account.weekly.timeZone}.`,
+    const content = Stack(h, {
+      children: [
+        Text(h, {
+          children: [
+            h.strong(name),
+            Draft.guards.Chore(draft) &&
+              h.span
+                .class("allowance-meta")
+                .children(
+                  choreContext(draft.chore),
+                  h.span.class("allowance-meta").children(`Chore ${draft.chore.taskId}`),
                 ),
-              ),
-              h.p(
-                `The first week at a positive rate is payable after approval starting Monday ${account.weekly.nextPayableFrom}.`,
-              ),
-            ),
-        Chore: ({ chore }) =>
-          h.p(
-            chore.eligible
-              ? "The new rate applies to future personal completions."
-              : `The saved ${allowanceAmount(chore.amountMinor)} bonus is not earning. This chore has no personal slots.`,
-          ),
-        Approval: ({ candidates }) =>
-          h.div
-            .class("allowance-stack")
+          ],
+        }),
+        Draft.match(draft, {
+          Weekly: ({ account }) =>
+            Stack(h, {
+              children: [
+                Text(h, {
+                  children: [
+                    wrapLabel(
+                      h,
+                      `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${account.weekly.timeZone}.`,
+                    ),
+                  ],
+                }),
+                Text(h, {
+                  children: [
+                    `The first week at a positive rate is payable after approval starting Monday ${account.weekly.nextPayableFrom}.`,
+                  ],
+                }),
+              ],
+            }),
+          Chore: ({ chore }) =>
+            Text(h, {
+              children: [
+                chore.eligible
+                  ? "The new rate applies to future personal completions."
+                  : `The saved ${allowanceAmount(chore.amountMinor)} bonus is not earning. This chore has no personal slots.`,
+              ],
+            }),
+          Approval: ({ candidates }) =>
+            Stack(h, {
+              children: [
+                Text(h, {
+                  children: [`Add ${allowanceAmount(total(candidates))} to the balance owed?`],
+                }),
+                reviewedEarnings(h, candidates, locale),
+              ],
+            }),
+          Decline: ({ candidates }) =>
+            Stack(h, {
+              children: [
+                Text(h, {
+                  children: [
+                    `Decline ${allowanceAmount(total(candidates))} in selected earnings? The ledger will keep the earnings and their offsets. The balance will stay the same.`,
+                  ],
+                }),
+                reviewedEarnings(h, candidates, locale),
+              ],
+            }),
+          Payment: ({ account }) =>
+            Text(h, {
+              children: [
+                `Record ${allowanceAmount(account.balanceMinor)} already paid outside fridgedoor?`,
+              ],
+            }),
+          ClearCredit: ({ account }) =>
+            Text(h, {
+              children: [
+                `Clear the ${allowanceAmount(-account.balanceMinor)} credit? The balance will become 0.00. This records a ledger adjustment.`,
+              ],
+            }),
+          Correction: ({ entry, original }) =>
+            correctionReview(h, entry, original, locale, timeZone),
+        }),
+        amountField,
+        reasonField,
+        h.div.class("allowance-messages").children(
+          h.p
+            .ref(saveStatus)
+            .class("allowance-status")
+            .attrs({ role: "status", tabindex: reviewRequired ? "-1" : undefined })
             .children(
-              h.p(`Add ${allowanceAmount(total(candidates))} to the balance owed?`),
-              reviewedEarnings(h, candidates, locale),
+              busy
+                ? "Saving…"
+                : errorNotice(outcome, requestId, affectedMember && memberLabel(affectedMember)),
             ),
-        Decline: ({ candidates }) =>
-          h.div
-            .class("allowance-stack")
-            .children(
-              h.p(
-                `Decline ${allowanceAmount(total(candidates))} in selected earnings? The ledger will keep the earnings and their offsets. The balance will stay the same.`,
-              ),
-              reviewedEarnings(h, candidates, locale),
-            ),
-        Payment: ({ account }) =>
-          h.p(`Record ${allowanceAmount(account.balanceMinor)} already paid outside fridgedoor?`),
-        ClearCredit: ({ account }) =>
-          h.p(
-            `Clear the ${allowanceAmount(-account.balanceMinor)} credit? The balance will become 0.00. This records a ledger adjustment.`,
-          ),
-        Correction: ({ entry, original }) => correctionReview(h, entry, original, locale, timeZone),
-      }),
-      amountField,
-      reasonField,
-      h.div.class("allowance-messages").children(
-        h.p
-          .ref(saveStatus)
-          .class("allowance-status")
-          .attrs({ role: "status", tabindex: reviewRequired ? "-1" : undefined })
-          .children(
-            busy
-              ? "Saving…"
-              : errorNotice(outcome, requestId, affectedMember && memberLabel(affectedMember)),
-          ),
-        h.p
-          .class("allowance-status")
-          .attr("role", "status")
-          .children(ignoredPress && !disabled ? `Press ${action} again to continue.` : ""),
-      ),
-    );
+          h.p
+            .class("allowance-status")
+            .attr("role", "status")
+            .children(ignoredPress && !disabled ? `Press ${action} again to continue.` : ""),
+        ),
+      ],
+    });
 
     const confirm = Button(h, {
       label: action,
@@ -1187,11 +1295,11 @@ function allowanceView(h: AllowanceView, model: Model) {
       tone: "danger",
       live: true,
       message,
-      action: Button(h, { label: action, onPress: Message.Refreshed() }),
+      action: IconButton(h, { label: action, icon: refreshCw, onPress: Message.Refreshed() }),
     });
 
   const loading = (message: string) =>
-    h.p.class("settings-card-note").attr("role", "status").children(message);
+    Text(h, { tone: "muted", element: h.p.attr("role", "status"), children: [message] });
 
   const memberPicker = (accounts: readonly AllowanceAccount[]) =>
     Field(h, {
@@ -1219,83 +1327,102 @@ function allowanceView(h: AllowanceView, model: Model) {
     onPress: Message.Toggled(),
   });
 
-  const body = h.div
-    .attr("id", panelId)
-    .attr("hidden", model.open ? undefined : "")
-    .class("allowance-settings allowance-stack")
-    .children(
+  const body = Stack(h, {
+    element: h.div.attr("id", panelId).attr("hidden", model.open ? undefined : ""),
+    children: [
       model.open &&
-        h.p
-          .class("settings-card-note")
-          .children(
+        Text(h, {
+          tone: "muted",
+          children: [
             "Use one household unit for all allowances. Enter 2.50 or 2,50. Both display as 2.50. Payments are recorded here and made separately.",
-          ),
+          ],
+        }),
       model.open &&
-        h.p
-          .class("settings-card-note")
-          .children(
+        Text(h, {
+          tone: "muted",
+          children: [
             "Anyone who can reach this server can read and change the ledger. Use a trusted household network.",
-          ),
+          ],
+        }),
       model.open && h.p.class("allowance-status").attr("role", "status").children(model.notice),
       model.open &&
         AsyncResult.match(h.queries.overview, {
           onInitial: () => loading("Loading allowances…"),
           onFailure: () => queryError("Couldn’t load allowance settings.", "Reload allowances"),
           onSuccess: ({ value }) =>
-            h.div.class("allowance-stack").children(
-              value.accounts.length === 0
-                ? h.p("Add a household member to set up allowances.")
-                : memberPicker(value.accounts),
-              model.memberId !== null &&
-                AsyncResult.match(h.queries.review, {
-                  onInitial: () => loading("Loading earnings…"),
-                  onFailure: () =>
-                    queryError("Couldn’t load this member’s earnings.", "Reload earnings"),
-                  onSuccess: ({ value }) => reviewView(h, value, model, locale, memberLabel),
-                }),
-              h.details.class("allowance-disclosure").children(
-                h.summary("Chore bonuses"),
-                value.chores.length === 0
-                  ? h.p("Create a chore with a personal slot to set a bonus.")
-                  : h.ul.class("allowance-list").children(
-                      value.chores.map((chore, index) =>
-                        h.li
-                          .key(chore.taskId)
-                          .class("allowance-row")
-                          .children(
-                            h.div.children(
-                              h.strong(chore.taskTitle),
-                              h.span
-                                .id(`allowance-assignees-${index}`)
-                                .class("allowance-meta")
-                                .children(choreContext(chore)),
-                              (titleCounts.get(chore.taskTitle) ?? 0) > 1 &&
-                                h.span.class("allowance-meta").children(`Chore ${chore.taskId}`),
-                            ),
-                            h.div.class("allowance-actions").children(
-                              h.span(
-                                chore.amountMinor === 0
-                                  ? "Off"
-                                  : chore.eligible
-                                    ? allowanceAmount(chore.amountMinor)
-                                    : `${allowanceAmount(chore.amountMinor)} saved · Not earning`,
+            Stack(h, {
+              children: [
+                value.accounts.length === 0
+                  ? Text(h, { children: ["Add a household member to set up allowances."] })
+                  : memberPicker(value.accounts),
+                model.memberId !== null &&
+                  AsyncResult.match(h.queries.review, {
+                    onInitial: () => loading("Loading earnings…"),
+                    onFailure: () =>
+                      queryError("Couldn’t load this member’s earnings.", "Reload earnings"),
+                    onSuccess: ({ value }) =>
+                      reviewView(h, value, model, locale, memberLabel, h.props.headingLevel ?? 2),
+                  }),
+                h.details.class("allowance-disclosure").children(
+                  h.summary("Chore bonuses"),
+                  value.chores.length === 0
+                    ? Text(h, { children: ["Create a chore with a personal slot to set a bonus."] })
+                    : Stack(h, {
+                        element: h.ul,
+                        gap: "small",
+                        children: [
+                          value.chores.map((chore, index) =>
+                            h.li
+                              .key(chore.taskId)
+                              .class("allowance-row")
+                              .children(
+                                Row(h, {
+                                  justify: "end",
+                                  grow: "first",
+                                  children: [
+                                    h.div.children(
+                                      h.strong(chore.taskTitle),
+                                      h.span
+                                        .id(`allowance-assignees-${index}`)
+                                        .class("allowance-meta")
+                                        .children(choreContext(chore)),
+                                      (titleCounts.get(chore.taskTitle) ?? 0) > 1 &&
+                                        h.span
+                                          .class("allowance-meta")
+                                          .children(`Chore ${chore.taskId}`),
+                                    ),
+                                    Row(h, {
+                                      justify: "end",
+                                      gap: "small",
+                                      children: [
+                                        h.span(
+                                          chore.amountMinor === 0
+                                            ? "Off"
+                                            : chore.eligible
+                                              ? allowanceAmount(chore.amountMinor)
+                                              : `${allowanceAmount(chore.amountMinor)} saved · Not earning`,
+                                        ),
+                                        reviewButton(
+                                          h,
+                                          `allowance-chore-${encodeURIComponent(chore.taskId)}`,
+                                          "Edit bonus",
+                                          Draft.Chore({ chore }),
+                                          {
+                                            describedBy: `allowance-assignees-${index}`,
+                                            accessibleLabel: `Edit bonus for ${chore.taskTitle} · Chore ${chore.taskId}`,
+                                          },
+                                        ),
+                                      ],
+                                    }),
+                                  ],
+                                }),
                               ),
-                              reviewButton(
-                                h,
-                                `allowance-chore-${encodeURIComponent(chore.taskId)}`,
-                                "Edit bonus",
-                                Draft.Chore({ chore }),
-                                {
-                                  describedBy: `allowance-assignees-${index}`,
-                                  accessibleLabel: `Edit bonus for ${chore.taskTitle} · Chore ${chore.taskId}`,
-                                },
-                              ),
-                            ),
                           ),
-                      ),
-                    ),
-              ),
-            ),
+                        ],
+                      }),
+                ),
+              ],
+            }),
         }),
       model.open &&
         h.details.class("allowance-disclosure").children(
@@ -1314,13 +1441,19 @@ function allowanceView(h: AllowanceView, model: Model) {
               ),
           }),
         ),
-    );
+    ],
+  });
 
-  const card = Card(h, { title: "Allowances", action: toggle, children: [body] });
+  const card = Card(h, {
+    title: "Allowances",
+    headingLevel: h.props.headingLevel,
+    action: toggle,
+    children: [body],
+  });
 
   return h.div
     .ref(cardPlace)
-    .class("settings-card allowance-card")
+    .class("allowance-card")
     .attrs({ role: "group", "aria-label": "Allowances", tabindex: "-1" })
     .onMount(RestoreAllowanceFocus({ open: model.draft !== null, triggerId: model.triggerId }))
     .children(card, confirmation(h, model, locale, timeZone, memberLabel));
