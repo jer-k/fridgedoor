@@ -45,6 +45,9 @@ function nativeColor(value: string) {
   return /^#[\da-f]{6}$/u.test(hex) ? hex : undefined;
 }
 
+/** When no custom swatch is drawn, wrap the chooser as if both targets were present. */
+const chooserWithRoom = "max-w-full gap-2 after:w-target";
+
 /** WebKit skips native color inputs when tabbing. Keep the trigger a real button. */
 export const OpenColorChooser = Mount.makeStream("OpenColorChooser", {}, (root: HTMLElement) =>
   Stream.callback<never>(() =>
@@ -116,7 +119,7 @@ export const ColorPicker = <M>(h: Html.H<M>, options: ColorPickerOptions<M>): Vi
             ),
         }),
         h.span
-          .class("inline-flex")
+          .class("inline-flex", selected !== undefined && chooserWithRoom)
           .onMount(OpenColorChooser())
           .children(
             IconButton(h, { icon: plus, label: "Choose another color", disabled: field.disabled }),

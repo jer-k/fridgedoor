@@ -1592,6 +1592,73 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   await expectNoPageOverflow(page);
 });
 
+test("switching custom colors keeps member and calendar actions in place", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    await request.post(`${emptyHousehold}/api/members`, {
+      data: { id: "ada", name: "Ada", colour: "#ab407d" },
+    }),
+  ).toBeOK();
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const custom = page.getByRole("radio", { name: "Custom color" });
+  const teal = page.getByRole("radio", { name: "Teal" });
+
+  const chooseCustom = async () => {
+    await page.locator('input[type="color"]').evaluate((input: HTMLInputElement) => {
+      input.value = "#ab407d";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(custom).toBeChecked();
+  };
+
+  for (const member of [true, false]) {
+    await page.goto(`${emptyHousehold}/settings`);
+    await button(member ? "Edit Ada" : "Add calendar").tap();
+
+    if (member) await expect(custom).toBeChecked();
+    else await expect(teal).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    const controls = [
+      button("Choose another color"),
+      button(member ? "Save member" : "Create calendar"),
+    ];
+
+    if (!member)
+      controls.push(
+        page
+          .getByRole("region", { name: "Calendars" })
+          .getByRole("combobox", { name: "Time zone" }),
+      );
+
+    const positions = () =>
+      Promise.all(
+        controls.map((control) =>
+          control.evaluate((el) => el.getBoundingClientRect().top + scrollY),
+        ),
+      );
+
+    const start = await positions();
+
+    if (!member) {
+      await chooseCustom();
+      expect(await positions()).toEqual(start);
+    }
+
+    await teal.tap();
+    await expect(teal).toBeChecked();
+    expect(await positions()).toEqual(start);
+    await chooseCustom();
+    expect(await positions()).toEqual(start);
+    await expectNoPageOverflow(page);
+  }
+});
+
 test("renames, recolours and removes a household member", async ({ page, emptyHousehold }) => {
   await page.goto(`${emptyHousehold}/settings`);
   await addMember(page, "Kit", "Clay");
