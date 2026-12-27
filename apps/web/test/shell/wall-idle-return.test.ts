@@ -42,6 +42,7 @@ describe("the wall idle model", () => {
 
   it.each([
     ["type", "invariant", "TypeOK"],
+    ["hold", "invariant", "NoIdleWhileBlocked"],
     ["blocked", "invariant", "NoIdleWhileBlocked"],
     ["invalidate", "invariant", "StaleNeverWins"],
     ["key", "invariant", "StaleNeverWins"],

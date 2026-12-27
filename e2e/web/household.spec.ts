@@ -2784,6 +2784,52 @@ test.describe("Wall idle return", () => {
     await expect(page.getByRole("radio", { name: "Everyone" })).toBeChecked();
   });
 
+  test("holds only the current wall page across weeks and rearms on release @phone @wall", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    const advance = settledClock(page);
+    await trackIdleDeadlines(page);
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    const hold = nav.getByRole("button", { name: "Hold this page" });
+    const release = nav.getByRole("button", { name: "Release page hold" });
+    await enable(page, emptyHousehold);
+    await expect(hold).toHaveCount(0);
+    await nav.getByRole("link", { name: "Meals" }).press("Enter");
+    await expect(hold).toBeVisible();
+    const size = await hold.boundingBox();
+    expect(size?.width).toBeGreaterThanOrEqual(56);
+    expect(size?.height).toBeGreaterThanOrEqual(56);
+    await hold.press("Space");
+    await expect(release).toBeFocused();
+    const first = page.url();
+    await page.getByRole("button", { name: "Next week" }).press("Enter");
+    await expect(page).not.toHaveURL(first);
+    await expect(release).toBeVisible();
+    const next = page.url();
+    await advance(idleMs * 2);
+    await expect(page).toHaveURL(next);
+    const beforeRelease = await readIdleDeadlines(page);
+    await release.tap();
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(beforeRelease);
+    await expect(page.locator(".app :active")).toHaveCount(0);
+    await page.clock.runFor(500);
+    await advance(idleMs - 1000);
+    await expect(page).toHaveURL(next);
+    await page.clock.runFor(2000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+    await expect(hold).toHaveCount(0);
+    await openPage(page, "Tasks");
+    await hold.press("Enter");
+    await expect(release).toBeVisible();
+    await nav.getByRole("link", { name: "Meals" }).press("Enter");
+    await expect(hold).toBeVisible();
+    await hold.tap();
+    await expect(release).toBeVisible();
+    await page.reload();
+    await expect(hold).toBeVisible();
+  });
+
   test("holds Meals drafts and restarts the wall idle interval after dismissal", async ({
     page,
     emptyHousehold,

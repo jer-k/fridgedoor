@@ -12,9 +12,9 @@ pages == wallPages \cup {"settings"}
 overlays == {"none", "night", "screensaver"}
 windows == {"none", "day", "night"}
 replies == overlays \cup {"pending"}
-initial == [page |-> "none", visible |-> FALSE, unblocked |-> FALSE,
+initial == [page |-> "none", held |-> FALSE, visible |-> FALSE, unblocked |-> FALSE,
             returning |-> FALSE, schedule |-> "missing", photos |-> FALSE, timersClear |-> FALSE]
-reports == [page : wallPages, visible : BOOLEAN, unblocked : BOOLEAN, returning : BOOLEAN,
+reports == [page : wallPages, held : BOOLEAN, visible : BOOLEAN, unblocked : BOOLEAN, returning : BOOLEAN,
             schedule : {"missing", "off", "on"}, photos : BOOLEAN, timersClear : BOOLEAN]
 
 Scheduled(a) == a.visible /\ a.schedule = "on"
@@ -22,7 +22,7 @@ AvailablePhotos(a) == a.visible /\ ~a.returning /\ a.schedule /= "missing" /\ a.
 PhotoWindow(a, w) == ~Scheduled(a) \/ w = "day"
 Night(a, w) == Scheduled(a) /\ w = "night"
 Mode(a, w) ==
-  IF ~a.unblocked \/ (Scheduled(a) /\ w = "none") THEN "none"
+  IF (~a.unblocked /\ ~(Legacy = "hold" /\ a.held)) \/ (Scheduled(a) /\ w = "none") THEN "none"
   ELSE IF Night(a, w) THEN "night"
   ELSE IF a.returning THEN "today"
   ELSE IF AvailablePhotos(a) /\ a.timersClear THEN "screensaver"
@@ -83,11 +83,12 @@ Invalidate ==
 \* observePage bootstraps storage preferences, then its services resolve independently.
 \* After bootstrap, individual DOM or preference changes can arrive in any order.
 FirstReport(a) ==
-  a.schedule = "missing" /\ ~a.photos /\ ~a.timersClear /\
+  ~a.held /\ a.schedule = "missing" /\ ~a.photos /\ ~a.timersClear /\
   a.returning = (ReturnEnabled /\ a.page = "tasks")
-Allowed(a) == a.visible /\ (a.returning \/ a.schedule = "on" \/ a.photos)
+CanHold(a) == a.returning \/ a.schedule = "on" \/ a.photos
+Allowed(a) == a.visible /\ CanHold(a) /\ ~a.held
 WithUnblocked(old, next) ==
-  IF ~Allowed(next) THEN { [next EXCEPT !.unblocked = FALSE] }
+  IF ~Allowed(next) THEN { [next EXCEPT !.unblocked = FALSE, !.held = old.held /\ CanHold(next)] }
   ELSE IF Allowed(old) THEN { [next EXCEPT !.unblocked = old.unblocked] }
   ELSE { [next EXCEPT !.unblocked = value] : value \in BOOLEAN }
 
@@ -99,9 +100,11 @@ Changes(a) ==
         [a EXCEPT !.schedule = "on"],
         [a EXCEPT !.schedule = "off"] }
       \cup { [a EXCEPT !.photos = ~@, !.timersClear = clear] : clear \in BOOLEAN } })
+  \cup { [a EXCEPT !.held = ~@, !.unblocked = clear] : clear \in BOOLEAN }
   \cup { [a EXCEPT !.unblocked = ~@], [a EXCEPT !.timersClear = ~@] }
 
 Reportable(a) ==
+  /\ (a.held => CanHold(a) /\ ~a.unblocked)
   /\ (~a.visible => ~a.unblocked)
   /\ (~a.returning /\ a.schedule /= "on" /\ ~a.photos => ~a.unblocked)
   /\ (a.returning => ReturnEnabled /\ a.page = "tasks")
@@ -214,6 +217,7 @@ TypeOK ==
 
 NoIdleWhileBlocked ==
   /\ ~badBlocked
+  /\ (availability.held => ~TrackIdle /\ Shown = "none")
   /\ (Shown /= "none" => availability.visible /\ availability.unblocked)
   /\ (Shown = "screensaver" => availability.timersClear)
 StaleNeverWins == ~badStale

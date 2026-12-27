@@ -45,7 +45,10 @@ body {
   background: var(--fd-orchard-surface);
 }
 
-.app-mark {
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0.25rem auto 0.75rem;
 }
 
@@ -109,7 +112,7 @@ body {
   font-size: clamp(1.125rem, 1.2vw, 1.375rem);
 }
 
-.app[data-wall] .app-mark {
+.app[data-wall] .app-brand {
   align-self: center;
   margin: 0 auto 0 0;
 }
@@ -285,7 +288,7 @@ body {
     outline-offset: 0;
   }
 
-  .app-mark {
+  .app:not([data-wall]) .app-brand {
     display: none;
   }
 }
@@ -322,8 +325,19 @@ body {
   }
 }
 
+@container phone-shell (min-width: 19rem) and (max-width: 33rem) {
+  .app[data-wall] .app-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  }
+
+  .app[data-wall] .app-nav .app-brand {
+    grid-column: span 2;
+  }
+}
+
 @media (max-height: 30rem) and (orientation: landscape) {
-  .app:not([data-wall]) .app-nav[data-density="wall"] .app-mark {
+  .app:not([data-wall]) .app-nav[data-density="wall"] .app-brand {
     display: none;
   }
 }
@@ -341,7 +355,7 @@ body {
     overflow: auto;
   }
 
-  .app:not([data-wall]) .app-mark {
+  .app:not([data-wall]) .app-brand {
     display: none;
   }
 }
@@ -363,8 +377,10 @@ body {
     grid-auto-rows: max(var(--fd-orchard-wall-target), 2.75rem);
   }
 
-  .app[data-wall] .app-mark {
-    display: none;
+  .app[data-wall] .app-brand {
+    grid-column: 1 / -1;
+    flex-basis: 100%;
+    min-block-size: var(--fd-orchard-wall-target);
   }
 
   .app .app-nav[data-density="wall"] a {

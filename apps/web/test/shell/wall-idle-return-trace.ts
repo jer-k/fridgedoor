@@ -47,6 +47,7 @@ const decodeRoute = Schema.decodeUnknownSync(
 
 const emptyAvailability = {
   page: "none",
+  held: false,
   visible: false,
   unblocked: false,
   returning: false,
@@ -55,7 +56,7 @@ const emptyAvailability = {
   timersClear: false,
 };
 
-function availabilityOf(availability: typeof Availability.Type | null) {
+function availabilityOf(availability: typeof Availability.Type | null, held: boolean) {
   if (availability === null) return emptyAvailability;
 
   const { href, visible, unblocked, returnToToday, schedule, screensaver, timersClear } =
@@ -67,6 +68,7 @@ function availabilityOf(availability: typeof Availability.Type | null) {
 
   return {
     page,
+    held: held && (returnToToday || schedule?.enabled === true || screensaver?.enabled === true),
     visible,
     unblocked,
     returning: returnToToday,
@@ -76,9 +78,9 @@ function availabilityOf(availability: typeof Availability.Type | null) {
   };
 }
 
-function stateOf({ availability, window, overlay, checking }: typeof Model.Type) {
+function stateOf({ availability, window, overlay, checking }: typeof Model.Type, held: boolean) {
   return {
-    availability: availabilityOf(availability),
+    availability: availabilityOf(availability, held),
     window: window === null ? "none" : window.active ? "night" : "day",
     overlay: overlay ?? "none",
     checking,
@@ -93,7 +95,17 @@ function stateOf({ availability, window, overlay, checking }: typeof Model.Type)
 export function wallIdleTrace(frames: readonly MessageLog.WireEntry[]) {
   const observations: Observation[] = [];
 
+  let held = false;
+
   for (const frame of frames) {
+    if (
+      "component" in frame &&
+      frame.component === "WallHold" &&
+      (Predicate.isTagged(frame, "Mounted") || Predicate.isTagged(frame, "Update"))
+    ) {
+      held = Schema.decodeUnknownSync(Schema.Boolean)(frame.model);
+    }
+
     if (Predicate.isTagged(frame, "Update") && frame.component === "VerificationWall") {
       const location = decodeRoute({ route: frame.model }).route._tag.toLowerCase();
       observations.push({ action: "ExternalNavigation", params: [location], state: { location } });
@@ -103,7 +115,7 @@ export function wallIdleTrace(frames: readonly MessageLog.WireEntry[]) {
 
     if (Predicate.isTagged(frame, "Mounted")) {
       const route = decodeRoute(frame.props).route._tag.toLowerCase();
-      observations.push({ state: { ...stateOf(decodeModel(frame.model)), route } });
+      observations.push({ state: { ...stateOf(decodeModel(frame.model), held), route } });
     }
 
     if (Predicate.isTagged(frame, "PropsChanged")) {
@@ -114,12 +126,12 @@ export function wallIdleTrace(frames: readonly MessageLog.WireEntry[]) {
     if (!Predicate.isTagged(frame, "Update")) continue;
 
     const message = decodeMessage(frame.message);
-    const state = stateOf(decodeModel(frame.model));
+    const state = stateOf(decodeModel(frame.model), held);
 
     const steps = Match.value(message).pipe(
       Match.tagsExhaustive({
         ObservedAvailability: (report): Observation[] => [
-          { action: report._tag, params: [availabilityOf(report)], state },
+          { action: report._tag, params: [availabilityOf(report, held)], state },
         ],
         SampledNightWindow: (sample): Observation[] => [
           { action: sample._tag, params: [sample.active ? "night" : "day"], state },

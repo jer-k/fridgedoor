@@ -5,6 +5,10 @@ description: Model-check and conform the wall display controller. Use before and
 
 # Verify wall idle return
 
+- **Holding a page blocks every idle mode.** The pin is another
+  `data-prevent-idle` blocker. Releasing it starts a complete interval.
+  Search changes keep the hold. A page change, reload or disabling the
+  last applicable mode removes it.
 - **Dialogs, pending work and hidden pages defer idle behavior.** The
   slideshow also waits for the kitchen timer guard to report clear.
   In the current UI that means the timer state has loaded and there
@@ -59,9 +63,9 @@ All three allow an enabled schedule, an inactive sample and an active sample.
 
 | Config        | Distinct states |
 | ------------- | --------------: |
-| Return        |             801 |
-| Photos        |           1,719 |
-| Lag           |           8,055 |
+| Return        |           1,089 |
+| Photos        |           2,439 |
+| Lag           |          11,511 |
 | WakeReminders |              49 |
 
 | Property        | `Broken`        | Injected source fault                                            | Replay assertion                                                                             |
@@ -181,9 +185,10 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
   an excluded page, respectively. Administration shares the Settings exclusion.
   External navigation and delivery of its route prop are separate actions. External navigations are spaced
   so the prior route prop can settle.
-- **Availability.** One display, a visible or hidden document, one bit
-  for the presence of any interaction blocker and one for the timer
-  guard. Preferences and each condition can change between other steps.
+- **Availability.** One display, a visible or hidden document, a page hold, one bit
+  for the combined interaction blockers and one for the timer
+  guard. Hold changes are sampled with the DOM report. Reload and week
+  changes are exercised in the browser. Preferences and each condition can change between other steps.
   The model's settings capture whether a schedule or enabled photo option
   is available. Night samples abstract time to day or night.
 - **Generation.** The current check stores the mode it requested.
@@ -201,7 +206,7 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
   `invalidated`, `badStale`, `badBlocked` and `badPriority` record
   whether a deliberate break used an invalidated check or made a forbidden
   return. `Legacy` selects the missing invalidation, missing key check,
-  bypassed blocker, retained cover on wake, reversed priority, ungated key
+  bypassed blocker or hold, retained cover on wake, reversed priority, ungated key
   listener, missing deadline, or invalid overlay value.
 
 ## Not covered
@@ -222,19 +227,19 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 
 ## Coverage record
 
-| Model action or projection                                                                    | Code                                                                                                                                                                                                                  |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Init`                                                                                        | `WallIdleReturnNoDeps.init`                                                                                                                                                                                           |
-| `ExternalNavigation`, `ChangedRoute`                                                          | Router location changes and delivery of the route to the shell and `WallIdleReturnNoDeps` props                                                                                                                       |
-| `ObservedAvailability`                                                                        | `observeAvailability` and `observePage` report visibility, DOM blockers, timer readiness, scoped preferences and settings. `update.ObservedAvailability` retains or clears the cover and invalidates an active check. |
-| `SampledNightWindow`                                                                          | `observeNightWindow`, `isNightScheduled`, and `update.SampledNightWindow` invalidate a check on a changed sample and hand an active slideshow to the clock.                                                           |
-| `BecameIdle`                                                                                  | `IdleDetector.CheckedDeadline` and the child event mapped through the current `idleSession`; `update.BecameIdle` starts the Command.                                                                                  |
-| `CheckWallIdle`                                                                               | Command rechecks the router, page and local time and may call `router.replace` for Today.                                                                                                                             |
-| `FinishedIdleCheck`, `FinishedStale`, `FinishedOffRoute`                                      | `update.FinishedIdleCheck` accepts the current session or ignores a stale reply.                                                                                                                                      |
-| `WokeDisplay`                                                                                 | `IdleDetector.ObservedActivity`, the clock wake button and key subscription, or `CaptureScreensaverKeys` and `CaptureScreensaverWake`. `update.WokeDisplay` clears the cover and interrupts a check.                  |
-| `Shown`, `WatchAvailability`, `WatchNightWindow`, `WatchWakeKeys`, `WatchTimers`, `TrackIdle` | `WallIdleReturnNoDeps.subscriptions` and `parts`, `AppShell` overlay and guard rendering, `FinishedTimers` guard output and `IdleDetector` subscriptions.                                                             |
-| `Poll`, reminder wake and re-dim                                                              | `ReminderCenter` checks each fresh wake-only response. `WallIdleReturnNoDeps.update.WokeForReminder` clears the current cover and starts a fresh idle interval.                                                       |
-| Trace conversion                                                                              | `wallIdleTrace` in `apps/web/test/shell/wall-idle-return-trace.ts`                                                                                                                                                    |
+| Model action or projection                                                                    | Code                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Init`                                                                                        | `WallIdleReturnNoDeps.init`                                                                                                                                                                                                                               |
+| `ExternalNavigation`, `ChangedRoute`                                                          | Router location changes and delivery of the route to the shell and `WallIdleReturnNoDeps` props                                                                                                                                                           |
+| `ObservedAvailability`                                                                        | `observeAvailability` and `observePage` report visibility, DOM blockers including the page-keyed `WallHold`, timer readiness, scoped preferences and settings. `update.ObservedAvailability` retains or clears the cover and invalidates an active check. |
+| `SampledNightWindow`                                                                          | `observeNightWindow`, `isNightScheduled`, and `update.SampledNightWindow` invalidate a check on a changed sample and hand an active slideshow to the clock.                                                                                               |
+| `BecameIdle`                                                                                  | `IdleDetector.CheckedDeadline` and the child event mapped through the current `idleSession`; `update.BecameIdle` starts the Command.                                                                                                                      |
+| `CheckWallIdle`                                                                               | Command rechecks the router, page and local time and may call `router.replace` for Today.                                                                                                                                                                 |
+| `FinishedIdleCheck`, `FinishedStale`, `FinishedOffRoute`                                      | `update.FinishedIdleCheck` accepts the current session or ignores a stale reply.                                                                                                                                                                          |
+| `WokeDisplay`                                                                                 | `IdleDetector.ObservedActivity`, the clock wake button and key subscription, or `CaptureScreensaverKeys` and `CaptureScreensaverWake`. `update.WokeDisplay` clears the cover and interrupts a check.                                                      |
+| `Shown`, `WatchAvailability`, `WatchNightWindow`, `WatchWakeKeys`, `WatchTimers`, `TrackIdle` | `WallIdleReturnNoDeps.subscriptions` and `parts`, `AppShell` overlay and guard rendering, `FinishedTimers` guard output and `IdleDetector` subscriptions.                                                                                                 |
+| `Poll`, reminder wake and re-dim                                                              | `ReminderCenter` checks each fresh wake-only response. `WallIdleReturnNoDeps.update.WokeForReminder` clears the current cover and starts a fresh idle interval.                                                                                           |
+| Trace conversion                                                                              | `wallIdleTrace` in `apps/web/test/shell/wall-idle-return-trace.ts`                                                                                                                                                                                        |
 
 Covered paths are listed in `apps/web/test/shell/wall-idle-return-spec.ts`.
 
@@ -244,4 +249,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:f0a41968a2a23ba30abb991f7cec9ae792defa32cba65c2204cb3aa3ee3d0d3f`
+**Covered fingerprint:** `sha256:2d0e7f30c0993d5d8b7408aa05d75fbd4f7bd6177b989ef06394907b1cb32280`
