@@ -7,6 +7,7 @@ import {
 } from "../../packages/domain/src/displays.ts";
 import { Conflict, DatabaseUnavailable } from "../../packages/domain/src/shared.ts";
 import { contrast } from "../support/contrast.ts";
+import { asked } from "../support/discard-question.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test as isolatedTest } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
@@ -670,9 +671,11 @@ isolatedTest(
     const announcements = dialog.getByRole("checkbox", { name: "Show Announcements" });
     await announcements.uncheck();
     await page.keyboard.press("Escape");
-    await expect(dialog.getByText("Save your changes or choose Discard and close.")).toBeInViewport(
-      { ratio: 0.99 },
-    );
+    const { question, keep } = asked(page);
+    await expect(question).toBeInViewport({ ratio: 0.99 });
+    await keep.tap();
+    await expect(question).toHaveCount(0);
+    await expect(announcements).not.toBeChecked();
     await save.tap();
     await expect(dialog.getByRole("alert")).toHaveText(/saved layout couldn’t be read/u);
     await expect(dialog.getByRole("button", { name: "Keep my edits" })).toHaveCount(0);
@@ -793,6 +796,8 @@ isolatedTest(
     await expect(save).toBeDisabled();
 
     await page.keyboard.press("Escape");
+    await asked(page).keep.tap();
+    await expect(asked(page).question).toHaveCount(0);
     const useSaved = dialog.getByRole("button", { name: "Use saved layout" });
     const keep = dialog.getByRole("button", { name: "Keep my edits" });
 

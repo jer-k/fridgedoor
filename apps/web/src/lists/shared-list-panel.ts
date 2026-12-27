@@ -14,6 +14,10 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Textarea } from "#components/ui/textarea";
@@ -25,14 +29,15 @@ import { ShoppingAisles } from "./shopping-aisles.ts";
 export function EmptyLists<M>(h: Html.H<M>, nested = false) {
   const message = [
     h.h2("No lists yet"),
-    h.p("Create a list for groceries, errands, or anything you share."),
+    Text(h, {
+      tone: "muted",
+      children: ["Create a list for groceries, errands, or anything you share."],
+    }),
   ];
 
-  if (nested) return h.div.class("lists-empty").children(message);
+  if (nested) return Stack(h, { gap: "xsmall", children: message });
 
-  const body = h.div.class("lists-card lists-empty").children(message);
-
-  return Card(h, { children: [body] });
+  return Card(h, { children: message });
 }
 
 const ItemSlot = Schema.Struct({ listId: ListId, itemId: ListId });
@@ -539,17 +544,19 @@ export const SharedListPanelNoDeps = Html.component({
           onPress: Message.ClickedDiscardRemovedDraft({ listId: draft.listId }),
         });
 
-        return h.div
-          .key(draft.listId)
-          .class("lists-fields")
-          .children(
-            h.p
-              .attr("role", "status")
-              .children("A list with a draft was removed. Copy the text before discarding it."),
+        return Stack(h, {
+          gap: "small",
+          element: h.div.key(draft.listId),
+          children: [
+            Text(h, {
+              element: h.p.attr("role", "status"),
+              children: ["A list with a draft was removed. Copy the text before discarding it."],
+            }),
             removedName,
             removedItems,
-            h.div.class("lists-actions").children(discard),
-          );
+            Row(h, { children: [discard] }),
+          ],
+        });
       });
 
     const retryList = Button(h, {
@@ -613,18 +620,19 @@ export const SharedListPanelNoDeps = Html.component({
         onPress: Message.ClickedCancelRename(),
       });
 
-      return h.form
-        .class("lists-fields")
-        .on("submit", Message.SubmittedRename())
-        .children(
+      return Stack(h, {
+        gap: "small",
+        element: h.form.on("submit", Message.SubmittedRename()),
+        children: [
           name,
           failure,
-          h.p
-            .class("lists-progress")
-            .attr("role", "status")
-            .children(rename.busy ? "Saving…" : ""),
-          h.div.class("lists-actions").children(save, cancel),
-        );
+          HiddenText(h, {
+            element: h.p.attr("role", "status"),
+            children: [rename.busy ? "Saving…" : ""],
+          }),
+          Row(h, { gap: "small", children: [save, cancel] }),
+        ],
+      });
     };
 
     const addForm = () => {
@@ -667,31 +675,36 @@ export const SharedListPanelNoDeps = Html.component({
         onPress: Message.ClickedDiscardItems(),
       });
 
-      return h.form
-        .class("lists-fields")
-        .on("submit", Message.SubmittedItems())
-        .children(
+      return Stack(h, {
+        gap: "small",
+        element: h.form.on("submit", Message.SubmittedItems()),
+        children: [
           items,
           failure && h.div.id("lists-add-error").children(failure),
-          h.p
-            .class("lists-progress")
-            .attr("role", "status")
-            .children(adding ? "Adding…" : ""),
-          h.div.class("lists-actions").children(submit, !adding && text !== "" && discard),
-        );
+          HiddenText(h, {
+            element: h.p.attr("role", "status"),
+            children: [adding ? "Adding…" : ""],
+          }),
+          Row(h, { gap: "small", children: [submit, !adding && text !== "" && discard] }),
+        ],
+      });
     };
 
     const itemFailure = itemError && Alert(h, { tone: "danger", live: true, message: itemError });
 
-    const content = h.div.class("lists-card").children(
-      removedDrafts,
-      AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
+    const content = [
+      ...removedDrafts,
+      AsyncResult.isInitial(result)
+        ? Text(h, { element: h.p.attr("role", "status"), children: ["Loading list…"] })
+        : null,
       empty && EmptyLists(h, true),
       !empty && AsyncResult.isFailure(result) ? listFailure : null,
       list &&
-        h.header
-          .class("lists-panel-header")
-          .children(h.h2(list.name), rename === null && renameButton),
+        Row(h, {
+          justify: "between",
+          element: h.header,
+          children: [h.h2(list.name), rename === null && renameButton],
+        }),
       renameForm(),
       addForm(),
       itemFailure,
@@ -706,7 +719,7 @@ export const SharedListPanelNoDeps = Html.component({
           flat:
             list &&
             (list.items.length === 0
-              ? h.p.class("lists-empty").children("This list is empty.")
+              ? Text(h, { tone: "muted", children: ["This list is empty."] })
               : listItems(
                   h,
                   listId,
@@ -721,9 +734,9 @@ export const SharedListPanelNoDeps = Html.component({
             Message.ClickedItem({ listId, item, fromAisles: true }),
         },
       }),
-    );
+    ];
 
-    const card = Card(h, { children: [content] });
+    const card = Card(h, { children: content });
 
     return h.section
       .attrs({

@@ -10,6 +10,10 @@ import { Card } from "#components/ui/card";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { PageHeader } from "#components/ui/page-header";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
 import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
@@ -238,17 +242,17 @@ export const ListsPageNoDeps = Html.component({
         onPress: Message.ClickedDiscardDraft(),
       });
 
-      const body = h.div.class("lists-card lists-fields").children(
-        name,
-        failure && h.div.id("lists-create-error").children(failure),
-        h.p
-          .class("lists-progress")
-          .attr("role", "status")
-          .children(draft.busy ? "Creating…" : ""),
-        h.div.class("lists-actions").children(submit, !draft.busy && discard),
-      );
-
-      const card = Card(h, { children: [body] });
+      const card = Card(h, {
+        children: [
+          name,
+          failure && h.div.id("lists-create-error").children(failure),
+          HiddenText(h, {
+            element: h.p.attr("role", "status"),
+            children: [draft.busy ? "Creating…" : ""],
+          }),
+          Row(h, { gap: "small", children: [submit, !draft.busy && discard] }),
+        ],
+      });
 
       return h.form.on("submit", Message.SubmittedList()).children(card);
     };
@@ -274,27 +278,28 @@ export const ListsPageNoDeps = Html.component({
       actions: [draft === null ? newListButton : null, templatesAction],
     });
 
-    return page.children(
-      header,
-      disconnected || !online
-        ? h.p
-            .attr("role", "status")
-            .class("lists-notice")
-            .children(
-              online ? "Reconnecting to the household…" : "Offline. Your drafts are still here.",
-            )
-        : null,
-      newListForm(),
-      AsyncResult.isInitial(h.queries.lists)
-        ? h.p.attr("role", "status").children("Loading lists…")
-        : null,
-      AsyncResult.isFailure(h.queries.lists) ? listsFailure : null,
-      lists.length > 0
-        ? h.nav
-            .attr("aria-label", "Household lists")
-            .class("lists-switcher")
-            .children(
-              lists.map(({ id, name }) =>
+    const content = Stack(h, {
+      children: [
+        header,
+        disconnected || !online
+          ? Text(h, {
+              tone: "muted",
+              element: h.p.attr("role", "status"),
+              children: [
+                online ? "Reconnecting to the household…" : "Offline. Your drafts are still here.",
+              ],
+            })
+          : null,
+        newListForm(),
+        AsyncResult.isInitial(h.queries.lists)
+          ? Text(h, { element: h.p.attr("role", "status"), children: ["Loading lists…"] })
+          : null,
+        AsyncResult.isFailure(h.queries.lists) ? listsFailure : null,
+        lists.length > 0
+          ? Row(h, {
+              gap: "small",
+              element: h.nav.attr("aria-label", "Household lists"),
+              children: lists.map(({ id, name }) =>
                 h.a
                   .key(id)
                   .class("lists-button")
@@ -304,23 +309,26 @@ export const ListsPageNoDeps = Html.component({
                   })
                   .children(name),
               ),
-            )
-        : null,
-      selected !== null
-        ? SharedListPanel(h, {
-            props: {
-              listId: selected,
-              implicitSelection: search.list === undefined,
-              availableIds:
-                AsyncResult.isSuccess(h.queries.lists) && !h.queries.lists.waiting
-                  ? lists.map(({ id }) => id)
-                  : null,
-            },
-          })
-        : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
-          ? EmptyLists(h)
+            })
           : null,
-    );
+        selected !== null
+          ? SharedListPanel(h, {
+              props: {
+                listId: selected,
+                implicitSelection: search.list === undefined,
+                availableIds:
+                  AsyncResult.isSuccess(h.queries.lists) && !h.queries.lists.waiting
+                    ? lists.map(({ id }) => id)
+                    : null,
+              },
+            })
+          : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
+            ? EmptyLists(h)
+            : null,
+      ],
+    });
+
+    return page.children(content);
   },
 });
 

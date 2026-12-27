@@ -18,6 +18,7 @@ import { DialogInteraction, DialogTrigger, type ButtonElement } from "effect/ui/
 import { Alert } from "#components/ui/alert";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
+import { DiscardQuestion } from "#components/discard-question";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Textarea } from "#components/ui/textarea";
@@ -45,6 +46,8 @@ const Issue = Schema.Literals(["invalid", "changed", "unconfirmed"]);
 const Message = UiSchema.TaggedEnum({
   OpenedDialog: { post: Schema.Boolean, method: DialogInteraction },
   RequestedClose: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   ClickedList: {},
   ClickedPost: {},
   ClickedEdit: { note: Announcement },
@@ -213,6 +216,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
     retry: Schema.NullOr(Write),
     issue: Schema.NullOr(Issue),
     status: Schema.String,
+    asking: Schema.Boolean,
   }),
   message: Message,
   queries: { notes: { query: ListAnnouncements, args: () => ({}) } },
@@ -230,6 +234,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
     retry: null,
     issue: null,
     status: "",
+    asking: false,
   }),
   update: {
     OpenedDialog: ($, { post, method }) =>
@@ -240,14 +245,20 @@ export const TodayAnnouncementsNoDeps = Html.component({
         text: "",
         issue: null,
         status: "",
+        asking: false,
       }),
     RequestedClose: ($) => {
       const { panel, saving, retry, text } = $.model;
 
-      if (panel === null || saving || retry !== null || dirty(panel, text)) return $.model;
+      if (panel === null || saving || retry !== null) return $.model;
+
+      if (dirty(panel, text)) return $.evolve({ asking: true });
 
       return $.evolve({ panel: null, closing: panel, issue: null, status: "" });
     },
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
+    ClickedDiscard: ($) =>
+      $.evolve({ panel: null, closing: $.model.panel, issue: null, status: "", asking: false }),
     ClickedList: ($) =>
       $.evolve({ panel: Panel.List(), text: "", issue: null, status: "" }).run(focusPanel),
     ClickedPost: ($) =>
@@ -747,7 +758,14 @@ export const TodayAnnouncementsNoDeps = Html.component({
       keepOpenOnOutsidePress: true,
       onClose: Message.RequestedClose(),
       onSubmit: Message.SubmittedAnnouncement(),
-      children: [content],
+      children: [
+        content,
+        DiscardQuestion(h, {
+          open: model.asking,
+          onKeep: Message.ClickedKeepEditing(),
+          onDiscard: Message.ClickedDiscard(),
+        }),
+      ],
       actions: panelActions,
     });
 

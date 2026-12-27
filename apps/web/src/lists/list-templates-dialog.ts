@@ -15,6 +15,9 @@ import { Button } from "#components/ui/button";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Select } from "#components/ui/select";
 import { ListSharedLists } from "../queries/lists.ts";
 import { GetListTemplate, ListTemplates } from "../queries/list-templates.ts";
@@ -212,12 +215,16 @@ function templatePreview(
     },
     onSuccess: ({ value: { items } }) =>
       h.div.children(
-        h.p(items.length === 1 ? "1 saved item" : `${items.length} saved items`),
+        Text(h, {
+          children: [items.length === 1 ? "1 saved item" : `${items.length} saved items`],
+        }),
         items.length > 0 &&
           h.ul
             .class("lists-template-preview")
             .attr("aria-label", "Saved items")
-            .children(items.map((text) => h.li.attr("dir", "auto").children(text))),
+            .children(
+              items.map((text) => h.li.attr("dir", "auto").children(Text(h, { children: [text] }))),
+            ),
       ),
   });
 }
@@ -227,6 +234,7 @@ function chooseTemplate(
   { selectedId, listName, error }: typeof Model.Type,
   result: AsyncResult.AsyncResult<readonly ListTemplate[], string>,
   detail: AsyncResult.AsyncResult<typeof ListTemplateDetail.Type, string>,
+  saveable: boolean,
 ) {
   const templates = AsyncResult.getOrElse(result, () => []).toSorted((a, b) =>
     a.name.localeCompare(b.name),
@@ -289,6 +297,7 @@ function chooseTemplate(
     });
 
   const create = Button(h, {
+    key: "create",
     label: "Create list from template",
     variant: "primary",
     type: "submit",
@@ -296,19 +305,36 @@ function chooseTemplate(
   });
 
   const remove = Button(h, {
+    key: "delete",
     label: "Delete template",
     disabled: selected === undefined,
     onPress: Message.ClickedDeleteTemplate(),
   });
 
   return [
-    AsyncResult.isInitial(result) && h.p.attr("role", "status").children("Loading templates…"),
+    AsyncResult.isInitial(result) &&
+      Text(h, { element: h.p.attr("role", "status"), children: ["Loading templates…"] }),
     loadFailure,
-    AsyncResult.isSuccess(result) && templates.length === 0 && h.p("No saved templates yet."),
+    AsyncResult.isSuccess(result) &&
+      templates.length === 0 &&
+      Text(h, { children: ["No saved templates yet."] }),
     template,
     selected !== undefined && templatePreview(h, detail),
     copyName,
-    templates.length > 0 && h.div.class("lists-actions").children(create, remove),
+    (templates.length > 0 || saveable) &&
+      Row(h, {
+        gap: "small",
+        children: [
+          templates.length > 0 && create,
+          templates.length > 0 && remove,
+          saveable &&
+            Button(h, {
+              key: "save-as",
+              label: "Save as template",
+              onPress: Message.ClickedSaveAsTemplate(),
+            }),
+        ],
+      }),
   ];
 }
 
@@ -487,26 +513,31 @@ export const ListTemplatesDialogNoDeps = Html.component({
         ? Alert(h, { tone: "danger", live: true, message: error })
         : null;
 
-    const explanation = (text: string) => h.p.id(explanationId).children(text);
+    const explanation = (text: string) =>
+      Text(h, { element: h.p.id(explanationId), children: [text] });
 
     const body = () => {
-      if (busy) return h.p.attr("role", "status").children(pendingText[panel._tag]);
+      if (busy) {
+        return Text(h, {
+          element: h.p.attr("role", "status"),
+          children: [pendingText[panel._tag]],
+        });
+      }
 
       if (retry !== null) return unconfirmedWrite(h, retry);
 
       return Panel.match(panel, {
         Closed: () => null,
         Choosing: () => {
-          const save =
-            source !== null &&
-            Button(h, { label: "Save as template", onPress: Message.ClickedSaveAsTemplate() });
-
-          return h.div
-            .class("lists-template-fields")
-            .children(
-              ...chooseTemplate(h, model, h.queries.templates, h.queries.detail),
-              save && h.div.key("save-as").class("lists-actions").children(save),
-            );
+          return Stack(h, {
+            children: chooseTemplate(
+              h,
+              model,
+              h.queries.templates,
+              h.queries.detail,
+              source !== null,
+            ),
+          });
         },
         Saving: ({ source, name }) => {
           const field = Field(h, {
@@ -523,20 +554,20 @@ export const ListTemplatesDialogNoDeps = Html.component({
               }),
           });
 
-          return h.div
-            .class("lists-template-fields")
-            .children(
+          return Stack(h, {
+            children: [
               explanation(`Save the items already on “${source.name}”, including checked items.`),
               field,
-            );
+            ],
+          });
         },
         Confirming: ({ template }) =>
-          h.div
-            .class("lists-template-fields")
-            .children(
+          Stack(h, {
+            children: [
               explanation(`Delete “${template.name}”? ${deleteDescription}`),
               templatePreview(h, h.queries.detail),
-            ),
+            ],
+          }),
       });
     };
 
@@ -544,7 +575,15 @@ export const ListTemplatesDialogNoDeps = Html.component({
       .ref(TemplatePanel)
       .class("lists-template-content")
       .attrs({ tabindex: "-1", role: "group", "aria-label": title })
-      .children(failure, notice && h.p.attr("role", "status").children(notice), body());
+      .children(
+        Stack(h, {
+          children: [
+            failure,
+            notice && Text(h, { element: h.p.attr("role", "status"), children: [notice] }),
+            body(),
+          ],
+        }),
+      );
 
     const actions = (close: DialogPart<typeof Message.Type>) => {
       if (busy) return [];

@@ -67,6 +67,12 @@ A button that opens a dialog with `part: dialog.trigger` says so itself. When
 with `onPress` only. It draws nothing different for them: pass another icon,
 such as `chevronUp`, while the section is open.
 
+Use `Input` with `kind: "numeric"` to request a whole-number keypad for
+fields such as portions and prep minutes. Use `decimal` for amounts with a
+fraction. Both keep the exact text, including an empty draft, leading zeros
+and pasted characters. Validate the value on the page. Use `NumberInput`
+when people should also be able to step the value up and down.
+
 ## Tokens
 
 `components/ui/theme.css` maps the Orchard variables into Tailwind with
@@ -176,6 +182,52 @@ Icon(h, { icon: plus, label: "Add" });
 `Icon` is decorative unless labelled, and sized in `em`. The shapes come from
 [Lucide](../apps/web/public/licenses/lucide-isc.txt). To add one, add a file.
 
+## Layout and text
+
+Use these instead of page CSS that only spaces, lines up or styles text. The
+space around a piece belongs to whatever holds it, so put it inside a `Stack`,
+`Row` or `Grid` with a gap. None draws a margin, padding or surface.
+
+```ts
+Stack(h, { element: h.ul, children: items });
+Row(h, { grow: "first", children: [title, remove] });
+Grid(h, { minColumn: "medium", children: stats });
+Heading(h, { level: 2, id: "groceries", children: ["Groceries"] });
+Text(h, { size: "caption", tone: "muted", children: ["Added by Kit"] });
+HiddenText(h, { element: h.p.attr("role", "status"), children: [model.announcement] });
+```
+
+| Piece        | Draws                       | Options                                        |
+| ------------ | --------------------------- | ---------------------------------------------- |
+| `Stack`      | one column                  | `gap`, `element`                               |
+| `Row`        | a line that wraps           | `gap`, `align`, `justify`, `grow`, `element`   |
+| `Grid`       | equal columns               | `minColumn`, `gap`, `element`                  |
+| `Heading`    | a serif heading, `h2`–`h6`  | `level`, `size`, `id`                          |
+| `Text`       | text in the library's sizes | `size`, `tone`, `strong`, `numbers`, `element` |
+| `HiddenText` | words only read out         | `element`                                      |
+
+`gap` is `xsmall` 4px, `small` 8px, `medium` 12px (the default), `large` 16px
+or `xlarge` 24px, and grows on walls with the spacing unit. A `Stack`'s
+children are as wide as it is, buttons included. Put a button in a `Row` to
+keep its own width.
+
+`grow` counts child elements, so a `HiddenText` at that end takes it. A
+growing child that would be narrower than 7rem, first or last, goes on another
+line from what's beside it. Only a word wider than the growing child splits.
+
+`minColumn` is `narrow` 7rem, `medium` 11rem or `wide` 26rem, a third larger on
+walls, and never wider than the grid. Few items stretch across the row.
+
+`element` is the builder to draw on: `h.ul`, a `form` with its submit handler,
+a `section` with `aria-labelledby`, or one with a ref and a mount. The piece
+writes its class, so give it none. A `ul` or `ol` also gets `role="list"`. A
+piece with the `hidden` attribute isn't drawn. `Text` defaults to `p` and the
+others to `div`.
+
+Text and elements you put inside a piece keep their browser margins, so use
+`Heading` and `Text` rather than a bare `h.h2` or `h.p`. A helper that passes
+children on to a piece types them as `ReadonlyArray<View.Content<M, R>>`.
+
 ## Showcases and stories
 
 Each `<name>.cases.ts` exports `showcase: Showcase` from
@@ -209,8 +261,10 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   `w-(--anchor-width)`, and use `data-[…]:` and `aria-[…]:` variants.
 - `fridgedoor/no-library-restyle`: outside `components/ui/`, no chaining onto
   a library component, no `class`, `className` or `style` options, no styling
-  inside `part`, no new `IconGlyph`, and no imports from
-  `components/ui/internal/`, which holds what library components share.
+  inside `part` or on the builder given as `element`, no new `IconGlyph`, and no imports from
+  `components/ui/internal/`, which holds what library components share. For
+  `element`, it follows names, helpers and kit parts in the same file. It
+  can't see into an imported helper, a method, a parameter or spread options.
 
 - `fridgedoor/dialog-footer-buttons`: a `Dialog` or `Sheet` ends with at most
   two buttons: one way out, such as "Cancel", "Close" or "Back", then one
