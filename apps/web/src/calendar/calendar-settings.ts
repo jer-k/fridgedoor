@@ -1,3 +1,4 @@
+import { ColorPicker } from "#components/ui/color-picker";
 import { IconButton } from "#components/ui/icon-button";
 import { plus } from "#components/ui/icons/plus";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
@@ -776,16 +777,11 @@ export const CalendarSettingsNoDeps = Html.component({
               onInput: (value) => Message.UpdatedCalendarField({ field: "name", value }),
             }),
         }),
-        Field(h, {
+        ColorPicker(h, {
           key: "colour",
-          label: "Colour",
+          value: draft.colour,
           disabled: busy,
-          control: (field) =>
-            field
-              .part(h.input.class("calendar-settings-colour"))
-              .attr("type", "color")
-              .value(draft.colour)
-              .on("input", ({ value }) => Message.UpdatedCalendarField({ field: "colour", value })),
+          onSelect: (value) => Message.UpdatedCalendarField({ field: "colour", value }),
         }),
         Field(h, {
           key: "time-zone",

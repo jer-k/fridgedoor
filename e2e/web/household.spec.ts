@@ -25,7 +25,7 @@ import { settledSheet } from "../support/settled-sheet.ts";
 async function addMember(page: Page, name: string, colour: string) {
   await page.getByRole("button", { name: "Add member" }).tap();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-  await page.getByRole("button", { name: colour, exact: true }).tap();
+  await page.getByRole("radio", { name: colour, exact: true }).tap();
   await page.getByRole("button", { name: "Save member" }).tap();
   await expect(page.getByRole("button", { name: `Edit ${name}` })).toBeEnabled();
 }
@@ -1592,19 +1592,82 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   await expectNoPageOverflow(page);
 });
 
+test("switching custom colors keeps member and calendar actions in place", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    await request.post(`${emptyHousehold}/api/members`, {
+      data: { id: "ada", name: "Ada", colour: "#ab407d" },
+    }),
+  ).toBeOK();
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const custom = page.getByRole("radio", { name: "Custom color" });
+  const teal = page.getByRole("radio", { name: "Teal" });
+
+  const chooseCustom = async () => {
+    await page.locator('input[type="color"]').evaluate((input: HTMLInputElement) => {
+      input.value = "#ab407d";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(custom).toBeChecked();
+  };
+
+  for (const member of [true, false]) {
+    await page.goto(`${emptyHousehold}/settings`);
+    await button(member ? "Edit Ada" : "Add calendar").tap();
+
+    if (member) await expect(custom).toBeChecked();
+    else await expect(teal).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    const controls = [
+      button("Choose another color"),
+      button(member ? "Save member" : "Create calendar"),
+    ];
+
+    if (!member)
+      controls.push(
+        page
+          .getByRole("region", { name: "Calendars" })
+          .getByRole("combobox", { name: "Time zone" }),
+      );
+
+    const positions = () =>
+      Promise.all(
+        controls.map((control) =>
+          control.evaluate((el) => el.getBoundingClientRect().top + scrollY),
+        ),
+      );
+
+    const start = await positions();
+
+    if (!member) {
+      await chooseCustom();
+      expect(await positions()).toEqual(start);
+    }
+
+    await teal.tap();
+    await expect(teal).toBeChecked();
+    expect(await positions()).toEqual(start);
+    await chooseCustom();
+    expect(await positions()).toEqual(start);
+    await expectNoPageOverflow(page);
+  }
+});
+
 test("renames, recolours and removes a household member", async ({ page, emptyHousehold }) => {
   await page.goto(`${emptyHousehold}/settings`);
   await addMember(page, "Kit", "Clay");
   await page.getByRole("button", { name: "Edit Kit" }).tap();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Katherine");
-  await page.getByRole("button", { name: "Mint", exact: true }).tap();
+  await page.getByRole("radio", { name: "Mint", exact: true }).tap();
   await page.getByRole("button", { name: "Save member" }).tap();
   await page.getByRole("button", { name: "Edit Katherine" }).tap();
-  await expect(page.getByRole("textbox", { name: "Colour" })).toHaveValue("#8acfb2");
-  await expect(page.getByRole("button", { name: "Mint", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("radio", { name: "Mint", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Remove member" }).tap();
   const confirmation = page.getByRole("alertdialog", { name: "Remove Katherine?" });
   await expect(confirmation.getByText(/no remaining assignees move to Up for Grabs/)).toBeVisible();
@@ -3169,7 +3232,7 @@ test.describe("Calendar settings", () => {
     );
     await expect(owner).toHaveText("No owner");
     await name.fill("Family plans");
-    await calendars.getByLabel("Colour").fill("#3979a8");
+    await calendars.getByRole("radio", { name: "Ocean" }).tap();
     await pick(zone, "Europe/Paris");
     await pick(owner, "Robin");
 

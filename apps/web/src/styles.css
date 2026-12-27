@@ -223,23 +223,6 @@ body {
   gap: 0.75rem;
 }
 
-.member-swatch {
-  display: grid;
-  place-items: center;
-  padding: 0;
-}
-
-.member-swatch:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.member-swatch[aria-pressed="true"] {
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent-surface);
-  box-shadow: inset 0 0 0 1px var(--fd-orchard-accent);
-}
-
 @media (max-width: 600px) and (orientation: portrait) {
   :root:has(.app:not([data-wall])) {
     --app-nav-row-size: max(45px, 2.75rem);
