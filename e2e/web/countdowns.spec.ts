@@ -18,7 +18,7 @@ const test = base.extend<{ demoHousehold: string }>({
 
 test.use({ timezoneId: timeZone, locale: "en-US" });
 
-test("keeps countdown edits on Escape and only discards deliberately @fixed-app", async ({
+test("keeps edits on Escape and shows the date correction above countdown actions @fixed-app", async ({
   page,
   emptyHousehold,
 }) => {
@@ -28,7 +28,7 @@ test("keeps countdown edits on Escape and only discards deliberately @fixed-app"
   const card = page.getByRole("region", { name: "Countdowns" });
   await expect(card).toContainText("No countdowns yet.");
   const add = card.getByRole("button", { name: "Add countdown" });
-  const dialog = page.getByRole("dialog", { name: "New countdown" });
+  const dialog = page.getByRole("dialog", { name: "New date" });
   const name = dialog.getByLabel("Name");
 
   await add.tap();
@@ -69,6 +69,27 @@ test("keeps countdown edits on Escape and only discards deliberately @fixed-app"
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(question).toHaveCount(0);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: "html { font-size: 24px !important; }" });
+  await add.tap();
+  const save = dialog.getByRole("button", { name: "Save countdown", exact: true });
+  const hint = dialog.getByText("Enter a valid date (MM/DD/YYYY).", { exact: true });
+
+  await name.fill("Birthday");
+  await date.fill("08/1");
+  await settledSheet(dialog);
+  await expect(save).toHaveText("Save");
+  await save.tap();
+  await expect(date).toBeFocused();
+  await expect(date).toHaveValue("08/1");
+  await expect(date).toBeInViewport({ ratio: 1 });
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await date.fill("2027-08-15");
+  await date.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(card.getByRole("button", { name: "Edit Birthday" })).toBeVisible();
 });
 
 test.describe("countdown on Android", () => {
@@ -85,7 +106,7 @@ test.describe("countdown on Android", () => {
     await page.setViewportSize(devices["Pixel 7"].viewport);
     await page.goto(`${emptyHousehold}/settings`);
     await page.getByRole("button", { name: "Add countdown" }).tap();
-    const field = page.getByRole("dialog", { name: "New countdown" }).getByLabel("Name");
+    const field = page.getByRole("dialog", { name: "New date" }).getByLabel("Name");
     await field.fill("Family picnic");
     await back();
     await expect(question).toBeVisible();
@@ -129,7 +150,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   const settings = page.getByRole("region", { name: "Countdowns" });
   await expect(settings).toContainText("No countdowns yet.");
   await settings.getByRole("button", { name: "Add countdown" }).tap();
-  const create = page.getByRole("dialog", { name: "New countdown" });
+  const create = page.getByRole("dialog", { name: "New date" });
   await create.getByRole("button", { name: "Save countdown" }).tap();
   await expect(
     create.getByRole("alert").filter({ hasText: "Enter a single-line name" }),
@@ -169,7 +190,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   const item = `${collection}/${row.id}`;
 
   await settings.getByRole("button", { name: "Edit Museum day" }).tap();
-  const editor = page.getByRole("dialog", { name: "Edit countdown" });
+  const editor = page.getByRole("dialog", { name: "Edit date" });
   await editor.getByLabel("Name").fill("Our museum day");
   await page.keyboard.press("Escape");
   await keep.tap();
@@ -226,7 +247,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
 
   const remove = settings.getByRole("button", { name: "Delete Our museum day" });
   await remove.tap();
-  const confirmation = page.getByRole("dialog", { name: "Delete countdown?" });
+  const confirmation = page.getByRole("dialog", { name: "Delete date?" });
   await expect(confirmation).toContainText("Permanently delete Our museum day");
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toHaveAccessibleDescription(
@@ -294,7 +315,7 @@ test("keeps the card and dims its row buttons when a refresh fails", async ({
   await page.unroute(collection);
   await expect(edit).toBeEnabled({ timeout: 15_000 });
   await edit.tap();
-  await expect(page.getByRole("dialog", { name: "Edit countdown" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Edit date" })).toBeVisible();
 });
 
 test("shows the nearest live countdown alongside the wall agenda and adapts to a phone", async ({
@@ -399,7 +420,7 @@ test("a countdown preserves a raw required date and refuses stale saves until co
     .getByRole("button", { name: "Add countdown" });
 
   await add.tap();
-  const dialog = page.getByRole("dialog", { name: "New countdown" });
+  const dialog = page.getByRole("dialog", { name: "New date" });
   const date = dialog.getByRole("textbox", { name: "Date", exact: true });
   const save = dialog.getByRole("button", { name: "Save countdown" });
   const writes: string[] = [];
@@ -415,7 +436,11 @@ test("a countdown preserves a raw required date and refuses stale saves until co
     await expect(date).not.toHaveAttribute("aria-invalid", "true");
     await save.tap();
     await expect(date).toHaveValue(text);
-    await expect(date).toHaveAccessibleDescription(/01\/01\/0001.*12\/31\/9999.*MM\/DD\/YYYY/u);
+    await expect(date).toHaveAccessibleDescription(
+      text === "0000-08-01"
+        ? "Enter a valid date between 01/01/0001 and 12/31/9999 (MM/DD/YYYY)."
+        : "Enter a valid date (MM/DD/YYYY).",
+    );
   }
 
   await dialog.getByRole("button", { name: "Cancel" }).tap();
@@ -435,7 +460,7 @@ test("a partial date survives both discard questions and closing the picker", as
   await page.goto(emptyHousehold + "/settings");
   const { question, keep, discard } = asked(page);
   const edit = page.getByRole("button", { name: "Edit Museum day", exact: true });
-  const dialog = page.getByRole("dialog", { name: "Edit countdown" });
+  const dialog = page.getByRole("dialog", { name: "Edit date" });
   const date = dialog.getByLabel("Date", { exact: true });
   const picker = dialog.getByRole("button", { name: "Choose date for Date" });
   await edit.tap();

@@ -77,7 +77,7 @@ test("starts from per-browser preferences and preserves explicit links and task 
   await expect(todayLink).toHaveAttribute("href", "/today?view=by-time-of-day&density=wall");
 
   await page.getByRole("button", { name: "Add countdown" }).click();
-  const countdown = page.getByRole("dialog", { name: "New countdown" });
+  const countdown = page.getByRole("dialog", { name: "New date" });
   await expect
     .poll(async () => (await countdown.getByLabel("Name").boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(56);
