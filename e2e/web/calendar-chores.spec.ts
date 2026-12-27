@@ -480,7 +480,7 @@ test("distinguishes a rejected household zone from a confirmed save with a faile
   await expect(page.getByText(/Chore saved/)).toHaveCount(0);
 });
 
-test("prevents a held Agenda appointment from completing a chore after a refresh", async ({
+test("prevents a held Agenda appointment from completing a chore after a refresh @fixed-app", async ({
   browserName,
   page,
   request,
@@ -706,7 +706,7 @@ for (const view of ["day", "week"]) {
   });
 }
 
-test("keeps a keyboard path after resizing and losing a focused chore point in Week @phone", async ({
+test("keeps a keyboard path after resizing and losing a focused chore point in Week @fixed-app", async ({
   page,
   request,
   emptyHousehold,
@@ -925,7 +925,7 @@ test("opens chores without broken jumps when the calendar list is unavailable @p
   await expect(page.getByRole("img", { name: /Take out recycling/ })).toBeFocused();
 });
 
-test("counts a single overdue chore across the Week breakpoint and resumes Today from its chip @phone", async ({
+test("counts a single overdue chore across the Week breakpoint and resumes Today from its chip @fixed-app", async ({
   page,
   request,
   emptyHousehold,
@@ -1141,7 +1141,7 @@ test("keeps the Month date and appointment available when chore counts fail @pho
   await expect(bins(page)).toBeVisible();
 });
 
-test("keeps a pressed Month date steady while mixed chore counts arrive @phone", async ({
+test("keeps a pressed Month date steady while mixed chore counts arrive @fixed-app", async ({
   page,
   request,
   emptyHousehold,
@@ -1316,7 +1316,7 @@ test("keeps a pressed Month date steady while mixed chore counts arrive @phone",
   }
 });
 
-test("rejects a Month press that changes dates on a chore failure or recovery @phone", async ({
+test("rejects a Month press that changes dates on a chore failure or recovery @fixed-app", async ({
   page,
   request,
   emptyHousehold,
@@ -1568,7 +1568,7 @@ test("keeps People appointment and chore failures separate, including an empty h
   await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
 });
 
-test("protects held People appointments when delayed chores move the next tap target", async ({
+test("protects held People appointments when delayed chores move the next tap target @fixed-app", async ({
   browserName,
   page,
   request,
@@ -1789,7 +1789,7 @@ test("carries unfinished People slots once under each owner and once for shared 
   await expect(page.getByRole("list", { name: "Carried forward" })).toHaveCount(0);
 });
 
-test("fits the People retry label on a narrow wall with enlarged text @phone", async ({
+test("fits the People retry label on a narrow wall with enlarged text @fixed-app", async ({
   page,
   emptyHousehold,
 }) => {

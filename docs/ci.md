@@ -138,6 +138,13 @@ about transactions, retries or conflicts, extend the direct API or store
 suite. Cover response order with controlled reads and a test clock. Keep
 visible layout, real input, focus and cross-device wiring in Playwright.
 
+Use `@fixed-app` only when every page under test gets an explicit size
+before navigation. A second tab can still inherit its project viewport.
+Keep any profile that exposed a regression, even if the test resizes later.
+For a gesture that depends on several inputs arriving in one burst, pause
+the page clock while sending native inputs. Check the live movement before
+resuming time, then assert the final state after the gesture ends.
+
 | Tag                | Selection                                                                    |
 | ------------------ | ---------------------------------------------------------------------------- |
 | `@landscape`       | Add both landscape tablets in quick CI                                       |
@@ -178,10 +185,24 @@ The [quick planner](../tools/ci/quick-shard.ts) lists the selected projects
 and groups each spec’s cases together. It assigns the longest estimated file
 first to the shard with the least work. Unknown files start at three seconds
 per case. Append `--list` to inspect the final JSON selection with dependencies.
-To refresh [timings](../tools/ci/quick-shard-timings.json), use a successful
-quick run. For each suite, engine and file, divide summed passing durations
-in milliseconds by selected cases including runtime skips. Omit warm-ups
-and record the source run. Estimates are worker time. Check actual results for
-runtime skips and keep traces for failures. When tuning shards, measure
-push to last result, queue, setup, slowest shard and summed job minutes.
-Count failures and cancellations separately from successful timings.
+To refresh [timings](../tools/ci/quick-shard-timings.json), use multiple
+quick runs where every shard for the suite and engine passed on the first
+attempt. Match project, path and full title against the retained selection.
+For each file, divide summed passing milliseconds by selected cases,
+including runtime skips. Omit warm-ups. Average across runs and record the
+source IDs. Replay the old and new assignments on each sample before
+changing weights. These estimates measure worker time. Confirm the effect
+on elapsed time in CI.
+
+## Measuring reliability
+
+Sample 30 distinct PR heads and seven scheduled runs after a matrix change.
+Pair Check and E2E by head SHA. Count first-attempt failures, cancellations
+and retries separately. For successful pairs measure from push to the later
+result, including queue time. If only workflow timestamps are available,
+label the interval from the earlier workflow creation as a lower bound.
+Report the median and 95th percentile, flag overlapping PRs, and inspect
+queue time, setup, slowest shard and total runner-minutes on overruns.
+Aim for a median under four minutes and a 95th percentile under five.
+Track nightly completion separately and investigate any failure that quick
+coverage missed.
