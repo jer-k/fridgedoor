@@ -740,15 +740,19 @@ test.describe("Meals planner", () => {
     await expect(page).toHaveTitle("Apples · fridgedoor");
     const url = `${emptyHousehold}/api/meals`;
 
-    const apples = readMeals(await (await request.get(url)).json()).find(
-      ({ id }) => id === "Apples",
-    );
+    const rename = async (name: string) => {
+      const current = readMeals(await (await request.get(url)).json()).find(
+        ({ id }) => id === "Apples",
+      );
 
-    await expect(
-      await request.put(`${url}/Apples`, {
-        data: { version: apples!.version, name: "Zucchini", ingredients: ["Salt"] },
-      }),
-    ).toBeOK();
+      await expect(
+        await request.put(`${url}/Apples`, {
+          data: { version: current!.version, name, ingredients: ["Salt"] },
+        }),
+      ).toBeOK();
+    };
+
+    await rename("Zucchini");
     await expect(page.getByRole("heading", { name: "Zucchini", level: 1 })).toBeVisible();
     await page.goBack();
     const moved = page.getByRole("link", { name: "View recipe for Zucchini" });
@@ -758,6 +762,20 @@ test.describe("Meals planner", () => {
     const box = await moved.boundingBox();
 
     expect(box!.y + box!.height).toBeLessThan(nav!.y);
+
+    await search.fill("Zucchini");
+    await moved.press("Enter");
+    await expect(page).toHaveTitle("Zucchini · fridgedoor");
+    await rename("Courgettes");
+    await expect(page).toHaveTitle("Courgettes · fridgedoor");
+    await back.press("Enter");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("Zucchini");
+    await expect(search).toBeInViewport({ ratio: 1 });
+    const empty = page.getByText("No recipes match your search.");
+    await expect(empty).toBeInViewport({ ratio: 1 });
+    const message = await empty.boundingBox();
+    expect(message!.y + message!.height).toBeLessThan(nav!.y);
   });
 
   test("returns to the scrolled week by Meals or Back, and keeps a shared recipe fresh @fixed-app", async ({

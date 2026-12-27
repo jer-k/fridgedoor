@@ -16,6 +16,7 @@ const Anchor = Schema.Struct({
   id: Schema.String,
   y: Schema.Finite,
   search: Schema.String,
+  library: Schema.Boolean,
   week: Schema.NullOr(CalendarDate),
 });
 
@@ -62,7 +63,8 @@ function recipeAnchor(
  * Wait for BrowserRouter to settle its scroll and focus. If the plan is
  * still loading, leave subsequent user focus and scroll changes alone.
  * A rename can move the link. Check both edges at the saved position so
- * the fixed navigation cannot hide the newly focused link. */
+ * the fixed navigation cannot hide the newly focused link. A recipe that
+ * no longer matches a search returns to the filter instead. */
 export const RecipeReturn = Mount.makeStream(
   "RecipeReturn",
   {
@@ -100,7 +102,13 @@ export const RecipeReturn = Mount.makeStream(
           const link = event.target instanceof Element ? event.target.closest("a") : null;
 
           if (link?.id && new URL(link.href).searchParams.has("recipe"))
-            pending = { id: link.id, y: browser.scrollY, search: plan.search, week: plan.week };
+            pending = {
+              id: link.id,
+              y: browser.scrollY,
+              search: plan.search,
+              week: plan.week,
+              library: link.closest(".meals-library-panel") !== null,
+            };
         };
 
         yield* Effect.acquireRelease(
@@ -173,6 +181,15 @@ export const RecipeReturn = Mount.makeStream(
 
               origin = undefined;
               const target = page.getElementById(saved.id);
+
+              if (!target && saved.library && saved.search.trim()) {
+                const search = root.querySelector<HTMLInputElement>('input[type="search"]');
+
+                search?.focus({ preventScroll: true });
+                search?.scrollIntoView({ block: "center", inline: "nearest" });
+
+                return Component.noop;
+              }
 
               if (!target || !root.contains(target)) return Component.noop;
               target.focus({ preventScroll: true });
