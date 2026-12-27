@@ -1,3 +1,4 @@
+import { DiscardQuestion } from "#components/discard-question";
 import { IconButton } from "#components/ui/icon-button";
 import { plus } from "#components/ui/icons/plus";
 import { presentRead, shownReadValue } from "#domain/read-outage";
@@ -68,7 +69,8 @@ const Message = UiSchema.TaggedEnum({
   },
   EditedDate: { input: DateDraft },
   ChangedField: { field: Schema.Literals(["name", "date"]), value: Schema.String },
-  ClosedEditor: {},
+  RequestedClose: { discard: Schema.Boolean },
+  ClickedKeepEditing: {},
   SubmittedCountdown: {},
   RetriedWrite: {},
   ReviewedVersion: { version: Countdown.fields.version },
@@ -120,6 +122,16 @@ class WriteCountdown extends Command.Service<WriteCountdown>()("countdowns/Write
 }
 
 const validNewCountdown = Schema.is(NewCountdown);
+
+function changed(draft: typeof Draft.Type, input: typeof DateDraft.Type, locale: string) {
+  if (Draft.guards.Delete(draft)) return false;
+  const current = checkDate(dateOptions(draft, input, locale));
+  const date = current.value ?? current.text;
+
+  return Draft.guards.Create(draft)
+    ? draft.name !== "" || date !== ""
+    : draft.name !== draft.original.name || date !== draft.original.date;
+}
 
 function writeRequest(draft: typeof Draft.Type) {
   if (Draft.guards.Delete(draft))
@@ -220,6 +232,7 @@ interface EditorState {
   readonly dateDraft: typeof DateDraft.Type;
   readonly draft: typeof Draft.Type | null;
   readonly closing: typeof Closing.Type | null;
+  readonly asking: boolean;
   readonly status: typeof Status.Type;
   readonly openMethod: DialogInteraction | null;
   readonly today: string;
@@ -240,7 +253,7 @@ function dateOptions(shown: typeof Draft.Type, draft: typeof DateDraft.Type, loc
 
 function CountdownEditor(
   h: Html.H<Message>,
-  { draft, dateDraft, closing, status: openStatus, openMethod, today }: EditorState,
+  { draft, dateDraft, closing, asking, status: openStatus, openMethod, today }: EditorState,
   result: AsyncResult.AsyncResult<ReadonlyArray<Countdown>, unknown>,
   locale: string,
 ) {
@@ -337,14 +350,27 @@ function CountdownEditor(
     triggerId: removing && busy ? h.id("add-countdown") : draft?.triggerId,
     openMethod,
     keepOpenOnOutsidePress: true,
-    onClose: Message.ClosedEditor(),
+    onClose: Message.RequestedClose({ discard: false }),
     onSubmit: Message.SubmittedCountdown(),
-    children: [description, nameField, dateField, alert, progress, review],
+    children: [
+      description,
+      nameField,
+      dateField,
+      alert,
+      progress,
+      review,
+      DiscardQuestion(h, {
+        open: asking,
+        unconfirmed: retrying,
+        onKeep: Message.ClickedKeepEditing(),
+        onDiscard: Message.RequestedClose({ discard: true }),
+      }),
+    ],
     actions: (close) => {
       const cancel = Button(h, {
         key: "cancel",
         label: retrying ? "Close" : "Cancel",
-        part: close,
+        ...(retrying ? { part: close } : { onPress: Message.RequestedClose({ discard: true }) }),
         disabled: busy,
         describedBy: removing ? descriptionId : undefined,
       });
@@ -389,6 +415,7 @@ export const CountdownSettingsNoDeps = Html.component({
     draft: Schema.NullOr(Draft),
     dateDraft: DateDraft,
     closing: Schema.NullOr(Closing),
+    asking: Schema.Boolean,
     status: Status,
     openMethod: Schema.NullOr(DialogInteraction),
     today: Schema.String,
@@ -402,6 +429,7 @@ export const CountdownSettingsNoDeps = Html.component({
     draft: null,
     dateDraft: emptyDateDraft,
     closing: null,
+    asking: false,
     status: null,
     openMethod: null,
     today: "",
@@ -472,18 +500,30 @@ export const CountdownSettingsNoDeps = Html.component({
             status: status === "invalid" ? null : status,
           });
     },
-    ClosedEditor: ($) =>
-      $.model.status === "saving" || $.model.draft === null
-        ? $.model
-        : $.evolve({
-            draft: null,
-            closing: { draft: $.model.draft, status: $.model.status },
-            status: null,
-          }),
+    RequestedClose: ($, { discard }) => {
+      const { draft, status } = $.model;
+
+      if (status === "saving" || draft === null) return $.model;
+
+      if (
+        !discard &&
+        (status === "unconfirmed" || changed(draft, $.model.dateDraft, $.props.locale))
+      )
+        return $.evolve({ asking: true });
+
+      return $.evolve({
+        draft: null,
+        closing: { draft, status },
+        status: null,
+        asking: false,
+      });
+    },
+    ClickedKeepEditing: ($) => $.evolve({ asking: false }),
     SubmittedCountdown: ($) => {
       const { draft, status } = $.model;
 
-      if (draft === null || (status !== null && status !== "invalid")) return $.model;
+      if ($.model.asking || draft === null || (status !== null && status !== "invalid"))
+        return $.model;
 
       const date = checkDate(dateOptions(draft, $.model.dateDraft, $.props.locale));
 
@@ -504,7 +544,7 @@ export const CountdownSettingsNoDeps = Html.component({
     RetriedWrite: ($) => {
       const { draft, status } = $.model;
 
-      if (draft === null || status !== "unconfirmed") return $.model;
+      if ($.model.asking || draft === null || status !== "unconfirmed") return $.model;
 
       const write = writeRequest(draft);
 

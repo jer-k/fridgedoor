@@ -1,8 +1,10 @@
-import { expect, test as base } from "@playwright/test";
+import { asked, captureBack, measure } from "../support/discard-question.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
+import { devices, expect } from "@playwright/test";
 import { Countdown } from "../../packages/domain/src/countdowns.ts";
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { Schema } from "effect";
-import { isolatedHousehold } from "../support/isolated-household.ts";
+import { isolatedHousehold, test as base } from "../support/isolated-household.ts";
 
 const timeZone = "America/Los_Angeles";
 
@@ -10,21 +12,99 @@ const readCountdown = Schema.decodeUnknownSync(Countdown);
 
 const readEvent = Schema.decodeUnknownSync(StoredEvent);
 
-const test = base.extend<{ countdownHousehold: string; demoHousehold: string }>({
-  countdownHousehold: ({ page }, use) => isolatedHousehold(page, use),
+const test = base.extend<{ demoHousehold: string }>({
   demoHousehold: ({ page }, use) => isolatedHousehold(page, use, { demoData: true }),
 });
 
 test.use({ timezoneId: timeZone, locale: "en-US" });
 
-test("manages past countdowns, reviews the row version, and resends unconfirmed writes", async ({
+test("keeps countdown edits on Escape and only discards deliberately @fixed-app", async ({
+  page,
+  emptyHousehold,
+}) => {
+  const { question, keep, discard } = asked(page);
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.goto(`${emptyHousehold}/settings?density=wall`);
+  const card = page.getByRole("region", { name: "Countdowns" });
+  await expect(card).toContainText("No countdowns yet.");
+  const add = card.getByRole("button", { name: "Add countdown" });
+  const dialog = page.getByRole("dialog", { name: "New countdown" });
+  const name = dialog.getByLabel("Name");
+
+  await add.tap();
+  await name.fill("Family picnic");
+  await settledSheet(dialog);
+  const position = await measure(name);
+  await page.keyboard.press("Escape");
+  await expect(keep).toBeFocused();
+  await keep.tap();
+  await expect(question).toHaveCount(0);
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Family picnic");
+  await expect.poll(() => measure(name)).toEqual(position);
+  await dialog.getByRole("button", { name: "Cancel" }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(question).toHaveCount(0);
+
+  await add.tap();
+  const date = dialog.getByLabel("Date", { exact: true });
+  await date.fill("2027-08-15");
+  await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+  await keep.tap();
+  await expect(date).toBeFocused();
+  await expect(date).toHaveValue("08/15/2027");
+  await name.focus();
+  await page.keyboard.press("Escape");
+  await discard.tap();
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
+  await expect(card).toContainText("No countdowns yet.");
+
+  await add.tap();
+  await name.fill("Family picnic");
+  await name.fill("");
+  await date.fill("2027-08-15");
+  await date.fill("");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(question).toHaveCount(0);
+});
+
+test.describe("countdown on Android", () => {
+  test.use({ userAgent: devices["Pixel 7"].userAgent });
+
+  test("Back asks about unsaved edits and Back again keeps the draft @fixed-app", async ({
+    page,
+    browserName,
+    emptyHousehold,
+  }) => {
+    test.skip(browserName !== "chromium", "Android delivers Back through CloseWatcher.");
+    const back = await captureBack(page);
+    const { question } = asked(page);
+    await page.setViewportSize(devices["Pixel 7"].viewport);
+    await page.goto(`${emptyHousehold}/settings`);
+    await page.getByRole("button", { name: "Add countdown" }).tap();
+    const field = page.getByRole("dialog", { name: "New countdown" }).getByLabel("Name");
+    await field.fill("Family picnic");
+    await back();
+    await expect(question).toBeVisible();
+    await back();
+    await expect(question).toHaveCount(0);
+    await expect(field).toHaveValue("Family picnic");
+    await expect(field).toBeFocused();
+  });
+});
+
+test("manages past countdowns, reviews the row version, and resends unconfirmed writes @fixed-app", async ({
   page,
   request,
-  countdownHousehold,
+  emptyHousehold,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  const collection = `${countdownHousehold}/api/countdowns`;
+  const collection = `${emptyHousehold}/api/countdowns`;
   const postBodies: Array<string | null> = [];
+  const held = Promise.withResolvers<void>();
 
   await page.route(collection, async (route) => {
     if (route.request().method() !== "POST") {
@@ -36,6 +116,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
     postBodies.push(route.request().postData());
 
     if (postBodies.length === 1) {
+      await held.promise;
       const response = await route.fetch();
       await expect(response).toBeOK();
       await route.abort();
@@ -44,7 +125,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
     }
   });
 
-  await page.goto(`${countdownHousehold}/settings`);
+  await page.goto(`${emptyHousehold}/settings`);
   const settings = page.getByRole("region", { name: "Countdowns" });
   await expect(settings).toContainText("No countdowns yet.");
   await settings.getByRole("button", { name: "Add countdown" }).tap();
@@ -55,9 +136,24 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   ).toBeVisible();
   await create.getByLabel("Name").fill("Museum day");
   await create.getByLabel("Date", { exact: true }).fill("2020-03-08");
-  await create.getByRole("button", { name: "Save countdown" }).tap();
+  const { question, keep } = asked(page);
+
+  try {
+    await create.getByRole("button", { name: "Save countdown" }).tap();
+    await expect(create.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(create).toBeVisible();
+    await expect(question).toHaveCount(0);
+  } finally {
+    held.resolve();
+  }
+
   await expect(create.getByRole("alert")).toContainText("didn’t confirm");
   await expect(create.getByLabel("Name")).toBeDisabled();
+  await create.getByRole("button", { name: "Close" }).tap();
+  await expect(question).toContainText("This may already be saved.");
+  await keep.tap();
+  await expect(create.getByLabel("Name")).toHaveValue("Museum day");
   await create.getByRole("button", { name: "Retry save" }).tap();
   await expect(create).toBeHidden();
   expect(postBodies).toHaveLength(2);
@@ -74,6 +170,14 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
 
   await settings.getByRole("button", { name: "Edit Museum day" }).tap();
   const editor = page.getByRole("dialog", { name: "Edit countdown" });
+  await editor.getByLabel("Name").fill("Our museum day");
+  await page.keyboard.press("Escape");
+  await keep.tap();
+  await expect(editor.getByLabel("Name")).toBeFocused();
+  await editor.getByLabel("Name").fill("Museum day");
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await settings.getByRole("button", { name: "Edit Museum day" }).tap();
   await editor.getByLabel("Name").fill("Our museum day");
 
   const remote = await request.put(item, {
@@ -168,12 +272,12 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
 test("keeps the card and dims its row buttons when a refresh fails", async ({
   page,
   request,
-  countdownHousehold,
+  emptyHousehold,
 }) => {
-  const collection = `${countdownHousehold}/api/countdowns`;
+  const collection = `${emptyHousehold}/api/countdowns`;
   const data = { id: "museum", name: "Museum day", date: "2030-03-08" };
   await expect(await request.post(collection, { data })).toBeOK();
-  await page.goto(`${countdownHousehold}/settings`);
+  await page.goto(`${emptyHousehold}/settings`);
   const settings = page.getByRole("region", { name: "Countdowns" });
   const edit = settings.getByRole("button", { name: "Edit Museum day" });
   await expect(edit).toBeEnabled();
@@ -286,9 +390,9 @@ test("shows the nearest live countdown alongside the wall agenda and adapts to a
 
 test("a countdown preserves a raw required date and refuses stale saves until corrected", async ({
   page,
-  countdownHousehold,
+  emptyHousehold,
 }) => {
-  await page.goto(`${countdownHousehold}/settings`);
+  await page.goto(`${emptyHousehold}/settings`);
 
   const add = page
     .getByRole("region", { name: "Countdowns" })
@@ -320,4 +424,47 @@ test("a countdown preserves a raw required date and refuses stale saves until co
   await expect(date).toHaveValue("");
   await expect(date).not.toHaveAttribute("aria-invalid", "true");
   expect(writes).toEqual([]);
+});
+
+test("a partial date survives both discard questions and closing the picker", async ({
+  page,
+  emptyHousehold,
+}) => {
+  const data = { id: "museum", name: "Museum day", date: "2027-08-15" };
+  expect((await page.request.post(emptyHousehold + "/api/countdowns", { data })).ok()).toBe(true);
+  await page.goto(emptyHousehold + "/settings");
+  const { question, keep, discard } = asked(page);
+  const edit = page.getByRole("button", { name: "Edit Museum day", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Edit countdown" });
+  const date = dialog.getByLabel("Date", { exact: true });
+  const picker = dialog.getByRole("button", { name: "Choose date for Date" });
+  await edit.tap();
+  await date.fill("08/1");
+  await date.press("ArrowLeft");
+  await date.press("Escape");
+  await expect(keep).toBeFocused();
+  await keep.tap();
+  await expect(date).toBeFocused();
+  await expect(date).toHaveValue("08/1");
+  await expect.poll(() => date.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(3);
+  await date.press("Escape");
+  await keep.tap();
+  await expect(date).toHaveValue("08/1");
+  await picker.tap();
+  await expect(picker).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(date).toHaveValue("08/1");
+  await expect(question).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await discard.tap();
+  await expect(dialog).toHaveCount(0);
+  await edit.tap();
+  await expect(date).toHaveValue("08/15/2027");
+  await date.fill("08/19/2027");
+  await date.press("Tab");
+  await date.fill("08/15/2027");
+  await date.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(question).toHaveCount(0);
 });
