@@ -82,7 +82,7 @@ async function open(page: Page) {
     .getByRole("dialog", { name: title, exact: true })
     .getByRole("button", { name: "Move or resize" })
     .tap();
-  await expect(dialog.getByRole("button", { name: "Save change" })).toBeEnabled();
+  await expect(dialog.getByRole("alert")).toHaveText("Choose a different time or day.");
 }
 
 async function axe(page: Page, only?: string) {
