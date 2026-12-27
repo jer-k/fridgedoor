@@ -2,18 +2,6 @@
   margin-block-start: 1rem;
 }
 
-.named-display-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.named-display-actions > * {
-  display: grid;
-  flex: 1 0 auto;
-  max-inline-size: 100%;
-}
-
 .named-display-panel[hidden] {
   display: none;
 }

@@ -23,6 +23,9 @@ import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { AllowanceHistory, ListAllowances, ReviewAllowances } from "../queries/allowances.ts";
 import { AllowancesApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { chevronDown } from "../components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import "./allowance-settings.css";
 
 const Draft = UiSchema.TaggedEnum({
@@ -1169,8 +1172,10 @@ function allowanceView(h: AllowanceView, model: Model) {
         }),
     });
 
-  const toggle = Button(h, {
-    label: model.open ? "Hide allowances" : "Manage allowances",
+  const toggle = IconButton(h, {
+    label: "Manage allowances",
+    icon: model.open ? chevronUp : chevronDown,
+    variant: "quiet",
     expanded: model.open,
     controls: panelId,
     onPress: Message.Toggled(),
