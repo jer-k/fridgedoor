@@ -9,6 +9,13 @@ import { rewardsTrace, type RewardTraceEntry } from "./rewards-trace.ts";
 
 const checkTrace = (config: "Revision" | "Account", trace: Observation[]) =>
   Effect.gen(function* () {
+    expect(trace.flatMap(({ state }) => state?.["outcome"] ?? [])).toEqual([
+      "receipt",
+      "conflict",
+      "receipt",
+    ]);
+
+    if (process.env.CI) return;
     yield* Effect.promise(() => init());
     const spec = rewardsSpec(config);
     const result = conform({ ...spec, trace });

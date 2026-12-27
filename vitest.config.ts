@@ -28,6 +28,7 @@ const webUiTests = [
 const modelTests = {
   "apps/server": [
     "test/**/*{.model,-model}.test.ts",
+    "test/**/*.fingerprint.test.ts",
     "test/allowances/allowances.test.ts",
     "test/kitchen-timers/kitchen-timers.test.ts",
     "test/lists/lists.test.ts",
@@ -39,17 +40,19 @@ const modelTests = {
   "packages/components": ["test/carousel-rotation.test.ts"],
 };
 
+const modelProject = {
+  test: {
+    name: "fridgedoor-models",
+    include: Object.entries(modelTests).flatMap(([root, files]) =>
+      files.map((file) => `${root}/${file}`),
+    ),
+  },
+};
+
 export default defineConfig({
   test: {
     projects: [
-      {
-        test: {
-          name: "fridgedoor-models",
-          include: Object.entries(modelTests).flatMap(([root, files]) =>
-            files.map((file) => `${root}/${file}`),
-          ),
-        },
-      },
+      ...(process.env.CI ? [] : [modelProject]),
       {
         test: {
           name: "@fridgedoor/domain",

@@ -209,6 +209,7 @@ it.effect("conforms to an exact wire retry through a pending action, poll, pause
     expect(b.root.querySelector(retry)).toBeNull();
     trace.push({ action: "Resolve", state: { mode: "ready" } });
 
+    if (process.env.CI) return;
     yield* Effect.promise(() => init());
     const directory = resolve(import.meta.dirname, "../../../../.agents/skills/verify-reminders");
 

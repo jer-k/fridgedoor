@@ -84,6 +84,7 @@ pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
 pnpm typecheck    # TypeScript and strict Effect diagnostics across all project references
 pnpm test         # Vitest (add --run for a single run)
+pnpm test --run packages/components/test/carousel-rotation  # local model and replay example
 pnpm google:connect --server URL  # connect a Google account through a loopback redirect
 pnpm storybook    # Storybook on :6006, with DevTools on :4777
 pnpm build:storybook  # static Storybook in apps/web/build/storybook-static
@@ -365,6 +366,27 @@ shared dismissal gestures and focus return in the component. Keep an app
 case that proves the editor opens the right confirmation and preserves its
 draft. An editor with a nested confirmation needs its own regression case.
 
+### Formal verification during development
+
+- When changing a component or service, check the matching
+  `.agents/skills/verify-*/SKILL.md` and its covered files. Include shared
+  code that affects more than one model. Run each affected skill's commands
+  locally before handing off the change. Follow the same process for edits
+  to the specification, trace harness or checker.
+- Run the model searches, injected faults and implementation replays in the
+  skill. For example, `pnpm test --run packages/components/test/carousel-rotation`
+  exercises both the rotation model and the real component. Report the
+  commands and results, including any gaps, in the PR.
+- If a coverage fingerprint changes, review the diff since the last
+  verification. Reconcile the model and traces with the implementation
+  before recording the new fingerprint. Never refresh it just to pass.
+- Keep formal verification local. Do not run model searches, mutations,
+  fingerprint checks or Everystate trace comparisons in any CI workflow,
+  including nightly runs. Keep ordinary behavior assertions independent
+  of the checker so CI still tests the implementation. Put dedicated model
+  tests in the local `fridgedoor-models` project in [vitest.config.ts](vitest.config.ts).
+  A green CI run gives no evidence that the model was checked.
+
 ### Browser coverage
 
 - Choose a representative project for each flow. For every additional
@@ -402,9 +424,9 @@ to their own coverage. Repeat the measurements as coverage changes.
    the same SHA. Track cancellations and failures separately.
 2. **Restore full runs and measure parallelism.** Recover nightly results,
    including both Worker checks, and investigate failures inside cancelled
-   runs. In parallel, trial duration-balanced Playwright shards and separate
-   CPU-heavy model searches from Vitest database tests. Keep coverage fixed
-   while comparing elapsed time, contention and runner-minutes.
+   runs. Trial duration-balanced Playwright shards and keep the database
+   and unit jobs separate. Keep coverage fixed while comparing elapsed
+   time, contention and runner-minutes.
 3. **Remove proven repeats.** Start with fixed-size task and theme tests.
    Replace file-wide tablet selection with explicit native touch and
    regression cases. Verify that every scenario still executes somewhere

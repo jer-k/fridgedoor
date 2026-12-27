@@ -12,12 +12,10 @@ each main revision.
 
 - Check runs formatting, lint, type checks, Effect diagnostics, the Storybook
   package and accessibility tests and a Docker smoke test.
-  Vitest runs three disjoint groups in parallel.
-  The server and calendar job sets `TEST_DATABASE_URL` to exercise SQLite and
-  Postgres. CPU-heavy model searches run in `fridgedoor-models`. All other
-  projects run in the unit and UI job. The model globs in
-  [vitest.config.ts](../vitest.config.ts) are for database-independent
-  searches. Keep SQL and HTTP replay tests in the database projects.
+  Vitest runs two groups in parallel. The server and calendar job sets
+  `TEST_DATABASE_URL` to exercise SQLite and Postgres. The unit and UI job
+  runs the remaining CI projects. Keep SQL and HTTP replays in the database
+  projects.
   The MCP package checks that every API endpoint has a tool or a documented
   exclusion. The server integration exercises MCP tools against the real
   HTTP API on both databases.
@@ -51,6 +49,24 @@ each main revision.
   viewports, with ten app shards per engine. Cases that set their own size
   or require a specific input device keep the same profiles. CI covers both
   SQL dialects through the server, calendar and workerd jobs on every run.
+
+## Local formal verification
+
+With `CI=true`, [Vitest](../vitest.config.ts) leaves out the
+`fridgedoor-models` project, including exhaustive searches, injected faults
+and coverage fingerprints. Mixed replay tests still exercise the real
+stores, HTTP handlers and UI. They run their direct assertions and leave
+the Everystate trace comparison to local development. No scheduled or
+manual workflow runs formal verification.
+
+When changing a covered component, follow the
+[development guidance](../AGENTS.md#formal-verification-during-development)
+with `CI` unset. Run the affected skill's commands to include implementation
+replays. For example, `pnpm test --run apps/server/test/feeds/sync-scheduler`
+runs the scheduler model and its play tests. To run only the dedicated
+model and fingerprint files across the repository, use
+`pnpm test --run --project=fridgedoor-models`. A local `pnpm check` includes
+the full Vitest suite by default.
 
 ## Which PRs get a Preview
 

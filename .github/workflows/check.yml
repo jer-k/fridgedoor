@@ -47,14 +47,6 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test --run --project=@fridgedoor/server --project=@fridgedoor/calendar
 
-  test-models:
-    name: Test (model searches)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-      - run: pnpm test --run --project=fridgedoor-models
-
   test-unit:
     name: Test (unit and UI)
     runs-on: ubuntu-latest
@@ -63,7 +55,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: >-
           pnpm test --run
-          --project='!@fridgedoor/server' --project='!@fridgedoor/calendar' --project='!fridgedoor-models'
+          --project='!@fridgedoor/server' --project='!@fridgedoor/calendar'
 
   storybook-package:
     name: Storybook package

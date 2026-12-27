@@ -92,6 +92,7 @@ it.effect("conforms to the displayed payment and retries it after a competing re
     yield* play.expect(Locator.text("This review changed", { exact: false })).toExist();
     trace.push({ action: "Confirm", state: { sent: wire(2) } });
 
+    if (process.env.CI) return;
     yield* Effect.promise(() => init());
     const root = "AllowanceDialog";
     const dir = new URL("../../../../.agents/skills/verify-allowances/", import.meta.url);

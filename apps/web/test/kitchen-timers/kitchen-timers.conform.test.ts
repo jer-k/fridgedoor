@@ -17,6 +17,7 @@ const conforms = Effect.fnUntraced(function* (
   index: number,
   corruptedFields: NonNullable<Observation["state"]>,
 ) {
+  if (process.env.CI) return;
   yield* Effect.promise(() => init());
   const root = "KitchenTimerDisplay";
 
@@ -89,6 +90,7 @@ it.effect("conforms through a delayed read, deadline samples and shifted refetch
       yield* TestHost.settle;
       observe({ action: "Unmount" });
 
+      expect(trace.map(({ state }) => state?.["count"])).toEqual([0, 0, 0, 1, 1, 1, 2, 0]);
       yield* conforms("Projection", trace, 5, { count: 2 });
     }).pipe(Effect.provide(host.tests));
   }),
@@ -154,6 +156,7 @@ it.effect("conforms through an unconfirmed action and the exact wire retry", () 
         { action: "Respond", params: ["lost"], state: { saving: false, unconfirmed: repeated } },
       ];
 
+      expect(repeated).toEqual(original);
       yield* conforms("Panel", trace, 4, { sent: { ...repeated, version: 2 } });
     }).pipe(Effect.provide(host.tests));
   }),

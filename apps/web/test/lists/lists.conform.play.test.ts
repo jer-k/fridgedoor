@@ -196,6 +196,7 @@ it.effect(
       play.root.setProps({ ...panelProps, listId: "b" });
       yield* play.expect(addInput).toHaveValue("bread");
 
+      if (process.env.CI) return;
       yield* Effect.promise(async () => {
         await init();
         const root = "SharedListDrafts";

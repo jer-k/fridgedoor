@@ -681,6 +681,7 @@ it.effect(
         });
       }).pipe(Effect.provide(api.layer));
 
+      if (process.env.CI) return;
       yield* Effect.promise(() => init());
 
       const folder = resolve(

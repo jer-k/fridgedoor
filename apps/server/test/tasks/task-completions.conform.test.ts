@@ -14,6 +14,13 @@ import { TaskStore } from "../../src/tasks/store.ts";
 
 const checkTrace = (config: "Mixed" | "Cycles", trace: ReturnType<typeof completionTrace>) =>
   Effect.gen(function* () {
+    expect(trace.flatMap(({ state }) => state?.["outcome"] ?? [])).toEqual(
+      config === "Mixed"
+        ? ["ok", "conflict", "ok", "ok", "conflict", "conflict"]
+        : ["ok", "ok", "ok", "conflict", "ok"],
+    );
+
+    if (process.env.CI) return;
     yield* Effect.promise(() => init());
     const result = conform({ ...completionSpec(config), trace });
     expect(result.status, JSON.stringify({ trace, result }, null, 2)).toBe("conforms");

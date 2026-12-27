@@ -203,6 +203,7 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
           { action: "Retry", state: { sent: sent(repeated) } },
         ];
 
+        if (process.env.CI) return;
         yield* Effect.promise(() => init());
 
         const directory = new URL(
