@@ -515,9 +515,11 @@ export const MealsPageNoDeps = Html.component({
       });
 
       if (RecipeEdit.guards.AddedStep(edit) && recipe !== draft.recipe) {
-        return update.run(
-          HtmlCommand.focus(cookingStepInput(draft.recipe.nextStepId), () => Component.noop),
-        );
+        const step = cookingStepInput(draft.recipe.nextStepId);
+
+        return update
+          .run(HtmlCommand.focus(step, () => Component.noop))
+          .run(HtmlCommand.scrollIntoView(step, () => Component.noop, { block: "center" }));
       }
 
       if (RecipeEdit.guards.MovedStep(edit) && recipe !== draft.recipe) {

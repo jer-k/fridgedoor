@@ -520,7 +520,22 @@ test.describe("Meals planner", () => {
     await page.goto(`${emptyHousehold}/meals?view=by-person&density=wall&date=${date}`);
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const library = page.getByRole("region", { name: "Saved meals" });
-    const ingredients = ["1 can black beans", "  6 tortillas", "2 limes", "2 limes"];
+
+    const ingredients = [
+      "1 can black beans",
+      "  6 tortillas",
+      "2 limes",
+      "2 limes",
+      "1 onion",
+      "2 tomatoes",
+      "Cilantro",
+      "Cumin",
+      "Chilli",
+      "Salt",
+      "Pepper",
+      "Cheese",
+    ];
+
     const newMeal = library.getByRole("button", { name: "New meal" });
 
     await expect(navigation.getByRole("link", { name: "Tasks" })).toHaveAttribute(
@@ -536,14 +551,25 @@ test.describe("Meals planner", () => {
     const create = page.getByRole("dialog", { name: "New meal" });
 
     await create.getByRole("textbox", { name: "Meal name" }).fill("Bean tacos");
+    await create.getByRole("textbox", { name: "Prep time (minutes)" }).fill("20");
+    await create.getByRole("textbox", { name: "Portions" }).fill("4");
     await create
       .getByRole("textbox", { name: "Ingredients (optional)" })
       .fill(ingredients.join("\n"));
-    await create.getByRole("textbox", { name: "Prep time (minutes)" }).fill("20");
-    await create.getByRole("textbox", { name: "Portions" }).fill("4");
     await create.getByRole("button", { name: "Add step" }).tap();
     const step = create.getByRole("textbox", { name: "Step 1" });
+
+    const stepExposed = () =>
+      step.evaluate((field) => {
+        const { left, width, top, bottom } = field.getBoundingClientRect();
+
+        return [top + 3, bottom - 3].every(
+          (y) => document.elementFromPoint(left + width / 2, y) === field,
+        );
+      });
+
     await step.fill("Toast the tortillas.");
+    await expect.poll(stepExposed).toBe(true);
     const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
     const keep = question.getByRole("button", { name: "Keep editing" });
     await step.press("Escape");
@@ -551,6 +577,7 @@ test.describe("Meals planner", () => {
     await keep.press("Enter");
     await expect(step).toBeFocused();
     await expect(step).toHaveValue("Toast the tortillas.");
+    await expect.poll(stepExposed).toBe(true);
     await create.getByRole("button", { name: "Save meal" }).tap();
     await expect(create.getByRole("alert")).toContainText("didn’t confirm the save");
     await create.getByRole("button", { name: "Close", exact: true }).tap();

@@ -39,7 +39,7 @@ rules select by element, so they can reach library elements:
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
 - `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor .today-layout-defaults p`, `.today-layout-defaults p[data-resting="false"]`, `.today-layout-defaults button`, `.today-layout-unreadable span`
 - `lists/lists.css`: `.lists-page h2`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`
-- `meals/recipes.css`: `.recipe-card h3`, `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`, `.meals-review :is(h3, p)`, `.recipe-content :is(h3, h4, p)`, `.recipe-step-fields legend`
+- `meals/recipes.css`: `.recipe-card h3`, `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`, `.meals-review :is(h3, p)`, `.recipe-content :is(h3, h4, p)`
 - `meals/weekly-groceries.css`: `.weekly-groceries p`, `.weekly-groceries h3`, `.weekly-groceries h4`
 - `pages/settings.css`: `.admin-page :is(input, button):focus-visible`, `.admin-page button:is(:disabled, [aria-disabled="true"])`, `.setup-choice span`, `.setup-choice span + span`
 - `reminders/reminders.css`: `.reminder-toggle input`
