@@ -167,7 +167,7 @@ test("lines up the week, keeps the menu beside the recipe and retires stale acti
     const more = await open.boundingBox();
 
     const view = await slot(page)
-      .getByRole("button", { name: /^View recipe/u })
+      .getByRole("link", { name: /^View recipe/u })
       .boundingBox();
 
     expect(more!.y).toBeCloseTo(view!.y);
@@ -180,10 +180,11 @@ test("lines up the week, keeps the menu beside the recipe and retires stale acti
   });
 
   const targets = await slot(page)
-    .getByRole("button")
-    .evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const rect = button.getBoundingClientRect();
+    .getByRole("link", { name: /^View recipe/u })
+    .or(open)
+    .evaluateAll((actions) =>
+      actions.map((action) => {
+        const rect = action.getBoundingClientRect();
 
         return { center: rect.y + rect.height / 2, left: rect.left, right: rect.right };
       }),

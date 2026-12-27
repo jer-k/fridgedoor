@@ -74,7 +74,9 @@ Subscribe to `GET /api/changes` using server-sent events or the typed `changes.s
 
 `/meals?date=2026-12-10` opens the Monday–Sunday week containing that date and highlights Thursday. Without `date`, the planner follows the same day as Today. The typed route is `AppRoute.Meals.href({ search: { date, view, density } })`. Week controls preserve `view` and `density`.
 
-Under **Saved meals**, search by meal name or ingredient. Choose **View recipe** to read prep time, portions, ingredients and cooking steps. Meals with no recipe details still work in the dinner planner. Use **New meal** or **Edit meal** to make changes. Enter one ingredient per line, including quantities, and use **Move up** or **Move down** to order the cooking steps. To clear saved prep time or portions, leave the corresponding field blank. Remove every step to clear the method.
+Under **Saved meals**, search by meal name or ingredient. **View recipe** opens a shareable Meals page with prep time, portions, ingredients and cooking steps. Copy its address to share the recipe within the household. **Meals** and browser Back return to the same spot in the week you opened it from. If a rename moves the link out of view, the page scrolls to it. After a reload, this uses the last 32 history positions in the tab when session storage is available. The tab remembers the search and the original week, even across a Monday rollover. Shared links omit the search and scroll position. A wall hold lasts through an edit and ends on leaving the recipe.
+
+The page follows edits from other devices. If a refresh fails, the last confirmed recipe stays visible with **Retry**. A link to a missing recipe shows an unavailable message. Meals with no recipe details still work in the dinner planner. Use **New meal** or **Edit meal** to make changes. Enter one ingredient per line, including quantities, and use **Move up** or **Move down** to order the cooking steps. To clear saved prep time or portions, leave the corresponding field blank. Remove every step to clear the method.
 
 If another device changes the meal while you edit it, select **Review changes** at the foot of the form, then open **View current recipe** to review the latest version. **Keep my changes** retains your edited fields and brings in current values for the other fields. **Use current recipe** replaces your draft with the saved version. If a save is unconfirmed, **Retry save** sends the same change again. If a new recipe was saved and then edited elsewhere before the retry, **Keep my changes** reapplies only your edits since that first save attempt.
 
@@ -82,7 +84,7 @@ Choose **Add ingredients** from the **…** menu beside **View recipe** on a mea
 
 ## Tonight on Today
 
-Today shows the household dinner for the current board date, including when a person filter is active. It reads the date slot directly, updates after dinner or meal edits on another device, and advances at midnight in the board’s time zone or when the display wakes. Select Tonight to open that date in Meals with the current task view and display density.
+Today shows the household dinner for the current board date, including when a person filter is active. It reads the date slot directly, updates after dinner or meal edits on another device, and advances at midnight in the board’s time zone or when the display wakes. Select Tonight to open the planned recipe, or the dated week for a text dinner or an empty slot. The link keeps the current task view and display density.
 
 ## Weekly groceries
 

@@ -1,3 +1,4 @@
+import { LinkButton } from "#components/ui/link-button";
 import { SectionHeader } from "#components/section-header";
 import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
@@ -16,7 +17,7 @@ export function mealEditorId<M>(h: Html.H<M>) {
   return h.id("meal-editor");
 }
 
-export function recipeReaderTriggerId<M>(h: Html.H<M>, mealId: string) {
+function recipeReaderTriggerId<M>(h: Html.H<M>, mealId: string) {
   return h.id(`read-meal-${mealId}`);
 }
 
@@ -24,7 +25,7 @@ export function recipeEditorTriggerId<M>(h: Html.H<M>, mealId: string) {
   return h.id(`edit-meal-${mealId}`);
 }
 
-function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
+function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat, href: string) {
   const triggerId = recipeReaderTriggerId(h, meal.id);
   const editId = recipeEditorTriggerId(h, meal.id);
   const steps = meal.instructions?.length ?? 0;
@@ -39,13 +40,11 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
     onPress: Message.OpenedMealEditor({ meal, triggerId: editId }),
   });
 
-  const view = Button(h, {
+  const view = LinkButton(h, {
     label: "View recipe",
     accessibleLabel: `View recipe for ${meal.name}`,
     id: triggerId,
-    opensDialog: true,
-    controls: mealEditorId(h),
-    onPress: Message.OpenedRecipe({ mealId: meal.id, triggerId }),
+    href,
   });
 
   return h.li
@@ -112,6 +111,7 @@ export function RecipeLibrary(
   matches: ReadonlyArray<Meal>,
   count: number,
   locale: string,
+  recipeHref: (id: string) => string,
 ) {
   if (count === 0) {
     return h.p
@@ -136,7 +136,7 @@ export function RecipeLibrary(
       h.ul
         .class("meal-library")
         .attr("role", "list")
-        .children(matches.map((meal) => Card(h, meal, number))),
+        .children(matches.map((meal) => Card(h, meal, number, recipeHref(meal.id)))),
   );
 }
 
@@ -160,9 +160,9 @@ export function RecipeSearch(h: Html.H<Message>, search: string) {
     );
 }
 
-export function RecipeContent(h: Html.H<Message>, meal: Meal, locale: string, nested = false) {
+export function RecipeContent(h: Html.H<Message>, meal: Meal, locale: string) {
   const number = new Intl.NumberFormat(locale);
-  const heading = nested ? h.h4 : h.h3;
+  const heading = h.h4;
 
   return h.div
     .class("recipe-content")

@@ -203,7 +203,7 @@ function RecipeConflict(
       h.h3(current.value.name),
       h.details
         .class("recipe-conflict-details")
-        .children(h.summary("View current recipe"), RecipeContent(h, current.value, locale, true)),
+        .children(h.summary("View current recipe"), RecipeContent(h, current.value, locale)),
       choose(current.value.version),
     ];
   };
@@ -283,7 +283,6 @@ export function MealEditor(
     readonly invalid: boolean;
     readonly discarding: boolean;
     readonly meals: ReadonlyArray<Meal>;
-    readonly reading: { readonly meal: Meal | undefined } | null;
     readonly triggerId: string | undefined;
     readonly currentDinner: CurrentValue<DinnerDay>;
     readonly currentMeal: CurrentValue<Meal>;
@@ -297,7 +296,6 @@ export function MealEditor(
     invalid,
     discarding,
     meals,
-    reading,
     triggerId,
     currentDinner,
     currentMeal,
@@ -323,7 +321,7 @@ export function MealEditor(
 
   const title =
     draft === null
-      ? (reading?.meal?.name ?? "Recipe")
+      ? "Recipe"
       : dinner
         ? `Dinner for ${calendarDateLabel(draft.date, locale)}`
         : draft.recipe.base === null
@@ -331,26 +329,7 @@ export function MealEditor(
           : "Edit meal";
 
   const content = () => {
-    if (draft === null) {
-      if (reading === null) return [];
-
-      if (reading.meal === undefined) {
-        return [h.p.attr("role", "status").children("This recipe is unavailable.")];
-      }
-
-      const edit = h.div
-        .key("edit")
-        .class("recipe-reader-edit")
-        .children(
-          Button(h, {
-            label: "Edit meal",
-            variant: "primary",
-            onPress: Message.OpenedRecipeEditor(),
-          }),
-        );
-
-      return [edit, RecipeContent(h, reading.meal, locale)];
-    }
+    if (draft === null) return [];
 
     const clear =
       dinner &&
@@ -443,11 +422,10 @@ export function MealEditor(
 
   return Dialog(h, {
     id: mealEditorId(h),
-    open: draft !== null || reading !== null,
+    open: draft !== null,
     title,
     triggerId,
     keepOpenOnOutsidePress: true,
-    focusTitle: draft === null,
     onClose: Message.ClosedDinnerEditor(),
     onSubmit: Message.SubmittedDinnerEditor(),
     children: [panel],

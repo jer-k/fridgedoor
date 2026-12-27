@@ -970,6 +970,13 @@ test("replaces a dated dinner with a reusable meal and replays the change on wor
   const created = await request.post("/api/meals", { data: meal });
   expect(created.status()).toBe(201);
 
+  const root = await request.get("/");
+  const recipe = await request.get(`/meals?recipe=${meal.id}`);
+  expect(root.status()).toBe(200);
+  expect(await root.text()).toContain('id="app"');
+  expect(recipe.status()).toBe(200);
+  expect(await recipe.text()).toBe(await root.text());
+
   const slot = "/api/dinners/2026-12-10";
   const initial = await (await request.get(slot)).json();
 

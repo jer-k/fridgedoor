@@ -10,7 +10,7 @@ import { DisplayClient, displayIdStorageKey } from "../../src/display/display-pr
 import { DisplayScreensaverClient } from "../../src/display/display-screensaver.ts";
 import { wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
 import { AppRoute } from "../../src/routes.ts";
-import { WallHold } from "../../src/shell/wall-hold.ts";
+import { WallHold, wallHoldKey } from "../../src/shell/wall-hold.ts";
 import { WallIdleReturnNoDeps, wallIdleReturnLayer } from "../../src/shell/wall-idle-return.ts";
 
 import type { FinishedIdleCheck } from "./wall-idle-return-trace.ts";
@@ -50,7 +50,7 @@ const Wall = Html.component({
           .children(
             (idle.enabled ? idle.zone(app) : app).children(
               h.h1("Household"),
-              idle.canHold && WallHold(h, { key: route._tag }),
+              idle.canHold && WallHold(h, { key: wallHoldKey(route) }),
             ),
             idle.dimmed && idle.wakeButton(h.button.attr("data-night", "")).children("Wake clock"),
             idle.screensaver !== null &&

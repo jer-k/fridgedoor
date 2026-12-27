@@ -150,4 +150,4 @@ to these paths and update the models and replays before refreshing the hash.
 
 A rejected Preview snapshot removal exits before calendar cleanup. No departure link, chore or version changes.
 
-**Covered fingerprint:** `sha256:d05393e13766d66ad2005257879dc6990b5eebad76e3811f420988767584f1c4`
+**Covered fingerprint:** `sha256:ed93b7bc6b96ef99818b9bec9b475b8c9175003dd572b47c15c7f0a380b31b0f`

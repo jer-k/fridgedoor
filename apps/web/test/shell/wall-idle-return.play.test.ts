@@ -219,6 +219,29 @@ it.effect("keeps all timers off by default and only arms on opted-in wall pages"
   }).pipe(Effect.provide(Router.memory({ routes: AppRoute, url: AppRoute.print(tasks) }))),
 );
 
+it.effect("changing recipes releases the hold while changing the same recipe’s week keeps it", () =>
+  Effect.gen(function* () {
+    localStorage.setItem(wallIdleStorageKey, "true");
+    const shell = yield* mountShell();
+
+    const recipe = (id: string, date: string) =>
+      AppRoute.Meals({ search: { ...search, recipe: id, date } });
+
+    const pin = () => shell.root.querySelector<HTMLButtonElement>("nav button");
+    yield* shell.navigate(recipe("soup", "2026-12-10"));
+    pin()?.click();
+    yield* settle;
+    yield* shell.navigate(recipe("soup", "2026-12-17"));
+    expect(pin()?.getAttribute("aria-label")).toBe("Release page hold");
+    yield* shell.navigate(recipe("pie", "2026-12-17"));
+    expect(pin()?.getAttribute("aria-label")).toBe("Hold this page");
+    yield* advance(idleMs - 1);
+    expect(shell.url()).toBe(AppRoute.print(recipe("pie", "2026-12-17")));
+    yield* advance(1);
+    expect(shell.url()).toBe(AppRoute.print(today));
+  }).pipe(Effect.provide(Router.memory({ routes: AppRoute, url: AppRoute.print(tasks) }))),
+);
+
 it.effect("releases the pin when the last idle setting is switched off", () =>
   Effect.gen(function* () {
     localStorage.setItem(wallIdleStorageKey, "true");
