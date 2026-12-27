@@ -51,6 +51,7 @@ const init = (): Model => ({
 const fixtures = [
   "input",
   "textarea",
+  "shared",
   "checkboxes",
   "radios",
   "select",
@@ -87,6 +88,39 @@ const draw = (
           value: values.name,
           onInput: (value) => Message.UpdatedName({ value }),
         }),
+    });
+  }
+
+  if (fixture === "shared") {
+    return Field(h, {
+      ...text,
+      key,
+      kind: "group",
+      control: (group) =>
+        group.group(h.div.class("fd-field-fixture__pair")).children(
+          Field(h, {
+            key: "first",
+            label: "First name",
+            memberOf: group,
+            control: (field) =>
+              Input(h, {
+                field,
+                value: values.name,
+                onInput: (value) => Message.UpdatedName({ value }),
+              }),
+          }),
+          Field(h, {
+            key: "second",
+            label: "Second name",
+            memberOf: group,
+            control: (field) =>
+              Input(h, {
+                field,
+                value: values.notes,
+                onInput: (value) => Message.UpdatedNotes({ value }),
+              }),
+          }),
+        ),
     });
   }
 
@@ -181,6 +215,7 @@ const exampleProps = Schema.Struct({
   label: Schema.String,
   hint: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
+  invalid: Schema.optional(Schema.Boolean),
   optional: Schema.optional(Schema.Boolean),
   disabled: Schema.optional(Schema.Boolean),
   labelHidden: Schema.optional(Schema.Boolean),
@@ -195,7 +230,8 @@ export const FieldExample = Html.component({
   model,
   message: Message,
 }).make({
-  init,
+  init: ({ props }) =>
+    props.fixture === "shared" ? { ...init(), name: "Kit", notes: "Sam" } : init(),
   update: {
     UpdatedName: ($, { value }) => $.evolve({ name: value }),
     UpdatedNotes: ($, { value }) => $.evolve({ notes: value }),
@@ -206,8 +242,8 @@ export const FieldExample = Html.component({
     ToggledPacked: ($, { checked }) => $.evolve({ packed: checked, toggles: $.model.toggles + 1 }),
   },
   view: (h, values) => {
-    const { fixture, label, hint, error, optional, disabled, labelHidden } = h.props;
-    const text = { label, hint, error, optional, disabled, labelHidden };
+    const { fixture, label, hint, error, invalid, optional, disabled, labelHidden } = h.props;
+    const text = { label, hint, error, invalid, optional, disabled, labelHidden };
 
     return h.div
       .class("fd-showcase fd-field-fixture")
@@ -245,6 +281,8 @@ export const fieldExamples = {
   select: { props: { fixture: "select", label: "Repeat" } },
   hint: { props: { ...name, hint: "Shown on the wall" } },
   error: { props: { ...name, error: "Give the dinner a name" } },
+  marked: { props: { ...name, hint: "Pick a shorter name", invalid: true } },
+  shared: { props: { fixture: "shared", label: "Names", hint: "Shown on the wall" } },
   hintAndError: {
     props: { ...name, hint: "Shown on the wall", error: "Give the dinner a name" },
   },
@@ -319,11 +357,13 @@ export const FieldShowcase = Html.component({
         show("checkboxes", checkboxes.props),
         show("radios", radios.props),
         show("select", select.props),
+        show("shared", fieldExamples.shared.props),
       ),
       ShowcaseRow(
         h,
         "With an error",
         show("error", fieldExamples.error.props),
+        show("marked", fieldExamples.marked.props),
         show("hint-error", fieldExamples.hintAndError.props),
         show("radios-error", { ...radios.props, error: "Pick who cooks" }),
         show("select-error", { ...select.props, error: "Pick how often it repeats" }),

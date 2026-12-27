@@ -31,7 +31,7 @@ export interface FieldControl {
   readonly part: View.Part<"input" | "textarea" | "select" | "button", []>;
   /** Also true inside a disabled `Fieldset`. Dim and stop the whole control on it. */
   readonly disabled: boolean;
-  /** True while the field shows an error. */
+  /** True when marked invalid, with or without an error message. */
   readonly invalid: boolean;
 }
 
@@ -67,6 +67,8 @@ export interface FieldText {
   readonly label: string;
   /** Advice that stays under the control, even beside an error. */
   readonly hint?: string | undefined;
+  /** Mark invalid without adding a message when existing guidance covers the problem. */
+  readonly invalid?: boolean | undefined;
   /** Marks the control invalid and announces the text. Validate in `update`. */
   readonly error?: string | undefined;
   /** Adds a quiet "Optional" to the label. */
@@ -90,6 +92,8 @@ export type FieldOptions<M, R> = FieldText &
          * either of those toggles it.
          */
         readonly kind?: "control" | "switch" | "checkbox" | undefined;
+        /** Include the enclosing group's hint and error alongside this field's own descriptions. */
+        readonly memberOf?: FieldGroupControl | undefined;
         readonly control: (field: FieldControl) => View.Input<M, R>;
       }
     | {
@@ -113,15 +117,32 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
   const { error, hint, key, label, labelHidden, optional } = options;
   const beside = options.kind === "switch" || options.kind === "checkbox";
 
+  const parent =
+    options.kind === "group" || options.kind === "popup" ? undefined : options.memberOf;
+
+  const marked = options.invalid === true || parent?.invalid === true;
+
   return KitField(h, {
     key,
     props: {
-      disabled: options.disabled,
-      invalid: error !== undefined,
+      disabled: options.disabled || parent?.disabled,
+      invalid: error !== undefined ? true : marked ? undefined : false,
       described: hint !== undefined,
     },
     view: (field): View.Content<M, R> => {
-      const { disabled, invalid } = field;
+      const { disabled } = field;
+      const invalid = field.invalid || marked;
+
+      /** Kit invalid fields always reference an error ID. Only supply it when a message exists. */
+      const bind = (part: FieldControl["part"]): FieldControl["part"] => {
+        if (!marked && parent === undefined) return part;
+
+        return (element) => {
+          const control = part(parent === undefined ? element : parent.part(element));
+
+          return marked && !disabled ? control.attr("aria-invalid", "true") : control;
+        };
+      };
 
       const labelClass = [
         name,
@@ -145,14 +166,20 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
         if (options.kind === "group") {
           return [
             field.legend(h.div.class(labelClass)).children(text),
-            options.control({ part: field.member, group: field.group, label, disabled, invalid }),
+            options.control({
+              part: bind(field.member),
+              group: field.group,
+              label,
+              disabled,
+              invalid,
+            }),
           ];
         }
 
         if (options.kind === "popup") {
           const within = field.focusWithin(h.div.class(stack)).children(
             options.control({
-              part: field.member,
+              part: bind(field.member),
               disabled,
               invalid,
               label,
@@ -175,7 +202,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
 
         return [
           field.label(h.label.class(labelClass)).children(text),
-          options.control({ part: field.control, label, disabled, invalid }),
+          options.control({ part: bind(field.control), label, disabled, invalid }),
         ];
       };
 
@@ -194,7 +221,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
 
       if (options.kind === "switch" || options.kind === "checkbox") {
         const last = options.kind === "switch";
-        const noted = hint !== undefined || (invalid && !disabled);
+        const noted = hint !== undefined || (field.invalid && !disabled);
 
         const rowLabel = [
           name,
@@ -211,7 +238,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
           .label(h.label.class(slot))
           .class(labelHidden === true ? "min-w-target" : last ? "ps-3" : "pe-3")
           .class(!disabled && "cursor-pointer")
-          .children(options.control({ part: field.control, label, disabled, invalid }));
+          .children(options.control({ part: bind(field.control), label, disabled, invalid }));
 
         const words = h.div
           .class("grid min-w-0 flex-1 grid-cols-1 content-start")

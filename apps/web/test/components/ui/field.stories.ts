@@ -15,11 +15,21 @@ const meta: Meta = {
   argTypes: {
     fixture: {
       control: "radio",
-      options: ["input", "textarea", "checkboxes", "radios", "select", "switch", "checkbox"],
+      options: [
+        "input",
+        "textarea",
+        "shared",
+        "checkboxes",
+        "radios",
+        "select",
+        "switch",
+        "checkbox",
+      ],
     },
     label: { control: "text" },
     hint: { control: "text" },
     error: { control: "text" },
+    invalid: { type: "boolean", control: "boolean" },
     optional: { control: "boolean" },
     disabled: { control: "boolean" },
     labelHidden: { control: "boolean" },

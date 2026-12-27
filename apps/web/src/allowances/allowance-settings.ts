@@ -992,8 +992,8 @@ function confirmation(
       Field(h, {
         key: "allowance-amount",
         label: "Amount",
-        hint: invalid ? undefined : hint,
-        error: invalid ? hint : undefined,
+        hint,
+        invalid,
         control: (field) =>
           Input(h, {
             field,

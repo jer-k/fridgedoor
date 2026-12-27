@@ -92,6 +92,17 @@ motion scales are removed. Propose a new token only when no existing one fits.
 
 `inner` is concentric inside a `control` corner with 4px of padding.
 
+## Field guidance
+
+Use `invalid: true` when the existing hint already explains what to enter.
+The control exposes its invalid state without an extra error message. Use
+`error` when there is a new message to announce.
+
+For related inputs, put the shared hint on a `kind: "group"` Field. Wrap
+the inputs with `group.group(...)` and give each inner Field its own
+label and `memberOf: group`. Each input keeps its label and any local
+description, inherits the disabled state and references the shared hint.
+
 ## Popups
 
 A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` opens a popup 8px

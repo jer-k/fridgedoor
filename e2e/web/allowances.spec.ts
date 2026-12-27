@@ -96,10 +96,15 @@ test("reviews and retries an allowance posting before recording a separate payme
     /payable after approval starting Monday \d{4}-\d{2}-\d{2}/,
   );
   const rate = page.getByRole("textbox", { name: "Amount" });
+  const description = await rate.getAttribute("aria-describedby");
+
+  if (!description) throw new Error("Expected an amount hint");
   await rate.fill("");
   await page.keyboard.insertText("21474836.479");
   await expect(rate).toHaveValue("21474836.479");
   await expect(rate).toHaveAttribute("aria-invalid", "true");
+  await expect(rate).toHaveAttribute("aria-describedby", description);
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
   await expect(rate).toHaveAccessibleDescription(/Enter 0\.00 to turn off the rate/);
   await expect(button("Save rate")).toBeDisabled();
   await rate.fill("5,00");

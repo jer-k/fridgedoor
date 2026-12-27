@@ -263,10 +263,10 @@ export const WeatherSettingsNoDeps = Html.component({
       Field(h, {
         key,
         label,
-        disabled: locked,
+        memberOf: group,
         control: (field) =>
           Input(h, {
-            field: { ...field, part: (element) => group.part(field.part(element)) },
+            field,
             value: form[key],
             onInput: (value) => Message.EditedWeather({ edits: { [key]: value } }),
           }),
