@@ -922,13 +922,18 @@ export const TodayDashboardNoDeps = Html.component({
         .class("today-feedback")
         .children(h.p.attr("role", "alert").children(label), retrySection(action, retry));
 
+    const recipe = knownDinner?.dinner?.kind === "meal" ? knownDinner.dinner.meal.id : undefined;
+
     const dinnerLink =
       now !== null &&
       day !== null &&
       h.a
         .key("tonight")
         .class("today-tonight")
-        .attr("href", AppRoute.Meals.href({ search: { date: day, view: taskViewId, density } }))
+        .attr(
+          "href",
+          AppRoute.Meals.href({ search: { date: day, view: taskViewId, density, recipe } }),
+        )
         .children(
           h.div.children(
             h.h2("Tonight"),
@@ -943,7 +948,9 @@ export const TodayDashboardNoDeps = Html.component({
                     : "Loading dinner…",
               ),
           ),
-          h.span.class("today-tonight-link").children("Meal planner"),
+          h.span
+            .class("today-tonight-link")
+            .children(recipe === undefined ? "Meal planner" : "View recipe"),
         );
 
     const tonight =

@@ -7,7 +7,8 @@ description: Model-check and conform the wall display controller. Use before and
 
 - **Holding a page blocks every idle mode.** The pin is another
   `data-prevent-idle` blocker. Releasing it starts a complete interval.
-  Search changes keep the hold. A page change, reload or disabling the
+  Changing a filter or week keeps the hold. A recipe ID identifies a page,
+  even in a search parameter. A page change, reload or disabling the
   last applicable mode removes it.
 - **Dialogs, pending work and hidden pages defer idle behavior.** The
   slideshow also waits for the kitchen timer guard to report clear.
@@ -249,4 +250,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:2d0e7f30c0993d5d8b7408aa05d75fbd4f7bd6177b989ef06394907b1cb32280`
+**Covered fingerprint:** `sha256:de048af6383ee784394a30daa34877ac7fc1ea8ce0b0b8d2f44f17b1a483acd9`

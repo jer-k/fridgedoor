@@ -2,7 +2,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { RecipeLibraryCases, beanTacos } from "./recipes.cases.ts";
+import { RecipeLibraryCases, beanTacos, recipeLibraryProps } from "./recipes.cases.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
@@ -10,20 +10,30 @@ const textbox = (name: string) => HtmlLocator.role("textbox", { name });
 
 it.effect("searches by ingredient, reads a recipe, and saves reordered cooking steps", () =>
   Effect.gen(function* () {
-    const play = yield* HtmlPlay.fromCase(RecipeLibraryCases.household);
-    const reader = HtmlLocator.role("dialog", { name: beanTacos.name });
+    const library = yield* HtmlPlay.fromCase(RecipeLibraryCases.household);
+    const soup = HtmlLocator.role("link", { name: "View recipe for Tomato soup and toast" });
+    yield* library.expect(soup).toExist();
+    yield* library.type(
+      HtmlLocator.role("searchbox", { name: "Search recipes" }),
+      "corn tortillas",
+    );
+    yield* library.expect(soup).toBeAbsent();
+    yield* library
+      .expect(HtmlLocator.role("link", { name: `View recipe for ${beanTacos.name}` }))
+      .toHaveAttribute(
+        "href",
+        `/meals?recipe=bean-tacos&date=${recipeLibraryProps.route.search.date}`,
+      );
+    const play = yield* HtmlPlay.fromCase(RecipeLibraryCases.recipe);
+    const reader = HtmlLocator.role("region", { name: "Recipe" });
     const editor = HtmlLocator.role("dialog", { name: "Edit meal" });
-    const viewRecipe = button(`View recipe for ${beanTacos.name}`);
-
-    yield* play.expect(button("View recipe for Tomato soup and toast")).toExist();
-    yield* play.type(HtmlLocator.role("searchbox", { name: "Search recipes" }), "corn tortillas");
-    yield* play.expect(button("View recipe for Tomato soup and toast")).toBeAbsent();
-    yield* play.click(viewRecipe);
     yield* play.expect(reader).toExist();
     yield* play
       .expect(Locator.inside(reader, Locator.text("2 limes", { exact: true })))
       .toHaveCount(2);
-    yield* play.expect(Locator.inside(reader, Locator.text("15 min", { exact: true }))).toExist();
+    yield* play
+      .expect(Locator.inside(reader, Locator.text("Prep time 15 min · Portions 4")))
+      .toExist();
     yield* play.click(Locator.inside(reader, button("Edit meal")));
     yield* play.expect(editor).toExist();
     yield* play.expect(textbox("Prep time (minutes)")).toHaveAttribute("inputmode", "numeric");
@@ -46,8 +56,9 @@ it.effect("searches by ingredient, reads a recipe, and saves reordered cooking s
     yield* play.click(button("Save meal"));
     yield* play.expect(editor).toBeAbsent();
 
-    yield* play.click(viewRecipe);
-    yield* play.expect(Locator.inside(reader, Locator.text("0 min", { exact: true }))).toExist();
+    yield* play
+      .expect(Locator.inside(reader, Locator.text("Prep time 0 min · Portions 4")))
+      .toExist();
     yield* play
       .expect(Locator.inside(reader, Locator.text("Serve immediately.", { exact: true })))
       .toExist();

@@ -1,5 +1,6 @@
 import { Route } from "effect/ui";
 import { Schema } from "effect";
+import { MealId } from "@fridgedoor/domain/dinners";
 import { Id } from "@fridgedoor/domain/shared";
 import { DisplayDensity } from "@fridgedoor/domain/displays";
 import { ListId } from "@fridgedoor/domain/lists";
@@ -26,7 +27,13 @@ export const AppRoute = Route.union({
   }),
   Tasks: Route.make("/tasks", { search: tasksSearch }),
   Lists: Route.make("/lists", { search: { ...tasksSearch, list: Schema.optional(ListId) } }),
-  Meals: Route.make("/meals", { search: { ...tasksSearch, date: Schema.optional(CalendarDate) } }),
+  Meals: Route.make("/meals", {
+    search: {
+      ...tasksSearch,
+      recipe: Schema.optional(MealId),
+      date: Schema.optional(CalendarDate),
+    },
+  }),
   Admin: Route.make("/admin", { search: tasksSearch }),
   Settings: Route.make("/settings", { search: tasksSearch }),
   NotFound: Route.make("/*"),

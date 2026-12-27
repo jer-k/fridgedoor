@@ -31,7 +31,7 @@ import { DemoScreensaver } from "../display/demo-screensaver.ts";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { ReminderCenter } from "../reminders/reminder-center.ts";
 import { AppRoute } from "../routes.ts";
-import { WallHold } from "./wall-hold.ts";
+import { WallHold, wallHoldKey } from "./wall-hold.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import { DocumentAppearance } from "./document-appearance.ts";
 import {
@@ -218,7 +218,9 @@ export const AppShellNoDeps = Html.component({
         .children("Lists"),
       h.a
         .attrs({
-          href: meals ? AppRoute.print(route) : AppRoute.Meals.href({ search: taskSearch }),
+          href: AppRoute.Meals.href({
+            search: meals ? { ...route.search, recipe: undefined } : taskSearch,
+          }),
           "aria-current": meals ? "page" : undefined,
         })
         .children("Meals"),
@@ -251,7 +253,7 @@ export const AppShellNoDeps = Html.component({
                   h.img
                     .class("app-mark")
                     .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
-                  idle.canHold && WallHold(h, { key: route._tag }),
+                  idle.canHold && WallHold(h, { key: wallHoldKey(route) }),
                 ),
               ...links,
             ),

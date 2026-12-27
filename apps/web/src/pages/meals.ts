@@ -1,3 +1,9 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { readWaiting } from "#queries/retry-failed-read";
+import { RecipePage, RecipeReturn } from "../meals/recipe-page.ts";
+import { LinkButton } from "#components/ui/link-button";
+import { Row } from "#components/ui/row";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
 import { IconButton } from "#components/ui/icon-button";
 import { ellipsis } from "#components/ui/icons/ellipsis";
 import { pencil } from "#components/ui/icons/pencil";
@@ -16,7 +22,7 @@ import { DateNavigator } from "#components/date-navigator";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { PageHeader } from "#components/ui/page-header";
-import { Effect, Layer, Option, Schema, Stream } from "effect";
+import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -37,7 +43,6 @@ import {
   MealWriteAttempt,
   MealWriteError,
   MealsMessage as Message,
-  RecipeSelection,
   dinnerTitle,
   dinnerWeek,
   draftDinner,
@@ -66,7 +71,6 @@ import {
   mealEditorId,
   mealLibraryTriggerId,
   recipeEditorTriggerId,
-  recipeReaderTriggerId,
   searchRecipes,
 } from "../meals/recipe-library.ts";
 import { WeeklyGroceries } from "../meals/weekly-groceries.ts";
@@ -154,20 +158,6 @@ function dinnerEditorTriggerId(h: Html.H<Message>, { date, dinner }: DinnerDay) 
   return h.id(dinner?.kind === "meal" ? `dinner-menu-${date}` : `edit-dinner-${date}`);
 }
 
-function selectedRecipe(
-  meals: ReadonlyArray<Meal>,
-  days: ReadonlyArray<DinnerDay>,
-  mealId: string,
-) {
-  const saved = meals.find(({ id }) => id === mealId);
-
-  const dinner = days.find(
-    ({ dinner }) => dinner?.kind === "meal" && dinner.meal.id === mealId,
-  )?.dinner;
-
-  return saved ?? (dinner?.kind === "meal" ? dinner.meal : undefined);
-}
-
 function ReloadableRead<A, E>(
   h: Html.H<Message>,
   result: AsyncResult.AsyncResult<A, E>,
@@ -192,7 +182,13 @@ function ReloadableRead<A, E>(
   });
 }
 
-function DinnerActions(h: Html.H<Message>, day: DinnerDay, label: string, menu: string | null) {
+function DinnerActions(
+  h: Html.H<Message>,
+  day: DinnerDay,
+  label: string,
+  menu: string | null,
+  recipeHref: (id: string) => string,
+) {
   const { date, dinner } = day;
   const triggerId = dinnerEditorTriggerId(h, day);
   const edit = Message.OpenedDinnerEditor({ day, triggerId });
@@ -238,14 +234,12 @@ function DinnerActions(h: Html.H<Message>, day: DinnerDay, label: string, menu: 
   }
 
   return [
-    Button(h, {
+    LinkButton(h, {
       id: recipeId,
       label: "View recipe",
       accessibleLabel: `View recipe for dinner on ${label}`,
       variant: "primary",
-      opensDialog: true,
-      controls: mealEditorId(h),
-      onPress: Message.OpenedRecipe({ mealId: meal.id, triggerId: recipeId }),
+      href: recipeHref(meal.id),
     }),
     Menu(h, {
       id: h.id(`dinner-actions-${date}`),
@@ -272,6 +266,7 @@ function DinnerWeek(
   today: string | null,
   selected: string | undefined,
   menu: string | null,
+  recipeHref: (id: string) => string,
 ) {
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
 
@@ -324,7 +319,9 @@ function DinnerWeek(
               tone: dinner === null ? "muted" : "ink",
               children: [dinnerTitle(dinner)],
             }),
-            h.div.class("meals-day-actions").children(DinnerActions(h, day, label, menu)),
+            h.div
+              .class("meals-day-actions")
+              .children(DinnerActions(h, day, label, menu, recipeHref)),
           );
       }),
     );
@@ -344,7 +341,6 @@ export const MealsPageNoDeps = Html.component({
     now: Schema.NullOr(UtcDateTime),
     draft: Schema.NullOr(MealDraft),
     recipeSearch: Schema.String,
-    reading: Schema.NullOr(RecipeSelection),
     recipeConflict: Schema.NullOr(Meal),
     discarding: Schema.Boolean,
     menu: Schema.NullOr(Schema.String),
@@ -403,7 +399,6 @@ export const MealsPageNoDeps = Html.component({
       now: null,
       draft: null,
       recipeSearch: "",
-      reading: null,
       recipeConflict: null,
       discarding: false,
       menu: null,
@@ -427,42 +422,21 @@ export const MealsPageNoDeps = Html.component({
             ),
           ),
     OpenedDinnerEditor: ($, { day, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
+      $.model.draft === null && $.model.ingredientReview === null
         ? $.evolve({ draft: draftDinner(day, triggerId) })
         : $.model,
     OpenedIngredientReview: ($, { date, meal }) =>
-      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
+      $.model.draft === null && $.model.ingredientReview === null
         ? $.evolve({ ingredientReview: { date, meal } })
         : $.model,
     ClosedIngredientReview: ($) => $.evolve({ ingredientReview: null }),
     SearchedRecipes: ($, { search }) => $.evolve({ recipeSearch: search }),
-    OpenedRecipe: ($, { mealId, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
-        ? $.evolve({ reading: { mealId, triggerId } })
-        : $.model,
-    OpenedRecipeEditor: ($) => {
-      const { reading } = $.model;
-
-      if (reading === null) return $.model;
-
-      const meal = selectedRecipe(
-        Option.getOrElse(AsyncResult.value($.queries.meals), () => []),
-        Option.getOrElse(AsyncResult.value($.queries.days), () => []),
-        reading.mealId,
-      );
-
-      return meal === undefined
-        ? $.model
-        : $.evolve({ reading: null, draft: draftMeal(meal.id, reading.triggerId, meal) })
-            .run(focusMealPanel)
-            .run(showMealPanelTop);
-    },
     OpenedNewMeal: ($, { mealId, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
+      $.model.draft === null && $.model.ingredientReview === null
         ? $.evolve({ draft: draftMeal(mealId, triggerId) })
         : $.model,
     OpenedMealEditor: ($, { meal, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
+      $.model.draft === null && $.model.ingredientReview === null
         ? $.evolve({ draft: draftMeal(meal.id, triggerId, meal) })
         : $.model,
     LoadedCurrentRecipe: ($, { meal }) => {
@@ -700,7 +674,6 @@ export const MealsPageNoDeps = Html.component({
 
       return $.evolve({
         draft: null,
-        reading: null,
         attempt: null,
         invalid: false,
         recipeConflict: null,
@@ -715,7 +688,16 @@ export const MealsPageNoDeps = Html.component({
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedDinnerChange())),
       ),
   ],
-  head: () => [Head.title("Meals · fridgedoor")],
+  head: ({ props, queries }) => {
+    const { recipe } = props.route.search;
+
+    const title =
+      recipe === undefined
+        ? "Meals"
+        : (shownReadValue(queries.meals)?.find((meal) => meal.id === recipe)?.name ?? "Recipe");
+
+    return [Head.title(`${title} · fridgedoor`)];
+  },
   view: (
     h,
     {
@@ -727,7 +709,6 @@ export const MealsPageNoDeps = Html.component({
       attempt,
       invalid,
       discarding,
-      reading,
       recipeSearch,
       recipeConflict,
     },
@@ -746,8 +727,8 @@ export const MealsPageNoDeps = Html.component({
 
     const addTrigger = mealLibraryTriggerId(h);
     const matches = searchRecipes(mealList, recipeSearch, locale);
-    const activeMealId = MealDraft.guards.Meal(draft) ? draft.mealId : reading?.mealId;
-    const openTrigger = draft?.triggerId ?? reading?.triggerId;
+    const activeMealId = MealDraft.guards.Meal(draft) ? draft.mealId : undefined;
+    const openTrigger = draft?.triggerId;
 
     const editingDay = MealDraft.guards.Dinner(draft)
       ? savedDays?.find(({ date }) => date === draft.date)
@@ -757,8 +738,7 @@ export const MealsPageNoDeps = Html.component({
       editingDay !== undefined
         ? dinnerEditorTriggerId(h, editingDay)
         : activeMealId !== undefined &&
-            (openTrigger === recipeReaderTriggerId(h, activeMealId) ||
-              openTrigger === recipeEditorTriggerId(h, activeMealId)) &&
+            openTrigger === recipeEditorTriggerId(h, activeMealId) &&
             !matches.some(({ id }) => id === activeMealId)
           ? addTrigger
           : openTrigger;
@@ -770,6 +750,78 @@ export const MealsPageNoDeps = Html.component({
 
     const reviewTrigger =
       reviewDay === undefined ? addTrigger : dinnerEditorTriggerId(h, reviewDay);
+
+    const { recipe } = h.props.route.search;
+
+    const recipeHref = (id?: string) =>
+      AppRoute.Meals.href({ search: { ...h.props.route.search, recipe: id } });
+
+    const page = h.div
+      .class("meals-page")
+      .attr("data-density", density)
+      .onMount(
+        RecipeReturn({
+          recipe: recipe ?? null,
+          ready:
+            recipe === undefined &&
+            presentRead(meals).state !== "loading" &&
+            presentRead(days).state !== "loading",
+        }),
+      );
+
+    const editor = MealEditor(h, {
+      draft,
+      attempt,
+      invalid,
+      discarding,
+      meals: mealList,
+      locale,
+      triggerId: recipe === undefined ? editorTrigger : openTrigger,
+      currentDinner: currentResource(currentDinner),
+      currentMeal:
+        recipeConflict === null
+          ? { unavailable: AsyncResult.isFailure(currentMeal) }
+          : { value: recipeConflict },
+      mealChanged: attempt === null && recipeConflict !== null,
+    });
+
+    if (recipe !== undefined) {
+      const meal = savedMeals?.find(({ id }) => id === recipe);
+      const state = presentRead(meals).state;
+      const heading = h.id("recipe-title");
+
+      const retry =
+        state === "retained" &&
+        Button(h, {
+          label: "Retry",
+          accessibleLabel: "Retry loading recipe",
+          pending: readWaiting(meals),
+          onPress: Message.ClickedReloadMeals(),
+        });
+
+      return page.children(
+        reportReadOutage(h, [meals]),
+        Row(h, {
+          children: [LinkButton(h, { label: "Meals", icon: chevronLeft, href: recipeHref() })],
+        }),
+        Stack(h, {
+          element: h.section.attr("aria-label", "Recipe").onMount(
+            KeepPanelFocus({
+              controls: [state, String(meal !== undefined)],
+              fallbackId: heading,
+            }),
+          ),
+          children: [
+            meal === undefined && PageHeader(h, { id: heading, title: "Recipe" }),
+            ReloadableRead(h, meals, "recipe", () => undefined),
+            retry &&
+              Row(h, { children: [Text(h, { children: ["Showing the saved recipe."] }), retry] }),
+            savedMeals !== undefined && RecipePage(h, meal, locale, heading),
+          ],
+        }),
+        editor,
+      );
+    }
 
     const header = PageHeader(h, {
       title: "Meals",
@@ -789,80 +841,58 @@ export const MealsPageNoDeps = Html.component({
       ],
     });
 
-    return h.div
-      .class("meals-page")
-      .attr("data-density", density)
-      .children(
-        reportReadOutage(h, [days, meals]),
-        header,
-        Stack(h, {
-          element: h.section.attr("aria-label", "Dinner plan"),
-          children: [
-            week !== undefined &&
-              DateNavigator(h, {
-                label: calendarPeriodLabel(week.from, 7, locale),
-                previousLabel: "Previous week",
-                nextLabel: "Next week",
-                previousDisabled: week.period.index === 0,
-                nextDisabled: week.period.index === week.period.max,
-                todayDisabled: today === null || selected === undefined,
-                onPrevious: Message.PickedDinnerDate({
-                  date: week.period.dateIn(Math.max(0, week.period.index - 1)),
-                }),
-                onNext: Message.PickedDinnerDate({
-                  date: week.period.dateIn(Math.min(week.period.max, week.period.index + 1)),
-                }),
-                onToday: Message.PickedDinnerDate({}),
+    return page.children(
+      reportReadOutage(h, [days, meals]),
+      header,
+      Stack(h, {
+        element: h.section.attr("aria-label", "Dinner plan"),
+        children: [
+          week !== undefined &&
+            DateNavigator(h, {
+              label: calendarPeriodLabel(week.from, 7, locale),
+              previousLabel: "Previous week",
+              nextLabel: "Next week",
+              previousDisabled: week.period.index === 0,
+              nextDisabled: week.period.index === week.period.max,
+              todayDisabled: today === null || selected === undefined,
+              onPrevious: Message.PickedDinnerDate({
+                date: week.period.dateIn(Math.max(0, week.period.index - 1)),
               }),
-            ReloadableRead(h, days, "dinner plan", (value) =>
-              DinnerWeek(h, value, locale, today, selected, menu),
-            ),
-          ],
-        }),
-        h.section
-          .class("meals-library-panel")
-          .attr("aria-labelledby", h.id("meals-library-heading"))
-          .children(
-            RecipeLibraryHeader(h),
-            RecipeSearch(h, recipeSearch),
-            ReloadableRead(h, meals, "saved meals", () => undefined),
-            savedMeals !== undefined && RecipeLibrary(h, matches, mealList.length, locale),
+              onNext: Message.PickedDinnerDate({
+                date: week.period.dateIn(Math.min(week.period.max, week.period.index + 1)),
+              }),
+              onToday: Message.PickedDinnerDate({}),
+            }),
+          ReloadableRead(h, days, "dinner plan", (value) =>
+            DinnerWeek(h, value, locale, today, selected, menu, recipeHref),
           ),
-        MealEditor(h, {
-          draft,
-          attempt,
-          invalid,
-          discarding,
-          meals: mealList,
-          locale,
-          triggerId: editorTrigger,
-          reading:
-            reading === null
-              ? null
-              : {
-                  meal: selectedRecipe(mealList, savedDays ?? [], reading.mealId),
-                },
-          currentDinner: currentResource(currentDinner),
-          currentMeal:
-            recipeConflict === null
-              ? { unavailable: AsyncResult.isFailure(currentMeal) }
-              : { value: recipeConflict },
-          mealChanged: attempt === null && recipeConflict !== null,
+        ],
+      }),
+      h.section
+        .class("meals-library-panel")
+        .attr("aria-labelledby", h.id("meals-library-heading"))
+        .children(
+          RecipeLibraryHeader(h),
+          RecipeSearch(h, recipeSearch),
+          ReloadableRead(h, meals, "saved meals", () => undefined),
+          savedMeals !== undefined &&
+            RecipeLibrary(h, matches, mealList.length, locale, recipeHref),
+        ),
+      editor,
+      ingredientReview !== null &&
+        IngredientReview(h, {
+          props: {
+            initialMeal: ingredientReview.meal,
+            triggerId: reviewTrigger,
+            view: h.props.route.search.view,
+            density: density ?? "standard",
+          },
+          onEmit: {
+            AddedIngredients: () => undefined,
+            Closed: () => Message.ClosedIngredientReview(),
+          },
         }),
-        ingredientReview !== null &&
-          IngredientReview(h, {
-            props: {
-              initialMeal: ingredientReview.meal,
-              triggerId: reviewTrigger,
-              view: h.props.route.search.view,
-              density: density ?? "standard",
-            },
-            onEmit: {
-              AddedIngredients: () => undefined,
-              Closed: () => Message.ClosedIngredientReview(),
-            },
-          }),
-      );
+    );
   },
 });
 

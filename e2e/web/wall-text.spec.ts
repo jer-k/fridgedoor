@@ -4,9 +4,9 @@ import { test } from "../support/isolated-household.ts";
 const meal = { id: "soup", name: "Soup", ingredients: ["Stock"], instructions: ["Simmer."] };
 
 async function openReader(page: Page) {
-  await page.getByRole("button", { name: "View recipe" }).click();
+  await page.getByRole("link", { name: "View recipe" }).click();
 
-  return page.getByRole("dialog");
+  return page.getByRole("region", { name: "Recipe" });
 }
 
 async function showReminder(page: Page) {
@@ -100,11 +100,11 @@ test("grows page text with the library's only on walls 1280px wide and up @fixed
   const step = reader.getByText("Simmer.");
   await wallSizes(page, [step, 22, 28], [reader.getByText("Prep time"), 18, 23]);
   await page.setViewportSize({ width: 820, height: 900 });
-  await fontSize(step, 17);
+  await fontSize(step, 22);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${emptyHousehold}/meals`);
-  await fontSize((await openReader(page)).getByText("Simmer."), 17);
+  await fontSize((await openReader(page)).getByText("Simmer."), 16);
 
   await page.goto(`${emptyHousehold}/today?density=wall`);
   await page.getByRole("button", { name: /^Kitchen timers/u }).click();

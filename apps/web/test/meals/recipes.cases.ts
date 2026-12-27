@@ -199,4 +199,11 @@ const fakeData = Layer.unwrap(
 
 export const RecipeLibraryCases = Case.make(MealsPageNoDeps, {
   household: { props: recipeLibraryProps, layer: fakeData },
+  recipe: {
+    props: {
+      ...recipeLibraryProps,
+      route: AppRoute.Meals({ search: { date, recipe: beanTacos.id } }),
+    },
+    layer: fakeData,
+  },
 });

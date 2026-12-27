@@ -41,8 +41,6 @@ export const MealWriteAttempt = Schema.Struct({
 
 export const DinnerIngredientReview = Schema.Struct({ date: DateString, meal: Meal });
 
-export const RecipeSelection = Schema.Struct({ mealId: MealId, triggerId: Schema.String });
-
 export const MealsMessage = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
   ReceivedDinnerChange: {},
@@ -52,8 +50,6 @@ export const MealsMessage = UiSchema.TaggedEnum({
   OpenedIngredientReview: DinnerIngredientReview.fields,
   ClosedIngredientReview: {},
   SearchedRecipes: { search: Schema.String },
-  OpenedRecipe: RecipeSelection.fields,
-  OpenedRecipeEditor: {},
   OpenedNewMeal: { mealId: MealId, triggerId: Schema.String },
   OpenedMealEditor: { meal: Meal, triggerId: Schema.String },
   LoadedCurrentRecipe: { meal: Meal },

@@ -32,7 +32,7 @@ test("shows live dinner alongside the wall agenda and opens the selected day on 
   const evening = Temporal.PlainDate.from(date).toZonedDateTime({ timeZone, plainTime: "18:00" });
   const slot = `${demoHousehold}/api/dinners/${date}`;
   const mealId = "demo-bean-tacos";
-  const tonight = page.getByRole("link", { name: /^Tonight .* Meal planner$/ });
+  const tonight = page.getByRole("link", { name: /^Tonight .* (Meal planner|View recipe)$/ });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(evening.epochMilliseconds);
@@ -101,12 +101,12 @@ test("shows live dinner alongside the wall agenda and opens the selected day on 
     ),
   ).toBe(0);
 
-  const target = `${demoHousehold}/meals?view=by-person&density=wall&date=${date}`;
+  const target = `${demoHousehold}/meals?view=by-person&density=wall&recipe=${mealId}&date=${date}`;
   await tonight.focus();
   await expect(tonight).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(target);
-  await expect(page.getByRole("heading", { name: "Meals", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await page.goBack();
   await tonight.tap();
   await expect(page).toHaveURL(target);

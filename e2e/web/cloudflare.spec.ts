@@ -964,11 +964,18 @@ test("replays a shopping batch and preserves its checked item on workerd", async
 });
 
 test("replaces a dated dinner with a reusable meal and replays the change on workerd", async ({
+  page,
   request,
 }) => {
   const meal = { id: crypto.randomUUID(), name: "Tacos", ingredients: ["2 limes"] };
   const created = await request.post("/api/meals", { data: meal });
   expect(created.status()).toBe(201);
+
+  await page.goto(`/meals?recipe=${meal.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: meal.name })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Ingredients" }).getByText("2 limes"),
+  ).toBeVisible();
 
   const slot = "/api/dinners/2026-12-10";
   const initial = await (await request.get(slot)).json();

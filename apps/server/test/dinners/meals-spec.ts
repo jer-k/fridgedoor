@@ -41,6 +41,7 @@ const covered = [
   "apps/web/src/meals/meal-editor.ts",
   "apps/web/src/meals/recipe-fields.ts",
   "apps/web/src/meals/recipe-library.ts",
+  "apps/web/src/meals/recipe-page.ts",
   "apps/web/src/meals/weekly-groceries.ts",
   "apps/web/src/meals/ingredient-review.ts",
   "apps/web/src/pages/meals.ts",

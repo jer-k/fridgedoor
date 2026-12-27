@@ -2,6 +2,7 @@ import { DinnerReadFailed } from "#queries/dinners";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { RecipeReturn } from "../../src/meals/recipe-page.ts";
 import { MealsPageNoDeps } from "../../src/pages/meals.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { beanTacos } from "../meals/recipes.cases.ts";
@@ -17,6 +18,7 @@ it.effect("shows the saved recipe library alongside a failed dinner plan", () =>
     const alert = HtmlLocator.role("alert");
 
     scene
+      .expectMount(RecipeReturn({ recipe: null, ready: false }))
       .loaded("meals", [beanTacos])
       .loadFailed("meals", new DinnerReadFailed({ unreachable: true }))
       .loadFailed("days", new DinnerReadFailed())
