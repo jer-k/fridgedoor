@@ -222,6 +222,10 @@ test("the view dialog asks before losing a change", async ({
       await name.fill("Mine");
       const skipped = dialog.getByRole("checkbox", { name: "Show skipped tasks" });
       await skipped.focus();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
       const before = await measure(skipped);
 
       await close();
