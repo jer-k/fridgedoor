@@ -23,7 +23,7 @@ const button = (name: string) => HtmlLocator.role("button", { name });
 
 const nameField = HtmlLocator.role("textbox", { name: "Name" });
 
-const colourField = HtmlLocator.role("textbox", { name: "Colour" });
+const swatch = (name: string) => HtmlLocator.role("radio", { name });
 
 /** An alert with something to say: the card's live regions stay, empty. */
 const alert = Locator.and(
@@ -301,9 +301,9 @@ it.effect("reuses a create ID after a lost reply and conforms to the member mode
 });
 
 it.effect.each([
-  { field: "name", name: "Adeline", colour: "#27634c" },
-  { field: "colour", name: "Ada", colour: "rebeccapurple" },
-])("keeps an amended create draft when only the $field changed", ({ name, colour }) => {
+  { field: "name", name: "Adeline", colour: "#27634c", choice: "Forest" },
+  { field: "colour", name: "Ada", colour: "#c2557b", choice: "Rose" },
+])("keeps an amended create draft when only the $field changed", ({ name, colour, choice }) => {
   const f = fixture([]);
 
   return Effect.gen(function* () {
@@ -316,13 +316,13 @@ it.effect.each([
     const [original] = Array.from(f.members.values());
     expect(original?.name).toBe("Ada");
     yield* play.type(nameField, name);
-    yield* play.type(colourField, colour);
+    yield* play.click(swatch(choice));
     yield* play.click(button("Save member"));
     yield* play
       .expect(alert)
       .toHaveText("This member was already added, and saving again will update their details.");
     yield* play.expect(nameField).toHaveValue(name);
-    yield* play.expect(colourField).toHaveValue(colour);
+    yield* play.expect(swatch(choice)).toHaveAttribute("aria-checked", "true");
     expect(Array.from(f.members.values())).toEqual([original]);
 
     yield* play.click(button("Save member"));
@@ -469,5 +469,21 @@ it.effect("keeps the existing notice when a removal finds a newer member", () =>
       .expect(alert)
       .toHaveText("This member changed on another device. Reopen their details to try again.");
     yield* play.expect(button("Edit Peer edit")).toExist();
+  }).pipe(Effect.provide(f.layer));
+});
+
+it.effect("keeps a saved custom color intact when renaming a member", () => {
+  const colour = "#aB4F7D";
+  const f = fixture([{ ...ada, colour }]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(HouseholdSettingsNoDeps, { live: false });
+
+    yield* play.click(button("Edit Ada"));
+    yield* play.expect(swatch("Custom color")).toHaveAttribute("aria-checked", "true");
+    yield* play.type(nameField, "Adeline");
+    yield* play.click(button("Save member"));
+    yield* play.expect(button("Edit Adeline")).toExist();
+    expect(f.members.get(ada.id)).toMatchObject({ name: "Adeline", colour });
   }).pipe(Effect.provide(f.layer));
 });

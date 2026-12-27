@@ -1,3 +1,4 @@
+import { ColorPicker } from "#components/ui/color-picker";
 import { IconButton } from "#components/ui/icon-button";
 import { pencil } from "#components/ui/icons/pencil";
 import { plus } from "#components/ui/icons/plus";
@@ -20,15 +21,6 @@ import { List, ListRow } from "#components/ui/list-row";
 import { MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { adminWriteError } from "./admin-error.ts";
-
-const colours = [
-  ["Forest", "#27634c"],
-  ["Ocean", "#3979a8"],
-  ["Plum", "#76508e"],
-  ["Clay", "#ba5c46"],
-  ["Goldenrod", "#d7a235"],
-  ["Mint", "#8acfb2"],
-] as const;
 
 export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
   ClickedAddMember: { id: Member.fields.id },
@@ -254,7 +246,7 @@ export const HouseholdSettingsNoDeps = Html.component({
       });
     },
     ClickedAddMember: ($, { id }) =>
-      $.evolve({ draft: { id, original: null, name: "", colour: colours[0][1] }, error: null }),
+      $.evolve({ draft: { id, original: null, name: "", colour: "#27634c" }, error: null }),
     ClickedEditMember: ($, { member }) =>
       $.evolve({
         draft: { id: member.id, original: member, name: member.name, colour: member.colour },
@@ -268,7 +260,7 @@ export const HouseholdSettingsNoDeps = Html.component({
       const { busy, draft } = $.model;
 
       if (busy || draft === null) return $.model;
-      const details = { name: draft.name.trim(), colour: draft.colour.trim() };
+      const details = { name: draft.name.trim(), colour: draft.colour };
 
       if (details.name === "") return $.evolve({ error: missingName });
 
@@ -373,16 +365,11 @@ export const HouseholdSettingsNoDeps = Html.component({
 
     const colourField =
       draft !== null &&
-      Field(h, {
+      ColorPicker(h, {
         key: "colour",
-        label: "Colour",
+        value: draft.colour,
         disabled: busy,
-        control: (field) =>
-          Input(h, {
-            field,
-            value: draft.colour,
-            onInput: (value) => Message.UpdatedColour({ value }),
-          }),
+        onSelect: (value) => Message.UpdatedColour({ value }),
       });
 
     const removeDialog =
@@ -429,24 +416,6 @@ export const HouseholdSettingsNoDeps = Html.component({
           h.h3(original ? `Edit ${original.name}` : "Add member"),
           nameField,
           colourField,
-          h.div
-            .class("editor-choices")
-            .attrs({ role: "group", "aria-label": "Preset colours" })
-            .children(
-              colours.map(([name, colour]) =>
-                h.button
-                  .key(colour)
-                  .class("editor-button member-swatch")
-                  .attrs({
-                    type: "button",
-                    "aria-label": name,
-                    "aria-pressed": draft.colour === colour ? "true" : "false",
-                  })
-                  .disabled(busy)
-                  .on("click", Message.UpdatedColour({ value: colour }))
-                  .children(h.span.class("member-colour").style({ backgroundColor: colour })),
-              ),
-            ),
           h.div
             .class("member-actions")
             .children(

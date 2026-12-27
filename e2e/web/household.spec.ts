@@ -25,7 +25,7 @@ import { settledSheet } from "../support/settled-sheet.ts";
 async function addMember(page: Page, name: string, colour: string) {
   await page.getByRole("button", { name: "Add member" }).tap();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-  await page.getByRole("button", { name: colour, exact: true }).tap();
+  await page.getByRole("radio", { name: colour, exact: true }).tap();
   await page.getByRole("button", { name: "Save member" }).tap();
   await expect(page.getByRole("button", { name: `Edit ${name}` })).toBeEnabled();
 }
@@ -1597,14 +1597,10 @@ test("renames, recolours and removes a household member", async ({ page, emptyHo
   await addMember(page, "Kit", "Clay");
   await page.getByRole("button", { name: "Edit Kit" }).tap();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Katherine");
-  await page.getByRole("button", { name: "Mint", exact: true }).tap();
+  await page.getByRole("radio", { name: "Mint", exact: true }).tap();
   await page.getByRole("button", { name: "Save member" }).tap();
   await page.getByRole("button", { name: "Edit Katherine" }).tap();
-  await expect(page.getByRole("textbox", { name: "Colour" })).toHaveValue("#8acfb2");
-  await expect(page.getByRole("button", { name: "Mint", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("radio", { name: "Mint", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Remove member" }).tap();
   const confirmation = page.getByRole("alertdialog", { name: "Remove Katherine?" });
   await expect(confirmation.getByText(/no remaining assignees move to Up for Grabs/)).toBeVisible();
@@ -3169,7 +3165,7 @@ test.describe("Calendar settings", () => {
     );
     await expect(owner).toHaveText("No owner");
     await name.fill("Family plans");
-    await calendars.getByLabel("Colour").fill("#3979a8");
+    await calendars.getByRole("radio", { name: "Ocean" }).tap();
     await pick(zone, "Europe/Paris");
     await pick(owner, "Robin");
 
