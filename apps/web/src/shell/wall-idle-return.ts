@@ -106,14 +106,20 @@ const optionalRouter = Effect.map(Effect.serviceOption(Router.Router), Option.ge
 
 const sameAvailability = Schema.toEquivalence(Availability);
 
-const observePage = (href: string, sequence: number, canReturn: boolean) =>
-  Stream.callback<typeof Message.Type>(
+type PagePreferences = Pick<typeof Availability.Type, "schedule" | "screensaver">;
+
+const observePage = (
+  href: string,
+  sequence: number,
+  canReturn: boolean,
+  preferences: PagePreferences,
+) =>
+  Stream.callback<ReturnType<typeof Message.ObservedAvailability>>(
     Effect.fnUntraced(function* (queue) {
       if (typeof window === "undefined") return;
 
       let observing = false;
-      let schedule: typeof NightSchedule.Type | null = null;
-      let screensaver: typeof DisplayScreensaver.Type | null = null;
+      let { schedule, screensaver } = preferences;
       let last: typeof Availability.Type | undefined;
       let returnToToday = false;
 
@@ -247,19 +253,34 @@ const observePage = (href: string, sequence: number, canReturn: boolean) =>
     }),
   );
 
-const observeAvailability = (href: string) =>
+/** Keep the same display's known settings during a week or filter change.
+ * Each navigation still gets a new session and rechecks all preferences. */
+const observeAvailability = (page: string) =>
   Stream.unwrap(
-    Effect.map(optionalRouter, (router) =>
-      router === undefined
-        ? Stream.empty
-        : Stream.switchMap(router.changes, ({ url, seq }) => {
-            const route = Option.getOrUndefined(AppRoute.parse(url));
+    Effect.map(optionalRouter, (router) => {
+      if (router === undefined) return Stream.empty;
+      let preferences: PagePreferences = { schedule: null, screensaver: null };
 
-            return route !== undefined && wallOrigin(route) === href
-              ? observePage(href, seq, !AppRoute.guards.Today(route))
-              : Stream.empty;
-          }),
-    ),
+      return Stream.switchMap(router.changes, ({ url, seq }) => {
+        const route = Option.getOrUndefined(AppRoute.parse(url));
+
+        if (route === undefined || route._tag !== page || !isWallIdleView(route))
+          return Stream.empty;
+
+        return observePage(
+          AppRoute.print(route),
+          seq,
+          !AppRoute.guards.Today(route),
+          preferences,
+        ).pipe(
+          Stream.tap((report) =>
+            Effect.sync(() => {
+              preferences = report;
+            }),
+          ),
+        );
+      });
+    }),
   );
 
 function scheduledWindow(availability: typeof Availability.Type | null) {
@@ -476,7 +497,7 @@ export const WallIdleReturnNoDeps = Html.component({
     const session = idleSession(model, props.route);
 
     return [
-      Subscription.make("ObserveWallIdleAvailability", href, observeAvailability),
+      Subscription.make("ObserveWallIdleAvailability", props.route._tag, observeAvailability),
       scheduled !== null &&
         model.availability?.href === href &&
         Subscription.make("ObserveNightWindow", scheduled.key, (key) =>
@@ -626,6 +647,12 @@ export const WallIdleReturnNoDeps = Html.component({
       },
       parts: (idle) => ({
         ...idle,
+        canHold:
+          isWallIdleView(p.props.route) &&
+          model.availability !== null &&
+          ((model.availability.returnToToday && !AppRoute.guards.Today(p.props.route)) ||
+            model.availability.schedule?.enabled === true ||
+            model.availability.screensaver?.enabled === true),
         dimmed,
         screensaver,
         watchTimers,

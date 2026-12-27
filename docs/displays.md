@@ -13,6 +13,13 @@ installation has no settings on the server. When the server is unavailable,
 the browser can still open home using its last confirmed preferences or the
 defaults. A fresh browser defaults to Tasks, Standard and idle return off.
 
+On a wall page, tap the pin beside the logo to **Hold this page**. The pin
+appears when idle return can take you to Today, the slideshow is enabled or
+the dim clock has a schedule enabled. A hold pauses all three until you tap
+the pin again, change pages, reload or turn off the last applicable setting.
+Changing weeks or filters keeps the hold. Releasing the pin starts a full
+idle interval once other activity such as an open dialog has finished.
+
 In **Settings → Dim clock**, enable the schedule, choose its start and end, and
 save it for this display. Eligible wall pages show a dim clock after two minutes
 without interaction during the schedule. Tap the clock or press a key to resume

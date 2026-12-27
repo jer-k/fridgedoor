@@ -21,6 +21,7 @@ export function wallIdleSpec(config: "Return" | "Photos" | "Lag" | "WakeReminder
 export const coveredFiles = [
   "apps/web/src/shell/wall-idle-return.ts",
   "apps/web/src/shell/app-shell.ts",
+  "apps/web/src/shell/wall-hold.ts",
   "apps/web/src/shell/reminder-wake.ts",
   "apps/web/src/reminders/reminder-center.ts",
   "apps/web/src/domain/night-schedule.ts",
