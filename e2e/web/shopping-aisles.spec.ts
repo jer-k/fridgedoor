@@ -21,7 +21,7 @@ async function seedList(request: APIRequestContext, origin: string, id: string, 
 }
 
 async function openAisles(page: Page) {
-  await button(page, "Shop by aisle").tap();
+  await page.getByRole("radio", { name: "By aisle" }).tap();
   await expect(group(page, "Unassigned")).toBeVisible();
 }
 
@@ -75,7 +75,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
   const flat = page.getByRole("list", { name: "Items", exact: true }).getByRole("checkbox");
 
   await expect(flat).toHaveText(["Pears", "Bread", "Oats"]);
-  await expect(button(page, "Shop by aisle")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("radio", { name: "List", exact: true })).toBeChecked();
   await openAisles(page);
   await addAisle(page, "Produce");
   await addAisle(page, "Bakery");
@@ -173,7 +173,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
     ]);
     await expect(button(page, "Manage aisles")).toBeFocused();
 
-    await button(page, "Shop by aisle").tap();
+    await page.getByRole("radio", { name: "List", exact: true }).tap();
     await expect(flat).toHaveText(["Pears", "Bread", "Oats", "3 limes", "3 limes"]);
   } finally {
     await wall.close();
@@ -310,6 +310,7 @@ test("reuses an interrupted aisle creation and protects its draft on another wal
 
   await page.goto(groceries);
   await openAisles(page);
+  await expect(page.locator(".app :active")).toHaveCount(0);
   await button(page, "Add aisle").press("Enter");
   const input = page.getByRole("textbox", { name: "Aisle name" });
   await input.fill("Freezer");
@@ -329,13 +330,13 @@ test("reuses an interrupted aisle creation and protects its draft on another wal
   await expect(button(page, "Retry adding aisle")).toBeEnabled();
   await expect(input).toHaveAttribute("readonly", "");
 
-  const chooser = page.getByRole("navigation", { name: "Household lists" });
-  await chooser.getByRole("link", { name: "Errands" }).press("Enter");
+  const chooser = page.getByRole("tablist", { name: "Household lists" });
+  await chooser.getByRole("tab", { name: "Errands" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
   await advanceIdle();
   await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
   await expect(input).toBeHidden();
-  await chooser.getByRole("link", { name: "Groceries" }).press("Enter");
+  await chooser.getByRole("tab", { name: "Groceries" }).press("Enter");
   await expect(input).toHaveValue("Freezer");
   await expect(button(page, "Retry adding aisle")).toBeEnabled();
   await button(page, "Retry adding aisle").press("Enter");

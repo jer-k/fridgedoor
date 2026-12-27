@@ -13,6 +13,7 @@ import { PageHeader } from "#components/ui/page-header";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
+import { Tabs } from "#components/ui/tabs";
 import { Text } from "#components/ui/text";
 import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
 import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
@@ -29,6 +30,7 @@ const Message = UiSchema.TaggedEnum({
   ReceivedChange: {},
   LostConnection: {},
   ClickedRefresh: {},
+  SelectedList: { listId: ListId },
   ClickedNewList: {},
   UpdatedName: { name: Schema.String },
   ClickedDiscardDraft: {},
@@ -113,6 +115,27 @@ export const ListsPageNoDeps = Html.component({
           : undefined,
     },
   },
+  children: ($) => {
+    const { search } = $.props.route;
+    const selected = search.list ?? $.model.initialListId;
+    const result = $.queries.lists;
+
+    return {
+      panel:
+        selected !== null &&
+        Component.child(SharedListPanel, {
+          key: "panel",
+          props: {
+            listId: selected,
+            implicitSelection: search.list === undefined,
+            availableIds:
+              AsyncResult.isSuccess(result) && !result.waiting
+                ? result.value.map(({ id }) => id)
+                : null,
+          },
+        }),
+    };
+  },
 }).make({
   init: () => ({ online: true, disconnected: false, initialListId: null, draft: null }),
   subscriptions: ({ model }) => [
@@ -138,6 +161,12 @@ export const ListsPageNoDeps = Html.component({
       $.model.online ? $.evolve({ disconnected: false }).run(RefreshLists.make({})) : $.model,
     LostConnection: ($) => $.evolve({ disconnected: true }),
     ClickedRefresh: ($) => $.run(RefreshLists.make({})),
+    SelectedList: ($, { listId }) =>
+      $.run(
+        Router.patchSearch(AppRoute, $.props.route, { list: listId }, { history: "push" }).pipe(
+          Command.asNoop,
+        ),
+      ),
     ClickedNewList: ($) =>
       $.evolve({ draft: { name: "", retryId: null, busy: false, error: null } }).run(
         HtmlCommand.focus(NewListName, () => Component.noop),
@@ -278,6 +307,21 @@ export const ListsPageNoDeps = Html.component({
       actions: [draft === null ? newListButton : null, templatesAction],
     });
 
+    const [first] = lists;
+    const listed = lists.some(({ id }) => id === selected);
+
+    const switcher =
+      first === undefined
+        ? null
+        : Tabs(h, {
+            key: "lists",
+            label: "Household lists",
+            value: selected ?? first.id,
+            onSelect: (listId) => Message.SelectedList({ listId }),
+            tabs: lists.map(({ id, name }) => ({ value: id, label: name })),
+            panel: () => h.children.panel(),
+          });
+
     const content = Stack(h, {
       children: [
         header,
@@ -295,36 +339,14 @@ export const ListsPageNoDeps = Html.component({
           ? Text(h, { element: h.p.attr("role", "status"), children: ["Loading lists…"] })
           : null,
         AsyncResult.isFailure(h.queries.lists) ? listsFailure : null,
-        lists.length > 0
-          ? Row(h, {
-              gap: "small",
-              element: h.nav.attr("aria-label", "Household lists"),
-              children: lists.map(({ id, name }) =>
-                h.a
-                  .key(id)
-                  .class("lists-button")
-                  .attrs({
-                    href: AppRoute.Lists.href({ search: { ...search, list: id } }),
-                    "aria-current": id === selected ? "page" : undefined,
-                  })
-                  .children(name),
-              ),
-            })
-          : null,
-        selected !== null
-          ? SharedListPanel(h, {
-              props: {
-                listId: selected,
-                implicitSelection: search.list === undefined,
-                availableIds:
-                  AsyncResult.isSuccess(h.queries.lists) && !h.queries.lists.waiting
-                    ? lists.map(({ id }) => id)
-                    : null,
-              },
-            })
-          : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
+        switcher,
+        selected === null
+          ? Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
             ? EmptyLists(h)
-            : null,
+            : null
+          : listed
+            ? null
+            : h.children.panel(),
       ],
     });
 

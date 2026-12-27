@@ -16,6 +16,8 @@ import { AppRoute } from "../../src/routes.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
+const radio = (name: string) => HtmlLocator.role("radio", { name });
+
 const box = (name: string) => HtmlLocator.role("textbox", { name });
 
 const addInput = box("Add items");
@@ -230,7 +232,7 @@ it.effect("keeps an uncertain aisle draft scoped to its original list", () => {
 
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(SharedListPanel, panelProps);
-    yield* play.click(button("Shop by aisle"));
+    yield* play.click(radio("By aisle"));
     yield* play.click(button("Manage aisles"));
     yield* play.click(button("Add aisle"));
     yield* play.type(box("Aisle name"), "Bakery");
@@ -319,7 +321,7 @@ it.effect(
       yield* play.expect(Locator.and(milk, Locator.not(Locator.attr("aria-disabled")))).toExist();
       play.root.setProps(panelProps);
       http.state.grouped = true;
-      yield* play.click(button("Shop by aisle"));
+      yield* play.click(radio("By aisle"));
       yield* play.expect(milk).toHaveAttribute("aria-disabled", "true");
       yield* TestClock.adjust("8 seconds");
       yield* play
@@ -330,8 +332,8 @@ it.effect(
       http.state.toggled = true;
       http.state.revision = "2";
       http.state.drop = false;
-      yield* play.click(button("Shop by aisle"));
-      yield* play.click(button("Shop by aisle"));
+      yield* play.click(radio("List"));
+      yield* play.click(radio("By aisle"));
       yield* play.expect(milk).toHaveAttribute("aria-checked", "true");
       yield* play.click(milk);
       expect(http.written(1).path).toBe("/api/lists/a/items/milk");

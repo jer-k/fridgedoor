@@ -15,33 +15,6 @@
   font-size: clamp(1.625rem, 4vw, 1.75rem);
 }
 
-.lists-button {
-  display: inline-flex;
-  box-sizing: border-box;
-  max-inline-size: 100%;
-  min-inline-size: var(--fd-orchard-target-size);
-  min-block-size: var(--fd-orchard-target-size);
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font: inherit;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-  text-align: center;
-  cursor: pointer;
-}
-
-.lists-button:is([aria-current="page"], [aria-pressed="true"]) {
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent-surface);
-  color: var(--fd-orchard-accent);
-}
-
 .lists-items {
   display: grid;
   padding: 0;
@@ -109,7 +82,7 @@
   text-decoration: line-through;
 }
 
-.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"]) {
+.lists-page .lists-item:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.65;
   cursor: default;
 }

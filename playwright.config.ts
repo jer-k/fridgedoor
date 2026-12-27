@@ -57,6 +57,7 @@ const appSpecs = [
   "display-pairing.spec.ts",
   "household-photos.spec.ts",
   "list-templates.spec.ts",
+  "list-tabs.spec.ts",
   "shopping-aisles.spec.ts",
   "task-recognition.spec.ts",
   "displays.spec.ts",

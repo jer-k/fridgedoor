@@ -2,6 +2,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { RadioGroup, RadioGroupEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import {
   AisleEditor,
@@ -23,17 +24,21 @@ const list = {
 
 const props = { listId, availableIds: [listId, "errands"], visible: true, pendingItems: [] };
 
-const shop = HtmlLocator.role("button", { name: "Shop by aisle" });
+const shop = HtmlLocator.role("radio", { name: "By aisle" });
+
+const byAisle = (scene: HtmlScene.Steps<typeof ShoppingAislesNoDeps>) =>
+  scene.childEmit(RadioGroup, "item-order", RadioGroupEvents.Picked({ value: "aisles" }));
 
 it.effect("displays saved aisles when the list has no items and explains deletion", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ShoppingAislesNoDeps, props);
 
-    scene.expect(shop).toHaveAttribute("aria-pressed", "false");
+    scene.expect(shop).toHaveAttribute("aria-checked", "false");
     scene.expect(HtmlLocator.role("heading", { name: "Produce" })).toBeAbsent();
-    scene.click(shop).loaded("grouped", list);
+    byAisle(scene);
+    scene.loaded("grouped", list);
 
-    scene.expect(shop).toHaveAttribute("aria-pressed", "true");
+    scene.expect(shop).toHaveAttribute("aria-checked", "true");
     scene.expect(Locator.text("This list is empty. Your aisles are still saved.")).toExist();
     scene.expect(HtmlLocator.role("heading", { name: "Produce" })).toExist();
     scene.expect(HtmlLocator.role("heading", { name: "Unassigned" })).toExist();
@@ -61,7 +66,8 @@ it.effect(
       const name = HtmlLocator.role("textbox", { name: "Aisle name" });
       const save = HtmlLocator.role("button", { name: "Save aisle name" });
 
-      scene.click(shop).loaded("grouped", list);
+      byAisle(scene);
+      scene.loaded("grouped", list);
       scene.click(HtmlLocator.role("button", { name: "Manage aisles" }));
       scene.click(HtmlLocator.role("button", { name: "Rename Produce" }));
       scene.resolve(HtmlCommand.Focus, { found: true });

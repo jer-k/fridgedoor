@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
+import { RevealTab } from "../../src/components/ui/tabs.ts";
 import { ListsPageNoDeps } from "../../src/pages/lists.ts";
 import { AppRoute } from "../../src/routes.ts";
 
@@ -13,18 +14,20 @@ it.effect(
       const scene = yield* HtmlScene.make(ListsPageNoDeps, { route: AppRoute.Lists() });
       const groceries = { id: "z-groceries", name: "Groceries", version: "1" };
       const errands = { id: "a-errands", name: "Errands", version: "1" };
-      const groceriesLink = HtmlLocator.role("link", { name: "Groceries" });
-      const errandsLink = HtmlLocator.role("link", { name: "Errands" });
+      const groceriesTab = HtmlLocator.role("tab", { name: "Groceries" });
+      const errandsTab = HtmlLocator.role("tab", { name: "Errands" });
 
       scene.loaded("lists", []);
-      scene.loaded("lists", [groceries]);
-      scene.expect(groceriesLink).toHaveAttribute("aria-current", "page");
+      scene.loaded("lists", [groceries]).expectMount(RevealTab({}));
+      scene.expect(groceriesTab).toHaveAttribute("aria-selected", "true");
 
       scene.loaded("lists", [errands, groceries]);
-      scene.expect(groceriesLink).toHaveAttribute("aria-current", "page");
+      scene.expect(groceriesTab).toHaveAttribute("aria-selected", "true");
 
-      scene.props({ route: AppRoute.Lists({ search: { list: errands.id } }) });
-      scene.expect(errandsLink).toHaveAttribute("aria-current", "page");
+      scene
+        .props({ route: AppRoute.Lists({ search: { list: errands.id } }) })
+        .expectMount(RevealTab({}));
+      scene.expect(errandsTab).toHaveAttribute("aria-selected", "true");
     }),
 );
 

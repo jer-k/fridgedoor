@@ -145,7 +145,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
 
   await page.keyboard.press("Escape");
   await expect(launch(page)).toBeFocused();
-  await page.getByRole("link", { name: "Groceries", exact: true }).press("Enter");
+  await page.getByRole("tab", { name: "Groceries", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Groceries", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Add items" })).toHaveValue("Draft oats");
 });
