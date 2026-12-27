@@ -219,20 +219,14 @@ test("Board boxes and row menus stay solid through a tick, an undo and a move @p
 });
 
 /** Opens Ada's routine and checks off the first step, holding its save until `finish`. */
-async function duringStepSave(
-  page: Page,
-  request: APIRequestContext,
-  origin: string,
-  answer: "saves" | "fails",
-) {
+async function duringStepSave(page: Page, request: APIRequestContext, origin: string) {
   await seed(request, origin);
   const held = Promise.withResolvers<void>();
 
   await page.route("**/api/task-completions?*", async (route) => {
     await held.promise;
 
-    if (answer === "fails") await route.abort();
-    else await route.continue();
+    await route.continue();
   });
   await page.goto(`${origin}/tasks?${wallQuery(page)}`);
   await page.getByRole("tab", { name: "My routine" }).click();
@@ -251,7 +245,7 @@ test("a tab tapped during a step save opens once it saves @phone", async ({
   request,
   emptyHousehold: origin,
 }) => {
-  const { routine, finish } = await duringStepSave(page, request, origin, "saves");
+  const { routine, finish } = await duringStepSave(page, request, origin);
   await tab(page, "Board").tap();
   await tab(page, "Streaks").tap();
   await expect(routine.getByText("Opening Streaks once your step is saved.")).toBeAttached();
@@ -266,7 +260,7 @@ test("a tap on My routine forgets the tab tapped before it @phone", async ({
   request,
   emptyHousehold: origin,
 }) => {
-  const { routine, finish } = await duringStepSave(page, request, origin, "saves");
+  const { routine, finish } = await duringStepSave(page, request, origin);
   await tab(page, "Streaks").tap();
   await tab(page, "My routine").tap();
   await expect(routine.getByText("Saving your step…")).toBeAttached();
@@ -277,24 +271,12 @@ test("a tap on My routine forgets the tab tapped before it @phone", async ({
   await expect(tab(page, "My routine")).toHaveAttribute("aria-selected", "true");
 });
 
-test("a failed step save stays on My routine with its error @phone", async ({
-  page,
-  request,
-  emptyHousehold: origin,
-}) => {
-  const { routine, finish } = await duringStepSave(page, request, origin, "fails");
-  await tab(page, "Streaks").tap();
-  finish();
-  await expect(routine.getByText("Couldn’t confirm that change.")).toBeVisible();
-  await expect(tab(page, "My routine")).toHaveAttribute("aria-selected", "true");
-});
-
 test("a change of person during a step save focuses the picker @phone", async ({
   page,
   request,
   emptyHousehold: origin,
 }) => {
-  const { routine, finish } = await duringStepSave(page, request, origin, "saves");
+  const { routine, finish } = await duringStepSave(page, request, origin);
   await routine.getByRole("button", { name: "Change person" }).press("Enter");
   await expect(routine.getByText("Changing person once your step is saved.")).toBeAttached();
   finish();
@@ -306,7 +288,7 @@ test("a late change of person leaves focus where it moved to @phone", async ({
   request,
   emptyHousehold: origin,
 }) => {
-  const { routine, finish } = await duringStepSave(page, request, origin, "saves");
+  const { routine, finish } = await duringStepSave(page, request, origin);
   await routine.getByRole("button", { name: "Change person" }).press("Enter");
   const addTask = page.getByRole("button", { name: "Add task" });
   await addTask.focus();

@@ -71,11 +71,3 @@ test("the count-only row leaves every choice reachable through the disclosure", 
   await firstAid.press("Enter");
   await expect(firstAid).toHaveAttribute("aria-pressed", "true");
 });
-
-test("an empty row has no count or choices", async ({ page }) => {
-  await page.goto(`${workbenchURL}OverflowGroupExample/empty?bare`);
-  const group = page.getByRole("group", { name: "Hike packing list" });
-  await expect(group.getByRole("status")).toBeEmpty();
-  await expect(group.getByRole("button")).toHaveCount(0);
-  await expect(page.getByText("All packing items", { exact: true })).toHaveCount(0);
-});

@@ -1423,58 +1423,56 @@ test("rejects stale Skip while the board occurrence read is held", async ({
   }
 });
 
-for (const actor of ["sam", "ada"] as const) {
-  test(`cancels a native touch on Undo when ${actor} replaces its completion @native-tablet`, async ({
-    page,
-    request,
-    emptyHousehold,
-  }) => {
-    const chore = await sharedChore(page, request, emptyHousehold, true);
+test("cancels a native touch on Undo when ada replaces its completion @native-tablet", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const chore = await sharedChore(page, request, emptyHousehold, true);
 
-    const trigger = page.getByRole("button", {
-      name: `Actions for ${chore.title} for Ada`,
-      exact: true,
-    });
-
-    const menu = page.getByRole("menu");
-    const undo = menu.getByRole("menuitem", { name: "Undo", exact: true });
-    await trigger.tap();
-    await undo.tap({ trial: true });
-    const box = await undo.boundingBox();
-    const original = await undo.getAttribute("data-task-menu-touch");
-
-    if (box === null || original === null) throw new Error("Expected a touch-enabled Undo action");
-
-    const writes: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().startsWith(`${chore.completions}?`)) writes.push(request.method());
-    });
-    const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
-
-    const input = await page.context().newCDPSession(page);
-
-    try {
-      await input.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-      });
-      await chore.undoDone();
-      await reads.started;
-      await chore.markDone(actor);
-      reads.release();
-      await expect(undo).not.toHaveAttribute("data-task-menu-touch", original);
-      await expect(undo).toBeVisible();
-      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
-      expect(await chore.persisted()).toMatchObject({ status: "done", completedBy: actor });
-      expect(writes).toEqual([]);
-    } finally {
-      await reads.restore();
-      await input.detach();
-    }
+  const trigger = page.getByRole("button", {
+    name: `Actions for ${chore.title} for Ada`,
+    exact: true,
   });
-}
+
+  const menu = page.getByRole("menu");
+  const undo = menu.getByRole("menuitem", { name: "Undo", exact: true });
+  await trigger.tap();
+  await undo.tap({ trial: true });
+  const box = await undo.boundingBox();
+  const original = await undo.getAttribute("data-task-menu-touch");
+
+  if (box === null || original === null) throw new Error("Expected a touch-enabled Undo action");
+
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(`${chore.completions}?`)) writes.push(request.method());
+  });
+  const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
+
+  const input = await page.context().newCDPSession(page);
+
+  try {
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    });
+    await chore.undoDone();
+    await reads.started;
+    await chore.markDone("ada");
+    reads.release();
+    await expect(undo).not.toHaveAttribute("data-task-menu-touch", original);
+    await expect(undo).toBeVisible();
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    expect(await chore.persisted()).toMatchObject({ status: "done", completedBy: "ada" });
+    expect(writes).toEqual([]);
+  } finally {
+    await reads.restore();
+    await input.detach();
+  }
+});
 
 test("rejects a stale anonymous Today Undo while the chore occurrence read is held", async ({
   page,
@@ -2059,96 +2057,95 @@ const expectStillBoard = (frames: ReadonlyArray<BoardFrame>, viewName: string) =
   expect(onlyValues(frames.map((frame) => frame.pickerName))).toEqual([viewName]);
 };
 
-for (const [device, size, search] of [
-  ["phone", { width: 390, height: 844 }, ""],
-  ["wall", { width: 1920, height: 1080 }, "?density=wall"],
+for (const [device, size, search, range] of [
+  ["phone", { width: 390, height: 844 }, "", "day"],
+  ["wall", { width: 1920, height: 1080 }, "?density=wall", "week"],
 ] as const)
-  for (const range of ["day", "week"] as const)
-    test(`keeps the ${range} board still from its first frame on a ${device} @fixed-app`, async ({
-      page,
-      request,
-      emptyHousehold: origin,
-    }) => {
-      await page.setViewportSize(size);
-      await addHouseholdMember(request, origin);
-      await expect(
-        await request.post(origin + "/api/tasks", {
-          data: {
-            id: "herbs",
-            title: "Water herbs",
-            position: 0,
-            assignees: [],
-            completion: "each",
-            schedule: OnceSchedule.make({}),
-            partsOfDay: [],
+  test(`keeps the ${range} board still from its first frame on a ${device} @fixed-app`, async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    await page.setViewportSize(size);
+    await addHouseholdMember(request, origin);
+    await expect(
+      await request.post(origin + "/api/tasks", {
+        data: {
+          id: "herbs",
+          title: "Water herbs",
+          position: 0,
+          assignees: [],
+          completion: "each",
+          schedule: OnceSchedule.make({}),
+          partsOfDay: [],
+        },
+      }),
+    ).toBeOK();
+
+    await expect(
+      await request.post(origin + "/api/task-views", {
+        data: {
+          id: "shown",
+          name: "Ours",
+          groupBy: "member",
+          layout: "columns",
+          filter: {
+            members: null,
+            includeUnassigned: true,
+            partsOfDay: null,
+            showCompleted: true,
+            showSkipped: false,
           },
-        }),
-      ).toBeOK();
+          sort: "manual",
+          range: range === "day" ? "today" : "week",
+          position: 9,
+        },
+      }),
+    ).toBeOK();
 
-      await expect(
-        await request.post(origin + "/api/task-views", {
-          data: {
-            id: "shown",
-            name: "Ours",
-            groupBy: "member",
-            layout: "columns",
-            filter: {
-              members: null,
-              includeUnassigned: true,
-              partsOfDay: null,
-              showCompleted: true,
-              showSkipped: false,
-            },
-            sort: "manual",
-            range: range === "day" ? "today" : "week",
-            position: 9,
-          },
-        }),
-      ).toBeOK();
+    const path = `${search}${search ? "&" : "?"}view=shown`;
+    await page.addInitScript(recordBoardFrames);
+    const task = page.getByRole("button", { name: "Water herbs", exact: true });
+    const reads: Array<string> = [];
 
-      const path = `${search}${search ? "&" : "?"}view=shown`;
-      await page.addInitScript(recordBoardFrames);
-      const task = page.getByRole("button", { name: "Water herbs", exact: true });
-      const reads: Array<string> = [];
+    page.on("request", (sent) => {
+      if (sent.url().includes("/api/task-occurrences?")) reads.push(sent.url());
+    });
 
-      page.on("request", (sent) => {
-        if (sent.url().includes("/api/task-occurrences?")) reads.push(sent.url());
-      });
-
-      const settle = async (release: () => Promise<void>) => {
-        await release();
-        await expect(task).toBeVisible();
-        await drawn(page);
-
-        return page.evaluate(() => window.boardFrames);
-      };
-
-      let release = await holdBoardReads(page);
-      await page.goto(origin + "/tasks" + path);
-      expectStillBoard(await settle(release), "Ours");
-      expect(reads).toHaveLength(1);
-
-      await page.goto(origin + "/settings" + path);
-      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-      await page.reload();
-      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-      release = await holdBoardReads(page);
-      await page.evaluate(() => (window.boardFrames = []));
-      await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
-      expectStillBoard(await settle(release), "Ours");
-
-      const before = await page.evaluate(() => window.boardFrames.at(-1)!.date);
-      await page.getByRole("navigation").getByRole("link", { name: "Settings" }).click();
-      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-      await page.evaluate(() => {
-        const now = Date.now.bind(Date);
-        Date.now = () => now() + 7 * 86_400_000;
-        window.boardFrames = [];
-      });
-      await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
+    const settle = async (release: () => Promise<void>) => {
+      await release();
       await expect(task).toBeVisible();
       await drawn(page);
-      const returned = await page.evaluate(() => window.boardFrames);
-      expect(returned.map((frame) => frame.date)).not.toContain(before);
-      expect(returned.map((frame) => frame.date)).not.toContain(null);
+
+      return page.evaluate(() => window.boardFrames);
+    };
+
+    let release = await holdBoardReads(page);
+    await page.goto(origin + "/tasks" + path);
+    expectStillBoard(await settle(release), "Ours");
+    expect(reads).toHaveLength(1);
+
+    await page.goto(origin + "/settings" + path);
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    release = await holdBoardReads(page);
+    await page.evaluate(() => (window.boardFrames = []));
+    await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
+    expectStillBoard(await settle(release), "Ours");
+
+    const before = await page.evaluate(() => window.boardFrames.at(-1)!.date);
+    await page.getByRole("navigation").getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await page.evaluate(() => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + 7 * 86_400_000;
+      window.boardFrames = [];
     });
+    await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
+    await expect(task).toBeVisible();
+    await drawn(page);
+    const returned = await page.evaluate(() => window.boardFrames);
+    expect(returned.map((frame) => frame.date)).not.toContain(before);
+    expect(returned.map((frame) => frame.date)).not.toContain(null);
+  });

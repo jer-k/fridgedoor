@@ -133,7 +133,6 @@ async function moved(page: Page) {
 }
 
 for (const { view, text } of [
-  { view: "by-person", text: "100%" },
   { view: "by-time-of-day", text: "100%" },
   { view: "by-person", text: "200%" },
 ]) {

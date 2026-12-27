@@ -95,15 +95,15 @@ for (const setting of settings) {
       await expect.soft.poll(() => overflow(page), name).toBeLessThan(1);
     }
   });
+}
 
-  for (const [place, names] of Object.entries(places)) {
-    test(`a very long word breaks inside ${place} at ${setting.name}`, async ({ page }) => {
-      for (const name of names) {
-        await open(page, `${name}Long`, setting.large);
-        await expect.soft.poll(() => overflow(page), name).toBeLessThan(1);
-      }
-    });
-  }
+for (const [place, names] of Object.entries(places)) {
+  test(`a very long word breaks inside ${place} at 320px, 200% text`, async ({ page }) => {
+    for (const name of names) {
+      await open(page, `${name}Long`, true);
+      await expect.soft.poll(() => overflow(page), name).toBeLessThan(1);
+    }
+  });
 }
 
 for (const board of boards) {

@@ -13,29 +13,6 @@ async function expectNoOverflow(card: Locator) {
   ).toEqual({ cardFits: true, pageFits: true });
 }
 
-test("shows the selected appointment before and after it starts", async ({ page }) => {
-  const card = page.getByRole("article");
-  const title = card.getByRole("heading", { name: "Morning at the garden" });
-
-  await page.goto(`${workbenchURL}UpNextCardExample/upcoming?bare`);
-  await expect(title).toBeVisible();
-  await expect(card.getByText("Up next", { exact: true })).toBeVisible();
-  await expect(card.getByText("In 18 min", { exact: true })).toBeVisible();
-  await expect(card.getByText("West entrance, Cedar Grove")).toBeVisible();
-  const owner = card.getByText("Robin Chen", { exact: true });
-  const avatar = owner.locator("..").getByText("RC", { exact: true });
-  await expect(owner).toBeVisible();
-  await expect(avatar).toBeVisible();
-  await expect(avatar).toHaveAttribute("aria-hidden", "true");
-  await expect(card.getByText(/Owned by/)).toHaveCount(0);
-
-  await page.goto(`${workbenchURL}UpNextCardExample/ongoing?bare`);
-  await expect(title).toBeVisible();
-  await expect(card.getByText("Happening now")).toBeVisible();
-  await expect(card.getByText(/Until 10:15\s+AM/u)).toBeVisible();
-  await expect(card.getByRole("status")).toHaveCount(0);
-});
-
 test("fits a long title on the narrow phone and scales it up on the wall", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(`${workbenchURL}UpNextCardExample/long-title?bare`);

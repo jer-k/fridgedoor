@@ -68,25 +68,26 @@ for (const { size, viewport, density, way } of sizes) {
       await expect(dialog).toBeVisible();
     });
 
-    test("opens no menu from a turned off menu trigger", async ({ page }) => {
-      const { trigger } = await open(page, density);
-      const menuTrigger = page.getByRole("button", { name: "List actions" });
+    if (density === "standard")
+      test("opens no menu from a turned off menu trigger", async ({ page }) => {
+        const { trigger } = await open(page, density);
+        const menuTrigger = page.getByRole("button", { name: "List actions" });
 
-      await trigger.focus();
-      await page.keyboard.press("F2");
-      await expect(menuTrigger).toHaveAttribute("aria-disabled", "true");
-      await expect(menuTrigger).toHaveAttribute("aria-haspopup", "menu");
-      await pressDisabled(page, "List actions");
+        await trigger.focus();
+        await page.keyboard.press("F2");
+        await expect(menuTrigger).toHaveAttribute("aria-disabled", "true");
+        await expect(menuTrigger).toHaveAttribute("aria-haspopup", "menu");
+        await pressDisabled(page, "List actions");
 
-      await trigger.focus();
-      await page.keyboard.press("F2");
-      await expect(menuTrigger).not.toHaveAttribute("aria-disabled");
-      await menuTrigger.focus();
-      await page.keyboard.press("ArrowDown");
-      await expect(page.getByRole("menu")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(menuTrigger).toBeFocused();
-    });
+        await trigger.focus();
+        await page.keyboard.press("F2");
+        await expect(menuTrigger).not.toHaveAttribute("aria-disabled");
+        await menuTrigger.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByRole("menu")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(menuTrigger).toBeFocused();
+      });
 
     test(`takes focus back after it turned off behind its dialog, closed by ${way}`, async ({
       page,

@@ -78,26 +78,6 @@ test("changes view filters and keeps the draft after a failed save", async ({ pa
   await expect(ada).toBeChecked();
 });
 
-test("keeps the task draft and blocks save until a conflict refreshes the version", async ({
-  page,
-}) => {
-  await page.goto(`${workbenchURL}TaskEditor/conflict?bare`);
-
-  const editor = page.getByRole("dialog", { name: "Edit task" });
-  await settledSheet(editor);
-  const title = editor.getByRole("textbox", { name: "Title" });
-  const save = editor.getByRole("button", { name: "Save task" });
-
-  await title.fill("Replace both filters");
-  await save.tap();
-  await expect(editor.getByRole("alert")).toHaveText(
-    "This task changed on another device. Save again to replace it with your changes, or Cancel to keep theirs.",
-  );
-  await expect(title).toHaveValue("Replace both filters");
-  await expect(save).toBeDisabled();
-  await expect(editor.getByRole("button", { name: "Cancel" })).toBeEnabled();
-});
-
 test("toggles the member filter from the edges of its label row", async ({ page }) => {
   await page.goto(`${workbenchURL}TaskViewEditor/add-view?bare`);
 

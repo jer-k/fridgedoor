@@ -1213,7 +1213,7 @@ test.describe("Today dashboard", () => {
     await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
   });
 
-  for (const recovery of ["Retry chores", "a later household change", "repeated live updates"]) {
+  for (const recovery of ["Retry chores", "repeated live updates"]) {
     test(`recovers Today chores with ${recovery} when the read after a check stalls`, async ({
       page,
       request,

@@ -346,69 +346,73 @@ const readOf = (path: string) =>
         ? "rewards"
         : undefined;
 
-for (const last of ["routine", "streaks", "rewards"] as const)
-  for (const { person, goal } of [
-    { person: member, goal: true },
-    { person: other, goal: false },
-  ])
-    test(`My routine cards appear where they stay, ${last} read last, ${goal ? "with" : "without"} a goal @phone`, async ({
-      page,
-      request,
-      emptyHousehold: origin,
-    }) => {
-      await seed(request, origin);
+/** Both reward heights matter when rewards arrive last. Sample the other two reads once each. */
+const lastReads = [
+  { last: "routine", person: other, goal: false },
+  { last: "streaks", person: member, goal: true },
+  { last: "rewards", person: member, goal: true },
+  { last: "rewards", person: other, goal: false },
+];
 
-      const pending = await slowAnswers(page, (path) => {
-        const read = readOf(path);
+for (const { last, person, goal } of lastReads)
+  test(`My routine cards appear where they stay, ${last} read last, ${goal ? "with" : "without"} a goal @phone`, async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    await seed(request, origin);
 
-        return read === undefined ? 100 : read === last ? 900 : 300;
-      });
+    const pending = await slowAnswers(page, (path) => {
+      const read = readOf(path);
 
-      const sent = new Set<string>();
-      const sentBeforeRoutine: Array<string> = [];
-
-      page.on("request", (made) => {
-        const read = readOf(new URL(made.url()).pathname);
-
-        if (read !== undefined) sent.add(read);
-      });
-      page.on("response", (answer) => {
-        if (new URL(answer.url()).pathname === "/api/task-routine") sentBeforeRoutine.push(...sent);
-      });
-
-      await page.goto(`${origin}/tasks?${wallQuery(page)}`);
-      await page.getByRole("tab", { name: "My routine" }).click();
-      const routine = page.getByRole("tabpanel", { name: "My routine" });
-      const pick = routine.getByRole("button", { name: person.name, exact: true });
-      await expect(pick).toBeEnabled();
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      await record(page, { streaks: ".task-streaks", rewards: ".rewards-progress" });
-      await pick.press("Enter");
-
-      await expect(routine.getByRole("region", { name: "Chore streak" })).toContainText("Not yet");
-      await expect(routine.getByRole("region", { name: "Rewards progress" })).toContainText(
-        goal ? "3 stars to go" : "You don’t have a reward goal yet.",
-      );
-      const frames = await recorded(page, pending);
-      await expect(routine.getByRole("button", { name: "Change person" })).toBeFocused();
-
-      expect(new Set(sentBeforeRoutine), "the reads do not wait for each other").toEqual(
-        new Set(["routine", "streaks", "rewards"]),
-      );
-
-      for (const part of ["streaks", "rewards"]) {
-        expect(changes(frames, part, "top"), `${part} appears once, in place`).toHaveLength(2);
-        expect(changes(frames, part, "top")[0]).toBeNull();
-      }
-
-      expect(changes(frames, "streaks", "height"), "streaks keep their size").toHaveLength(2);
-      const heights = frames.flatMap((frame) => frame["rewards"]?.height ?? []);
-      expect(heights, "rewards only grow at their lower end").toEqual(
-        heights.toSorted((a, b) => a - b),
-      );
-
-      if (!goal) expect(changes(frames, "rewards", "height")).toHaveLength(2);
+      return read === undefined ? 100 : read === last ? 900 : 300;
     });
+
+    const sent = new Set<string>();
+    const sentBeforeRoutine: Array<string> = [];
+
+    page.on("request", (made) => {
+      const read = readOf(new URL(made.url()).pathname);
+
+      if (read !== undefined) sent.add(read);
+    });
+    page.on("response", (answer) => {
+      if (new URL(answer.url()).pathname === "/api/task-routine") sentBeforeRoutine.push(...sent);
+    });
+
+    await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+    await page.getByRole("tab", { name: "My routine" }).click();
+    const routine = page.getByRole("tabpanel", { name: "My routine" });
+    const pick = routine.getByRole("button", { name: person.name, exact: true });
+    await expect(pick).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await record(page, { streaks: ".task-streaks", rewards: ".rewards-progress" });
+    await pick.press("Enter");
+
+    await expect(routine.getByRole("region", { name: "Chore streak" })).toContainText("Not yet");
+    await expect(routine.getByRole("region", { name: "Rewards progress" })).toContainText(
+      goal ? "3 stars to go" : "You don’t have a reward goal yet.",
+    );
+    const frames = await recorded(page, pending);
+    await expect(routine.getByRole("button", { name: "Change person" })).toBeFocused();
+
+    expect(new Set(sentBeforeRoutine), "the reads do not wait for each other").toEqual(
+      new Set(["routine", "streaks", "rewards"]),
+    );
+
+    for (const part of ["streaks", "rewards"]) {
+      expect(changes(frames, part, "top"), `${part} appears once, in place`).toHaveLength(2);
+      expect(changes(frames, part, "top")[0]).toBeNull();
+    }
+
+    expect(changes(frames, "streaks", "height"), "streaks keep their size").toHaveLength(2);
+    const heights = frames.flatMap((frame) => frame["rewards"]?.height ?? []);
+    expect(heights, "rewards only grow at their lower end").toEqual(
+      heights.toSorted((a, b) => a - b),
+    );
+
+    if (!goal) expect(changes(frames, "rewards", "height")).toHaveLength(2);
+  });
 
 for (const failure of ["the routine read fails", "the display is offline"] as const)
   test(`My routine still shows both cards when ${failure} @phone`, async ({

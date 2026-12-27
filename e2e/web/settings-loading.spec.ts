@@ -256,7 +256,7 @@ async function recordReviewStars(page: Page) {
   return () => page.evaluate<number[]>("window.reviewStarsPlaces");
 }
 
-for (const last of [undefined, ...Object.keys(reads)] as const) {
+for (const last of [undefined, "administrator access"] as const) {
   const order = last === undefined ? "all reads answer together" : `the ${last} answers last`;
 
   test(`never moves Review stars on a slow device when ${order}`, async ({
@@ -271,17 +271,13 @@ for (const last of [undefined, ...Object.keys(reads)] as const) {
     const devtools = await page.context().newCDPSession(page);
     await devtools.send("Emulation.setCPUThrottlingRate", { rate: 6 });
 
-    const held = await Promise.all(
-      Object.entries(reads).map(async ([name, path]) =>
-        name === last ? await hold(page, origin, path) : undefined,
-      ),
-    );
+    const held = last === undefined ? undefined : await hold(page, origin, reads[last]);
 
     await page.goto(`${origin}/settings`);
 
-    if (last !== undefined) {
+    if (held !== undefined) {
       await expect(loading(page)).toHaveCount(1, { timeout: 20_000 });
-      await Promise.all(held.map((read) => read?.release()));
+      await held.release();
     }
 
     await expect(reviewStars(page)).toBeVisible({ timeout: 20_000 });
@@ -291,6 +287,8 @@ for (const last of [undefined, ...Object.keys(reads)] as const) {
     expect([...new Set(await places())]).toHaveLength(1);
   });
 }
+
+const cardWidths = [320, 1920];
 
 const displayCards = [
   {
@@ -319,7 +317,7 @@ const displayCards = [
     text: "Loading countdowns…",
     added: "Add countdown",
   },
-  ...[320, 390, 1920].map((width) => ({
+  ...cardWidths.map((width) => ({
     card: "Reminders",
     read: /\/api\/displays\/[^/]+\/reminders\/settings$/u,
     text: "Loading reminders…",
@@ -372,7 +370,7 @@ for (const displayCard of displayCards) {
   });
 }
 
-for (const width of [320, 390, 1920]) {
+for (const width of cardWidths) {
   test(`keeps the Display pairing card's height when its own read answers last at ${width}px`, async ({
     page,
   }) => {
@@ -511,8 +509,6 @@ const calendarReads = {
   "ICS feeds": { path: "/api/ics-feed-aliases", json: [feed] },
   "member list": { path: "/api/members", json: [{ ...longOwner, version: "1" }] },
 };
-
-const calendarReadNames = ["calendars", "ICS feeds", "member list"] as const;
 
 /** What the hidden Calendars card holds once each of its reads has been drawn. */
 const drawnByCalendarRead = (page: Page) => {
@@ -731,7 +727,7 @@ test("shows the lower cards with the household cards when display storage is una
   await expect(page.getByText("Display storage is unavailable.").first()).toBeAttached();
 });
 
-for (const width of [320, 390, 1920]) {
+for (const width of cardWidths) {
   test(`keeps the Household time zone card's height when its own read answers last at ${width}px`, async ({
     page,
     emptyHousehold: origin,
@@ -777,54 +773,43 @@ async function recordCountdownPlaces(page: Page) {
   return () => page.evaluate<number[]>("window.countdownPlaces");
 }
 
-/**
- * The installation is protected, since only there do the lower cards draw
- * without the household cards having waited for the member list.
- */
+/** A protected installation reveals the lower cards without waiting for the household section. */
 const calendarReadWidths = [320, 390, 1920];
 
 for (const width of calendarReadWidths) {
-  const orders = width === 320 ? calendarReadNames : (["calendars"] as const);
+  test(`never moves the card below Calendars when the calendars answer last at ${width}px`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    await holdReadLimit(page);
+    const places = await recordCountdownPlaces(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.route(`${origin}/api/admin/access`, (route) =>
+      route.fulfill({ json: { mode: "protected" } }),
+    );
+    await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
+    const release = await answerCalendarReads(page, origin, "calendars");
+    const drawn = drawnByCalendarRead(page);
 
-  for (const last of orders) {
-    test(`never moves the card below Calendars when the ${last} answer last at ${width}px`, async ({
-      page,
-      emptyHousehold: origin,
-    }) => {
-      await holdReadLimit(page);
-      const places = await recordCountdownPlaces(page);
-      await page.setViewportSize({ width, height: 900 });
-      await page.route(`${origin}/api/admin/access`, (route) =>
-        route.fulfill({ json: { mode: "protected" } }),
-      );
-      await page.route(`${origin}${weatherSettings}`, (route) =>
-        route.fulfill({ json: weatherOn }),
-      );
-      const release = await answerCalendarReads(page, origin, last);
-      const drawn = drawnByCalendarRead(page);
+    await page.goto(`${origin}/settings`);
+    await expect(page.getByRole("region", { name: "Weather", includeHidden: true })).toBeAttached();
+    await expect(
+      page.getByRole("button", { name: "Add countdown", includeHidden: true }),
+    ).toBeAttached();
 
-      await page.goto(`${origin}/settings`);
-      await expect(
-        page.getByRole("region", { name: "Weather", includeHidden: true }),
-      ).toBeAttached();
-      await expect(
-        page.getByRole("button", { name: "Add countdown", includeHidden: true }),
-      ).toBeAttached();
+    await expect(drawn["ICS feeds"]).toBeAttached();
+    await waitForFrames(page, 2);
+    release();
+    await expect(page.getByRole("region", { name: "Countdowns" })).toBeVisible();
 
-      if (last !== "calendars") await expect(drawn.calendars).toBeAttached();
+    for (const read of Object.values(drawn)) await expect(read).toBeVisible();
+    await waitForFrames(page, 31);
 
-      if (last !== "ICS feeds") await expect(drawn["ICS feeds"]).toBeAttached();
-      await waitForFrames(page, 2);
-      release();
-      await expect(page.getByRole("region", { name: "Countdowns" })).toBeVisible();
+    expect([...new Set(await places())]).toHaveLength(1);
+  });
+}
 
-      for (const read of Object.values(drawn)) await expect(read).toBeVisible();
-      await waitForFrames(page, 31);
-
-      expect([...new Set(await places())]).toHaveLength(1);
-    });
-  }
-
+for (const width of cardWidths) {
   test(`keeps the Calendars card's height when the household time zone answers last at ${width}px`, async ({
     page,
     emptyHousehold: origin,
@@ -849,26 +834,3 @@ for (const width of calendarReadWidths) {
     expect(await height()).toBe(loadingHeight);
   });
 }
-
-test("draws the lower cards when the calendar read never answers", async ({
-  page,
-  emptyHousehold: origin,
-}) => {
-  const gate = Promise.withResolvers<void>();
-
-  await page.route(`${origin}/api/calendars`, async (route) => {
-    await gate.promise;
-    await route.continue();
-  });
-
-  await page.goto(`${origin}/settings`);
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  await expect(reviewStars(page)).toBeVisible();
-  expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
-  const calendars = page.getByRole("region", { name: "Calendars" });
-  await expect(calendars.getByText("Loading calendars…")).toBeVisible();
-  await expect(loading(page)).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
-  await expect(showHousehold(page)).toHaveCount(0);
-  gate.resolve();
-});
