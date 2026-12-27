@@ -50,7 +50,9 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   await settings.getByRole("button", { name: "Add countdown" }).tap();
   const create = page.getByRole("dialog", { name: "New countdown" });
   await create.getByRole("button", { name: "Save countdown" }).tap();
-  await expect(create.getByRole("alert")).toContainText("Enter a single-line name");
+  await expect(
+    create.getByRole("alert").filter({ hasText: "Enter a single-line name" }),
+  ).toBeVisible();
   await create.getByLabel("Name").fill("Museum day");
   await create.getByLabel("Date", { exact: true }).fill("2020-03-08");
   await create.getByRole("button", { name: "Save countdown" }).tap();
@@ -300,4 +302,42 @@ test("shows the nearest live countdown alongside the wall agenda and adapts to a
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
+});
+
+test("a countdown preserves a raw required date and refuses stale saves until corrected", async ({
+  page,
+  countdownHousehold,
+}) => {
+  await page.goto(`${countdownHousehold}/settings`);
+
+  const add = page
+    .getByRole("region", { name: "Countdowns" })
+    .getByRole("button", { name: "Add countdown" });
+
+  await add.tap();
+  const dialog = page.getByRole("dialog", { name: "New countdown" });
+  const date = dialog.getByRole("textbox", { name: "Date", exact: true });
+  const save = dialog.getByRole("button", { name: "Save countdown" });
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/countdowns") && req.method() === "POST") writes.push(req.method());
+  });
+  await dialog.getByLabel("Name").fill("Birthday");
+  await date.fill("2026-12-22");
+  await date.press("Tab");
+
+  for (const text of ["08/1", "02/30/2027", "0000-08-01", ""]) {
+    await date.fill(text);
+    await expect(date).not.toHaveAttribute("aria-invalid", "true");
+    await save.tap();
+    await expect(date).toHaveValue(text);
+    await expect(date).toHaveAccessibleDescription(/01\/01\/0001.*12\/31\/9999.*MM\/DD\/YYYY/u);
+  }
+
+  await dialog.getByRole("button", { name: "Cancel" }).tap();
+  await expect(dialog).toBeHidden();
+  await add.tap();
+  await expect(date).toHaveValue("");
+  await expect(date).not.toHaveAttribute("aria-invalid", "true");
+  expect(writes).toEqual([]);
 });

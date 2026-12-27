@@ -1,7 +1,7 @@
 import { DateTime, Effect, Option, Schema, Stream } from "effect";
 import { Mount, UiSchema, View, type Component } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Calendar, DateField } from "effect/ui/kit";
+import { Calendar } from "effect/ui/kit";
 import type { FieldPopupControl } from "./field.ts";
 import { Icon, type IconGlyph } from "./icon.ts";
 import { calendar as calendarIcon } from "./icons/calendar.ts";
@@ -46,49 +46,158 @@ const openingMonth = (props: typeof DateProps.Type) => {
 
 const Events = UiSchema.TaggedEnum({ Changed: { value: Schema.NullOr(Schema.String) } });
 
-const TextMessage = UiSchema.TaggedEnum({
-  CommittedText: { date: Schema.NullOr(Schema.DateTimeUtc) },
+/** Exact input stays separate from the ISO date used by household operations. */
+export const DateDraft = Schema.Struct({
+  text: Schema.NullOr(Schema.String),
+  attempted: Schema.Boolean,
 });
 
-/** Joins the picker box to the kit's date field, and refuses dates outside the limits. */
-const DateInputState = Html.component({
-  name: "DateInputState",
-  props: DateProps,
-  model: Schema.Struct({}),
-  message: TextMessage,
-  events: Events,
-  restore: false,
-}).make({
-  init: () => ({}),
-  update: {
-    CommittedText: ($, { date }) => {
-      const value = date === null ? null : DateTime.formatIsoDateUtc(date);
-      const min = readDate($.props.min);
-      const max = readDate($.props.max);
+/** Start here for each new edit, and reset after committing or picking a day. */
+export const emptyDateDraft: typeof DateDraft.Type = { text: null, attempted: false };
 
-      const outside =
-        date !== null &&
-        ((min !== null && DateTime.isLessThan(date, min)) ||
-          (max !== null && DateTime.isGreaterThan(date, max)));
+type DateEntry = {
+  readonly draft: typeof DateDraft.Type;
+  readonly value: string | null;
+  readonly locale?: string | undefined;
+  readonly min?: string | undefined;
+  readonly max?: string | undefined;
+  readonly required?: boolean | undefined;
+};
 
-      return outside ? $.model : $.emit(Events.Changed({ value }));
-    },
-  },
-  parts: (p) => {
-    const { disabled, locale, required } = p.props;
+const direction = /[\u061c\u200e\u200f]/gu;
 
-    return p.child(PickerState, {
-      props: { disabled },
-      onEmit: { Closed: () => undefined },
-      parts: (picker) =>
-        p.child(DateField, {
-          props: { value: readDate(p.props.value), locale, disabled, required },
-          onEmit: { Committed: ({ date }) => TextMessage.CommittedText({ date }) },
-          parts: (field) => ({ picker, field }),
-        }),
+/** Use Gregorian days and the same digit set and field order for reading and writing. */
+const dateFormat = (locale: string | undefined) => {
+  const format = new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC",
+    calendar: "gregory",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  const digits = new Intl.NumberFormat(locale, {
+    useGrouping: false,
+    numberingSystem: format.resolvedOptions().numberingSystem,
+  });
+
+  const year = new Intl.NumberFormat(locale, {
+    useGrouping: false,
+    numberingSystem: format.resolvedOptions().numberingSystem,
+    minimumIntegerDigits: 4,
+  });
+
+  const toAscii = new Map(
+    Array.from({ length: 10 }, (_, i) => [digits.format(i), String(i)] as const),
+  );
+
+  const parts = format.formatToParts(Date.UTC(2026, 10, 26));
+  const order = parts.filter((p) => p.type !== "literal").map((p) => p.type);
+
+  const labels: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {
+    year: "YYYY",
+    month: "MM",
+    day: "DD",
+  };
+
+  /** Reserve hyphenated year-first input for ISO. Use slashes for mixed separators and spaces. */
+  const separators = parts
+    .slice(1, -1)
+    .filter((p) => p.type === "literal")
+    .map((p) => p.value.replace(direction, "").trim());
+
+  const slashes =
+    (order[0] === "year" && order[1] === "day") ||
+    separators.length !== 2 ||
+    separators[0] !== separators[1] ||
+    !["-", ".", "/"].includes(separators[0] ?? "");
+
+  const last = parts.at(-1);
+
+  const suffix =
+    !slashes && last?.type === "literal" ? last.value.replace(direction, "").trim() : "";
+
+  const render = (fields: Array<Intl.DateTimeFormatPart>, replacement: typeof labels) =>
+    (slashes ? fields.filter((p) => p.type !== "literal") : fields)
+      .map(({ type, value }) => replacement[type] ?? value)
+      .join(slashes ? "/" : "");
+
+  const pattern = render(parts, labels).replace(direction, "");
+
+  const show = (value: string | null | undefined) => {
+    const date = readDate(value);
+
+    if (date === null) return "";
+
+    return render(format.formatToParts(DateTime.toDateUtc(date)), {
+      year: year.format(DateTime.getPartUtc(date, "year")),
     });
-  },
-});
+  };
+
+  const parse = (raw: string) => {
+    const text = Array.from(raw.replace(direction, "").trim(), (c) => toAscii.get(c) ?? c).join("");
+
+    if (/^\d{4}\s*-/u.test(text)) return readDate(text) === null ? null : text;
+
+    const local =
+      suffix !== "" && text.endsWith(suffix) ? text.slice(0, -suffix.length).trimEnd() : text;
+
+    const numbers = local.match(/^(\d{1,4})\s*([./-])\s*(\d{1,4})\s*\2\s*(\d{1,4})(\.?)$/u);
+
+    if (!numbers || (numbers[5] && numbers[2] !== ".")) return null;
+    const tokens = [numbers[1], numbers[3], numbers[4]];
+    const y = tokens[order.indexOf("year")];
+    const m = tokens[order.indexOf("month")];
+    const d = tokens[order.indexOf("day")];
+
+    if (y?.length !== 4 || !m || m.length > 2 || !d || d.length > 2) return null;
+    const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+
+    return readDate(iso) === null ? null : iso;
+  };
+
+  return { show, parse, pattern };
+};
+
+const formats = new Map<string | undefined, ReturnType<typeof dateFormat>>();
+
+/** Resolve the current text even before blur. Undefined blocks submission, null is an allowed clear. */
+export const checkDate = ({ draft, value, required, locale, min, max }: DateEntry) => {
+  let format = formats.get(locale);
+
+  if (format === undefined) {
+    format = dateFormat(locale);
+    formats.set(locale, format);
+  }
+
+  const saved = readDate(value) === null ? null : value;
+  const text = draft.text ?? format.show(saved);
+  const blank = text === "";
+  const day = draft.text === null ? saved : blank ? null : format.parse(text);
+  const missing = day === null && (required || !blank);
+
+  const outside =
+    day !== null && ((min !== undefined && day < min) || (max !== undefined && day > max));
+
+  const valid = !missing && !outside;
+
+  const range =
+    min && max
+      ? ` between ${format.show(min)} and ${format.show(max)}`
+      : min
+        ? ` on or after ${format.show(min)}`
+        : max
+          ? ` on or before ${format.show(max)}`
+          : "";
+
+  return {
+    text,
+    value: valid ? day : undefined,
+    changed: draft.text !== null && (day !== saved || (!valid && text !== format.show(saved))),
+    error:
+      !valid && draft.attempted ? `Enter a valid date${range} (${format.pattern}).` : undefined,
+  };
+};
 
 const MonthMessage = UiSchema.TaggedEnum({
   RequestedMonth: { month: Schema.DateTimeUtc },
@@ -115,7 +224,7 @@ const DateMonth = Html.component({
     PickedDay: ($, { date }) => {
       const value = DateTime.formatIsoDateUtc(date);
 
-      return value === $.props.value ? $.model : $.emit(Events.Changed({ value }));
+      return $.emit(Events.Changed({ value }));
     },
   },
   parts: (p, model) =>
@@ -187,31 +296,14 @@ export const TrackMonthSteps = Mount.makeStream("TrackMonthSteps", {}, (root: HT
  * What a date box holds and reports. Dates are plain "2026-12-22" text. There
  * is no way to add classes or styles, and no way to draw one outside a `Field`.
  */
-export type DateInputOptions<M> = {
+export type DateInputOptions<M> = DateEntry & {
+  readonly onDraft: (draft: typeof DateDraft.Type) => M;
   /** The value a `Field` of `kind: "popup"` hands to `control`. */
   readonly field: FieldPopupControl<M>;
-  /**
-   * The date, or `null` for an empty box. Store what `onChange` sends and pass
-   * it back. Text that names no day, such as "" or "2026-02-30", shows an
-   * empty box and sends nothing.
-   */
-  readonly value: string | null;
-  /**
-   * The message a change sends: a day picked from the calendar, or one typed,
-   * sent on Enter or on leaving the box, so pressing Save at once loses
-   * nothing. An emptied box sends `null`. Typed text that is no date, or one
-   * outside `min` and `max`, sends nothing and the box goes back.
-   */
+  /** Store the picked or committed day and reset the draft. Only an optional clear sends null. */
   readonly onChange: (value: string | null) => M;
   /** The household's current day. The component never reads the clock. */
   readonly today: string;
-  /** The first day that can be picked. Say the limit in the field's hint. */
-  readonly min?: string | undefined;
-  /** The last day that can be picked. */
-  readonly max?: string | undefined;
-  readonly required?: boolean | undefined;
-  /** How dates are written and weeks start. The runtime's locale by default. */
-  readonly locale?: string | undefined;
 };
 
 const step =
@@ -316,36 +408,61 @@ const monthView = <M>(
 };
 
 /**
- * A box for one calendar date, such as when an event starts, that can be typed
- * or picked from a month. The month makes it work with no keyboard. It has no
- * ranges, times or presets. Draw it as a popup `Field`'s control:
- * `Field(h, { key, label, kind: "popup", control: (field) => DateInput(h, { field, value, today, onChange }) })`.
+ * Keep one draft per field. Read checkDate(options) on submit as a tap can
+ * submit without a blur. Pass its error to Field and mark the draft attempted
+ * on rejection. Only a valid commit, explicit clear or picker replaces text.
  */
 export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>): View.Node<M> => {
-  const { field, locale, max, min, required, today, value } = options;
+  const { field, locale, max, min, required, today, value, draft, onDraft, onChange } = options;
   const props = { value, today, min, max, required, locale, disabled: field.disabled };
+  const current = checkDate(options);
 
-  const onEmit = {
-    Changed: (event: { readonly value: string | null }) => options.onChange(event.value),
+  const commit = (enter: boolean) => {
+    if (field.disabled) return undefined;
+
+    if (current.value === undefined)
+      return enter ? onDraft({ ...draft, attempted: true }) : undefined;
+
+    if (draft.text === null) return undefined;
+
+    return current.changed ? onChange(current.value) : onDraft(emptyDateDraft);
   };
 
-  return DateInputState(h, {
-    props,
-    onEmit,
-    view: (parts) =>
+  return PickerState(h, {
+    props: { disabled: field.disabled },
+    onEmit: { Closed: () => undefined },
+    view: (picker) =>
       PickerBox(h, {
         field,
-        picker: parts.picker,
+        picker,
         input: (builder) =>
-          View.build(parts.field.input(parts.picker.box(field.part(builder))), []),
+          View.build(
+            picker
+              .box(field.part(builder))
+              .attr("type", "text")
+              .attr("required", required ? "" : undefined)
+              .disabled(field.disabled)
+              .value(current.text)
+              .on("input", ({ value: text }) => onDraft({ text, attempted: false }))
+              .on("blur", ({ disabled }) => (disabled ? undefined : commit(false)))
+              .on("keydown", ({ key, composing, alt, ctrl, meta, shift }) =>
+                key === "Enter" && !composing && !alt && !ctrl && !meta && !shift
+                  ? commit(true)
+                  : undefined,
+              ),
+            [],
+          ),
         icon: calendarIcon,
         buttonName: `Choose date for ${field.label}`,
         children: [
           h.div.onMount(TrackMonthSteps()).children(
             DateMonth(h, {
               props,
-              onEmit,
-              view: (calendar) => monthView(h, options, parts.picker, calendar),
+              onEmit: {
+                Changed: ({ value: day }) =>
+                  day === value ? onDraft(emptyDateDraft) : onChange(day),
+              },
+              view: (calendar) => monthView(h, options, picker, calendar),
             }),
           ),
         ],

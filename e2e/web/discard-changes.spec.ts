@@ -1,3 +1,4 @@
+import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { asked, captureBack, measure, swipe, ways } from "../support/discard-question.ts";
@@ -279,4 +280,57 @@ test.describe("on Android", () => {
     await expect(field).toBeFocused();
     await expect(field).toHaveValue(`${title} and herbs`);
   });
+});
+
+test("a raw optional date asks on close and only a true clear can save an undated task", async ({
+  page,
+  request,
+  emptyHousehold,
+}, testInfo) => {
+  const { title, id } = await addTask(request, emptyHousehold);
+  await openBoard(page, emptyHousehold, testInfo.project.name);
+  const { keep, question, discard } = asked(page);
+  const sheet = await openTask(page, title);
+  const due = sheet.getByRole("textbox", { name: "Due date (optional)" });
+  const writes: Array<string | null> = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/tasks/" + id) && req.method() === "PUT")
+      writes.push(req.postData());
+  });
+  await due.fill("08/1");
+  await due.press("ArrowLeft");
+  await due.press("Escape");
+  await expect(keep).toBeFocused();
+  await keep.tap();
+  await expect(due).toBeFocused();
+  await expect(due).toHaveValue("08/1");
+  await expect.poll(() => due.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(3);
+  const save = sheet.getByRole("button", { name: "Save task" });
+  await save.tap();
+  await expect(due).toHaveAccessibleDescription(/valid date.*MM\/DD\/YYYY/u);
+  await expect(due).toHaveAttribute("aria-invalid", "true");
+  await due.fill("02/30/2027");
+  await due.press("Enter");
+  await expect(due).toHaveValue("02/30/2027");
+  await expect(due).toHaveAttribute("aria-invalid", "true");
+  await sheet.getByRole("button", { name: "Close", exact: true }).tap();
+  await discard.tap();
+  await expect(sheet).toHaveCount(0);
+  await openTask(page, title);
+  await expect(due).toHaveValue("");
+  await due.fill("08/1");
+  await due.clear();
+  await due.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  expect(writes).toEqual([]);
+  await openTask(page, title);
+  await due.fill("2027-08-15");
+  await due.press("Tab");
+  await due.clear();
+  await sheet.getByRole("textbox", { name: "Title" }).fill("Undated");
+  await save.tap();
+  await expect(sheet).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(writes[0] ?? "{}").schedule).toEqual(OnceSchedule.make({}));
 });

@@ -4,7 +4,12 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
-import { DateInput } from "../../../src/components/ui/date-input.ts";
+import {
+  DateInput,
+  DateDraft,
+  emptyDateDraft,
+  checkDate,
+} from "../../../src/components/ui/date-input.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
 import { Input } from "../../../src/components/ui/input.ts";
@@ -15,6 +20,7 @@ import "./date-input.cases.css";
 const Day = Schema.NullOr(Schema.String);
 
 const Message = UiSchema.TaggedEnum({
+  EditedDate: { end: Schema.Boolean, draft: DateDraft },
   ChangedDay: { value: Day },
   ChangedEnd: { value: Day },
   ChangedElsewhere: {},
@@ -50,6 +56,8 @@ export const DateInputExample = Html.component({
   name: "DateInputExample",
   props: exampleProps,
   model: Schema.Struct({
+    startDraft: DateDraft,
+    endDraft: DateDraft,
     changed: Schema.Boolean,
     day: Day,
     end: Day,
@@ -60,6 +68,8 @@ export const DateInputExample = Html.component({
   message: Message,
 }).make({
   init: () => ({
+    startDraft: emptyDateDraft,
+    endDraft: emptyDateDraft,
     changed: false,
     day: null,
     end: null,
@@ -68,17 +78,33 @@ export const DateInputExample = Html.component({
     open: false,
   }),
   update: {
+    EditedDate: ($, { end, draft }) => $.evolve(end ? { endDraft: draft } : { startDraft: draft }),
     ChangedDay: ($, { value }) =>
-      $.evolve({ changed: true, day: value, sent: (sent) => [...sent, value] }),
-    ChangedEnd: ($, { value }) => $.evolve({ end: value }),
+      $.evolve({
+        startDraft: emptyDateDraft,
+        changed: true,
+        day: value,
+        sent: (sent) => [...sent, value],
+      }),
+    ChangedEnd: ($, { value }) => $.evolve({ endDraft: emptyDateDraft, end: value }),
     ChangedElsewhere: ($) => $.evolve({ changed: true, day: "2026-12-31" }),
     ChangedName: ($) => $.model,
     Opened: ($) => $.evolve({ open: true }),
-    Closed: ($) => $.evolve({ open: false }),
-    Submitted: ($) =>
-      $.evolve({
-        saved: String($.model.changed ? $.model.day : ($.props.value ?? null)),
-      }),
+    Closed: ($) => $.evolve({ open: false, startDraft: emptyDateDraft, endDraft: emptyDateDraft }),
+    Submitted: ($) => {
+      const value = $.model.changed ? $.model.day : ($.props.value ?? null);
+
+      const current = checkDate({
+        ...$.props,
+        locale: $.props.locale ?? "en-US",
+        draft: $.model.startDraft,
+        value,
+      });
+
+      return current.value === undefined
+        ? $.evolve({ startDraft: { ...$.model.startDraft, attempted: true } })
+        : $.evolve({ saved: String(current.value) });
+    },
   },
   view: (h, model) => {
     const { label, hint, error, optional, disabled, locale = "en-US" } = h.props;
@@ -92,27 +118,38 @@ export const DateInputExample = Html.component({
       value: string | null,
       onChange: (value: string | null) => Message,
       min = h.props.min,
-    ) =>
-      Field(h, {
+    ) => {
+      const draft = key === "end" ? model.endDraft : model.startDraft;
+
+      const dateOptions = {
+        draft,
+        value,
+        min,
+        max: h.props.max,
+        required: h.props.required,
+        locale,
+      };
+
+      const checked = checkDate(dateOptions);
+
+      return Field(h, {
         key,
         label: name,
         kind: "popup",
         hint,
-        error,
+        error: error ?? checked.error,
         optional,
         disabled,
         control: (field) =>
           DateInput(h, {
             field,
-            value,
+            ...dateOptions,
             today,
-            min,
-            max: h.props.max,
-            required: h.props.required,
-            locale,
+            onDraft: (next) => Message.EditedDate({ end: key === "end", draft: next }),
             onChange,
           }),
       });
+    };
 
     const first = date("day", label, day, (value) => Message.ChangedDay({ value }));
     const log = h.p.class("sr-only").attr("role", "log").children(JSON.stringify(model.sent));

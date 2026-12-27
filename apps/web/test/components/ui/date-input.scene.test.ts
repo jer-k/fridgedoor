@@ -17,7 +17,14 @@ const closedApi = <M>(
   field: FieldPopupControl<M>,
   onChange: (value: string | null) => M,
 ) => {
-  const options = { field, value: null, today: "2026-12-22", onChange };
+  const options = {
+    draft: { text: null, attempted: false },
+    onDraft: () => onChange(null),
+    field,
+    value: null,
+    today: "2026-12-22",
+    onChange,
+  };
 
   // @ts-expect-error: there is no class option.
   DateInput(h, { ...options, class: "wide" });

@@ -19,7 +19,7 @@ import { DialogInteraction, DialogTrigger, type ButtonElement } from "effect/ui/
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
-import { DateInput } from "#components/ui/date-input";
+import { DateInput, DateDraft, emptyDateDraft, checkDate } from "#components/ui/date-input";
 import { Dialog } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
@@ -66,6 +66,7 @@ const Message = UiSchema.TaggedEnum({
     method: DialogInteraction,
     today: Schema.String,
   },
+  EditedDate: { input: DateDraft },
   ChangedField: { field: Schema.Literals(["name", "date"]), value: Schema.String },
   ClosedEditor: {},
   SubmittedCountdown: {},
@@ -216,6 +217,7 @@ const countdownEditorId = (h: Html.H<Message>) => h.id("countdown-editor");
 
 /** What the editor shows: the open draft, or the one still fading out. */
 interface EditorState {
+  readonly dateDraft: typeof DateDraft.Type;
   readonly draft: typeof Draft.Type | null;
   readonly closing: typeof Closing.Type | null;
   readonly status: typeof Status.Type;
@@ -223,9 +225,22 @@ interface EditorState {
   readonly today: string;
 }
 
+function dateOptions(shown: typeof Draft.Type, draft: typeof DateDraft.Type, locale: string) {
+  const usesYearZero = Draft.guards.Edit(shown) && shown.original.date.startsWith("0000-");
+
+  return {
+    value: Draft.guards.Delete(shown) ? null : shown.date || null,
+    draft,
+    locale,
+    required: true,
+    min: usesYearZero ? "0000-01-01" : "0001-01-01",
+    max: "9999-12-31",
+  };
+}
+
 function CountdownEditor(
   h: Html.H<Message>,
-  { draft, closing, status: openStatus, openMethod, today }: EditorState,
+  { draft, dateDraft, closing, status: openStatus, openMethod, today }: EditorState,
   result: AsyncResult.AsyncResult<ReadonlyArray<Countdown>, unknown>,
   locale: string,
 ) {
@@ -240,7 +255,8 @@ function CountdownEditor(
   const retrying = status === "unconfirmed";
   const canSubmit = status === null || status === "invalid";
   const locked = busy || retrying || status === "missing";
-  const usesYearZero = Draft.guards.Edit(shown) && shown.original.date.startsWith("0000-");
+  const options = dateOptions(shown, dateDraft, locale);
+  const { error } = checkDate(options);
   const action = removing ? "Delete countdown" : "Save countdown";
   const problem = editorProblem(shown, status);
 
@@ -270,16 +286,15 @@ function CountdownEditor(
     Field(h, {
       key: "date",
       label: "Date",
+      error,
       kind: "popup",
       disabled: locked,
       control: (field) =>
         DateInput(h, {
           field,
-          value: shown.date === "" ? null : shown.date,
+          ...options,
           today,
-          min: usesYearZero ? "0000-01-01" : "0001-01-01",
-          max: "9999-12-31",
-          locale,
+          onDraft: (input) => Message.EditedDate({ input }),
           onChange: (value) => Message.ChangedField({ field: "date", value: value ?? "" }),
         }),
     });
@@ -372,6 +387,7 @@ export const CountdownSettingsNoDeps = Html.component({
   model: Schema.Struct({
     visible: Schema.Boolean,
     draft: Schema.NullOr(Draft),
+    dateDraft: DateDraft,
     closing: Schema.NullOr(Closing),
     status: Status,
     openMethod: Schema.NullOr(DialogInteraction),
@@ -384,6 +400,7 @@ export const CountdownSettingsNoDeps = Html.component({
   init: () => ({
     visible: false,
     draft: null,
+    dateDraft: emptyDateDraft,
     closing: null,
     status: null,
     openMethod: null,
@@ -404,6 +421,7 @@ export const CountdownSettingsNoDeps = Html.component({
     OpenedCreate: ($, { id, triggerId, method, today }) =>
       $.model.draft === null
         ? $.evolve({
+            dateDraft: emptyDateDraft,
             draft: Draft.Create({ id, triggerId, name: "", date: "" }),
             status: null,
             openMethod: method,
@@ -420,6 +438,7 @@ export const CountdownSettingsNoDeps = Html.component({
       if (row === undefined) return $.model;
 
       return $.evolve({
+        dateDraft: emptyDateDraft,
         draft:
           mode === "Delete"
             ? Draft.Delete({ original: row, triggerId })
@@ -429,6 +448,15 @@ export const CountdownSettingsNoDeps = Html.component({
         today,
       });
     },
+    EditedDate: ($, { input }) =>
+      $.model.status === "saving" ||
+      $.model.status === "unconfirmed" ||
+      $.model.status === "missing"
+        ? $.model
+        : $.evolve({
+            dateDraft: input,
+            status: $.model.status === "invalid" ? null : $.model.status,
+          }),
     ChangedField: ($, { field, value }) => {
       const { draft, status } = $.model;
 
@@ -439,6 +467,7 @@ export const CountdownSettingsNoDeps = Html.component({
         status === "missing"
         ? $.model
         : $.evolve({
+            dateDraft: field === "date" ? emptyDateDraft : $.model.dateDraft,
             draft: { ...draft, [field]: value },
             status: status === "invalid" ? null : status,
           });
@@ -456,11 +485,21 @@ export const CountdownSettingsNoDeps = Html.component({
 
       if (draft === null || (status !== null && status !== "invalid")) return $.model;
 
-      const write = writeRequest(draft);
+      const date = checkDate(dateOptions(draft, $.model.dateDraft, $.props.locale));
+
+      if (!Draft.guards.Delete(draft) && !date.value)
+        return $.evolve({
+          dateDraft: { ...$.model.dateDraft, attempted: true },
+          status: draft.name.trim() === "" ? "invalid" : null,
+        });
+      const resolved = Draft.guards.Delete(draft) ? draft : { ...draft, date: date.value ?? "" };
+      const write = writeRequest(resolved);
 
       return write === null
         ? $.evolve({ status: "invalid" })
-        : $.evolve({ status: "saving" }).run(runWrite(write));
+        : $.evolve({ draft: resolved, dateDraft: emptyDateDraft, status: "saving" }).run(
+            runWrite(write),
+          );
     },
     RetriedWrite: ($) => {
       const { draft, status } = $.model;
