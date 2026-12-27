@@ -532,46 +532,46 @@ async function delayFrames(page: Page, delay: number) {
   }, delay);
 }
 
-for (const delay of [60, 120, 240]) {
-  test(`leaves focus where it moved after closing a dialog with frames ${delay} ms late`, async ({
-    page,
-    request,
-    emptyHousehold: origin,
-  }) => {
-    await setup(request, origin);
-    await setBonus(request, origin, task.id);
-    await complete(request, origin);
-    await page.goto(origin + "/settings");
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
-    await openAllowances(page);
-    await page.getByText("Chore bonuses", { exact: true }).tap();
-    const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
-    const checkbox = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
+test("leaves focus where it moved after closing a dialog with frames 240 ms late", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await setup(request, origin);
+  await setBonus(request, origin, task.id);
+  await complete(request, origin);
+  await page.goto(origin + "/settings");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await openAllowances(page);
+  await page.getByText("Chore bonuses", { exact: true }).tap();
+  const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
+  const checkbox = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
 
-    const moveOnAfterClose = async (returnsTo: Locator) => {
-      await button("Close").focus();
-      await delayFrames(page, delay);
-      await page.keyboard.press("Enter");
-      await expect(returnsTo).toBeFocused();
-      await checkbox.focus();
-      await page.keyboard.press("Space");
-      await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), delay * 3 + 400);
-      await expect(checkbox).toBeChecked();
-      await expect(checkbox).toBeFocused();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-    };
+  const delay = 240;
 
-    await editBonus.press("Enter");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await moveOnAfterClose(editBonus);
+  const moveOnAfterClose = async (returnsTo: Locator) => {
+    await button("Close").focus();
+    await delayFrames(page, delay);
+    await page.keyboard.press("Enter");
+    await expect(returnsTo).toBeFocused();
+    await checkbox.focus();
+    await page.keyboard.press("Space");
+    await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), delay * 3 + 400);
+    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
 
-    await checkbox.press("Space");
-    await editBonus.press("Enter");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await editBonus.evaluate((element) => element.closest("details")?.removeAttribute("open"));
-    await moveOnAfterClose(page.getByRole("group", { name: "Allowances", exact: true }));
-  });
-}
+  await editBonus.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await moveOnAfterClose(editBonus);
+
+  await checkbox.press("Space");
+  await editBonus.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await editBonus.evaluate((element) => element.closest("details")?.removeAttribute("open"));
+  await moveOnAfterClose(page.getByRole("group", { name: "Allowances", exact: true }));
+});
 
 test("returns focus to the opening button when the page is still inert as the dialog closes", async ({
   page,

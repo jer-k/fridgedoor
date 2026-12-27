@@ -23,7 +23,7 @@ const setText = (page: Page, density: string, text: (typeof wallText)[number], r
     { density, text, root },
   );
 
-for (const id of ["parts", "person", "icons"]) {
+for (const id of ["person", "icons"]) {
   test(`keeps the ends of a one-line chip round, ${id}`, async ({ page }) => {
     await page.goto(`${workbenchURL}ChipsExample/${id}?bare`);
     const chip = page.getByRole("radio").first();

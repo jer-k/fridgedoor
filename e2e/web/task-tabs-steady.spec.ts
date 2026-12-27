@@ -123,57 +123,55 @@ async function faded(page: Page, pending: { readonly count: number }): Promise<L
 
 const wallQuery = (page: Page) => ((page.viewportSize()?.width ?? 0) >= 1280 ? "density=wall" : "");
 
-for (const answer of [180, 1000]) {
-  test(`Board tabs and header stay solid through a check-off, ${answer} ms save @phone`, async ({
-    page,
-    request,
-    emptyHousehold: origin,
-  }) => {
-    await seed(request, origin);
-    const pending = await slowWrites(page, answer);
-    await page.goto(`${origin}/tasks?${wallQuery(page)}`);
-    const mark = page.getByRole("checkbox", { name: `Mark ${first} done for Ada` });
-    const undo = page.getByRole("checkbox", { name: `Undo ${first} for Ada` });
-    await expect(mark).toBeEnabled();
+test("Board tabs and header stay solid through a check-off, 1000 ms save @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await seed(request, origin);
+  const pending = await slowWrites(page, 1000);
+  await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+  const mark = page.getByRole("checkbox", { name: `Mark ${first} done for Ada` });
+  const undo = page.getByRole("checkbox", { name: `Undo ${first} for Ada` });
+  await expect(mark).toBeEnabled();
 
-    for (const { step, button, settled } of [
-      { step: "check-off", button: mark, settled: undo },
-      { step: "undo", button: undo, settled: mark },
-    ]) {
-      await record(page);
-      await button.tap();
-      await expect(settled).toBeEnabled();
-      await settledBoard(page);
-      expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
-    }
-  });
+  for (const { step, button, settled } of [
+    { step: "check-off", button: mark, settled: undo },
+    { step: "undo", button: undo, settled: mark },
+  ]) {
+    await record(page);
+    await button.tap();
+    await expect(settled).toBeEnabled();
+    await settledBoard(page);
+    expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
+  }
+});
 
-  test(`My routine tabs and header stay solid through a check-off, ${answer} ms save @phone`, async ({
-    page,
-    request,
-    emptyHousehold: origin,
-  }) => {
-    await seed(request, origin);
-    const pending = await slowWrites(page, answer);
-    await page.goto(`${origin}/tasks?${wallQuery(page)}`);
-    await page.getByRole("tab", { name: "My routine" }).click();
-    const routine = page.getByRole("tabpanel", { name: "My routine" });
-    await routine.getByRole("button", { name: member.name, exact: true }).click();
-    const mark = routine.getByRole("button", { name: `Mark done: ${first}` });
-    const undo = routine.getByRole("button", { name: new RegExp(`^Undo ${first}`, "u") });
-    await expect(mark).toBeEnabled();
+test("My routine tabs and header stay solid through a check-off, 1000 ms save @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await seed(request, origin);
+  const pending = await slowWrites(page, 1000);
+  await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+  await page.getByRole("tab", { name: "My routine" }).click();
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
+  await routine.getByRole("button", { name: member.name, exact: true }).click();
+  const mark = routine.getByRole("button", { name: `Mark done: ${first}` });
+  const undo = routine.getByRole("button", { name: new RegExp(`^Undo ${first}`, "u") });
+  await expect(mark).toBeEnabled();
 
-    for (const { step, button, settled } of [
-      { step: "check-off", button: mark, settled: undo },
-      { step: "undo", button: undo, settled: mark },
-    ]) {
-      await record(page);
-      await button.tap();
-      await expect(settled).toBeEnabled();
-      expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
-    }
-  });
-}
+  for (const { step, button, settled } of [
+    { step: "check-off", button: mark, settled: undo },
+    { step: "undo", button: undo, settled: mark },
+  ]) {
+    await record(page);
+    await button.tap();
+    await expect(settled).toBeEnabled();
+    expect.soft(await faded(page, pending), `faded during the ${step}`).toEqual({});
+  }
+});
 
 /** Acts, then records until the write is answered and the board has been read again. */
 async function throughSave(

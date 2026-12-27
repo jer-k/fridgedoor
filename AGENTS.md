@@ -390,6 +390,15 @@ draft. An editor with a nested confirmation needs its own regression case.
 
 ### Browser coverage
 
+- Before adding a scenario, name the closest existing test and the failure
+  that would pass it but fail the new one. If the same interaction can
+  expose both failures, extend its assertions. Keep unrelated journeys
+  isolated. A lower test count alone is no reason to combine them.
+- For a table of cases, pick examples that exercise different code paths,
+  layout boundaries or user actions. When dimensions interact, start with
+  representative pairs and include the tightest combination. Add a full
+  product only for a documented interaction that needs it. Extra delays,
+  fixture names and intermediate sizes need their own failure rationale.
 - Choose a representative project for each flow. For every additional
   engine, viewport or store, identify the distinct failure it could catch.
   Keep regressions on the profile that exposed them. Preserve both engines

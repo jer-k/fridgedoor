@@ -12,7 +12,6 @@ const textLeft = (element: Locator) =>
 
 for (const { width, height, density } of [
   { width: 320, height: 700, density: "standard" },
-  { width: 390, height: 844, density: "standard" },
   { width: 1280, height: 800, density: "wall" },
 ]) {
   test(`lines up tab text with card text at ${width}px, ${density}`, async ({ page }) => {

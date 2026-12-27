@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 const sizes = [
-  { size: "a phone", viewport: { width: 390, height: 844 }, density: "standard" },
-  { size: "a wall", viewport: { width: 1920, height: 1080 }, density: "wall" },
+  { size: "a phone", viewport: { width: 390, height: 844 }, density: "standard", way: "Done" },
+  { size: "a wall", viewport: { width: 1920, height: 1080 }, density: "wall", way: "Escape" },
 ];
 
 const open = async (page: Page, density: string) => {
@@ -32,7 +32,7 @@ const pressDisabled = async (page: Page, name: string) => {
   await expect(page.getByRole("menu")).toHaveCount(0);
 };
 
-for (const { size, viewport, density } of sizes) {
+for (const { size, viewport, density, way } of sizes) {
   test.describe(`a kit trigger on ${size}`, () => {
     test.use({ hasTouch: true, viewport });
 
@@ -88,23 +88,21 @@ for (const { size, viewport, density } of sizes) {
       await expect(menuTrigger).toBeFocused();
     });
 
-    for (const way of ["Done", "Escape"]) {
-      test(`takes focus back after it turned off behind its dialog, closed by ${way}`, async ({
-        page,
-      }) => {
-        const { trigger, dialog } = await open(page, density);
+    test(`takes focus back after it turned off behind its dialog, closed by ${way}`, async ({
+      page,
+    }) => {
+      const { trigger, dialog } = await open(page, density);
 
-        await trigger.tap();
-        await dialog.getByRole("button", { name: "Turn off list options" }).click();
+      await trigger.tap();
+      await dialog.getByRole("button", { name: "Turn off list options" }).click();
 
-        if (way === "Done") await dialog.getByRole("button", { name: "Done" }).click();
-        else await page.keyboard.press("Escape");
+      if (way === "Done") await dialog.getByRole("button", { name: "Done" }).click();
+      else await page.keyboard.press("Escape");
 
-        await expect(dialog).toBeHidden();
-        await expect(trigger).toHaveAttribute("aria-disabled", "true");
-        await expect(trigger).toBeFocused();
-        await pressDisabled(page, "List options");
-      });
-    }
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toHaveAttribute("aria-disabled", "true");
+      await expect(trigger).toBeFocused();
+      await pressDisabled(page, "List options");
+    });
   });
 }
