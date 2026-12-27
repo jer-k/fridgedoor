@@ -1,5 +1,6 @@
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { shoppingCart } from "#components/ui/icons/shopping-cart";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
@@ -199,6 +200,7 @@ class SendWeekGroceries extends Command.Service<SendWeekGroceries>()("meals/Send
 }
 
 const Props = Schema.Struct({
+  empty: Schema.optionalKey(Schema.Boolean),
   start: DateString,
   locale: Schema.String,
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
@@ -1201,8 +1203,10 @@ export const WeeklyGroceriesNoDeps = Html.component({
     };
 
     const open = Button(h, {
-      label: "Review week’s groceries",
-      variant: "primary",
+      label: "Groceries",
+      icon: shoppingCart,
+      accessibleLabel: "Groceries for this week",
+      variant: h.props.empty === true ? "primary" : undefined,
       id: triggerId,
       opensDialog: true,
       onPress: Message.Opened(),
@@ -1276,7 +1280,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       });
     };
 
-    return h.div.class("weekly-groceries-control").children(open, dialog());
+    return h.div.children(open, dialog());
   },
 });
 

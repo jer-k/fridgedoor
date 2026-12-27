@@ -271,4 +271,4 @@ rebases and squash merges. Review any covered change against these action
 mappings, rerun the replays and mutants, then record the fingerprint
 reported by the test.
 
-**Covered fingerprint:** `sha256:2ac2b3724a35add23328a6bf9d4fb8015a15ff483c7c057c6786a0bf329a7572`
+**Covered fingerprint:** `sha256:f8c2db5e599e01652a2a9d941a15a1351761214bbd705b3999088a857b07406b`
