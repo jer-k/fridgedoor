@@ -96,11 +96,12 @@ it.effect(
 it.effect("opens both grocery dialogs in a recipe household with no lists", () =>
   Effect.gen(function* () {
     const play = yield* HtmlPlay.fromCase(RecipeLibraryCases.household);
-    yield* play.click(button("Review week’s groceries"));
+    yield* play.click(button("Groceries for this week"));
     yield* play.expect(HtmlLocator.role("link", { name: "Lists" })).toExist();
     yield* play.click(button("Close"));
     yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent();
-    yield* play.click(HtmlLocator.role("button", { name: /^Add ingredients for /u }));
+    yield* play.click(HtmlLocator.role("button", { name: /^Dinner actions for /u }));
+    yield* play.click(HtmlLocator.role("menuitem", { name: "Add ingredients" }));
     yield* play.expect(Locator.text("Create a list before adding ingredients.")).toExist();
     yield* play.click(button("Close"));
   }).pipe(Effect.provide(TestHost.layer())),

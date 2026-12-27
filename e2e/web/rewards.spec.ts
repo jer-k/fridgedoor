@@ -638,6 +638,7 @@ test("ignores a second tap on the wall where Spend stars covers Review redemptio
   await page.touchscreen.tap(point.x, point.y);
   await expect(page.getByText("Press Spend stars again to confirm.")).toBeVisible();
   expect(writes).toBe(0);
+  await atRest(spend);
   expect((await spend.boundingBox())!.y).toBe(reviewing.y);
 
   await page.clock.runFor(650);

@@ -346,3 +346,63 @@ test("guided member and time zone steps recover access in place without losing e
   await expect(page.getByRole("heading", { name: /Set the time zone/ })).toBeFocused();
   await expect(zone).toHaveText("Asia/Tokyo");
 });
+
+test("reserves the roster while editing a new member in administration @wall", async ({
+  adminHousehold,
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+
+  for (const name of ["Ada", "Robin", "Kit", "Long last name with several words", "Zoe"]) {
+    await expect(
+      await request.post(adminHousehold + "/api/members", {
+        headers: { "X-Fridgedoor-Admin": "1" },
+        data: { id: name.toLowerCase().replaceAll(" ", "-"), name, colour: "#27634c" },
+      }),
+    ).toBeOK();
+  }
+
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/members", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+
+  try {
+    await page.goto(adminHousehold + "/admin?density=wall");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "24px";
+    });
+    const zone = page.getByRole("heading", { name: "Household time zone" });
+    const position = () => zone.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    await expect(zone).toBeVisible();
+    await page.getByRole("button", { name: "Add member", exact: true }).tap();
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+    await input.fill("New member");
+    await page.evaluate(() => document.fonts.ready);
+    const top = await position();
+    const inputTop = await input.evaluate((el) => el.getBoundingClientRect().top);
+    held.resolve();
+    const last = page.getByRole("button", { name: "Edit Zoe" });
+    await expect(last).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("New member");
+    expect(await position()).toBe(top);
+    expect(await input.evaluate((el) => el.getBoundingClientRect().top)).toBe(inputTop);
+    await expect(page.getByText("Scroll for all 5 members")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).tap();
+    await page.getByRole("button", { name: "Add member", exact: true }).focus();
+
+    for (let index = 0; index < 5; index++) {
+      await page.keyboard.press("Tab");
+    }
+
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.press("Enter");
+    await expect(input).toHaveValue("Zoe");
+  } finally {
+    held.resolve();
+  }
+});

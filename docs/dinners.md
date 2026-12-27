@@ -78,7 +78,7 @@ Under **Saved meals**, search by meal name or ingredient. Choose **View recipe**
 
 If another device changes the meal while you edit it, select **Review changes** at the foot of the form, then open **View current recipe** to review the latest version. **Keep my changes** retains your edited fields and brings in current values for the other fields. **Use current recipe** replaces your draft with the saved version. If a save is unconfirmed, **Retry save** sends the same change again. If a new recipe was saved and then edited elsewhere before the retry, **Keep my changes** reapplies only your edits since that first save attempt.
 
-Choose **Add ingredients** beside **Edit dinner** on a meal with ingredient lines. [Review the ingredients](meal-groceries.md), choose a shared list and uncheck items you already have. To shop for several dinners at once, use [weekly groceries](#weekly-groceries).
+Choose **Add ingredients** from the **…** menu beside **View recipe** on a meal with ingredient lines. [Review the ingredients](meal-groceries.md), choose a shared list and uncheck items you already have. To shop for several dinners at once, use [weekly groceries](#weekly-groceries).
 
 ## Tonight on Today
 
@@ -86,7 +86,7 @@ Today shows the household dinner for the current board date, including when a pe
 
 ## Weekly groceries
 
-**Review week’s groceries** in the Meals week header opens the seven dates
+**Groceries** beside the Meals title opens the seven dates
 shown by the planner and sends selected ingredient occurrences to a shared
 list. See [the weekly review flow](meal-groceries.md#review-a-week-in-meals).
 

@@ -1,6 +1,6 @@
 # Send meal ingredients to a shared list
 
-In Meals, choose **Add ingredients** beside **Edit dinner** on a planned meal with ingredient lines. Choose a list by name and uncheck anything you already have. The review flags text already on an unchecked list item and offers each identical ingredient line once. Checked list items are eligible again. Differences in quantity, case, spaces or punctuation remain separate lines. Review the selected lines and destination before adding them.
+In Meals, choose **Add ingredients** from the **…** menu beside **View recipe** on a planned meal with ingredient lines. Choose a list by name and uncheck anything you already have. The review flags text already on an unchecked list item and offers each identical ingredient line once. Checked list items are eligible again. Differences in quantity, case, spaces or punctuation remain separate lines. Review the selected lines and destination before adding them.
 
 ## Direct HTTP flow
 
@@ -28,13 +28,13 @@ The server checks exact active text again during the atomic batch. If another de
 
 ## Web integration
 
-The planner passes the selected, versioned `Meal` and display density to `IngredientReview`. It keeps the same dialog instance while meal and dinner data refresh. Closing returns focus to **Add ingredients**, or to the dinner editor button if that action disappeared after a plan change. The dialog uses the same open markup that the wall idle controller recognizes.
+The planner passes the selected, versioned `Meal` and display density to `IngredientReview`. It keeps the same dialog instance while meal and dinner data refresh. Closing returns focus to the **…** menu button, or to the dinner editor button if that action disappeared after a plan change. The dialog uses the same open markup that the wall idle controller recognizes.
 
 When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. **Close without confirming** discards the in-memory request, as does reloading or leaving the page. Items may already be saved, so check the original list before sending another batch.
 
 ## Review a week in Meals
 
-From the week header, choose **Review week’s groceries**, then choose a
+Beside the Meals title, choose **Groceries**, then choose a
 destination list. The review shows all seven dinner dates, including gaps
 and meals without ingredient lines. Identical ingredient text shares a
 heading and an exact count of unchecked items already on the chosen list.

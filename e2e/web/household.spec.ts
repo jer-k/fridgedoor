@@ -1581,7 +1581,9 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(drawer);
   await drawer.getByRole("textbox", { name: "Title" }).fill("Feed the cat");
-  await drawer.getByRole("button", { name: "Robin", exact: true }).tap();
+  const robin = drawer.getByRole("checkbox", { name: "Robin", exact: true });
+  await robin.tap();
+  await expect(robin).toBeChecked();
   await expectNoPageOverflow(page);
   await drawer.getByRole("button", { name: "Save task" }).tap();
   await expect(drawer).toHaveCount(0);

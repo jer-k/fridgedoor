@@ -1,3 +1,11 @@
+import { IconButton } from "#components/ui/icon-button";
+import { ellipsis } from "#components/ui/icons/ellipsis";
+import { pencil } from "#components/ui/icons/pencil";
+import { plus } from "#components/ui/icons/plus";
+import { shoppingCart } from "#components/ui/icons/shopping-cart";
+import { Menu, type MenuAction } from "#components/ui/menu";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
@@ -10,7 +18,7 @@ import { Button } from "#components/ui/button";
 import { PageHeader } from "#components/ui/page-header";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, Router, Subscription, type View } from "effect/ui";
+import { Command, Component, Head, Router, Subscription, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { visibleCalendarClock } from "../components/calendar-clock.ts";
 import { calendarDateLabel, calendarPeriodLabel } from "#domain/day-range";
@@ -142,16 +150,8 @@ const showMealPanelTop = HtmlCommand.scrollIntoView(MealPanel, () => Component.n
   block: "start",
 });
 
-function dinnerEditorTriggerId(h: Html.H<Message>, date: string) {
-  return h.id(`edit-dinner-${date}`);
-}
-
-function ingredientReviewTriggerId(h: Html.H<Message>, date: string) {
-  return h.id(`review-ingredients-${date}`);
-}
-
-function mealWithIngredients(dinner: DinnerDay["dinner"]) {
-  return dinner?.kind === "meal" && dinner.meal.ingredients.length > 0 ? dinner.meal : undefined;
+function dinnerEditorTriggerId(h: Html.H<Message>, { date, dinner }: DinnerDay) {
+  return h.id(dinner?.kind === "meal" ? `dinner-menu-${date}` : `edit-dinner-${date}`);
 }
 
 function selectedRecipe(
@@ -179,7 +179,7 @@ function ReloadableRead<A, E>(
   if ("value" in read) return render(read.value);
 
   if (read.state === "loading") {
-    return h.p.attr("role", "status").children(`Loading ${noun}…`);
+    return Text(h, { element: h.p.attr("role", "status"), children: [`Loading ${noun}…`] });
   }
 
   const retry = Button(h, { label: "Retry", onPress: Message.ClickedReloadMeals() });
@@ -192,12 +192,86 @@ function ReloadableRead<A, E>(
   });
 }
 
+function DinnerActions(h: Html.H<Message>, day: DinnerDay, label: string, menu: string | null) {
+  const { date, dinner } = day;
+  const triggerId = dinnerEditorTriggerId(h, day);
+  const edit = Message.OpenedDinnerEditor({ day, triggerId });
+
+  if (dinner === null) {
+    return IconButton(h, {
+      id: triggerId,
+      icon: plus,
+      label: `Add dinner for ${label}`,
+      opensDialog: true,
+      controls: mealEditorId(h),
+      onPress: edit,
+    });
+  }
+
+  if (dinner.kind === "text") {
+    return Button(h, {
+      id: triggerId,
+      label: "Edit dinner",
+      accessibleLabel: `Edit dinner for ${label}`,
+      variant: "primary",
+      opensDialog: true,
+      controls: mealEditorId(h),
+      onPress: edit,
+    });
+  }
+
+  const { meal } = dinner;
+  const recipeId = h.id(`dinner-recipe-${date}`);
+  const identity = JSON.stringify([date, day.version, meal.id, meal.version]);
+
+  const actions: Array<MenuAction<Message>> = [
+    { key: `edit:${identity}`, label: "Edit dinner", icon: pencil, onPress: edit },
+  ];
+
+  if (meal.ingredients.length > 0) {
+    actions.push({
+      key: `ingredients:${identity}`,
+      label: "Add ingredients",
+      icon: shoppingCart,
+      onPress: Message.OpenedIngredientReview({ date, meal }),
+    });
+  }
+
+  return [
+    Button(h, {
+      id: recipeId,
+      label: "View recipe",
+      accessibleLabel: `View recipe for dinner on ${label}`,
+      variant: "primary",
+      opensDialog: true,
+      controls: mealEditorId(h),
+      onPress: Message.OpenedRecipe({ mealId: meal.id, triggerId: recipeId }),
+    }),
+    Menu(h, {
+      id: h.id(`dinner-actions-${date}`),
+      open: menu === identity,
+      onOpen: Message.ChangedDinnerMenu({ menu: identity }),
+      onClose: Message.ChangedDinnerMenu({ menu: null }),
+      align: "end",
+      trigger: (part) =>
+        IconButton(h, {
+          id: triggerId,
+          label: `Dinner actions for ${label}`,
+          icon: ellipsis,
+          part,
+        }),
+      items: actions,
+    }),
+  ];
+}
+
 function DinnerWeek(
   h: Html.H<Message>,
   days: ReadonlyArray<DinnerDay>,
   locale: string,
   today: string | null,
   selected: string | undefined,
+  menu: string | null,
 ) {
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
 
@@ -208,78 +282,52 @@ function DinnerWeek(
     calendar: "gregory",
   });
 
-  return h.div.children(
-    h.ol
-      .class("meals-week")
-      .attr("role", "list")
-      .children(
-        days.map((day) => {
-          const { date, dinner } = day;
-          const triggerId = dinnerEditorTriggerId(h, date);
-          const recipeTriggerId = h.id(`dinner-recipe-${date}`);
-          const meal = mealWithIngredients(dinner);
-          const label = calendarDateLabel(date, locale);
-          const action = dinner === null ? "Add dinner" : "Edit dinner";
-          const stamp = Date.parse(date);
+  return h.ol
+    .class("meals-week")
+    .attr("role", "list")
+    .children(
+      days.map((day) => {
+        const { date, dinner } = day;
+        const label = calendarDateLabel(date, locale);
+        const stamp = Date.parse(date);
 
-          return h.li
-            .key(date)
-            .class("meals-day")
-            .attr("data-highlighted", date === (selected ?? today) ? "" : undefined)
-            .children(
-              h.h3
-                .attr("aria-label", label)
-                .children(
-                  h.time
-                    .attrs({ datetime: date, "aria-current": date === today ? "date" : undefined })
-                    .children(
-                      h.span(weekday.format(stamp)),
-                      h.span.class("meals-date").children(monthDay.format(stamp)),
-                    ),
-                ),
-              h.p
-                .class(dinner === null ? "meals-empty" : "meals-dinner")
-                .children(dinnerTitle(dinner)),
-              h.div.class("meals-day-actions").children(
-                h.button
-                  .class("editor-button meals-day-button")
-                  .attrs({
-                    id: triggerId,
-                    "aria-label": `${action} for ${label}`,
-                    "aria-haspopup": "dialog",
-                    "aria-controls": mealEditorId(h),
-                  })
-                  .on("click", Message.OpenedDinnerEditor({ day, triggerId }))
-                  .children(action),
-                dinner?.kind === "meal" &&
-                  h.button
-                    .class("editor-button meals-day-button")
-                    .attrs({
-                      id: recipeTriggerId,
-                      "aria-label": `View recipe for dinner on ${label}`,
-                      "aria-haspopup": "dialog",
-                      "aria-controls": mealEditorId(h),
-                    })
-                    .on(
-                      "click",
-                      Message.OpenedRecipe({ mealId: dinner.meal.id, triggerId: recipeTriggerId }),
-                    )
-                    .children("View recipe"),
-                meal !== undefined &&
-                  h.button
-                    .class("editor-button meals-day-button")
-                    .attrs({
-                      id: ingredientReviewTriggerId(h, date),
-                      "aria-label": `Add ingredients for ${label}`,
-                      "aria-haspopup": "dialog",
-                    })
-                    .on("click", Message.OpenedIngredientReview({ date, meal }))
-                    .children("Add ingredients"),
-              ),
-            );
-        }),
-      ),
-  );
+        return h.li
+          .key(date)
+          .class("meals-day")
+          .attr("data-highlighted", date === (selected ?? today) ? "" : undefined)
+          .children(
+            Text(h, {
+              element: h.h3.attr("aria-label", label),
+              strong: true,
+              children: [
+                Stack(h, {
+                  element: h.time.attrs({
+                    datetime: date,
+                    "aria-current": date === today ? "date" : undefined,
+                  }),
+                  gap: "xsmall",
+                  children: [
+                    weekday.format(stamp),
+                    Text(h, {
+                      element: h.span,
+                      size: "caption",
+                      tone: "muted",
+                      numbers: true,
+                      children: [monthDay.format(stamp)],
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            Text(h, {
+              strong: dinner !== null,
+              tone: dinner === null ? "muted" : "ink",
+              children: [dinnerTitle(dinner)],
+            }),
+            h.div.class("meals-day-actions").children(DinnerActions(h, day, label, menu)),
+          );
+      }),
+    );
 }
 
 const mealToday = (now: string | null, timeZone: string) =>
@@ -299,6 +347,7 @@ export const MealsPageNoDeps = Html.component({
     reading: Schema.NullOr(RecipeSelection),
     recipeConflict: Schema.NullOr(Meal),
     discarding: Schema.Boolean,
+    menu: Schema.NullOr(Schema.String),
     ingredientReview: Schema.NullOr(DinnerIngredientReview),
     invalid: Schema.Boolean,
     attempt: Schema.NullOr(MealWriteAttempt),
@@ -357,6 +406,7 @@ export const MealsPageNoDeps = Html.component({
       reading: null,
       recipeConflict: null,
       discarding: false,
+      menu: null,
       ingredientReview: null,
       invalid: false,
       attempt: null,
@@ -366,11 +416,12 @@ export const MealsPageNoDeps = Html.component({
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
     SampledCalendarClock: ($, { now }) => $.evolve({ visible: true, now }),
     ReceivedDinnerChange: ($) => $.run(RefreshMeals.make({})),
+    ChangedDinnerMenu: ($, { menu }) => $.evolve({ menu }),
     ClickedReloadMeals: ($) => $.run(RefreshMeals.make({})),
     PickedDinnerDate: ($, { date }) =>
       date === $.props.route.search.date
         ? $.model
-        : $.run(
+        : $.evolve({ menu: null }).run(
             Router.patchSearch(AppRoute, $.props.route, { date }, { history: "push" }).pipe(
               Command.asNoop,
             ),
@@ -672,6 +723,7 @@ export const MealsPageNoDeps = Html.component({
       locale,
       draft,
       ingredientReview,
+      menu,
       attempt,
       invalid,
       discarding,
@@ -697,13 +749,19 @@ export const MealsPageNoDeps = Html.component({
     const activeMealId = MealDraft.guards.Meal(draft) ? draft.mealId : reading?.mealId;
     const openTrigger = draft?.triggerId ?? reading?.triggerId;
 
+    const editingDay = MealDraft.guards.Dinner(draft)
+      ? savedDays?.find(({ date }) => date === draft.date)
+      : undefined;
+
     const editorTrigger =
-      activeMealId !== undefined &&
-      (openTrigger === recipeReaderTriggerId(h, activeMealId) ||
-        openTrigger === recipeEditorTriggerId(h, activeMealId)) &&
-      !matches.some(({ id }) => id === activeMealId)
-        ? addTrigger
-        : openTrigger;
+      editingDay !== undefined
+        ? dinnerEditorTriggerId(h, editingDay)
+        : activeMealId !== undefined &&
+            (openTrigger === recipeReaderTriggerId(h, activeMealId) ||
+              openTrigger === recipeEditorTriggerId(h, activeMealId)) &&
+            !matches.some(({ id }) => id === activeMealId)
+          ? addTrigger
+          : openTrigger;
 
     const reviewDay =
       ingredientReview !== null
@@ -711,13 +769,25 @@ export const MealsPageNoDeps = Html.component({
         : undefined;
 
     const reviewTrigger =
-      reviewDay === undefined
-        ? addTrigger
-        : mealWithIngredients(reviewDay.dinner) === undefined
-          ? dinnerEditorTriggerId(h, reviewDay.date)
-          : ingredientReviewTriggerId(h, reviewDay.date);
+      reviewDay === undefined ? addTrigger : dinnerEditorTriggerId(h, reviewDay);
 
-    const header = PageHeader(h, { title: "Meals" });
+    const header = PageHeader(h, {
+      title: "Meals",
+      actions: [
+        week !== undefined &&
+          View.build(h.div.class("meals-groceries"), [
+            WeeklyGroceries(h, {
+              props: {
+                start: week.from,
+                locale,
+                empty: savedDays?.every((day) => day.dinner === null) === true,
+                view: h.props.route.search.view,
+                density: density ?? "standard",
+              },
+            }),
+          ]),
+      ],
+    });
 
     return h.div
       .class("meals-page")
@@ -725,40 +795,30 @@ export const MealsPageNoDeps = Html.component({
       .children(
         reportReadOutage(h, [days, meals]),
         header,
-        h.section
-          .class("meals-plan")
-          .attr("aria-label", "Dinner plan")
-          .children(
+        Stack(h, {
+          element: h.section.attr("aria-label", "Dinner plan"),
+          children: [
             week !== undefined &&
-              h.div.class("meals-week-header").children(
-                DateNavigator(h, {
-                  label: calendarPeriodLabel(week.from, 7, locale),
-                  previousLabel: "Previous week",
-                  nextLabel: "Next week",
-                  previousDisabled: week.period.index === 0,
-                  nextDisabled: week.period.index === week.period.max,
-                  todayDisabled: today === null || selected === undefined,
-                  onPrevious: Message.PickedDinnerDate({
-                    date: week.period.dateIn(Math.max(0, week.period.index - 1)),
-                  }),
-                  onNext: Message.PickedDinnerDate({
-                    date: week.period.dateIn(Math.min(week.period.max, week.period.index + 1)),
-                  }),
-                  onToday: Message.PickedDinnerDate({}),
+              DateNavigator(h, {
+                label: calendarPeriodLabel(week.from, 7, locale),
+                previousLabel: "Previous week",
+                nextLabel: "Next week",
+                previousDisabled: week.period.index === 0,
+                nextDisabled: week.period.index === week.period.max,
+                todayDisabled: today === null || selected === undefined,
+                onPrevious: Message.PickedDinnerDate({
+                  date: week.period.dateIn(Math.max(0, week.period.index - 1)),
                 }),
-                WeeklyGroceries(h, {
-                  props: {
-                    start: week.from,
-                    locale,
-                    view: h.props.route.search.view,
-                    density: density ?? "standard",
-                  },
+                onNext: Message.PickedDinnerDate({
+                  date: week.period.dateIn(Math.min(week.period.max, week.period.index + 1)),
                 }),
-              ),
+                onToday: Message.PickedDinnerDate({}),
+              }),
             ReloadableRead(h, days, "dinner plan", (value) =>
-              DinnerWeek(h, value, locale, today, selected),
+              DinnerWeek(h, value, locale, today, selected, menu),
             ),
-          ),
+          ],
+        }),
         h.section
           .class("meals-library-panel")
           .attr("aria-labelledby", h.id("meals-library-heading"))

@@ -16,7 +16,7 @@ const readList = Schema.decodeUnknownSync(SharedListDetail);
 const readDinner = Schema.decodeUnknownSync(DinnerDay);
 
 const launch = (page: Page) =>
-  page.getByRole("button", { name: "Review week’s groceries", exact: true });
+  page.getByRole("button", { name: "Groceries for this week", exact: true });
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: /weekly groceries/i });
 
@@ -98,7 +98,10 @@ test("reviews repeated weekly lines at 320px and commits only approved sources",
   emptyHousehold,
 }) => {
   const listUrl = await seed(request, emptyHousehold);
-  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
   await page.setViewportSize({ width: 320, height: 480 });
   await page.goto(`${emptyHousehold}/meals?date=${thursday}`);
 
@@ -178,6 +181,7 @@ test("reviews repeated weekly lines at 320px and commits only approved sources",
   await pressEnabled(add);
   await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
   expect(commits).toBe(1);
+  await page.clock.resume();
   await pressEnabled(review.getByRole("button", { name: "Done" }));
   await expect(launch(page)).toBeFocused();
   expect(readList(await (await request.get(listUrl)).json()).items.map(({ text }) => text)).toEqual(

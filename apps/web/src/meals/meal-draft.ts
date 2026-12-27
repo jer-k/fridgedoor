@@ -47,6 +47,7 @@ export const MealsMessage = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
   ReceivedDinnerChange: {},
   PickedDinnerDate: { date: Schema.optional(CalendarDate) },
+  ChangedDinnerMenu: { menu: Schema.NullOr(Schema.String) },
   OpenedDinnerEditor: { day: DinnerDay, triggerId: Schema.String },
   OpenedIngredientReview: DinnerIngredientReview.fields,
   ClosedIngredientReview: {},
