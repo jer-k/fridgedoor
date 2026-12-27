@@ -4,6 +4,7 @@ import { Grid } from "#components/ui/grid";
 import { PageHeader } from "#components/ui/page-header";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
+import { CalendarDate } from "#domain/day-range";
 import { Meal } from "@fridgedoor/domain/dinners";
 import { Effect, Option, Schema, Stream } from "effect";
 import { Component, Mount, Router } from "effect/ui";
@@ -11,7 +12,12 @@ import { Html } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
 import { mealEditorId, recipeEditorTriggerId } from "./recipe-library.ts";
 
-const Anchor = Schema.Struct({ id: Schema.String, y: Schema.Finite });
+const Anchor = Schema.Struct({
+  id: Schema.String,
+  y: Schema.Finite,
+  search: Schema.String,
+  week: Schema.NullOr(CalendarDate),
+});
 
 const Entry = Schema.fromJsonString(
   Schema.Struct({
@@ -52,95 +58,129 @@ function recipeAnchor(
 }
 
 /** The link back to the plan and browser Back both return to the initiating
- * dinner or library card. Don't put a device's scroll position in a shared URL. */
-export const RecipeReturn = Mount.make(
+ * dinner or library card. Keep filters and position local to the tab.
+ * Wait for BrowserRouter to settle its scroll and focus. If the plan is
+ * still loading, leave subsequent user focus and scroll changes alone. */
+export const RecipeReturn = Mount.makeStream(
   "RecipeReturn",
-  { args: { recipe: Schema.NullOr(Schema.String), ready: Schema.Boolean } },
-  (root: HTMLElement, _, changes) =>
-    Effect.gen(function* () {
-      const page = root.ownerDocument;
-      const browser = page.defaultView;
+  {
+    args: {
+      recipe: Schema.NullOr(Schema.String),
+      ready: Schema.Boolean,
+      week: Anchor.fields.week,
+      search: Anchor.fields.search,
+    },
+  },
+  (root: HTMLElement, initial, changes) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const page = root.ownerDocument;
+        const browser = page.defaultView;
 
-      if (!browser) return Component.noop;
-      const router = Option.getOrUndefined(yield* Effect.serviceOption(Router.Router));
-      let origin: typeof Anchor.Type | undefined;
-      let pending: typeof Anchor.Type | undefined;
+        if (!browser) return Stream.empty;
+        const router = Option.getOrUndefined(yield* Effect.serviceOption(Router.Router));
+        let origin: typeof Anchor.Type | undefined;
+        let pending: typeof Anchor.Type | undefined;
 
-      if (!router) return Component.noop;
+        if (!router) return Stream.empty;
+        let plan = initial;
+        let reading: string | undefined;
 
-      const remember = (event: MouseEvent) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
-        const link = event.target instanceof Element ? event.target.closest("a") : null;
+        const remember = (event: MouseEvent) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          const link = event.target instanceof Element ? event.target.closest("a") : null;
 
-        if (link?.id && new URL(link.href).searchParams.has("recipe"))
-          pending = { id: link.id, y: browser.scrollY };
-      };
+          if (link?.id && new URL(link.href).searchParams.has("recipe"))
+            pending = { id: link.id, y: browser.scrollY, search: plan.search, week: plan.week };
+        };
 
-      let ready = false;
-      let settled: number | undefined;
-      let returning: number | undefined;
-      let waitingAt: number | undefined;
+        yield* Effect.acquireRelease(
+          Effect.sync(() => root.addEventListener("click", remember, true)),
+          () => Effect.sync(() => root.removeEventListener("click", remember, true)),
+        );
 
-      /** BrowserRouter applies its own scroll and focus before emitting settled.
-       * When the plan is still loading, stop if the user moves in the meantime. */
-      const follow = Stream.runForEach(
-        Stream.merge(
-          changes,
-          Stream.map(router.settled, ({ location }) => ({ settled: location.seq })),
-        ),
-        (update) =>
-          Effect.sync(() => {
-            const location = router.location();
+        let settled: number | undefined;
+        let returning: number | undefined;
+        let waitingAt: number | undefined;
 
-            if ("settled" in update) {
-              settled = update.settled;
-            } else if (update.recipe !== null) {
-              origin = recipeAnchor(browser, location, pending);
-              pending = undefined;
-              returning = undefined;
-              waitingAt = undefined;
+        return Stream.mapEffect(
+          Stream.merge(
+            changes,
+            Stream.map(router.settled, ({ location }) => ({ settled: location.seq })),
+          ),
+          (update) =>
+            Effect.gen(function* () {
+              const location = router.location();
 
-              return;
-            } else {
-              ready = update.ready;
+              if ("settled" in update) {
+                settled = update.settled;
+              } else if (update.recipe !== null) {
+                if (reading === update.recipe) return Component.noop;
+                reading = update.recipe;
+                origin = recipeAnchor(browser, location, pending);
+                pending = undefined;
+                returning = undefined;
+                waitingAt = undefined;
 
-              if (origin) returning ??= location.seq;
-            }
+                const search = origin?.search ?? "";
 
-            if (!origin || returning !== location.seq || settled !== returning) return;
-            const saved = origin;
-            const active = page.activeElement;
+                return update.search === search
+                  ? Component.noop
+                  : Message.SearchedRecipes({ search });
+              } else {
+                reading = undefined;
+                plan = update;
 
-            if (
-              (active !== page.body && active?.tagName !== "MAIN") ||
-              (waitingAt !== undefined && waitingAt !== browser.scrollY)
-            ) {
+                if (origin) returning ??= location.seq;
+              }
+
+              if (!origin || returning !== location.seq || settled !== returning)
+                return Component.noop;
+              const saved = origin;
+              const active = page.activeElement;
+
+              if (
+                (active !== page.body && active?.tagName !== "MAIN") ||
+                (waitingAt !== undefined && waitingAt !== browser.scrollY)
+              ) {
+                origin = undefined;
+
+                return Component.noop;
+              }
+
+              if (plan.week && saved.week && plan.week !== saved.week) {
+                returning = undefined;
+                waitingAt = undefined;
+                yield* router.patchSearch(location.route, { date: saved.week });
+
+                return Component.noop;
+              }
+
+              if (!plan.ready || plan.week === null) {
+                waitingAt = browser.scrollY;
+
+                return Component.noop;
+              }
+
               origin = undefined;
+              const target = page.getElementById(saved.id);
 
-              return;
-            }
+              if (!target || !root.contains(target)) return Component.noop;
+              target.focus({ preventScroll: true });
+              browser.scrollTo(0, saved.y);
 
-            if (!ready) {
-              waitingAt = browser.scrollY;
-
-              return;
-            }
-
-            origin = undefined;
-            const target = page.getElementById(saved.id);
-
-            if (!target || !root.contains(target)) return;
-            target.focus({ preventScroll: true });
-            browser.scrollTo(0, saved.y);
-          }),
-      );
-
-      return yield* Effect.acquireRelease(
-        Effect.sync(() => root.addEventListener("click", remember, true)),
-        () => Effect.sync(() => root.removeEventListener("click", remember, true)),
-      ).pipe(Effect.andThen(follow), Effect.as(Component.noop));
-    }),
+              return Component.noop;
+            }),
+        );
+      }),
+    ),
 );
 
 const Directions = Html.component({

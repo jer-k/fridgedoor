@@ -18,7 +18,7 @@ it.effect("shows the saved recipe library alongside a failed dinner plan", () =>
     const alert = HtmlLocator.role("alert");
 
     scene
-      .expectMount(RecipeReturn({ recipe: null, ready: false }))
+      .expectMount(RecipeReturn({ recipe: null, ready: false, week: "2026-12-21", search: "" }))
       .loaded("meals", [beanTacos])
       .loadFailed("meals", new DinnerReadFailed({ unreachable: true }))
       .loadFailed("days", new DinnerReadFailed())

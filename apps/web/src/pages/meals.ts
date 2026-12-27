@@ -761,6 +761,8 @@ export const MealsPageNoDeps = Html.component({
       .attr("data-density", density)
       .onMount(
         RecipeReturn({
+          week: week?.from ?? null,
+          search: recipeSearch,
           recipe: recipe ?? null,
           ready:
             recipe === undefined &&
