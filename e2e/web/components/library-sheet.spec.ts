@@ -284,3 +284,53 @@ test.describe("on a tablet", () => {
     await uncovered(sheet.getByRole("button", { name: "Save" }));
   });
 });
+
+/**
+ * Presses "Discard" with `key` and reports the sheet as it was at the moment
+ * focus came back to the button that opened it.
+ */
+const discardAndReturn = async (page: Page, kind: string, key: "Enter" | "Space") => {
+  await open(page, kind, "Add task");
+  await page.getByRole("button", { name: "Close" }).click();
+
+  const discard = page.getByRole("alertdialog").getByRole("button", { name: "Discard" });
+
+  await discard.focus();
+  await page.evaluate(() => {
+    document.addEventListener("focusin", ({ target }) => {
+      if (!(target instanceof HTMLElement) || target.textContent?.trim() !== "Add task") return;
+
+      const sheet = document.querySelector("[role=dialog]");
+
+      document.body.dataset["returned"] = JSON.stringify({
+        sheet: sheet === null ? "gone" : "closing",
+        title: sheet?.querySelector("h2")?.textContent ?? null,
+      });
+    });
+  });
+  await page.keyboard.press(key);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add task" })).toBeFocused();
+
+  return page.evaluate(() => document.body.dataset["returned"]);
+};
+
+for (const key of ["Enter", "Space"] as const) {
+  test(`${key} on "Discard" returns focus while the sheet is still closing`, async ({ page }) => {
+    const returned = await discardAndReturn(page, "asking", key);
+
+    expect(returned).toBe(JSON.stringify({ sheet: "closing", title: "" }));
+  });
+}
+
+for (const [kind, after] of [
+  ["askingThenClosing", "right after"],
+  ["askingThenClosingLater", "shortly after"],
+  ["askingThenClosingAfter", "well after"],
+] as const) {
+  test(`a sheet closed ${after} its question keeps its content`, async ({ page }) => {
+    const returned = await discardAndReturn(page, kind, "Enter");
+
+    expect(returned).toBe(JSON.stringify({ sheet: "closing", title: "Add task" }));
+  });
+}

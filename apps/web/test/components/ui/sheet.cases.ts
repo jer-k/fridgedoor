@@ -1,9 +1,10 @@
-import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
+import { Effect, Schema } from "effect";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DialogInteraction, DialogTrigger } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { ConfirmDialog } from "../../../src/components/ui/confirm-dialog.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
 import { Input } from "../../../src/components/ui/input.ts";
@@ -26,6 +27,7 @@ export const sheetKinds = [
   "nested",
   "rtl",
   "elsewhere",
+  "asking",
 ] as const;
 
 const Kind = Schema.Literals(sheetKinds);
@@ -42,6 +44,10 @@ const Message = UiSchema.TaggedEnum({
   OpenedRemoval: {},
   ClosedRemoval: {},
   EditedFilter: { name: Schema.String, value: Schema.String },
+  AskedToDiscard: {},
+  KeptEditing: {},
+  DiscardedDraft: {},
+  WaitedToClose: {},
 });
 
 type Message = typeof Message.Type;
@@ -55,6 +61,8 @@ const model = Schema.Struct({
   submitted: Schema.Boolean,
   saved: Schema.Int,
   filters: Schema.Record(Schema.String, Schema.String),
+  asking: Schema.Boolean,
+  emptied: Schema.Boolean,
 });
 
 type Model = typeof model.Type;
@@ -68,6 +76,8 @@ const init = (): Model => ({
   submitted: false,
   saved: 0,
   filters: {},
+  asking: false,
+  emptied: false,
 });
 
 const names: Record<Kind, string> = {
@@ -82,7 +92,14 @@ const names: Record<Kind, string> = {
   nested: "See dinner plan",
   rtl: "See timers right to left",
   elsewhere: "See packing list",
+  asking: "Add task",
 };
+
+const CloseLater = Command.make(
+  "LibrarySheetExample/CloseLater",
+  { args: { wait: Schema.Int } },
+  ({ wait }) => Effect.sleep(wait).pipe(Effect.as(Message.WaitedToClose())),
+);
 
 type Close = SheetPart<Message>;
 
@@ -372,6 +389,26 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
           children: packing.slice(0, 4).map((item) => text(h, item)),
         }),
       );
+    case "asking":
+      return Sheet(h, {
+        ...opener,
+        onClose: Message.AskedToDiscard(),
+        title: state.emptied ? "" : "Add task",
+        children: state.emptied
+          ? []
+          : [
+              required(h, state, "name", "Title", ""),
+              ConfirmDialog(h, {
+                id: "sheet-asking",
+                open: state.asking,
+                title: "Discard your changes?",
+                message: "You’ll lose what you changed.",
+                cancelLabel: "Keep editing",
+                confirm: { label: "Discard", onPress: Message.DiscardedDraft() },
+                onCancel: Message.KeptEditing(),
+              }),
+            ],
+      });
   }
 };
 
@@ -381,14 +418,28 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
  */
 export const LibrarySheetExample = Html.component({
   name: "LibrarySheetExample",
-  props: Schema.Struct({ kind: Schema.optional(Kind) }),
+  props: Schema.Struct({
+    kind: Schema.optional(Kind),
+    /** How long after "Discard" the sheet closes. Without it, both close at once. */
+    wait: Schema.optional(Schema.Int),
+  }),
   model,
   message: Message,
 }).make({
   init,
   update: {
     OpenedSheet: ($, { kind }) =>
-      $.evolve({ open: kind, refused: 0, submitted: false, filters: {} }),
+      $.evolve({ open: kind, refused: 0, submitted: false, filters: {}, emptied: false }),
+    AskedToDiscard: ($) => $.evolve({ asking: true }),
+    KeptEditing: ($) => $.evolve({ asking: false }),
+    DiscardedDraft: ($) => {
+      const { wait } = $.props;
+
+      return wait === undefined
+        ? $.evolve({ asking: false, open: null, emptied: true })
+        : $.evolve({ asking: false }).run(CloseLater.make({ wait }));
+    },
+    WaitedToClose: ($) => $.evolve({ open: null, emptied: true }),
     SubmittedSheet: ($) => {
       const required = $.model.open === "rename" ? "name" : "bring";
 
@@ -442,6 +493,10 @@ export const sheetExamples = {
   nested: { props: { kind: "nested" } },
   rtl: { props: { kind: "rtl" } },
   elsewhere: { props: { kind: "elsewhere" } },
+  asking: { props: { kind: "asking" } },
+  askingThenClosing: { props: { kind: "asking", wait: 0 } },
+  askingThenClosingLater: { props: { kind: "asking", wait: 60 } },
+  askingThenClosingAfter: { props: { kind: "asking", wait: 500 } },
 } as const;
 
 /** Sheet states as cases. */
