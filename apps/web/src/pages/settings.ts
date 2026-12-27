@@ -247,6 +247,16 @@ export const SettingsPageNoDeps = Html.component({
     const note = (text: string, role?: "alert" | "status") =>
       Text(h, { element: role ? h.p.attr("role", role) : h.p, tone: "muted", children: [text] });
 
+    const unavailablePairing = () =>
+      Card(h, {
+        title: "Display pairing",
+        headingLevel: 3,
+        children: [
+          mode === "demo" && note("Public demo. Use sample data only."),
+          note("Pairing needs browser storage. Allow site data on this device and reload."),
+        ],
+      });
+
     const administrationHeading = h.h2
       .class("settings-card-heading")
       .ref(AdministrationHeading)
@@ -416,18 +426,7 @@ export const SettingsPageNoDeps = Html.component({
                 key: h.props.displayId,
                 props: { id: h.props.displayId, demo: mode === "demo" },
               })
-            : h.props.appearanceUnavailable &&
-              h.div.class("settings-card").children(
-                Card(h, {
-                  title: "Display pairing",
-                  children: [
-                    mode === "demo" && note("Public demo. Use sample data only."),
-                    note(
-                      "Pairing needs browser storage. Allow site data on this device and reload.",
-                    ),
-                  ],
-                }),
-              )),
+            : h.props.appearanceUnavailable && unavailablePairing()),
       ],
     });
 

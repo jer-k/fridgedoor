@@ -105,7 +105,7 @@ async function link(phone: Page, wall: Page, origin: string) {
   await phone.goto(origin + "/admin");
   await settledAdmin(phone);
   await button(phone, "Manage displays").click();
-  await button(wall, "Get pairing code").click();
+  await button(wall, "Get code for display pairing").click();
   const code = await wall.locator(".pairing-code").innerText();
   await phone.getByRole("textbox", { name: "Display name" }).fill("Kitchen");
   await phone.getByRole("textbox", { name: "Pairing code" }).fill(code);
@@ -419,7 +419,7 @@ test("an interrupted approval reconciles once and a replacement link never inher
         await button(wall, "Unlink this display").click();
         await button(wall, "Confirm unlink").click();
         await expect.poll(() => copies(wall), { timeout: 10000 }).toBe(0);
-        await button(wall, "Get pairing code").click();
+        await button(wall, "Get code for display pairing").click();
         await phone.goto(origin + "/admin");
         await settledAdmin(phone);
         await button(phone, "Manage displays").click();
@@ -473,7 +473,7 @@ test("hides household controls when protected with only browser photos enabled @
           });
         });
         await wall.goto(origin + "/settings");
-        await expect(button(wall, "Get pairing code")).toBeEnabled();
+        await expect(button(wall, "Get code for display pairing")).toBeEnabled();
         await expect(
           wall.getByText("Private photos on this browser", { exact: true }),
         ).toBeVisible();

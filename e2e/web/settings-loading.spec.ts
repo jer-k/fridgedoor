@@ -393,7 +393,10 @@ for (const width of cardWidths) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`${origin}/settings`);
         const region = page.getByRole("region", { name: "Display pairing" });
-        const start = region.getByRole("button", { name: "Get pairing code" });
+        await expect(
+          region.getByRole("heading", { name: "Display pairing", level: 3 }),
+        ).toBeVisible();
+        const start = region.getByRole("button", { name: "Get code for display pairing" });
         await expect(start).toBeEnabled();
         await page.route("**/api/display-pairing/start", (route) => route.abort());
         await start.click();
