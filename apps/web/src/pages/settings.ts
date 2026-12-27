@@ -1,7 +1,6 @@
 import { WallSettings } from "../photos/wall-settings.ts";
 import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
-import { chevronRight } from "#components/ui/icons/chevron-right";
 import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
 import { ListCalendars } from "#queries/calendar";
@@ -24,6 +23,10 @@ import { Button } from "../components/ui/button.ts";
 import { Card } from "../components/ui/card.ts";
 import { LinkButton } from "../components/ui/link-button.ts";
 import { PageHeader } from "../components/ui/page-header.ts";
+import { Row } from "#components/ui/row";
+import { Section } from "#components/ui/section";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Skeleton } from "../components/ui/skeleton.ts";
 import { AppearanceSettings } from "../display/appearance-settings.ts";
 import { DisplaySettings } from "../display/display-settings.ts";
@@ -241,7 +244,8 @@ export const SettingsPageNoDeps = Html.component({
 
     const loadingCard = () => Card(h, { children: [loadingLines] });
 
-    const note = (text: string) => h.p.class("settings-card-note").children(text);
+    const note = (text: string, role?: "alert" | "status") =>
+      Text(h, { element: role ? h.p.attr("role", role) : h.p, tone: "muted", children: [text] });
 
     const administrationHeading = h.h2
       .class("settings-card-heading")
@@ -260,27 +264,14 @@ export const SettingsPageNoDeps = Html.component({
       mode === "disabled" &&
         note("Administration is off. You can still edit members and the time zone here."),
       AsyncResult.isFailure(access) &&
-        h.p
-          .class("settings-card-note")
-          .attr("role", "alert")
-          .children("Couldn’t check administrator access. Retrying…"),
-      AsyncResult.isInitial(access) &&
-        h.p
-          .class("settings-card-note")
-          .attr("role", "status")
-          .children("Checking administrator access…"),
+        note("Couldn’t check administrator access. Retrying…", "alert"),
+      AsyncResult.isInitial(access) && note("Checking administrator access…", "status"),
     ];
 
-    const heldNote =
-      held &&
-      h.p
-        .class("settings-card-note")
-        .attr("role", "status")
-        .children("Household settings didn’t all load in time.");
+    const heldNote = held && note("Household settings didn’t all load in time.", "status");
 
     const administrationLink = LinkButton(h, {
       label: "Open",
-      trailingIcon: chevronRight,
       accessibleLabel: "Open household administration",
       href: AppRoute.Admin.href({
         search: { view: h.props.boardView, density: h.props.wall ? "wall" : undefined },
@@ -289,26 +280,25 @@ export const SettingsPageNoDeps = Html.component({
 
     const administrationCard = Card(h, {
       children: [
-        h.div
-          .key("title")
-          .class("settings-card-title-row")
-          .children(administrationHeading, h.div.key("link").children(administrationLink)),
+        Row(h, {
+          justify: "end",
+          grow: "first",
+          children: [administrationHeading, administrationLink],
+        }),
         ...(accessNotes || []),
         heldNote,
-        held && h.div.key("show").class("settings-card-actions").children(showHousehold),
+        held && Row(h, { justify: "end", children: [showHousehold] }),
       ],
     });
 
-    const serverStatus = h.p
-      .class("settings-card-note")
-      .attr("role", "status")
-      .children(
-        AsyncResult.match(h.queries.health, {
-          onInitial: () => "Connecting…",
-          onFailure: () => "Server unavailable",
-          onSuccess: ({ value }) => `Connected · ${value.database}`,
-        }),
-      );
+    const serverStatus = note(
+      AsyncResult.match(h.queries.health, {
+        onInitial: () => "Connecting…",
+        onFailure: () => "Server unavailable",
+        onSuccess: ({ value }) => `Connected · ${value.database}`,
+      }),
+      "status",
+    );
 
     const aboutCard = Card(h, {
       title: "About",
@@ -317,119 +307,148 @@ export const SettingsPageNoDeps = Html.component({
 
     const header = PageHeader(h, { title: "Settings" });
 
+    const household = Section(h, {
+      title: "Shared",
+      children: [
+        administrationCard,
+        localEditors &&
+          h.div
+            .key("household-cards")
+            .attr("hidden", cards === "drawn" ? undefined : "")
+            .children(
+              Stack(h, {
+                gap: "large",
+                children: [
+                  HouseholdSettings(h, {
+                    props: { live: false, ...(members !== undefined && { members }) },
+                  }),
+                  HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
+                ],
+              }),
+            ),
+        h.div
+          .key("lower-cards")
+          .attr("hidden", showsLowerCards ? undefined : "")
+          .children(
+            Stack(h, {
+              gap: "large",
+              children: [
+                RecognitionSettings(h, {
+                  props: { timeZone: h.props.timeZone },
+                }),
+                RewardsSettings(h, {
+                  props: { locale, timeZone: h.props.timeZone },
+                }),
+                AllowanceSettings(h, {
+                  props: {
+                    locale,
+                    timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
+                  },
+                }),
+                CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
+                CountdownSettings(h, {
+                  props: {
+                    locale,
+                    timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
+                  },
+                }),
+                WeatherSettings(h, {}),
+              ],
+            }),
+          ),
+      ],
+    });
+
+    const display = Section(h, {
+      title: "This device",
+      children: [
+        DisplaySettings(h, { props: { id: h.props.displayId ?? null } }),
+        AppearanceSettings(h, {
+          key: h.props.displayId ?? "loading-appearance",
+          props: {
+            id: h.props.displayId ?? null,
+            unavailable: h.props.appearanceUnavailable === true,
+            fallback: h.props.appearance ?? defaultDisplayAppearance,
+          },
+        }),
+        NightScheduleSettings(h, {}),
+        ScreensaverSettings(h, {
+          key: h.props.displayId ?? "loading-screensaver",
+          props: {
+            id: h.props.displayId ?? null,
+            unavailable: h.props.appearanceUnavailable === true,
+          },
+        }),
+        PrivatePhotoSettings(h, {
+          key: h.props.displayId ?? "no-private-photo-display",
+          props: { id: h.props.displayId ?? null },
+        }),
+        ReminderSettings(h, {
+          key: h.props.displayId ?? "loading-reminder-settings",
+          props: {
+            id: h.props.displayId ?? null,
+            unavailable: h.props.appearanceUnavailable === true,
+          },
+        }),
+        h.props.displayId &&
+          WallSettings(h, {
+            key: h.props.displayId,
+            props: {
+              id: h.props.displayId,
+              availability: !AsyncResult.isSuccess(access)
+                ? "unknown"
+                : access.value.mode === "protected" && access.value.householdPhotos === true
+                  ? "enabled"
+                  : "disabled",
+            },
+          }),
+        (mode === "demo" || mode === "protected") &&
+          (h.props.displayId
+            ? PairingSettings(h, {
+                key: h.props.displayId,
+                props: { id: h.props.displayId, demo: mode === "demo" },
+              })
+            : h.props.appearanceUnavailable &&
+              h.div.class("settings-card").children(
+                Card(h, {
+                  title: "Display pairing",
+                  children: [
+                    mode === "demo" && note("Public demo. Use sample data only."),
+                    note(
+                      "Pairing needs browser storage. Allow site data on this device and reload.",
+                    ),
+                  ],
+                }),
+              )),
+      ],
+    });
+
     return page.children(
       h.div.class("settings-header").children(header),
-      h.div.class("settings-card").children(administrationCard),
-      localEditors &&
-        h.div
-          .key("household-cards")
-          .class("settings-household-cards")
-          .attr("hidden", cards === "drawn" ? undefined : "")
-          .children(
-            HouseholdSettings(h, {
-              props: { live: false, ...(members !== undefined && { members }) },
-            }),
-            HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
-          ),
-      h.div
-        .key("lower-cards")
-        .class("settings-lower-cards")
-        .attr("hidden", showsLowerCards ? undefined : "")
-        .children(
-          RecognitionSettings(h, {
-            props: { timeZone: h.props.timeZone },
-          }),
-          RewardsSettings(h, {
-            props: { locale, timeZone: h.props.timeZone },
-          }),
-          AllowanceSettings(h, {
-            props: {
-              locale,
-              timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
-            },
-          }),
-          CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
-          CountdownSettings(h, {
-            props: {
-              locale,
-              timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
-            },
-          }),
-          DisplaySettings(h, { props: { id: h.props.displayId ?? null } }),
-          AppearanceSettings(h, {
-            key: h.props.displayId ?? "loading-appearance",
-            props: {
-              id: h.props.displayId ?? null,
-              unavailable: h.props.appearanceUnavailable === true,
-              fallback: h.props.appearance ?? defaultDisplayAppearance,
-            },
-          }),
-          NightScheduleSettings(h, {}),
-          ScreensaverSettings(h, {
-            key: h.props.displayId ?? "loading-screensaver",
-            props: {
-              id: h.props.displayId ?? null,
-              unavailable: h.props.appearanceUnavailable === true,
-            },
-          }),
-          PrivatePhotoSettings(h, {
-            key: h.props.displayId ?? "no-private-photo-display",
-            props: { id: h.props.displayId ?? null },
-          }),
-          WeatherSettings(h, {}),
-          ReminderSettings(h, {
-            key: h.props.displayId ?? "loading-reminder-settings",
-            props: {
-              id: h.props.displayId ?? null,
-              unavailable: h.props.appearanceUnavailable === true,
-            },
-          }),
-          h.props.displayId &&
-            WallSettings(h, {
-              key: h.props.displayId,
-              props: {
-                id: h.props.displayId,
-                availability: !AsyncResult.isSuccess(access)
-                  ? "unknown"
-                  : access.value.mode === "protected" && access.value.householdPhotos === true
-                    ? "enabled"
-                    : "disabled",
-              },
-            }),
-          (mode === "demo" || mode === "protected") &&
-            (h.props.displayId
-              ? PairingSettings(h, {
-                  key: h.props.displayId,
-                  props: { id: h.props.displayId, demo: mode === "demo" },
-                })
-              : h.props.appearanceUnavailable &&
-                h.div.class("settings-card").children(
-                  Card(h, {
-                    title: "Display pairing",
-                    children: [
-                      mode === "demo" &&
-                        h.p
-                          .class("settings-card-note")
-                          .children("Public demo. Use sample data only."),
-                      h.p
-                        .class("settings-card-note")
-                        .children(
-                          "Pairing needs browser storage. Allow site data on this device and reload.",
-                        ),
-                    ],
-                  }),
-                )),
-          h.div.class("settings-card").children(aboutCard),
-        ),
-      !showsLowerCards &&
-        h.div
-          .key("loading-cards")
-          .class("settings-loading-cards")
-          .children(
-            loadingCard(),
-            h.div.attr("aria-hidden", "true").children(loadingCard()),
-            h.div.attr("aria-hidden", "true").children(loadingCard()),
-          ),
+      Stack(h, {
+        gap: "xlarge",
+        children: [
+          household,
+          h.div
+            .key("display-cards")
+            .attr("hidden", showsLowerCards ? undefined : "")
+            .children(Stack(h, { gap: "xlarge", children: [display, aboutCard] })),
+          !showsLowerCards &&
+            h.div
+              .key("loading-cards")
+              .class("settings-loading-cards")
+              .children(
+                Stack(h, {
+                  gap: "large",
+                  children: [
+                    loadingCard(),
+                    h.div.attr("aria-hidden", "true").children(loadingCard()),
+                    h.div.attr("aria-hidden", "true").children(loadingCard()),
+                  ],
+                }),
+              ),
+        ],
+      }),
     );
   },
 });

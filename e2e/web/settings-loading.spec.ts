@@ -638,6 +638,35 @@ test("both weather inputs share one hint and keep separate names", async ({
   await expect(latitude).toHaveValue("0");
 });
 
+test("groups shared settings separately from choices on this display", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
+  await page.goto(`${origin}/settings?density=wall`);
+
+  const household = page.getByRole("region", { name: "Shared", exact: true });
+  const display = page.getByRole("region", { name: "This device", exact: true });
+  const administration = household.getByRole("heading", { name: "Administration" });
+  const members = household.getByRole("heading", { name: "Members", exact: true });
+
+  await expect(
+    household.getByRole("link", { name: "Open household administration" }),
+  ).toBeVisible();
+  await expect(household.getByRole("region", { name: "Weather" })).toBeVisible();
+  await expect(members).toBeVisible();
+  await expect(administration).toHaveCSS(
+    "font-size",
+    await members.evaluate((node) => getComputedStyle(node).fontSize),
+  );
+
+  for (const name of ["Display", "Appearance", "Dim clock", "Reminders"]) {
+    await expect(display.getByRole("region", { name, exact: true })).toBeVisible();
+  }
+
+  await expect(display.getByRole("region", { name: "Weather" })).toHaveCount(0);
+});
+
 test("never moves the Reminders card when the Weather card's read answers last", async ({
   page,
   emptyHousehold: origin,

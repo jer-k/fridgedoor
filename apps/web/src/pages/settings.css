@@ -19,36 +19,13 @@
   overflow-wrap: anywhere;
 }
 
-.settings-household-cards,
-.settings-lower-cards {
-  margin-block-start: 1rem;
-}
-
 .settings-header {
   margin-block: 1.25rem;
-}
-
-.settings-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
 }
 
 .settings-card-buttons {
   display: flex;
   gap: 0.5rem;
-}
-
-.settings-card-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.settings-card-title-row > :last-child {
-  margin-block: -0.5rem;
-  margin-inline-start: auto;
 }
 
 .settings-card-heading {
@@ -57,14 +34,10 @@
   border-radius: var(--fd-orchard-control-radius);
   color: var(--fd-orchard-ink);
   font-family: var(--fd-orchard-heading-font);
-  font-size: 1.5rem;
+  font-size: var(--fd-ui-text-heading);
   font-weight: 610;
   letter-spacing: var(--fd-orchard-heading-spacing);
   overflow-wrap: anywhere;
-}
-
-[data-density="wall"] .settings-card-heading {
-  font-size: max(var(--fd-ui-text-heading), 1.5 * var(--fd-orchard-text-size));
 }
 
 .settings-card-heading:focus-visible {
@@ -73,9 +46,6 @@
 }
 
 .settings-loading-cards {
-  display: grid;
-  gap: 1rem;
-  margin-block-start: 1rem;
   animation: settings-loading-appear 0s 200ms backwards;
 }
 
