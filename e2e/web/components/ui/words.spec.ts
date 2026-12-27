@@ -11,20 +11,18 @@ const settings = [
 const rows = ["firstText", "lastText", "firstStack", "lastStack"];
 
 /** Every place a very long word must break inside. */
-const places = [
-  "alone",
-  ...rows,
-  "firstField",
-  "gridCell",
-  "cardText",
-  "cardHeading",
-  "dialogText",
-  "dialogHeading",
-  "pageRow",
-  "pageColumn",
-  "wrappedRow",
-  "wrappedGrid",
-];
+const places = {
+  "a stack or row": ["alone", ...rows],
+  "a field, grid or card": ["firstField", "gridCell", "cardText", "cardHeading"],
+  "a dialog or page": [
+    "dialogText",
+    "dialogHeading",
+    "pageRow",
+    "pageColumn",
+    "wrappedRow",
+    "wrappedGrid",
+  ],
+};
 
 /** The narrowest cards in the app with something beside their text. */
 const boards = [
@@ -98,12 +96,14 @@ for (const setting of settings) {
     }
   });
 
-  test(`a very long word breaks inside every place at ${setting.name}`, async ({ page }) => {
-    for (const name of places) {
-      await open(page, `${name}Long`, setting.large);
-      await expect.soft.poll(() => overflow(page), name).toBeLessThan(1);
-    }
-  });
+  for (const [place, names] of Object.entries(places)) {
+    test(`a very long word breaks inside ${place} at ${setting.name}`, async ({ page }) => {
+      for (const name of names) {
+        await open(page, `${name}Long`, setting.large);
+        await expect.soft.poll(() => overflow(page), name).toBeLessThan(1);
+      }
+    });
+  }
 }
 
 for (const board of boards) {
