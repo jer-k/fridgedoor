@@ -45,7 +45,6 @@ export function DateNavigator<M, S, const Action extends View.Input<M, S> = neve
 ): View.Element<M, NoInfer<View.Requirements<Action>>> {
   const heading = Heading(h, {
     level: 2,
-    size: "subtitle",
     children: [h.bdi.attr("dir", "auto").children(options.label)],
   });
 
