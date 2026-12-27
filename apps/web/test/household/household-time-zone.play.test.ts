@@ -48,9 +48,11 @@ it.effect("reviews a peer version and confirms a lost response without writing a
       expect(fixture.writes).toEqual([{ timeZone: "Asia/Tokyo", version: 1 }]);
       trace.push({ action: "Send", state: { reviewed: fixture.writes[0]?.version } });
 
-      const result = yield* Effect.promise(() => conformHousehold("TimeZone", trace));
-      expect(result.status, JSON.stringify(result)).toBe("conforms");
-      expect(result.matched).toBe(trace.length);
+      if (process.env.FRIDGEDOOR_VERIFY_MODEL) {
+        const result = yield* Effect.promise(() => conformHousehold("TimeZone", trace));
+        expect(result.status, JSON.stringify(result)).toBe("conforms");
+        expect(result.matched).toBe(trace.length);
+      }
 
       fixture.set({ timeZone: "Europe/Paris", version: 3 });
       yield* Queue.offer(changes, "changed");
@@ -174,6 +176,7 @@ it.effect(
         yield* play.expect(effective).toHaveText(configured);
         trace.push({ action: "ReadFailed", state: { effective: "A" } });
 
+        if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
         const result = yield* Effect.promise(() => conformHousehold("TimeZone", trace));
         expect(result.status, JSON.stringify(result)).toBe("conforms");
         expect(result.matched).toBe(trace.length);

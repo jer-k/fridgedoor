@@ -232,9 +232,8 @@ form. Use development-only credentials locally.
 Run `pnpm build` followed by `E2E_SUITE=cloudflare pnpm test:e2e` to start an
 isolated local stage and exercise static serving, health, and task transactions.
 Set the Hyperdrive environment variables to run the same test against Postgres.
-CI runs both variants in the app matrix. The SQLite job uses Durable Object
-SQLite. The Postgres job uses Hyperdrive with a separate database on the job's
-Postgres service. Both jobs use local Alchemy state and an isolated
+CI runs both variants as separate HTTP jobs without browsers. The SQLite job
+uses Durable Object SQLite. The Hyperdrive job has its own Postgres service. Both jobs use local Alchemy state and an isolated
 `ALCHEMY_HOME`, and require no Cloudflare credentials.
 
 The Worker checks each feed destination for literal private and special-use IP

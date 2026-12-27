@@ -247,7 +247,7 @@ async function prepareResize(page: Page) {
   return review;
 }
 
-test("reviews a Week drag before saving and undoes the move @pg", async ({
+test("reviews a Week drag before saving and undoes the move", async ({
   page,
   request,
   schedule,

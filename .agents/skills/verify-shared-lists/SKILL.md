@@ -40,7 +40,7 @@ From the repository root, use the two test directories or run one model
 directly.
 
 ```sh
-pnpm test --run apps/server/test/lists apps/web/test/lists
+pnpm verify:model shared-lists
 pnpm exec everystate -json -config .agents/skills/verify-shared-lists/Order.cfg \
   .agents/skills/verify-shared-lists/SharedListOrder.tla
 ```

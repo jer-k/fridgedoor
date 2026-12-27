@@ -86,7 +86,7 @@ const appSpecs = [
   "temporal-fallback.spec.ts",
 ];
 
-const suites = ["all", "components", "app", "cloudflare", "calendar"] as const;
+const suites = ["all", "components", "static", "app", "cloudflare", "calendar"] as const;
 
 const suite = process.env["E2E_SUITE"] ?? "all";
 
@@ -119,7 +119,7 @@ const usesWorkbench = suite === "all" || suite === "components";
 const warmUpName = (browserName: string) => `workbench warm-up (${browserName})`;
 
 const browserProjects: Project[] =
-  suite === "cloudflare"
+  suite === "cloudflare" || suite === "static"
     ? []
     : browsers.flatMap((browserName) =>
         viewports
@@ -148,50 +148,42 @@ const browserProjects: Project[] =
           })),
       );
 
-/**
- * Playwright matches grep against the project, file, suites, title and tags.
- * New specs run in both engines by default. Native task touches require a
- * portrait Chromium tablet. Keep the landscape-only theme assertions as well.
- */
-const quickComponents = {
-  "chromium / tablet portrait": /.*/,
-  "webkit / wall display": /.*/,
-  "chromium / tablet landscape": /component-theme\.spec\.ts/,
-  "webkit / tablet landscape": /component-theme\.spec\.ts/,
+/** Every browser flow gets a representative viewport in each engine by default. */
+const primary = {
+  chromium: suite === "components" ? "tablet portrait" : "phone portrait",
+  webkit: "wall display",
 };
 
-const quickSqlite = {
-  "chromium / phone portrait": /.*/,
-  "chromium / tablet portrait": /tasks\.spec\.ts/,
-  "chromium / tablet landscape": /@landscape\b/,
-  "webkit / wall display": /.*/,
-  "webkit / phone portrait": /@phone\b/,
-  "webkit / tablet portrait": /@tablet\b/,
-  "webkit / tablet landscape": /@landscape\b/,
-};
+const extraProfiles = new Map([
+  ["chromium / tablet portrait", /@chromium-tablet\b|@native-tablet\b/],
+  ["chromium / tablet landscape", /@landscape\b/],
+  ["webkit / phone portrait", /@phone\b/],
+  ["webkit / tablet portrait", /@tablet\b/],
+  ["webkit / tablet landscape", /@landscape\b/],
+]);
 
-const quickPostgres = {
-  "chromium / phone portrait": /@pg(?:\s|$)/,
-  "chromium / tablet portrait": /tasks\.spec\.ts|@pg-tablet\b/,
-  "chromium / tablet landscape": /@pg-landscape\b|@landscape\b/,
-  "webkit / tablet portrait": /@pg-webkit\b/,
-};
+const projects: Project[] = browserProjects.flatMap((project) => {
+  const name = project.name ?? "";
 
-const filters: Readonly<Record<string, RegExp>> =
-  suite === "components"
-    ? quickComponents
-    : process.env["TEST_DATABASE_URL"]
-      ? quickPostgres
-      : quickSqlite;
+  const representative =
+    name === `chromium / ${primary.chromium}` || name === `webkit / ${primary.webkit}`;
 
-const projects: Project[] =
-  matrix === "full"
-    ? browserProjects
-    : browserProjects.flatMap((project) => {
-        const grep = filters[project.name ?? ""];
+  const grep = matrix === "quick" && !representative ? extraProfiles.get(name) : /.*/;
 
-        return grep === undefined ? [] : [{ ...project, grep }];
-      });
+  if (!grep) return [];
+
+  const grepInvert = [];
+
+  if (name !== "webkit / wall display") {
+    if (name !== "chromium / phone portrait") grepInvert.push(/@fixed-app\b/);
+
+    if (name !== "chromium / tablet portrait") grepInvert.push(/@fixed-workbench\b/);
+  }
+
+  if (name !== "chromium / tablet portrait") grepInvert.push(/@native-tablet\b/);
+
+  return [{ ...project, grep, grepInvert }];
+});
 
 if (usesWorkbench) {
   projects.push(
@@ -210,7 +202,9 @@ if (suite === "calendar") {
   });
 }
 
-if (usesWorkbench) {
+const usesStaticWorkbench = suite === "static" || suite === "all";
+
+if (usesStaticWorkbench) {
   projects.push({
     name: "chromium / static workbench",
     testMatch: staticWorkbenchSpec,
@@ -218,7 +212,9 @@ if (usesWorkbench) {
   });
 }
 
-if (suite !== "components" && suite !== "calendar") {
+const usesWorkers = suite === "all" || suite === "cloudflare";
+
+if (usesWorkers) {
   projects.push({
     name: "cloudflare",
     testMatch: cloudflareSpec,
@@ -281,7 +277,7 @@ const mcpServer = {
 
 export default defineConfig({
   testDir: "./e2e",
-  ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
+  ...(suite === "app" && { testMatch: appSpecs }),
   ...(suite === "calendar" && {
     testMatch: [
       calendarHarnessSpec,
@@ -293,14 +289,10 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   projects,
   use: { baseURL, trace: "retain-on-failure" },
-  webServer:
-    suite === "calendar"
-      ? []
-      : [
-          ...(suite === "app" || suite === "cloudflare"
-            ? []
-            : [workbenchServer, staticWorkbenchServer]),
-          ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
-          ...(suite === "components" ? [] : [cloudflareServer, mcpServer]),
-        ],
+  webServer: [
+    ...(usesWorkbench ? [workbenchServer] : []),
+    ...(usesStaticWorkbench ? [staticWorkbenchServer] : []),
+    ...(suite === "app" || suite === "all" ? appServers : []),
+    ...(usesWorkers ? [cloudflareServer, mcpServer] : []),
+  ],
 });

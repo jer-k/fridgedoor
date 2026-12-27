@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { settledSheet } from "../../support/settled-sheet.ts";
 
 test.use({ viewport: { width: 320, height: 568 } });
 
-const open = async (page: Page, key: string, opener: string) => {
-  await page.goto(`${workbenchURL}TimeInputExample/${key}?bare`);
+const openOverlay = async (page: Page, opener: string) => {
   await page.getByRole("button", { name: opener }).tap();
+  await settledSheet(page.getByRole("dialog", { name: "Dinner time" }));
 
   return page.getByRole("button", { name: /^Dinner time / });
 };
@@ -18,7 +19,8 @@ for (const [key, opener] of [
   ["sheet", "Schedule the bath"],
 ] as const) {
   test(`keeps a time popup on screen and above its ${key}`, async ({ page }) => {
-    const button = await open(page, key, opener);
+    await page.goto(`${workbenchURL}TimeInputExample/${key}?bare`);
+    const button = await openOverlay(page, opener);
     const overlay = page.getByRole("dialog").filter({ has: button });
     const popup = page.locator(".fd-popup");
     const picked = hour(page, "6");
@@ -131,8 +133,8 @@ test("keeps Clear and Done whole at 200% text on the wall", async ({ page }) => 
     node.dataset.density = "wall";
     node.style.fontSize = "200%";
   });
-  await page.getByRole("button", { name: "Plan a late supper" }).tap();
-  await page.getByRole("button", { name: /^Dinner time / }).tap();
+  const trigger = await openOverlay(page, "Plan a late supper");
+  await trigger.tap();
   const popup = page.locator(".fd-popup");
 
   for (const name of ["Clear", "Done"]) {
@@ -158,8 +160,8 @@ test("opens beside its box in landscape, with Done on screen", async ({ page }) 
   await page.locator("html").evaluate((node) => {
     node.dataset.density = "wall";
   });
-  await page.getByRole("button", { name: "Plan a late supper" }).tap();
-  await page.getByRole("button", { name: /^Dinner time / }).tap();
+  const trigger = await openOverlay(page, "Plan a late supper");
+  await trigger.tap();
   const popup = page.locator(".fd-popup");
 
   await expect(popup.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });

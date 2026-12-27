@@ -466,7 +466,6 @@ it.effect(
 
 it.effect("conforms a Cloudflare run through a committed edit, a failed poll and its retry", () =>
   Effect.gen(function* () {
-    yield* Effect.promise(() => init());
     const clock = yield* Clock.Clock;
     const attempts = new Map<string, number>();
     const active = new Set<string>();
@@ -577,6 +576,9 @@ it.effect("conforms a Cloudflare run through a committed edit, a failed poll and
     yield* work.pipe(Effect.provide(SyncScheduler.layer(alarmDriver(alarm.storage))));
 
     const trace = schedulerTrace(frames);
+
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
+    yield* Effect.promise(() => init());
     const spec = schedulerSpec("CloudflareIdle");
     const result = conform({ ...spec, trace, hidden: 8 });
     expect(result.status, JSON.stringify({ trace, result }, null, 2)).toBe("conforms");

@@ -80,18 +80,23 @@ it.effect("asks about a typed note on a new post and on an edit, until it is dis
   }),
 );
 
-it.effect("closes an untouched note, or one typed back to how it was, without asking", () =>
+it.effect("closes a draft changed back to its opening text", () =>
   Effect.gen(function* () {
-    const story = yield* Story.make(TodayAnnouncementsNoDeps, {});
+    for (const [open, text] of [
+      [Message.ClickedPost(), ""],
+      [Message.ClickedEdit({ note: original }), original.text],
+    ] as const) {
+      const story = yield* Story.make(TodayAnnouncementsNoDeps, {});
 
-    story
-      .loaded("notes", [original])
-      .send(Message.OpenedDialog({ post: false, method: "mouse" }))
-      .send(Message.ClickedEdit({ note: original }))
-      .resolve(HtmlCommand.Focus, { found: true })
-      .send(Message.ChangedText({ text: typed }))
-      .send(Message.ChangedText({ text: original.text }))
-      .send(Message.RequestedClose());
-    expect(story.model).toMatchObject({ asking: false, panel: null });
+      story
+        .loaded("notes", [original])
+        .send(Message.OpenedDialog({ post: false, method: "mouse" }))
+        .send(open)
+        .resolve(HtmlCommand.Focus, { found: true })
+        .send(Message.ChangedText({ text: typed }))
+        .send(Message.ChangedText({ text }))
+        .send(Message.RequestedClose());
+      expect(story.model).toMatchObject({ asking: false, panel: null });
+    }
   }),
 );

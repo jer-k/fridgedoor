@@ -36,12 +36,12 @@ re-creation.
 From the repo root with the pinned tools:
 
 ```sh
-pnpm vitest --run apps/server/test/rewards
+pnpm verify:model rewards
 pnpm exec everystate -json -config .agents/skills/verify-rewards/Spending.cfg \
   .agents/skills/verify-rewards/Rewards.tla
 ```
 
-The tests run in `pnpm check`. Set `TEST_DATABASE_URL` to use a separate
+Set `TEST_DATABASE_URL` to use a separate
 Postgres schema per test alongside SQLite.
 
 - `rewards.test.ts` exhausts each config with an empty queue. It enables each

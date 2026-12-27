@@ -67,7 +67,7 @@ rebinding independently of server admission.
 From the repo root:
 
 ```sh
-pnpm test --run apps/server/test/reminders apps/web/test/reminders
+pnpm verify:model reminders
 pnpm exec everystate -json -config .agents/skills/verify-reminders/Actions.cfg \
   .agents/skills/verify-reminders/ReminderActions.tla
 ```

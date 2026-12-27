@@ -35,7 +35,7 @@ and [shared list](../../../docs/lists.md) contracts.
 From the repository root:
 
 ```sh
-pnpm test --run apps/server/test/dinners apps/web/test/meals
+pnpm verify:model meals
 pnpm exec everystate -json -config .agents/skills/verify-meals/Week.cfg \
   .agents/skills/verify-meals/WeekCommit.tla
 ```

@@ -1,4 +1,4 @@
-import { describe, layer } from "@effect/vitest";
+import { describe, expect, layer } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import type { Observation } from "everystate";
 import { databases, firstBatch, fixture, milk, secondBatch } from "./lists-fixture.ts";
@@ -61,6 +61,7 @@ describe.each(databases)("Shared list conformance on $dialect", ({ fixtureLayer 
           .updateItem("list", second.id, "tea", false, second.version)
           .pipe(Effect.result);
 
+        expect(Result.isFailure(edit)).toBe(true);
         yield* observe("Check", [2, "tea", false], Result.isSuccess(edit) ? "ok" : "conflict");
         yield* store.addItem("list", milk);
         yield* observe("Add", ["milk"], "ok");
@@ -103,6 +104,8 @@ describe.each(databases)("Shared list conformance on $dialect", ({ fixtureLayer 
         }
 
         const replay = yield* store.addItems("list", firstBatch);
+        expect(replay.added).toEqual(firstBatch.items.map(({ id }) => id));
+        expect((yield* store.get("list")).items).toEqual([]);
         yield* observe("Replay", [1, false], replay);
         yield* Effect.promise(() =>
           checkTrace("Batches", trace, 7, { returned: { added: [], skipped: [] } }),

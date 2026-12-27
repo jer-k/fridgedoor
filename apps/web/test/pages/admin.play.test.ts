@@ -357,6 +357,7 @@ it.effect("conforms through a canceled prompt, timed-out save, retry and peer re
       { name: "C", version: 2 },
     ]);
 
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(async () => {
       const directory = new URL("../../../../.agents/skills/verify-admin-access/", import.meta.url);
 

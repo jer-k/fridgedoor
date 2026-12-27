@@ -32,10 +32,7 @@ A checklist links existing personal chore slots to one departure. Use the
 ## Run it
 
 ```sh
-pnpm test --run apps/server/test/departure-preparation \
-  apps/web/test/calendar/event-preparation-editor.scene.test.ts \
-  apps/web/test/components/preparation-items.play.test.ts \
-  apps/web/test/today/today-departure.test.ts
+pnpm verify:model departure-checklists
 pnpm exec everystate -json -config .agents/skills/verify-departure-checklists/Links.cfg \
   .agents/skills/verify-departure-checklists/DepartureLinks.tla
 ```

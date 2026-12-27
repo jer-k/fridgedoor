@@ -54,9 +54,12 @@ const props = {
 
 const unavailable = PreparationUnavailable.make({ reason: "noTravel" });
 
-const opened = (links: ReadonlyArray<string> = []) =>
+const opened = (links: ReadonlyArray<string> = [], target = dragged) =>
   Effect.gen(function* () {
-    const story = yield* Story.make(ScheduleReviewNoDeps, props);
+    const story = yield* Story.make(ScheduleReviewNoDeps, {
+      ...props,
+      selection: { ...props.selection, target },
+    });
 
     story
       .loaded("stored", stored)
@@ -73,14 +76,18 @@ const stale =
 
 const unknown = "The save could not be confirmed. Check the latest schedule before trying again.";
 
-it.effect("closes what a drag opened, or a change taken back, without asking", () =>
+it.effect("closes without asking after restoring the opened or dragged time", () =>
   Effect.gen(function* () {
-    for (const clock of ["11:00", "11:00:00"]) {
-      const story = yield* opened();
+    for (const [target, clock] of [
+      [original, "09:00"],
+      [dragged, "11:00"],
+      [dragged, "11:00:00"],
+    ] as const) {
+      const story = yield* opened([], target);
 
       story
         .send(later)
-        .send(Message.ChangedTarget({ ...dragged, clock }))
+        .send(Message.ChangedTarget({ ...target, clock }))
         .send(Message.RequestedClose())
         .emitted(Events.Closed({ changed: false }));
       expect(story.model.asking).toBe(false);

@@ -209,7 +209,6 @@ it.effect("coalesces a reconnect for a slow subscriber and replays the latest ch
 
 it.effect("conforms the observed request, abort and reconnect sequence", () =>
   Effect.gen(function* () {
-    yield* Effect.promise(() => init());
     const frames: Frame[] = [];
 
     const run = yield* observe(
@@ -226,6 +225,8 @@ it.effect("conforms the observed request, abort and reconnect sequence", () =>
     yield* TestClock.adjust(1_000);
     expect(yield* Queue.take(run.events)).toBe("ready");
 
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
+    yield* Effect.promise(() => init());
     const spec = householdChangesSpec("Reconnect");
     const trace = householdChangesTrace(frames);
     const result = conform({ ...spec, trace, hidden: 3 });
@@ -244,7 +245,6 @@ it.effect("conforms the observed request, abort and reconnect sequence", () =>
 
 it.effect("conforms committed writes through body silence, reconnect and countdown refetch", () =>
   Effect.gen(function* () {
-    yield* Effect.promise(() => init());
     const firstBody = yield* Queue.unbounded<Uint8Array>();
     const secondBody = yield* Queue.unbounded<Uint8Array>();
     const rendered = yield* Queue.unbounded<number>();
@@ -381,6 +381,8 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
     yield* TestClock.adjust("5 seconds");
     expect(yield* Queue.take(rendered)).toBe(2);
 
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
+    yield* Effect.promise(() => init());
     const spec = householdChangesSpec("BodyDelivery");
     const trace = householdChangesTrace(frames);
     const result = conform({ ...spec, trace, hidden: 3 });

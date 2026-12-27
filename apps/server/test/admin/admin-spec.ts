@@ -58,6 +58,7 @@ export async function checkTrace(
   corrupt: NonNullable<Observation["state"]>,
   limit = 100_000,
 ) {
+  if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
   await init();
   const spec = adminSpec(name);
   const result = conform({ ...spec, trace });

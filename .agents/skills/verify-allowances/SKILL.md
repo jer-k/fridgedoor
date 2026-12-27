@@ -46,7 +46,7 @@ drafts separately from server authorization.
 From the repo root, with the pinned tools:
 
 ```sh
-pnpm vitest run apps/server/test/allowances apps/web/test/allowances
+pnpm verify:model allowances
 pnpm exec everystate -json -config .agents/skills/verify-allowances/Race.cfg \
   .agents/skills/verify-allowances/AllowanceLedger.tla
 ```

@@ -15,6 +15,15 @@ const checkTrace = Effect.fnUntraced(function* (
   config: "Race" | "Redo" | "History",
   trace: Observation[],
 ) {
+  expect(trace.flatMap(({ state }) => state?.["outcome"] ?? [])).toEqual(
+    {
+      Race: ["receipt", "receipt", "Conflict", "Conflict", "receipt"],
+      Redo: ["Conflict", "receipt"],
+      History: ["receipt", "receipt", "receipt"],
+    }[config],
+  );
+
+  if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
   yield* Effect.promise(() => init());
   const spec = allowanceSpec(config);
   const result = conform({ ...spec, trace });
@@ -107,10 +116,6 @@ describe.each(databases)("Allowance ledger conformance on $dialect", ({ fixtureL
             { action: "Deliver", params: [2, false] },
             yield* Effect.result(f.allowance.approve(fresh)),
           );
-          expect(trace.flatMap(({ state }) => state?.["outcome"] ?? [])).toEqual([
-            "Conflict",
-            "receipt",
-          ]);
           yield* checkTrace("Redo", trace);
         }).pipe(f.withClock);
       }),

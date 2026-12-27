@@ -54,6 +54,17 @@ describe.each(kitchenTimerDatabases)(
           yield* record("Start", [1, 2], yield* start.pipe(Effect.result));
 
           const trace = kitchenTimerTrace(entries);
+          expect(trace.flatMap(({ state }) => state?.["outcome"] ?? [])).toEqual([
+            "ok",
+            "ok",
+            "ok",
+            "conflict",
+            "ok",
+            "ok",
+            "ok",
+          ]);
+
+          if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
           yield* Effect.promise(() => init());
           const spec = kitchenTimersSpec("Race");
           const accepted = conform({ ...spec, trace });

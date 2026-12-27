@@ -54,7 +54,7 @@ test("retains a partial pairing code across edits and clears a submitted code on
   );
 });
 
-test("an admin phone links a wall without a wall login and changes only the next launch @phone @pg", async ({
+test("an admin phone links a wall without a wall login and changes only the next launch @phone", async ({
   page: wall,
   browser,
 }) => {
@@ -260,7 +260,7 @@ test("serializes pairing starts across tabs and keeps the code through an access
   );
 });
 
-test("a stale Settings tab cannot reuse a revoked browser proof for the next link @phone @pg", async ({
+test("a stale Settings tab cannot reuse a revoked browser proof for the next link @phone", async ({
   page: wall,
   browser,
 }) => {

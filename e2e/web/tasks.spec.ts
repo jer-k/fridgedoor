@@ -1059,17 +1059,11 @@ test("requires a fresh routine action when the displayed revisions change", asyn
 });
 
 for (const change of ["roster reflow", "action change", "task removal", "cancellation"] as const) {
-  test(`handles a native touch on Skip across ${change}`, async ({
+  test(`handles a native touch on Skip across ${change} @native-tablet`, async ({
     page,
     request,
     emptyHousehold,
-    browserName,
-  }, testInfo) => {
-    test.skip(
-      browserName !== "chromium" || !testInfo.project.name.endsWith("tablet portrait"),
-      "Uses Chromium CDP to hold a native touch across a tablet layout change",
-    );
-
+  }) => {
     const title = "Brush teeth";
     const memberId = "z-ada";
     const otherId = "housemate-0";
@@ -1453,17 +1447,11 @@ for (const scenario of [
 }
 
 for (const actor of ["sam", "ada"] as const) {
-  test(`cancels a native touch on Undo when ${actor} replaces its completion`, async ({
+  test(`cancels a native touch on Undo when ${actor} replaces its completion @native-tablet`, async ({
     page,
     request,
     emptyHousehold,
-    browserName,
-  }, testInfo) => {
-    test.skip(
-      browserName !== "chromium" || !testInfo.project.name.endsWith("tablet portrait"),
-      "Uses Chromium CDP to hold a native touch while SSE refreshes the menu",
-    );
-
+  }) => {
     const chore = await sharedChore(page, request, emptyHousehold, true);
 
     const trigger = page.getByRole("button", {
@@ -1607,17 +1595,11 @@ async function holdCompletionTouch(page: Page, button: Locator, update: () => Pr
 }
 
 for (const surface of ["Today", "Tasks"] as const) {
-  test(`keeps Sam’s credit when a held ${surface} toggle becomes Undo`, async ({
+  test(`keeps Sam’s credit when a held ${surface} toggle becomes Undo @native-tablet`, async ({
     page,
     request,
     emptyHousehold,
-    browserName,
-  }, testInfo) => {
-    test.skip(
-      browserName !== "chromium" || !testInfo.project.name.endsWith("tablet portrait"),
-      "Uses Chromium CDP to hold a touch through a live completion",
-    );
-
+  }) => {
     const today = surface === "Today";
 
     const chore = await sharedChore(
@@ -1664,17 +1646,11 @@ for (const surface of ["Today", "Tasks"] as const) {
   });
 }
 
-test("does not complete the next routine step under a held Mark done", async ({
+test("does not complete the next routine step under a held Mark done @native-tablet", async ({
   page,
   request,
   emptyHousehold,
-  browserName,
-}, testInfo) => {
-  test.skip(
-    browserName !== "chromium" || !testInfo.project.name.endsWith("tablet portrait"),
-    "Uses Chromium CDP to hold a touch through a routine update",
-  );
-
+}) => {
   const api = `${emptyHousehold}/api`;
   const member = { id: "ada", name: "Ada", colour: "#27634c" };
   await expect(await request.post(`${api}/members`, { data: member })).toBeOK();
@@ -1743,7 +1719,7 @@ test("does not complete the next routine step under a held Mark done", async ({
   expect(writes).toEqual(["PUT"]);
 });
 
-test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", async ({
+test("keeps streaks in step with a routine and peer Undo at narrow widths", async ({
   page,
   request,
   emptyHousehold: origin,
@@ -2111,7 +2087,7 @@ for (const [device, size, search] of [
   ["wall", { width: 1920, height: 1080 }, "?density=wall"],
 ] as const)
   for (const range of ["day", "week"] as const)
-    test(`keeps the ${range} board still from its first frame on a ${device}`, async ({
+    test(`keeps the ${range} board still from its first frame on a ${device} @fixed-app`, async ({
       page,
       request,
       emptyHousehold: origin,

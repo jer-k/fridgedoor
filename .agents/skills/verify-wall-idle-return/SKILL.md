@@ -87,7 +87,7 @@ first cover.
 From the repo root:
 
 ```sh
-pnpm vitest --run apps/web/test/shell/wall-idle-return
+pnpm verify:model wall-idle-return
 ```
 
 - `wall-idle-return.test.ts` checks every property in every config, each

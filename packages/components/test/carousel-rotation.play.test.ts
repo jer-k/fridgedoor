@@ -388,7 +388,6 @@ it.effect("publishes a fresh countdown after manual navigation and clears it on 
 
 it.effect("a refusing consumer's run through every rotation input conforms to the model", () =>
   Effect.gen(function* () {
-    yield* Effect.promise(() => init());
     const play = yield* mountRotation(3);
     yield* advance(32);
     const first = play.cycle();
@@ -428,12 +427,15 @@ it.effect("a refusing consumer's run through every rotation input conforms to th
     yield* advance(fade + interval + fade);
     yield* settle;
 
+    expect(play.index()).toBe(2);
+
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
+    yield* Effect.promise(() => init());
     const trace = rotationTrace(play.frames);
     const result = conform({ ...rotationSpec("Refuse"), trace });
     const lines = trace.split("\n");
     expect(result.status, JSON.stringify({ trace: lines, result }, null, 2)).toBe("conforms");
     expect(result.matched).toBe(lines.length);
-    expect(play.index()).toBe(2);
 
     const decodeHold = Schema.decodeUnknownSync(
       Schema.Struct({ held: Schema.NullOr(RotationHold) }),

@@ -25,6 +25,7 @@ export async function replay(
   line: number,
   corrupt: NonNullable<Observation["state"]>,
 ) {
+  if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
   await init();
   const source = spec(model);
   const result = conform({ ...source, trace });

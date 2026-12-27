@@ -460,7 +460,7 @@ async function stackedChores(page: Page, request: APIRequestContext, origin: str
   return { first, next, writes, point, replaced, complete };
 }
 
-test("a native touch held while a peer replaces a reminder cannot dismiss the next row @pg", async ({
+test("a native touch held while a peer replaces a reminder cannot dismiss the next row", async ({
   page,
   request,
   browserName,
@@ -484,7 +484,7 @@ test("a native touch held while a peer replaces a reminder cannot dismiss the ne
   }
 });
 
-test("a native touch held while its reminder gets a new version writes nothing @pg", async ({
+test("a native touch held while its reminder gets a new version writes nothing", async ({
   page,
   request,
   browserName,
@@ -582,7 +582,7 @@ async function unselectedTabAt(page: Page, point: { x: number; y: number }) {
 }
 
 for (const removal of ["completion", "opt-out"] as const) {
-  test(`removing the final reminder by ${removal} during a press cannot activate a page control underneath @pg`, async ({
+  test(`removing the final reminder by ${removal} during a press cannot activate a page control underneath`, async ({
     page,
     request,
     browserName,
@@ -672,7 +672,7 @@ test("shows a focused empty state after a keyboard dismissal and hides it on Tab
   await expect(inbox.getByText("No reminders due.")).not.toBeVisible();
 });
 
-test("allows a native scroll beginning on Dismiss without submitting an action @pg", async ({
+test("allows a native scroll beginning on Dismiss without submitting an action", async ({
   page,
   request,
   browserName,
@@ -703,7 +703,7 @@ test("allows a native scroll beginning on Dismiss without submitting an action @
   }
 });
 
-test("a second press starting 150 ms after dismissal still belongs to the old row at 650 ms @pg", async ({
+test("a second press starting 150 ms after dismissal still belongs to the old row at 650 ms", async ({
   page,
   request,
   browserName,
@@ -732,7 +732,7 @@ test("a second press starting 150 ms after dismissal still belongs to the old ro
   }
 });
 
-test("a rapid press cannot activate the page underneath a dismissed final reminder on a late release @pg", async ({
+test("a rapid press cannot activate the page underneath a dismissed final reminder on a late release", async ({
   page,
   request,
   browserName,
@@ -777,7 +777,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
 });
 
 for (const mode of ["night-schedule", "screensaver"] as const) {
-  test(`wall ${mode} pauses the visible inbox and consumes the wake tap over a due reminder @pg`, async ({
+  test(`wall ${mode} pauses the visible inbox and consumes the wake tap over a due reminder`, async ({
     page,
     request,
     emptyHousehold: origin,
@@ -911,7 +911,7 @@ test("returns focus to the inbox when a retry succeeds during a read failure", a
   await expect(page.getByRole("complementary", { name: "Reminders" })).toBeFocused();
 });
 
-test("a queued second touch uses the input time even when delivered late @pg", async ({
+test("a queued second touch uses the input time even when delivered late", async ({
   page,
   request,
   browserName,
@@ -975,7 +975,7 @@ test("a queued second touch uses the input time even when delivered late @pg", a
 });
 
 for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const) {
-  test(`keeps the private photo chooser under a press through late reminder ${arrival} @pg`, async ({
+  test(`keeps the private photo chooser under a press through late reminder ${arrival}`, async ({
     page,
     request,
     browserName,
@@ -1127,7 +1127,7 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
   });
 }
 
-test("an interrupted context press cannot hide a new reminder on Tasks @pg", async ({
+test("an interrupted context press cannot hide a new reminder on Tasks", async ({
   page,
   request,
   emptyHousehold: origin,

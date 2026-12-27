@@ -112,7 +112,7 @@ test("aligns the Show chores label with its switch in both densities @phone", as
   }
 });
 
-test("opts into scheduled chores and checks the right part and person across reload @phone @pg", async ({
+test("opts into scheduled chores and checks the right part and person across reload @phone", async ({
   page,
   request,
   emptyHousehold,
@@ -282,7 +282,7 @@ for (const view of ["agenda", "people"]) {
   );
 }
 
-test("shares an overdue slot with Today and Tasks during a display change @phone @pg", async ({
+test("shares an overdue slot with Today and Tasks during a display change @phone", async ({
   page,
   request,
   emptyHousehold,
@@ -1066,7 +1066,7 @@ test("keeps a folded chore retry focused while the calendar list is still loadin
   await expect(bins(page)).toBeEnabled();
 });
 
-test("counts scheduled slots in Month and opens the correct Agenda for a live update @phone @pg", async ({
+test("counts scheduled slots in Month and opens the correct Agenda for a live update @phone", async ({
   page,
   request,
   emptyHousehold,
@@ -1465,7 +1465,7 @@ test("counts skipped, missed and overdue slots only on their scheduled Month dat
   await expect(carried.getByRole("checkbox", { name: /missed/ })).toHaveCount(0);
 });
 
-test("groups People chores by slot and puts shared work in one column @phone @pg", async ({
+test("groups People chores by slot and puts shared work in one column @phone", async ({
   page,
   request,
   emptyHousehold,

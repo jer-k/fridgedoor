@@ -84,6 +84,7 @@ pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
 pnpm typecheck    # TypeScript and strict Effect diagnostics across all project references
 pnpm test         # Vitest (add --run for a single run)
+pnpm verify:model carousel-rotation  # local verification for one component
 pnpm google:connect --server URL  # connect a Google account through a loopback redirect
 pnpm storybook    # Storybook on :6006, with DevTools on :4777
 pnpm build:storybook  # static Storybook in apps/web/build/storybook-static
@@ -111,19 +112,21 @@ changes behavior. A change with no runtime effect says so instead. See
 [Preview verification](docs/preview-verification.md). For UI changes,
 complete the [visual review](#visual-review-for-ui-changes) before marking ready.
 
-CI runs static checks, one Vitest job with both SQLite and Postgres, the
-Storybook package and accessibility tests and the Docker smoke test in `check.yml`. On PRs
-and pushes to main, `e2e.yml` runs the quick matrix. It runs every browser
-scenario on representative devices, repeats selected workflows on Postgres
-and tests both workerd stores. Nightly and manual E2E runs exercise every
-combination. Local Playwright defaults to the full matrix. See
-[CI coverage](docs/ci.md) for project selection and local commands.
+CI runs static checks, parallel Vitest jobs, Storybook package and
+accessibility tests and the Docker smoke test in `check.yml`. Test store
+and HTTP behavior on both SQLite and Postgres. In `e2e.yml`, browser tests
+use SQLite. Separate HTTP jobs exercise both workerd stores. On PRs and
+pushes to main, the quick matrix uses representative devices in both
+engines. Nightly and manual runs expand viewport coverage. Local Playwright
+defaults to the full matrix. See [CI coverage](docs/ci.md) for selectors
+and local commands.
 `deploy-main.yml` deploys the app, MCP and Storybook base Workers from `main`.
 `preview.yml` deploys the named Previews for same-repository PRs that are
 ready for review, links them in one PR comment and removes them when the PR
 closes. It skips drafts and PRs that change only tests or docs. The workflows publish public URLs.
 App PR Previews start with demo data.
-Set `E2E_SUITE=components` or `E2E_SUITE=app` to run one group locally.
+Set `E2E_SUITE=components`, `E2E_SUITE=static` or `E2E_SUITE=app` to run the
+live workbench, built workbench or Node app locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
 
 For the deployment workflows, actionlint 1.7.12 needs an exclusion for the
@@ -317,7 +320,8 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   server tests. Playwright specs mirror the code they cover under `e2e/`
   (`e2e/calendar/ui/month.spec.ts`, `e2e/components/pager.spec.ts`,
   `e2e/web/smoke.spec.ts`), with shared helpers in `e2e/support/`. Use role
-  or text locators.
+  or text locators. Follow [Choosing test coverage](#choosing-test-coverage)
+  before adding, expanding or removing tests.
 - **Stories**: Storybook stories are few and curated, about one per
   component, grouped by area. They live in `test/` as `x.stories.ts` beside
   the cases they draw on. A story varies through Controls, presets and toolbar
@@ -340,6 +344,111 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   compatible with the installed Effect and TypeScript releases. Re-read the
   shipped guides on upgrade. The pnpm release-age exemption covers Effect
   packages.
+
+## Choosing test coverage
+
+The PR goal is **under five minutes from push to the last required result**,
+including queue time. Start with the failure a test should catch. Find the
+closest existing test and extend it when possible. Exercise permutations at
+the cheapest layer that can observe the failure. Keep a representative
+integration path across each boundary the feature depends on.
+
+| What could break                                                         | Where to test it                                                                                      |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Rules, dates, ordering, validation                                       | Pure Vitest cases, with a table for variations                                                        |
+| Persistence, retries, conflicts, transactions                            | Store tests and direct HTTP tests on SQLite and Postgres. Keep MCP contract and integration coverage. |
+| Drafts, loading order, failed reads, recovery                            | Headless Effect UI scene and play tests with controlled responses and clocks                          |
+| Shared control behavior                                                  | Component tests. Use a real browser for layout, native input, focus, scrolling and animation frames.  |
+| Feature wiring, navigation, offline storage, live updates across devices | Focused app Playwright flows. Seed unrelated prerequisites through the API.                           |
+
+For example, test each editor's dirty-state transitions headlessly. Exercise
+shared dismissal gestures and focus return in the component. Keep an app
+case that proves the editor opens the right confirmation and preserves its
+draft. An editor with a nested confirmation needs its own regression case.
+
+### Formal verification during development
+
+- Run formal verification locally only for components or services affected by
+  your change. Check `.agents/skills/verify-<component>/SKILL.md` for covered
+  files, shared dependencies and the model's assumptions. Changes to a model
+  or its trace harness also count.
+- Run `pnpm verify:model <component>` for each affected component before
+  handoff. For example, `pnpm verify:model carousel-rotation` runs the
+  rotation model, injected faults, fingerprint and implementation replays.
+  Follow the skill for any additional checks. Report results and gaps in
+  the PR. Skip formal verification for unrelated work.
+- `pnpm test`, `pnpm check`, `pnpm verify` and CI run ordinary tests only.
+  Passing a file path to Vitest does not enable formal verification.
+- If a coverage fingerprint changes, review the diff since the last
+  verification. Reconcile the model and traces with the implementation
+  before recording the new fingerprint. Never refresh it just to pass.
+- Keep ordinary assertions in mixed replay tests independent of Everystate.
+  Keep dedicated model and fingerprint files out of the default
+  [Vitest projects](vitest.config.ts). Register the affected files in the
+  [component runner](test/support/verify-model.ts). Keep formal checks out
+  of every CI workflow, including nightly runs.
+
+### Browser coverage
+
+- Choose a representative project for each flow. For every additional
+  engine, viewport or store, identify the distinct failure it could catch.
+  Keep regressions on the profile that exposed them. Preserve both engines
+  for rendering and input differences, and both workerd stores for runtime
+  behavior. Continue the visual review below at all affected sizes.
+- Check [the current selectors](playwright.config.ts) and [tag table](docs/ci.md#adding-coverage).
+  The quick matrix already selects both engines for ordinary specs.
+  Use tags for extra viewports and to constrain native or fixed-size cases.
+  Never replay UI workflows to test another database in CI.
+  Avoid whole-file repeats for one case and extra size projects when a test
+  sets its own viewport. Check the actual viewport, density and input mode.
+- For selection changes, compare Playwright `--list --reporter=list` before
+  and after across quick and full, including app, components, the static
+  workbench and both workerd stores.
+  Run affected cases on the retained profiles. Discovery alone misses
+  runtime skips. In the PR, name the risk, changed execution counts and
+  where each removed assertion or profile is still covered.
+- Wait for observable state. Keep real timing where timing is the behavior.
+  Investigate failures before changing waits. Preserve isolation, failure
+  traces, accessibility checks and model invariants. Never meet the time
+  goal by weakening assertions, hiding failures with retries or silently
+  skipping coverage.
+
+### CI cleanup plan
+
+This is a sequence for assigned cleanup work. Keep feature changes scoped
+to their own coverage. Repeat the measurements as coverage changes.
+
+1. **Refresh the baseline after in-flight work lands.** Sync the planning
+   branch with `main`. Record the base SHA, selected and executed cases by
+   project and store, recent failing profiles, queue time, setup, slow jobs,
+   per-case durations and total runner-minutes. Compare Check and E2E on
+   the same SHA. Track cancellations and failures separately.
+2. **Restore full runs and measure parallelism.** Recover nightly results,
+   including both Worker checks, and investigate failures inside cancelled
+   runs. Trial duration-balanced Playwright shards and keep the database
+   and unit jobs separate. Keep coverage fixed while comparing elapsed
+   time, contention and runner-minutes.
+3. **Remove proven repeats.** Start with fixed-size task and theme tests.
+   Replace file-wide tablet selection with explicit native touch and
+   regression cases. Verify that every scenario still executes somewhere
+   in quick CI and that required browser and store combinations survive.
+4. **Move permutations and reduce setup.** Take separate passes over
+   discard flows, Settings read order, and task recovery. Add and run the
+   replacement tests before trimming browser steps. Benchmark household
+   startup and workbench navigation separately. Check for leaked state
+   across tests before sharing any setup.
+5. **Validate before narrowing the default matrix.** Require a green full
+   run before relying on nightly coverage. Compare the candidate with the
+   previous matrix on the same revisions. Restore any profile that catches
+   a missed failure. Report median and p95 push-to-result time, runner-minutes
+   and first-attempt failures. Update [CI coverage](docs/ci.md) with the
+   rules that actually shipped.
+
+For parallel cleanup, give each assignment disjoint files and one measurable
+outcome. One owner integrates changes to workflow files, test selectors and
+shared fixtures. Feature assignments should send that owner any required
+selector changes. Each handoff includes the base SHA, tests run, before and
+after results, and remaining coverage gaps.
 
 ## Visual review for UI changes
 

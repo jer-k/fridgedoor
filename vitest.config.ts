@@ -25,9 +25,25 @@ const webUiTests = [
   "test/**/!(demo-screensaver|display-settings|draggable-week|home|month-view|paged-month|paged-week|reminder-inbox|rewards-settings|today-dashboard-focus|time-views|wall-idle-return).play.test.ts",
 ];
 
+const regularTests = { env: { FRIDGEDOOR_VERIFY_MODEL: "" } };
+
+const modelTests = {
+  "apps/server": [
+    "test/**/*{.model,-model}.test.ts",
+    "test/**/*.fingerprint.test.ts",
+    "test/allowances/allowances.test.ts",
+    "test/kitchen-timers/kitchen-timers.test.ts",
+    "test/lists/lists.test.ts",
+    "test/reminders/reminders.test.ts",
+    "test/rewards/rewards.test.ts",
+    "test/tasks/task-completions.test.ts",
+  ],
+  "apps/web": ["test/**/*{.model,-model}.test.ts", "test/shell/wall-idle-return.test.ts"],
+  "packages/components": ["test/carousel-rotation.test.ts"],
+};
+
 export default defineConfig({
   test: {
-    passWithNoTests: true,
     projects: [
       {
         test: {
@@ -55,14 +71,16 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/components",
+          ...regularTests,
           root: "packages/components",
           include: ["test/**/*.test.ts"],
-          exclude: [...defaultExclude, ...componentUiTests],
+          exclude: [...defaultExclude, ...componentUiTests, ...modelTests["packages/components"]],
         },
       },
       {
         test: {
           name: "@fridgedoor/components-ui",
+          ...regularTests,
           root: "packages/components",
           include: componentUiTests,
           ...headlessUi,
@@ -85,21 +103,25 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/server",
+          ...regularTests,
           root: "apps/server",
           include: ["test/**/*.test.ts"],
+          exclude: [...defaultExclude, ...modelTests["apps/server"]],
         },
       },
       {
         test: {
           name: "@fridgedoor/web",
+          ...regularTests,
           root: "apps/web",
           include: ["test/**/*.test.ts"],
-          exclude: [...defaultExclude, ...webUiTests],
+          exclude: [...defaultExclude, ...webUiTests, ...modelTests["apps/web"]],
         },
       },
       {
         test: {
           name: "@fridgedoor/web-ui",
+          ...regularTests,
           root: "apps/web",
           include: webUiTests,
           ...headlessUi,
@@ -116,7 +138,14 @@ export default defineConfig({
         test: {
           name: "anti-slop",
           globals: true,
-          include: ["tools/oxlint/anti-slop/**/*.test.ts"],
+          include: [
+            "tools/oxlint/anti-slop/**/*.test.ts",
+            "test/support/require-readable-spacing-cli.test.ts",
+          ],
+          exclude: [
+            ...defaultExclude,
+            "tools/oxlint/anti-slop/rules/require-readable-spacing-cli.test.ts",
+          ],
         },
       },
     ],

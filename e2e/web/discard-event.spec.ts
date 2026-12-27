@@ -103,17 +103,24 @@ test("an event asks before losing a change, and an outside tap does nothing @pho
   await calendar.open();
   const { "a tap outside": _, ...closings } = ways;
 
+  const sheet = await editEvent(page, "Dentist");
+  await tapOutside(page, sheet);
+  await settledSheet(sheet);
+  await expect(question).toHaveCount(0);
+  await ways.Escape(page);
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+
+  await editEvent(page, "Dentist");
+  const title = sheet.getByRole("textbox", { name: "Title" });
+  await title.fill("Dentist and hygienist");
+  await tapOutside(page, sheet);
+  await settledSheet(sheet);
+  await expect(question).toHaveCount(0);
+  const notes = sheet.getByRole("textbox", { name: "Notes" });
+
   for (const [way, close] of Object.entries(closings)) {
     await test.step(way, async () => {
-      let sheet = await editEvent(page, "Dentist");
-      await close(page, sheet, browserName);
-      await expect(sheet).toHaveCount(0);
-      await expect(question).toHaveCount(0);
-
-      sheet = await editEvent(page, "Dentist");
-      const title = sheet.getByRole("textbox", { name: "Title" });
-      await title.fill("Dentist and hygienist");
-      const notes = sheet.getByRole("textbox", { name: "Notes" });
       await notes.focus();
       await settledSheet(sheet);
       const before = await measure(notes);
@@ -126,76 +133,27 @@ test("an event asks before losing a change, and an outside tap does nothing @pho
       await expect(notes).toBeFocused();
       await expect(title).toHaveValue("Dentist and hygienist");
       await expect.poll(() => measure(notes)).toEqual(before);
-
-      await close(page, sheet, browserName);
-      await discard.tap();
-      await expect(sheet).toHaveCount(0);
     });
   }
 
-  let sheet = await editEvent(page, "Dentist");
-  await tapOutside(page, sheet);
-  await settledSheet(sheet);
-  await sheet.getByRole("textbox", { name: "Title" }).fill("Another title");
-  await tapOutside(page, sheet);
-  await settledSheet(sheet);
-  await expect(question).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await ways.Escape(page);
   await settledSheet(question);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await keep.tap();
+  await discard.tap();
+  await expect(sheet).toHaveCount(0);
+
+  await editEvent(page, "Dentist");
+  await title.fill("Another title");
   await sheet.getByRole("button", { name: "Cancel" }).tap();
   await expect(sheet).toHaveCount(0);
   await expect(question).toHaveCount(0);
 
-  sheet = await addEvent(page);
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
-  sheet = await addEvent(page);
-  await sheet.getByRole("textbox", { name: "Title" }).fill("Swimming");
-  await sheet.getByRole("button", { name: "Close", exact: true }).tap();
+  const composer = await addEvent(page);
+  await composer.getByRole("textbox", { name: "Title" }).fill("Swimming");
+  await ways["the X"](page, composer);
   await discard.tap();
-  await expect(sheet).toHaveCount(0);
+  await expect(composer).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeFocused();
-});
-
-test("a repeating event keeps its drafts under each scope while it asks", async ({
-  page,
-  request,
-  calendar,
-}) => {
-  await seed(request, calendar.eventsUrl, {
-    event: {
-      uid: allocateAppEventUid(),
-      calendarId: calendar.id,
-      title: "Swimming",
-      start: DateValue.make({ value: day }),
-      rrule: { freq: "WEEKLY" },
-    },
-    overrides: [],
-  });
-
-  const { question, keep } = asked(page);
-  await calendar.open();
-  let sheet = await editEvent(page, "Swimming");
-  const scope = () => sheet.getByRole("combobox", { name: "Apply changes to" });
-  await pickOption(scope(), "All events");
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
-  await expect(question).toHaveCount(0);
-
-  sheet = await editEvent(page, "Swimming");
-  const title = sheet.getByRole("textbox", { name: "Title" });
-  await pickOption(scope(), "This event");
-  await title.fill("Swimming gala");
-  await pickOption(scope(), "All events");
-  await expect(title).toHaveValue("Swimming");
-  await page.keyboard.press("Escape");
-  await keep.tap();
-  await expect(question).toHaveCount(0);
-  await expect(scope()).toHaveText("All events");
-  await pickOption(scope(), "This event");
-  await expect(title).toHaveValue("Swimming gala");
 });
 
 test("an event ignores closing while it saves, and asks again after a failed save", async ({

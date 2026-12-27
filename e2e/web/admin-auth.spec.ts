@@ -103,7 +103,7 @@ test.describe("browser HTTP Basic", () => {
   test.use({
     httpCredentials: { username: adminCredentials.email, password: adminCredentials.password },
   });
-  test("guides a fresh household from Tasks and resumes saved setup without requiring a shared zone or calendars @pg @phone", async ({
+  test("guides a fresh household from Tasks and resumes saved setup without requiring a shared zone or calendars @phone", async ({
     page,
     installation,
     request,
