@@ -25,10 +25,32 @@ const webUiTests = [
   "test/**/!(demo-screensaver|display-settings|draggable-week|home|month-view|paged-month|paged-week|reminder-inbox|rewards-settings|today-dashboard-focus|time-views|wall-idle-return).play.test.ts",
 ];
 
+const modelTests = {
+  "apps/server": [
+    "test/**/*{.model,-model}.test.ts",
+    "test/allowances/allowances.test.ts",
+    "test/kitchen-timers/kitchen-timers.test.ts",
+    "test/lists/lists.test.ts",
+    "test/reminders/reminders.test.ts",
+    "test/rewards/rewards.test.ts",
+    "test/tasks/task-completions.test.ts",
+  ],
+  "apps/web": ["test/**/*{.model,-model}.test.ts", "test/shell/wall-idle-return.test.ts"],
+  "packages/components": ["test/carousel-rotation.test.ts"],
+};
+
 export default defineConfig({
   test: {
-    passWithNoTests: true,
+    passWithNoTests: !process.env["CI"],
     projects: [
+      {
+        test: {
+          name: "fridgedoor-models",
+          include: Object.entries(modelTests).flatMap(([root, files]) =>
+            files.map((file) => `${root}/${file}`),
+          ),
+        },
+      },
       {
         test: {
           name: "@fridgedoor/domain",
@@ -57,7 +79,7 @@ export default defineConfig({
           name: "@fridgedoor/components",
           root: "packages/components",
           include: ["test/**/*.test.ts"],
-          exclude: [...defaultExclude, ...componentUiTests],
+          exclude: [...defaultExclude, ...componentUiTests, ...modelTests["packages/components"]],
         },
       },
       {
@@ -87,6 +109,7 @@ export default defineConfig({
           name: "@fridgedoor/server",
           root: "apps/server",
           include: ["test/**/*.test.ts"],
+          exclude: [...defaultExclude, ...modelTests["apps/server"]],
         },
       },
       {
@@ -94,7 +117,7 @@ export default defineConfig({
           name: "@fridgedoor/web",
           root: "apps/web",
           include: ["test/**/*.test.ts"],
-          exclude: [...defaultExclude, ...webUiTests],
+          exclude: [...defaultExclude, ...webUiTests, ...modelTests["apps/web"]],
         },
       },
       {
