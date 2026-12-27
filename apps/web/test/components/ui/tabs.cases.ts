@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
+import { Card } from "../../../src/components/ui/card.ts";
 import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
 import { Tabs } from "../../../src/components/ui/tabs.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
@@ -26,6 +27,7 @@ interface Set {
   readonly initial?: string | undefined;
   readonly nested?: Set | undefined;
   readonly action?: boolean | undefined;
+  readonly card?: boolean | undefined;
 }
 
 const text = <M>(h: Html.H<M>, content: string) =>
@@ -46,6 +48,15 @@ const viewSwitch = (
     onSelect: (value) => Message.PickedView({ set, value }),
   });
 
+const panelText = <M>(h: Html.H<M>, set: Set, value: string) => {
+  const line = text(
+    h,
+    `${set.tabs.find((tab) => tab.value === value)?.label ?? value} for this household`,
+  );
+
+  return set.card === true ? Card(h, { children: [line] }) : line;
+};
+
 const example = (
   h: Html.H<typeof Message.Type>,
   chosen: Readonly<Record<string, string>>,
@@ -59,7 +70,7 @@ const example = (
     tabs: set.tabs,
     action: set.action === true ? viewSwitch(h, chosen, set.key) : null,
     panel: (value) => [
-      text(h, `${set.tabs.find((tab) => tab.value === value)?.label ?? value} for this household`),
+      panelText(h, set, value),
       set.nested !== undefined && value === set.tabs[0]?.value
         ? example(h, chosen, set.nested)
         : null,
@@ -77,6 +88,7 @@ export const TabsExample = Html.component({
     narrow: Schema.optional(Schema.Boolean),
     rtl: Schema.optional(Schema.Boolean),
     action: Schema.optional(Schema.Boolean),
+    card: Schema.optional(Schema.Boolean),
   }),
   model,
   message: Message,
@@ -89,7 +101,7 @@ export const TabsExample = Html.component({
       $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
   view: (h, { chosen }) => {
-    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, rtl, action } = h.props;
+    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, rtl, action, card } = h.props;
 
     return h.div
       .class("fd-showcase")
@@ -103,6 +115,7 @@ export const TabsExample = Html.component({
             tabs,
             initial,
             action,
+            card,
             nested:
               nestedTabs === undefined
                 ? undefined
@@ -162,6 +175,7 @@ export const tabsExamples = {
   action: { props: { label: "Tasks", tabs: tasks, action: true } },
   actionNarrow: { props: { label: "Tasks", tabs: tasks, action: true, narrow: true } },
   actionRtl: { props: { label: "Tasks", tabs: tasks, action: true, rtl: true } },
+  card: { props: { label: "Tasks", tabs: tasks, card: true } },
   rtl: { props: { label: "Rooms", tabs: rooms, initial: "pets", narrow: true, rtl: true } },
 } as const;
 

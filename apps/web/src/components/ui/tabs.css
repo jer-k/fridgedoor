@@ -1,0 +1,5 @@
+@layer utilities {
+  .fd-ui-tab {
+    padding-inline: calc(var(--fd-ui-spacing) * 4 + 1px);
+  }
+}

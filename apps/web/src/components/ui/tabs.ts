@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { Component, Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Tabs as KitTabs } from "effect/ui/kit";
+import "./tabs.css";
 
 /** One section of a page: its value, its visible label and whether it can be chosen. */
 export interface TabItem<Value extends string> {
@@ -33,8 +34,9 @@ export interface TabsOptions<M, R, Value extends string, A = never> {
   readonly action?: View.Content<M, A> | null | undefined;
 }
 
+/** The side padding is a `Card`'s padding and border, so a tab's text lines up with the card below. */
 const tabBase =
-  "box-border m-0 inline-flex min-h-target min-w-target shrink-0 items-center justify-center whitespace-nowrap border-0 border-b-3 border-solid bg-transparent px-3 py-2 font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "fd-ui-tab box-border m-0 inline-flex min-h-target min-w-target shrink-0 items-center justify-center whitespace-nowrap border-0 border-b-3 border-solid bg-transparent py-2 font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /**
  * Scrolls only the tab list, never the page, so that the tab is in view with
