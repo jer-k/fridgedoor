@@ -126,6 +126,7 @@ export const inputExamples = {
     props: { label: "Recipe link", value: "https://example.com/tacos", readOnly: true },
   },
   saving: { props: { ...filled, save: true, enterKey: "done" } },
+  numeric: { props: { label: "Portions", kind: "numeric", placeholder: "4" } },
   decimal: { props: { label: "Weekly amount", kind: "decimal", placeholder: "12.50" } },
   negative: { props: { label: "Balance change", kind: "decimal", value: "-12.50" } },
   long: {
@@ -178,7 +179,7 @@ export const InputShowcase = Html.component({
         show("readOnly"),
       ),
       ShowcaseRow(h, "Kinds", show("search"), show("email"), show("url"), show("password")),
-      ShowcaseRow(h, "Amounts", show("decimal"), show("negative")),
+      ShowcaseRow(h, "Amounts", show("numeric"), show("decimal"), show("negative")),
       ShowcaseRow(
         h,
         "Long, right to left and side by side",

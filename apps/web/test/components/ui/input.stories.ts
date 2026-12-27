@@ -16,7 +16,11 @@ const meta: Meta = {
   argTypes: {
     label: { control: "text" },
     value: { control: "text" },
-    kind: { control: "radio", options: inputKinds },
+    kind: {
+      control: "radio",
+      options: inputKinds,
+      description: "Choose numeric for whole numbers or decimal for amounts with a fraction.",
+    },
     placeholder: { control: "text" },
     hint: { control: "text" },
     error: { control: "text" },
