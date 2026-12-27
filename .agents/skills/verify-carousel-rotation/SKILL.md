@@ -50,10 +50,10 @@ Each property is checked under three consumer configs:
 From the repo root:
 
 ```sh
-pnpm vitest --run packages/components/test/carousel-rotation
+pnpm verify:model carousel-rotation
 ```
 
-This runs, in about 3 seconds (all of it is also in `pnpm check`):
+This runs two files in about three seconds.
 
 - `carousel-rotation.test.ts`: the model check on all three configs, plus
   able-to-fail checks. Each legacy switch must break the property it names.
@@ -145,10 +145,9 @@ Yes, if it changes any of:
   announcer's `aria-live`.
 - The rotation tests, this folder, or the `everystate` pin.
 
-You don't have to remember to check. The coverage record ends with a
-fingerprint of the covered files, and `carousel-rotation.test.ts` (part of
-`pnpm check`) fails when any of them changes without the fingerprint being
-updated. Its message prints the new fingerprint.
+Run `pnpm verify:model carousel-rotation` after editing a covered file.
+The coverage record ends with a fingerprint of these files.
+`carousel-rotation.test.ts` fails on a mismatch and prints the new fingerprint.
 
 Any edit to a covered file fails it, including ones that don't touch
 rotation. To see what changed since the model was last confirmed, diff

@@ -23,7 +23,7 @@ const checkTrace = Effect.fnUntraced(function* (
     }[config],
   );
 
-  if (process.env.CI) return;
+  if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
   yield* Effect.promise(() => init());
   const spec = allowanceSpec(config);
   const result = conform({ ...spec, trace });

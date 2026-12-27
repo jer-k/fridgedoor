@@ -196,7 +196,7 @@ it.effect(
       play.root.setProps({ ...panelProps, listId: "b" });
       yield* play.expect(addInput).toHaveValue("bread");
 
-      if (process.env.CI) return;
+      if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
       yield* Effect.promise(async () => {
         await init();
         const root = "SharedListDrafts";

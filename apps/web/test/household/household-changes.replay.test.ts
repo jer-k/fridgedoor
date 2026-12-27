@@ -225,7 +225,7 @@ it.effect("conforms the observed request, abort and reconnect sequence", () =>
     yield* TestClock.adjust(1_000);
     expect(yield* Queue.take(run.events)).toBe("ready");
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(() => init());
     const spec = householdChangesSpec("Reconnect");
     const trace = householdChangesTrace(frames);
@@ -381,7 +381,7 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
     yield* TestClock.adjust("5 seconds");
     expect(yield* Queue.take(rendered)).toBe(2);
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(() => init());
     const spec = householdChangesSpec("BodyDelivery");
     const trace = householdChangesTrace(frames);

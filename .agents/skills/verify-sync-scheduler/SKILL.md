@@ -66,7 +66,7 @@ against the real scheduler, source recheck and drivers.
 From the repo root:
 
 ```sh
-pnpm vitest --run apps/server/test/feeds/{sync-scheduler-model,sync-scheduler.play,ics-subscriptions}.test.ts
+pnpm verify:model sync-scheduler
 ```
 
 - `sync-scheduler-model.test.ts` checks every config, the coverage

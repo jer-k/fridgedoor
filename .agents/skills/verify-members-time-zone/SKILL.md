@@ -23,8 +23,7 @@ The [time zone contract](../../../docs/household-time-zone.md) defines saved ver
 ## Run it
 
 ```sh
-pnpm test --run apps/server/test/members apps/server/test/household-time-zone \
-  apps/web/test/household/household-settings apps/web/test/household/household-time-zone
+pnpm verify:model members-time-zone
 pnpm exec everystate -json -config .agents/skills/verify-members-time-zone/Members.cfg \
   .agents/skills/verify-members-time-zone/Members.tla
 pnpm exec everystate -json -config .agents/skills/verify-members-time-zone/TimeZone.cfg \

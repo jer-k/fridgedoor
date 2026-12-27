@@ -429,7 +429,7 @@ it.effect("a refusing consumer's run through every rotation input conforms to th
 
     expect(play.index()).toBe(2);
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(() => init());
     const trace = rotationTrace(play.frames);
     const result = conform({ ...rotationSpec("Refuse"), trace });

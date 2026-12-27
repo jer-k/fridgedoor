@@ -117,7 +117,7 @@ it.effect(
         yield* play.expect(notice).toHaveText("");
         trace.push({ state: { requested: 2, shown: [2, 0], notice: 0 } });
 
-        if (process.env.CI) return;
+        if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
         yield* Effect.promise(() => init());
         const spec = outageDisplaySpec("Display");
         const result = conform({ ...spec, trace, hidden: 2 });
@@ -213,7 +213,7 @@ it.effect(
         }
       }
 
-      if (process.env.CI) return;
+      if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
       const spec = outageDisplaySpec("Probe");
       yield* Effect.promise(() => init());
       const result = conform({ ...spec, trace: observations, hidden: 2 });

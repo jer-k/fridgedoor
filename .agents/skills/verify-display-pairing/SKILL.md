@@ -53,7 +53,7 @@ server deadline through a delayed successful poll and subsequent failures.
 From the repo root:
 
 ```sh
-pnpm test --run apps/server/test/displays apps/web/test/display/pairing-settings.play.test.ts
+pnpm verify:model display-pairing
 pnpm exec everystate -json -config .agents/skills/verify-display-pairing/Link.cfg \
   .agents/skills/verify-display-pairing/PairingLink.tla
 ```

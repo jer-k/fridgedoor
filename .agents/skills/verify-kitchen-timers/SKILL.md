@@ -39,12 +39,12 @@ action review and write retries.
 From the repo root with the pinned tools:
 
 ```sh
-pnpm vitest --run apps/server/test/kitchen-timers apps/web/test/kitchen-timers
+pnpm verify:model kitchen-timers
 pnpm exec everystate -json -config .agents/skills/verify-kitchen-timers/Race.cfg \
   .agents/skills/verify-kitchen-timers/KitchenTimerStore.tla
 ```
 
-The suites run in `pnpm check`. Set `TEST_DATABASE_URL` to run the
+Set `TEST_DATABASE_URL` to run the
 server traces against both SQLite and isolated Postgres schemas.
 
 - `kitchen-timers.test.ts` exhausts all four configs with an empty queue,

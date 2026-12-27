@@ -194,6 +194,8 @@ for the endpoints and retry behavior.
 Run `pnpm check` from the repo root before submitting changes. It runs
 `pnpm format:check` (oxfmt), `pnpm lint` (oxlint), `pnpm typecheck` (TypeScript
 and strict Effect diagnostics via Effect TSGo), and `pnpm test --run` (Vitest).
+For changes to a modeled component, run its [local verification](docs/ci.md#local-formal-verification)
+separately, for example `pnpm verify:model carousel-rotation`.
 Use `pnpm format` to apply formatting. The general and Effect anti-slop rules
 and their tests live in [tools/oxlint/anti-slop](tools/oxlint/anti-slop).
 

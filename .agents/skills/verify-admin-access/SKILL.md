@@ -25,7 +25,7 @@ Use the [HTTP contract](../../../docs/admin.md) when reviewing the models.
 ## Run it
 
 ```sh
-pnpm test --run apps/server/test/admin apps/web/test/pages/admin.play.test.ts
+pnpm verify:model admin-access
 pnpm exec everystate -json -config .agents/skills/verify-admin-access/Gate.cfg \
   .agents/skills/verify-admin-access/AdminGate.tla
 pnpm exec everystate -json -config .agents/skills/verify-admin-access/Name.cfg \

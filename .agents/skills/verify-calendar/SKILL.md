@@ -14,7 +14,7 @@ to the protected admin gate also use `verify-admin-access`.
 ## Run the checks
 
 ```sh
-pnpm exec vitest run apps/server/test/calendar-verification packages/calendar/test/edits.test.ts packages/calendar/test/sql
+pnpm verify:model calendar
 pnpm exec everystate -json -config .agents/skills/verify-calendar/Delivery.cfg .agents/skills/verify-calendar/Delivery.tla
 E2E_SUITE=calendar pnpm verify --workers=2
 ```

@@ -20,7 +20,7 @@ const checkTrace = (config: "Mixed" | "Cycles", trace: ReturnType<typeof complet
         : ["ok", "ok", "ok", "conflict", "ok"],
     );
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(() => init());
     const result = conform({ ...completionSpec(config), trace });
     expect(result.status, JSON.stringify({ trace, result }, null, 2)).toBe("conforms");

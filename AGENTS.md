@@ -84,7 +84,7 @@ pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
 pnpm typecheck    # TypeScript and strict Effect diagnostics across all project references
 pnpm test         # Vitest (add --run for a single run)
-pnpm test --run packages/components/test/carousel-rotation  # local model and replay example
+pnpm verify:model carousel-rotation  # local verification for one component
 pnpm google:connect --server URL  # connect a Google account through a loopback redirect
 pnpm storybook    # Storybook on :6006, with DevTools on :4777
 pnpm build:storybook  # static Storybook in apps/web/build/storybook-static
@@ -368,24 +368,25 @@ draft. An editor with a nested confirmation needs its own regression case.
 
 ### Formal verification during development
 
-- When changing a component or service, check the matching
-  `.agents/skills/verify-*/SKILL.md` and its covered files. Include shared
-  code that affects more than one model. Run each affected skill's commands
-  locally before handing off the change. Follow the same process for edits
-  to the specification, trace harness or checker.
-- Run the model searches, injected faults and implementation replays in the
-  skill. For example, `pnpm test --run packages/components/test/carousel-rotation`
-  exercises both the rotation model and the real component. Report the
-  commands and results, including any gaps, in the PR.
+- Run formal verification locally only for components or services affected by
+  your change. Check `.agents/skills/verify-<component>/SKILL.md` for covered
+  files, shared dependencies and the model's assumptions. Changes to a model
+  or its trace harness also count.
+- Run `pnpm verify:model <component>` for each affected component before
+  handoff. For example, `pnpm verify:model carousel-rotation` runs the
+  rotation model, injected faults, fingerprint and implementation replays.
+  Follow the skill for any additional checks. Report results and gaps in
+  the PR. Skip formal verification for unrelated work.
+- `pnpm test`, `pnpm check`, `pnpm verify` and CI run ordinary tests only.
+  Passing a file path to Vitest does not enable formal verification.
 - If a coverage fingerprint changes, review the diff since the last
   verification. Reconcile the model and traces with the implementation
   before recording the new fingerprint. Never refresh it just to pass.
-- Keep formal verification local. Do not run model searches, mutations,
-  fingerprint checks or Everystate trace comparisons in any CI workflow,
-  including nightly runs. Keep ordinary behavior assertions independent
-  of the checker so CI still tests the implementation. Put dedicated model
-  tests in the local `fridgedoor-models` project in [vitest.config.ts](vitest.config.ts).
-  A green CI run gives no evidence that the model was checked.
+- Keep ordinary assertions in mixed replay tests independent of Everystate.
+  Keep dedicated model and fingerprint files out of the default
+  [Vitest projects](vitest.config.ts). Register the affected files in the
+  [component runner](test/support/verify-model.ts). Keep formal checks out
+  of every CI workflow, including nightly runs.
 
 ### Browser coverage
 

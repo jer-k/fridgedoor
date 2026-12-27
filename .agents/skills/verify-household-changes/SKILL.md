@@ -37,7 +37,7 @@ The TLA+ model is checked with the workspace pin of [everystate](https://github.
 From the repo root:
 
 ```sh
-pnpm vitest --run apps/web/test/household/household-changes apps/server/test/changes
+pnpm verify:model household-changes
 ```
 
 Set `TEST_DATABASE_URL` to a test Postgres instance to run the server replay

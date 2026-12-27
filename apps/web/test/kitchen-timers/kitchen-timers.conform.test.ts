@@ -17,7 +17,7 @@ const conforms = Effect.fnUntraced(function* (
   index: number,
   corruptedFields: NonNullable<Observation["state"]>,
 ) {
-  if (process.env.CI) return;
+  if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
   yield* Effect.promise(() => init());
   const root = "KitchenTimerDisplay";
 

@@ -58,7 +58,7 @@ export async function checkTrace(
   line: number,
   corrupt: NonNullable<Observation["state"]>,
 ) {
-  if (process.env.CI) return;
+  if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
   await init();
   const spec = householdSpec(name);
   const result = conform({ ...spec, trace });

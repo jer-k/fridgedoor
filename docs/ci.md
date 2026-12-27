@@ -52,21 +52,17 @@ each main revision.
 
 ## Local formal verification
 
-With `CI=true`, [Vitest](../vitest.config.ts) leaves out the
-`fridgedoor-models` project, including exhaustive searches, injected faults
-and coverage fingerprints. Mixed replay tests still exercise the real
-stores, HTTP handlers and UI. They run their direct assertions and leave
-the Everystate trace comparison to local development. No scheduled or
-manual workflow runs formal verification.
+Formal verification runs only during work on the affected component.
+Use the name from `.agents/skills/verify-<component>/SKILL.md`. For example,
+`pnpm verify:model sync-scheduler` runs the scheduler searches, injected
+faults, coverage fingerprint and implementation replays. The
+[runner](../test/support/verify-model.ts) requires one component and
+rejects CI runs. See the [development guidance](../AGENTS.md#formal-verification-during-development).
 
-When changing a covered component, follow the
-[development guidance](../AGENTS.md#formal-verification-during-development)
-with `CI` unset. Run the affected skill's commands to include implementation
-replays. For example, `pnpm test --run apps/server/test/feeds/sync-scheduler`
-runs the scheduler model and its play tests. To run only the dedicated
-model and fingerprint files across the repository, use
-`pnpm test --run --project=fridgedoor-models`. A local `pnpm check` includes
-the full Vitest suite by default.
+The default Vitest projects exclude dedicated model and fingerprint tests.
+Mixed replay tests still check real stores, HTTP handlers and UI in
+`pnpm test`, `pnpm check`, `pnpm verify` and CI. Only the component command
+compares their traces with the formal model.
 
 ## Which PRs get a Preview
 

@@ -64,7 +64,7 @@ describe.each(kitchenTimerDatabases)(
             "ok",
           ]);
 
-          if (process.env.CI) return;
+          if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
           yield* Effect.promise(() => init());
           const spec = kitchenTimersSpec("Race");
           const accepted = conform({ ...spec, trace });

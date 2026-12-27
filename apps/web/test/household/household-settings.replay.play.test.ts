@@ -260,7 +260,7 @@ it.effect("retries a lost edit and removal reply without a second mutation", () 
     yield* play.expect(button("Add member")).toExist();
     trace.push({ action: "RetryRemoval", state: { rows: f.members.size } });
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     const result = yield* Effect.promise(() => conformHousehold("Members", trace));
     expect(result.status, JSON.stringify(result)).toBe("conforms");
     expect(result.matched).toBe(trace.length);
@@ -291,7 +291,7 @@ it.effect("reuses a create ID after a lost reply and conforms to the member mode
     yield* play.expect(button("Add member")).toExist();
     yield* play.expect(alert).toBeAbsent();
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     const result = yield* Effect.promise(() => conformHousehold("Members", trace));
     expect(result.status, JSON.stringify({ result, trace })).toBe("conforms");
     expect(result.matched).toBe(trace.length);

@@ -577,7 +577,7 @@ it.effect("conforms a Cloudflare run through a committed edit, a failed poll and
 
     const trace = schedulerTrace(frames);
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(() => init());
     const spec = schedulerSpec("CloudflareIdle");
     const result = conform({ ...spec, trace, hidden: 8 });

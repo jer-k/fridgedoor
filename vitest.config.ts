@@ -25,6 +25,8 @@ const webUiTests = [
   "test/**/!(demo-screensaver|display-settings|draggable-week|home|month-view|paged-month|paged-week|reminder-inbox|rewards-settings|today-dashboard-focus|time-views|wall-idle-return).play.test.ts",
 ];
 
+const regularTests = { env: { FRIDGEDOOR_VERIFY_MODEL: "" } };
+
 const modelTests = {
   "apps/server": [
     "test/**/*{.model,-model}.test.ts",
@@ -40,19 +42,9 @@ const modelTests = {
   "packages/components": ["test/carousel-rotation.test.ts"],
 };
 
-const modelProject = {
-  test: {
-    name: "fridgedoor-models",
-    include: Object.entries(modelTests).flatMap(([root, files]) =>
-      files.map((file) => `${root}/${file}`),
-    ),
-  },
-};
-
 export default defineConfig({
   test: {
     projects: [
-      ...(process.env.CI ? [] : [modelProject]),
       {
         test: {
           name: "@fridgedoor/domain",
@@ -79,6 +71,7 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/components",
+          ...regularTests,
           root: "packages/components",
           include: ["test/**/*.test.ts"],
           exclude: [...defaultExclude, ...componentUiTests, ...modelTests["packages/components"]],
@@ -87,6 +80,7 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/components-ui",
+          ...regularTests,
           root: "packages/components",
           include: componentUiTests,
           ...headlessUi,
@@ -109,6 +103,7 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/server",
+          ...regularTests,
           root: "apps/server",
           include: ["test/**/*.test.ts"],
           exclude: [...defaultExclude, ...modelTests["apps/server"]],
@@ -117,6 +112,7 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/web",
+          ...regularTests,
           root: "apps/web",
           include: ["test/**/*.test.ts"],
           exclude: [...defaultExclude, ...webUiTests, ...modelTests["apps/web"]],
@@ -125,6 +121,7 @@ export default defineConfig({
       {
         test: {
           name: "@fridgedoor/web-ui",
+          ...regularTests,
           root: "apps/web",
           include: webUiTests,
           ...headlessUi,

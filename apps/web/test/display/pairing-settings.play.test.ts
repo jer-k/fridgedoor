@@ -681,7 +681,7 @@ it.effect(
         });
       }).pipe(Effect.provide(api.layer));
 
-      if (process.env.CI) return;
+      if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
       yield* Effect.promise(() => init());
 
       const folder = resolve(

@@ -557,7 +557,7 @@ it.effect("a mounted run through slideshow, dim clock and wake conforms", () =>
     const trace = wallIdleTrace(wall.frames);
     expect(trace).toContain('"held":true');
 
-    if (process.env.CI) return;
+    if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
     yield* Effect.promise(() => init());
     const spec = wallIdleSpec("Photos");
     const result = conform({ ...spec, trace });
@@ -785,7 +785,7 @@ it.effect.each(["loaded", "failed", "slow"] as const)(
       expect(covered()).toBe(true);
       trace.push(phase());
 
-      if (!process.env.CI) {
+      if (process.env.FRIDGEDOOR_VERIFY_MODEL) {
         yield* Effect.promise(() => init());
         const spec = wallIdleSpec("WakeReminders");
         const result = conform({ ...spec, trace });

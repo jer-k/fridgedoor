@@ -63,10 +63,8 @@ All three configs declare every invariant. Each exercises a different workload.
 From the repo root with the repo's Node and pnpm versions:
 
 ```sh
-pnpm vitest --run apps/server/test/tasks/task-completions
+pnpm verify:model task-completions
 ```
-
-These tests also run in `pnpm check`.
 
 - `task-completions.test.ts` runs all configs, requires the search queue to
   empty, and flips each `Broken` switch in isolation to confirm the named
@@ -147,7 +145,7 @@ member edits, cycle calculation, credit and stars, linked preparation
 writes, or the transaction and notification boundary. Check it also when
 changing the model, trace tests, or everystate version.
 
-The fingerprint test runs in `pnpm check` and prints the new value when
+The fingerprint test in `pnpm verify:model task-completions` prints the new value when
 any covered file changes, including edits outside the modeled paths. Diff
 against the commit that recorded the current fingerprint before replacing
 it. Use full history to locate that commit, then compare the files listed

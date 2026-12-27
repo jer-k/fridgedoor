@@ -5,7 +5,7 @@ description: Model and replay retention of household screen content during a fai
 
 # Verify outage display
 
-Run `pnpm vitest --run apps/web/test/outage`. The model tests exhaust the
+Run `pnpm verify:model outage-display`. The model tests exhaust the
 finite state spaces and check each deliberate break. The replay runs the
 shell and Today with their real query cache and an injectable clock.
 

@@ -203,7 +203,7 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
           { action: "Retry", state: { sent: sent(repeated) } },
         ];
 
-        if (process.env.CI) return;
+        if (!process.env.FRIDGEDOOR_VERIFY_MODEL) return;
         yield* Effect.promise(() => init());
 
         const directory = new URL(
