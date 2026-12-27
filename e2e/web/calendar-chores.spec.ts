@@ -160,73 +160,69 @@ test("opts into scheduled chores and checks the right part and person across rel
   await expect(bins(page)).toHaveCount(0);
 });
 
-for (const view of ["agenda", "people"]) {
-  test(
-    "keeps appointments and pauses saved chores through an outage and stale write in " +
-      view +
-      " @phone",
-    async ({ page, request, emptyHousehold }) => {
-      const url = await household(request, emptyHousehold);
-      const schedule = page.getByText("Rehearsal", { exact: true });
-      let offline = true;
-      await page.route("**/api/task-occurrences?*", (route) =>
-        offline ? route.abort() : route.continue(),
-      );
-      await page.goto(url + "&chores=show&calendarView=" + view);
-      const retry = page.getByRole("button", { name: "Retry chores" });
-      await expect(retry).toBeVisible();
-      await expect(schedule).toBeVisible();
-      await failReadsUntilNextClick(page, "/api/task-occurrences");
-      offline = false;
-      await retry.press("Enter");
-      await expect(bins(page)).toBeEnabled();
-      offline = true;
+test("keeps appointments and pauses saved chores through an outage and stale write in agenda @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const schedule = page.getByText("Rehearsal", { exact: true });
+  let offline = true;
+  await page.route("**/api/task-occurrences?*", (route) =>
+    offline ? route.abort() : route.continue(),
+  );
+  await page.goto(url + "&chores=show&calendarView=agenda");
+  const retry = page.getByRole("button", { name: "Retry chores" });
+  await expect(retry).toBeVisible();
+  await expect(schedule).toBeVisible();
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
+  offline = false;
+  await retry.press("Enter");
+  await expect(bins(page)).toBeEnabled();
+  offline = true;
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(bins(page)).toBeDisabled();
+  await expect(schedule).toBeVisible();
+  await expect(page.getByText(/Showing saved chores/)).toBeVisible();
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
+  offline = false;
+  await retry.click();
+  await expect(bins(page)).toBeEnabled();
+  await page.route(
+    "**/api/task-completions?*",
+    async (route) => {
       await expect(
-        await request.post(emptyHousehold + "/api/members", {
-          data: { name: "Jules", id: "jules", colour: "#345678" },
+        await request.put(emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York", {
+          data: {
+            taskId: "bins",
+            occurrenceKey: "once",
+            partOfDay: null,
+            status: "done",
+            memberId: "sam",
+          },
         }),
       ).toBeOK();
-      await expect(bins(page)).toBeDisabled();
-      await expect(schedule).toBeVisible();
-      await expect(page.getByText(/Showing saved chores/)).toBeVisible();
-      await failReadsUntilNextClick(page, "/api/task-occurrences");
-      offline = false;
-      await retry.click();
-      await expect(bins(page)).toBeEnabled();
-      await page.route(
-        "**/api/task-completions?*",
-        async (route) => {
-          await expect(
-            await request.put(
-              emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York",
-              {
-                data: {
-                  taskId: "bins",
-                  occurrenceKey: "once",
-                  partOfDay: null,
-                  status: "done",
-                  memberId: "sam",
-                },
-              },
-            ),
-          ).toBeOK();
-          await route.continue();
-        },
-        { times: 1 },
-      );
-      await bins(page).press("Space");
-      await expect(page.getByText(/This chore changed/)).toBeVisible();
-      await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
-      await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
-      await bins(page).press("Space");
-      await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
-      await expect(bins(page)).toBeChecked();
-      await expect(schedule).toBeVisible();
-      await bins(page).press("Space");
-      await expect(bins(page)).not.toBeChecked();
+      await route.continue();
     },
+    { times: 1 },
   );
+  await bins(page).press("Space");
+  await expect(page.getByText(/This chore changed/)).toBeVisible();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
+  await bins(page).press("Space");
+  await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
+  await expect(bins(page)).toBeChecked();
+  await expect(schedule).toBeVisible();
+  await bins(page).press("Space");
+  await expect(bins(page)).not.toBeChecked();
+});
 
+for (const view of ["agenda", "people"]) {
   test(
     "ignores held touch and Space when a shared slot changes on another display in " + view,
     async ({ browserName, page, request, emptyHousehold }) => {

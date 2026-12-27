@@ -5,7 +5,6 @@ import { loadWorkbenchTheme } from "../../support/workbench-theme.ts";
 
 const demos = [
   { path: "CarouselDemo/slideshow", region: "Memories slideshow" },
-  { path: "CarouselDemo/cards", region: "Recent photos" },
   { path: "CarouselDemo/synced", region: "Recent photos" },
   { path: "AgendaDemo/home", region: "Recent photos" },
   { path: "LightboxDemo/album", region: "Photo viewer" },

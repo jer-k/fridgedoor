@@ -57,21 +57,3 @@ test("an amount stays left to right on a right-to-left page", async ({ page }) =
   await expect(box).toHaveAttribute("inputmode", "decimal");
   await expect(box).toHaveValue("-12.50");
 });
-
-test("the whole-number keypad preserves the draft for the page to validate", async ({ page }) => {
-  await page.goto(`${workbenchURL}InputExample/numeric?bare`);
-
-  const box = page.getByRole("textbox", { name: "Portions" });
-
-  await expect(box).toHaveAttribute("inputmode", "numeric");
-  await expect(box).toHaveAttribute("type", "text");
-  await box.fill("004");
-  await expect(box).toHaveValue("004");
-  await box.press("End");
-  await box.press("Backspace");
-  await expect(box).toHaveValue("00");
-  await box.fill("4.5");
-  await expect(box).toHaveValue("4.5");
-  await box.clear();
-  await expect(box).toHaveValue("");
-});

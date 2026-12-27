@@ -212,6 +212,17 @@ describe("Input", () => {
     }),
   );
 
+  it.effect("leaves numeric drafts for the page to validate", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, inputExamples.numeric.props);
+      const box = textbox("Portions");
+
+      for (const typed of ["004", "00", "4.5", ""]) {
+        scene.type(box, typed).expect(box).toHaveValue(typed);
+      }
+    }),
+  );
+
   it.effect("passes on the optional native attributes", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(InputExample, {

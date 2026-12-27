@@ -5,6 +5,7 @@ import {
   allocateAppEventUid,
   isAppEventUid,
   isEditableEvent,
+  isEditableSeries,
   isEligibleForLocalEditor,
   type StoredEvent,
 } from "@fridgedoor/domain/calendar";
@@ -243,7 +244,15 @@ it("excludes a stamped series even when its UID and rule match the editor's conv
     rrule: { freq: "WEEKLY" },
   } as const;
 
+  expect(isEditableSeries(stored(series))).toBe(true);
   expect(isEligibleForLocalEditor(series)).toBe(true);
+  const exception = { recurrenceId: start, cancelled: false, patch: { title: "Practice" } };
+  const local = { ...stored(series), value: { event: series, overrides: [exception] } };
+  expect(isEditableSeries(local)).toBe(true);
+  const imported = { ...exception, patch: { ...exception.patch, dtstamp: "2026-03-08T09:00:00Z" } };
+  expect(isEditableSeries({ ...local, value: { event: series, overrides: [imported] } })).toBe(
+    false,
+  );
   expect(isEligibleForLocalEditor({ ...series, dtstamp: "2026-03-08T09:00:00Z" })).toBe(false);
 });
 

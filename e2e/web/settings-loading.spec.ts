@@ -197,6 +197,14 @@ test("draws the cards as soon as the reads answer, and at once when they are cac
   page,
   emptyHousehold: origin,
 }) => {
+  const requests: string[] = [];
+
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+
+    if (pathname.startsWith("/api/weather")) requests.push(pathname);
+  });
+
   await addMembers(page, origin);
   const held = await Promise.all(Object.values(reads).map((path) => hold(page, origin, path)));
 
@@ -207,6 +215,10 @@ test("draws the cards as soon as the reads answer, and at once when they are cac
   await expect(reviewStars(page)).toBeVisible({ timeout: 1000 });
   await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
   await expect(showHousehold(page)).toHaveCount(0);
+
+  await expect(page.getByRole("checkbox", { name: "Enable reminders" })).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Weather" })).toHaveCount(0);
+  expect([...new Set(requests)]).toEqual([weatherSettings]);
 
   await page.getByRole("link", { name: "Lists", exact: true }).tap();
   await expect(reviewStars(page)).toHaveCount(0);
@@ -601,35 +613,6 @@ test("both weather inputs share one hint and keep separate names", async ({
   await expect(latitude).toHaveValue("0");
 });
 
-test("groups shared settings separately from choices on this display", async ({
-  page,
-  emptyHousehold: origin,
-}) => {
-  await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
-  await page.goto(`${origin}/settings?density=wall`);
-
-  const household = page.getByRole("region", { name: "Shared", exact: true });
-  const display = page.getByRole("region", { name: "This device", exact: true });
-  const administration = household.getByRole("heading", { name: "Administration" });
-  const members = household.getByRole("heading", { name: "Members", exact: true });
-
-  await expect(
-    household.getByRole("link", { name: "Open household administration" }),
-  ).toBeVisible();
-  await expect(household.getByRole("region", { name: "Weather" })).toBeVisible();
-  await expect(members).toBeVisible();
-  await expect(administration).toHaveCSS(
-    "font-size",
-    await members.evaluate((node) => getComputedStyle(node).fontSize),
-  );
-
-  for (const name of ["Display", "Appearance", "Dim clock", "Reminders"]) {
-    await expect(display.getByRole("region", { name, exact: true })).toBeVisible();
-  }
-
-  await expect(display.getByRole("region", { name: "Weather" })).toHaveCount(0);
-});
-
 test("never moves the Reminders card when the Weather card's read answers last", async ({
   page,
   emptyHousehold: origin,
@@ -657,25 +640,23 @@ test("never moves the Reminders card when the Weather card's read answers last",
   await waitForFrames(page, 31);
 
   expect([...new Set(await places())]).toHaveLength(1);
-});
 
-test("asks for no forecast when the installation has no weather", async ({
-  page,
-  emptyHousehold: origin,
-}) => {
-  const requests: string[] = [];
+  const household = page.getByRole("region", { name: "Shared", exact: true });
+  const display = page.getByRole("region", { name: "This device", exact: true });
 
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
+  const members = household.getByRole("heading", { name: "Members", exact: true });
 
-    if (pathname.startsWith("/api/weather")) requests.push(pathname);
-  });
+  await expect(
+    household.getByRole("link", { name: "Open household administration" }),
+  ).toBeVisible();
+  await expect(household.getByRole("region", { name: "Weather" })).toBeVisible();
+  await expect(members).toBeVisible();
 
-  await page.goto(`${origin}/settings`);
-  await expect(reviewStars(page)).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Enable reminders" })).toBeEnabled();
-  await expect(page.getByRole("region", { name: "Weather" })).toHaveCount(0);
-  expect([...new Set(requests)]).toEqual([weatherSettings]);
+  for (const name of ["Display", "Appearance", "Dim clock", "Reminders"]) {
+    await expect(display.getByRole("region", { name, exact: true })).toBeVisible();
+  }
+
+  await expect(display.getByRole("region", { name: "Weather" })).toHaveCount(0);
 });
 
 test("shows the lower cards with the household cards when display storage is unavailable", async ({

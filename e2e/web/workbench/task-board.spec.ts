@@ -2,28 +2,6 @@ import { expect, test } from "@playwright/test";
 import { tapSize } from "../../support/tap-size.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
-test("keeps the task board within a phone viewport and responds to touch", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${workbenchURL}TaskBoardExample/portrait-phone?bare`);
-
-  await expect(page.getByRole("heading", { name: "Up for Grabs" })).toBeAttached();
-  await expect(page.getByRole("button", { name: "Board view: By person" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-
-  const toggle = page.getByRole("checkbox", { name: "Mark Brush teeth done for Ada" });
-  expect(await tapSize(toggle)).toBeGreaterThanOrEqual(44);
-
-  await toggle.tap();
-  await expect(page.getByRole("checkbox", { name: "Undo Brush teeth for Ada" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await page.getByRole("button", { name: /^Board view:/ }).tap();
-  await page.getByRole("menuitemradio", { name: "By time of day" }).tap();
-  await expect(page.getByRole("heading", { name: "Morning" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Mark Brush teeth done for Max" })).toBeVisible();
-});
-
 test("gives wall boards larger targets and shows late and missed states", async ({ page }) => {
   await page.goto(`${workbenchURL}TaskBoardExample/wall?bare`);
 

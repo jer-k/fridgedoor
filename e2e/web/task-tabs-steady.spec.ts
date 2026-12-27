@@ -247,28 +247,15 @@ test("a tab tapped during a step save opens once it saves @phone", async ({
 }) => {
   const { routine, finish } = await duringStepSave(page, request, origin);
   await tab(page, "Board").tap();
+  await expect(routine.getByText("Opening Board once your step is saved.")).toBeAttached();
+  await tab(page, "My routine").tap();
+  await expect(routine.getByText("Saving your step…")).toBeAttached();
   await tab(page, "Streaks").tap();
   await expect(routine.getByText("Opening Streaks once your step is saved.")).toBeAttached();
   await expect(tab(page, "My routine")).toHaveAttribute("aria-selected", "true");
   finish();
   await expect(tab(page, "Streaks")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "Household chore streaks" })).toBeVisible();
-});
-
-test("a tap on My routine forgets the tab tapped before it @phone", async ({
-  page,
-  request,
-  emptyHousehold: origin,
-}) => {
-  const { routine, finish } = await duringStepSave(page, request, origin);
-  await tab(page, "Streaks").tap();
-  await tab(page, "My routine").tap();
-  await expect(routine.getByText("Saving your step…")).toBeAttached();
-  finish();
-  await expect(
-    routine.getByRole("button", { name: new RegExp(`^Undo ${first}`, "u") }),
-  ).toBeEnabled();
-  await expect(tab(page, "My routine")).toHaveAttribute("aria-selected", "true");
 });
 
 test("a change of person during a step save focuses the picker @phone", async ({

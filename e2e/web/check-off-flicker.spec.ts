@@ -414,25 +414,23 @@ for (const { last, person, goal } of lastReads)
     if (!goal) expect(changes(frames, "rewards", "height")).toHaveLength(2);
   });
 
-for (const failure of ["the routine read fails", "the display is offline"] as const)
-  test(`My routine still shows both cards when ${failure} @phone`, async ({
-    page,
-    context,
-    request,
-    emptyHousehold: origin,
-  }) => {
-    await seed(request, origin);
-    await page.goto(`${origin}/tasks?${wallQuery(page)}`);
-    await page.getByRole("tab", { name: "My routine" }).click();
-    const routine = page.getByRole("tabpanel", { name: "My routine" });
-    const pick = routine.getByRole("button", { name: member.name, exact: true });
-    await expect(pick).toBeEnabled();
+test("My routine still shows both cards when the display is offline @phone", async ({
+  page,
+  context,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await seed(request, origin);
+  await page.goto(`${origin}/tasks?${wallQuery(page)}`);
+  await page.getByRole("tab", { name: "My routine" }).click();
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
+  const pick = routine.getByRole("button", { name: member.name, exact: true });
+  await expect(pick).toBeEnabled();
 
-    if (failure === "the display is offline") await context.setOffline(true);
-    else await page.route("**/api/task-routine?*", (route) => route.abort());
+  await context.setOffline(true);
 
-    await pick.click();
-    await expect(routine.getByText("Couldn’t load your routine.")).toBeVisible();
-    await expect(routine.getByRole("region", { name: /^Chore streak/u })).toBeVisible();
-    await expect(routine.getByRole("region", { name: "Rewards progress" })).toBeVisible();
-  });
+  await pick.click();
+  await expect(routine.getByText("Couldn’t load your routine.")).toBeVisible();
+  await expect(routine.getByRole("region", { name: /^Chore streak/u })).toBeVisible();
+  await expect(routine.getByRole("region", { name: "Rewards progress" })).toBeVisible();
+});

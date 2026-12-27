@@ -30,13 +30,6 @@ test("the static workbench lists cases and opens a case by its URL", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("the static workbench hides the inspector for a bare case URL", async ({ page }) => {
-  await page.goto("/__workbench/PagerExample/rtl?bare");
-
-  await expect(page.locator("[data-workbench-ready]")).toBeVisible();
-  await expect(page.getByTitle("Effect UI inspector")).toHaveCount(0);
-});
-
 test("a static demo deep link bundles the photos and default theme", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
@@ -47,6 +40,7 @@ test("a static demo deep link bundles the photos and default theme", async ({ pa
   const dialog = page.getByRole("dialog", { name: "Photo viewer" });
   const photo = dialog.getByRole("img", { name: "Mountains reflected in a turquoise lake" });
 
+  await expect(page.getByTitle("Effect UI inspector")).toHaveCount(0);
   await expect(photo).toHaveJSProperty("naturalHeight", 2400);
   await expect(dialog).toHaveCSS("font-family", "system-ui, sans-serif");
   expect(errors).toEqual([]);

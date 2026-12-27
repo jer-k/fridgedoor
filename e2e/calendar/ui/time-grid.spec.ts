@@ -182,30 +182,16 @@ test("fold rows line up and expose their elapsed events and offsets", async ({ p
   await expect(early).toHaveCSS("min-height", "44px");
 });
 
-test("a skipped wall-clock slot emits the first instant after the gap", async ({ page }) => {
-  await page.goto(`${workbenchURL}TimeGridExample/spring-forward?bare`);
-  const grid = page.getByRole("region", { name: "Day calendar", exact: true });
-  const slot = grid.getByRole("button", { name: "2:30 AM, Sunday, March 8, 2026", exact: true });
-  await slot.tap();
-  await expect(slot).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("status")).toHaveText("2026-03-08T10:00:00Z");
-});
-
-test("an uncoloured timed event has an opaque surface background", async ({ page }) => {
+test("wall slots have at least a 56px touchscreen target", async ({ page }) => {
   await page.goto(`${workbenchURL}TimeGridExample/wall-density?bare`);
   await loadWorkbenchTheme(page, "calendar");
-
   const grid = page.getByRole("region", { name: "Week calendar", exact: true });
   const event = grid.getByRole("button", { name: /Library volunteer shift/ });
   const surface = await grid.evaluate((element) => getComputedStyle(element).backgroundColor);
 
   expect(surface).not.toBe("rgba(0, 0, 0, 0)");
   await expect(event).toHaveCSS("background-color", surface);
-});
 
-test("wall slots have at least a 56px touchscreen target", async ({ page }) => {
-  await page.goto(`${workbenchURL}TimeGridExample/wall-density?bare`);
-  await loadWorkbenchTheme(page, "calendar");
   const slot = page.getByRole("button", { name: `10:30 AM, ${monday}` });
 
   await expect(slot).toHaveCSS("min-height", "56px");

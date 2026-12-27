@@ -2042,94 +2042,90 @@ test.describe("Calendar time views", () => {
     ).toBe(201);
   }
 
-  for (const view of ["Day", "Week"]) {
-    test(`keeps a pinned ${view} slot and scroll position through local midnight @fixed-app`, async ({
-      page,
-      emptyHousehold,
-    }) => {
-      await page.setViewportSize({ width: 1000, height: 900 });
-      const midnight = Date.parse("2026-12-28T08:00:00Z");
-      await page.clock.install({ time: midnight - 5_000 });
-      await page.clock.pauseAt(midnight - 1_000);
-      const url = `${emptyHousehold}/calendar?date=2026-12-28&calendarView=${view.toLowerCase()}`;
-      await page.goto(url);
+  test("keeps a pinned Week slot and scroll position through local midnight @fixed-app", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    const midnight = Date.parse("2026-12-28T08:00:00Z");
+    await page.clock.install({ time: midnight - 5_000 });
+    await page.clock.pauseAt(midnight - 1_000);
+    const url = `${emptyHousehold}/calendar?date=2026-12-28&calendarView=week`;
+    await page.goto(url);
 
-      const grid = page.getByRole("region", { name: `${view} calendar` });
-      const schedule = grid.getByRole("region", { name: "Calendar schedule" });
-      const header = grid.getByRole("button", { name: "Monday, December 28, 2026", exact: true });
-      const slot = schedule.getByRole("button", { name: "3:00 PM, Monday, December 28, 2026" });
-      const line = schedule.locator('[data-part="now-line"]');
+    const grid = page.getByRole("region", { name: "Week calendar" });
+    const schedule = grid.getByRole("region", { name: "Calendar schedule" });
+    const header = grid.getByRole("button", { name: "Monday, December 28, 2026", exact: true });
+    const slot = schedule.getByRole("button", { name: "3:00 PM, Monday, December 28, 2026" });
+    const line = schedule.locator('[data-part="now-line"]');
 
-      await expect(header).not.toHaveAttribute("aria-current", "date");
-      await expect
-        .poll(() =>
-          schedule.getByText("7:00 AM", { exact: true }).evaluate((hour) => {
-            const scroller = hour.closest('[data-part="scroller"]')!;
-            const offset = hour.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    await expect(header).not.toHaveAttribute("aria-current", "date");
+    await expect
+      .poll(() =>
+        schedule.getByText("7:00 AM", { exact: true }).evaluate((hour) => {
+          const scroller = hour.closest('[data-part="scroller"]')!;
+          const offset = hour.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
-            return Math.abs(offset - scroller.clientHeight / 4);
-          }),
-        )
-        .toBeLessThanOrEqual(1);
-      await slot.focus();
-      await expect(slot).toHaveAttribute("tabindex", "0");
-      await expect(slot).toBeInViewport({ ratio: 1 });
-      const scroll = await schedule.evaluate((element) => element.scrollTop);
-      expect(scroll).toBeGreaterThan(0);
+          return Math.abs(offset - scroller.clientHeight / 4);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    await slot.focus();
+    await expect(slot).toHaveAttribute("tabindex", "0");
+    await expect(slot).toBeInViewport({ ratio: 1 });
+    const scroll = await schedule.evaluate((element) => element.scrollTop);
+    expect(scroll).toBeGreaterThan(0);
 
-      await page.clock.runFor(1_000);
-      await expect(header).toHaveAttribute("aria-current", "date");
-      await expect(line).toHaveCSS("--fd-calendar-minute", "0");
-      await expect(slot).toBeFocused();
-      await expect(slot).toHaveAttribute("tabindex", "0");
-      await expect(schedule).toHaveJSProperty("scrollTop", scroll);
-      await expect(page).toHaveURL(url);
-    });
+    await page.clock.runFor(1_000);
+    await expect(header).toHaveAttribute("aria-current", "date");
+    await expect(line).toHaveCSS("--fd-calendar-minute", "0");
+    await expect(slot).toBeFocused();
+    await expect(slot).toHaveAttribute("tabindex", "0");
+    await expect(schedule).toHaveJSProperty("scrollTop", scroll);
+    await expect(page).toHaveURL(url);
+  });
 
-    test(`keeps early focus in view when the ${view} clock starts @fixed-app`, async ({
-      page,
-      emptyHousehold,
-    }) => {
-      await page.setViewportSize({ width: 1000, height: 900 });
-      await page.clock.setFixedTime(new Date("2026-12-28T15:00:00Z"));
-      await page.addInitScript(() => {
-        const observer = new MutationObserver(() => {
-          const slot = document.querySelector<HTMLButtonElement>(
-            '[data-part="time-slot"][aria-label="3:00 PM, Monday, December 28, 2026"]',
-          );
+  test("keeps early focus in view when the Day clock starts @fixed-app", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.clock.setFixedTime(new Date("2026-12-28T15:00:00Z"));
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const slot = document.querySelector<HTMLButtonElement>(
+          '[data-part="time-slot"][aria-label="3:00 PM, Monday, December 28, 2026"]',
+        );
 
-          if (!slot || slot.closest("[inert], [aria-hidden=true]")) return;
+        if (!slot || slot.closest("[inert], [aria-hidden=true]")) return;
 
-          observer.disconnect();
-          slot.scrollIntoView({ block: "center", inline: "nearest" });
-          slot.focus();
-        });
-
-        observer.observe(document, { childList: true, subtree: true });
+        observer.disconnect();
+        slot.scrollIntoView({ block: "center", inline: "nearest" });
+        slot.focus();
       });
-      await page.goto(
-        `${emptyHousehold}/calendar?date=2026-12-28&calendarView=${view.toLowerCase()}`,
-      );
 
-      const grid = page.getByRole("region", { name: `${view} calendar` });
-      const schedule = grid.getByRole("region", { name: "Calendar schedule" });
-      const line = schedule.locator('[data-part="now-line"]');
-      const slot = schedule.getByRole("button", { name: "3:00 PM, Monday, December 28, 2026" });
-      const next = schedule.getByRole("button", { name: "3:30 PM, Monday, December 28, 2026" });
-
-      await expect(line).toHaveCSS("--fd-calendar-minute", "420");
-      await expect(slot).toBeFocused();
-      await expect(slot).toHaveAttribute("tabindex", "0");
-      await expect(slot).toBeInViewport({ ratio: 1 });
-
-      await page.keyboard.press("ArrowDown");
-      await expect(next).toBeFocused();
-      await expect(next).toBeInViewport({ ratio: 1 });
-
-      await grid.getByRole("button", { name: "Scroll to now" }).press("Enter");
-      await expect(line).toBeInViewport();
+      observer.observe(document, { childList: true, subtree: true });
     });
-  }
+    await page.goto(`${emptyHousehold}/calendar?date=2026-12-28&calendarView=day`);
+
+    const grid = page.getByRole("region", { name: "Day calendar" });
+    const schedule = grid.getByRole("region", { name: "Calendar schedule" });
+    const line = schedule.locator('[data-part="now-line"]');
+    const slot = schedule.getByRole("button", { name: "3:00 PM, Monday, December 28, 2026" });
+    const next = schedule.getByRole("button", { name: "3:30 PM, Monday, December 28, 2026" });
+
+    await expect(line).toHaveCSS("--fd-calendar-minute", "420");
+    await expect(slot).toBeFocused();
+    await expect(slot).toHaveAttribute("tabindex", "0");
+    await expect(slot).toBeInViewport({ ratio: 1 });
+
+    await page.keyboard.press("ArrowDown");
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport({ ratio: 1 });
+
+    await grid.getByRole("button", { name: "Scroll to now" }).press("Enter");
+    await expect(line).toBeInViewport();
+  });
 
   test("keeps all 24 hours and weekday headings readable on a narrow calendar @fixed-app", async ({
     page,

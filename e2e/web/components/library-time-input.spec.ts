@@ -96,18 +96,12 @@ test("opens and picks by keyboard, and takes no typing", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await expect(hour(page, "7")).toBeFocused();
   await expect(box).toHaveText(/^7:30\sPM$/);
-});
 
-test("Clear empties the box and gives it focus", async ({ page }) => {
-  await page.goto(`${workbenchURL}TimeInputExample/filled?bare`);
-  const box = page.getByRole("button", { name: /^Dinner time / });
-
-  await box.tap();
   await page.getByRole("button", { name: "Clear" }).tap();
   await expect(page.locator(".fd-popup")).toHaveCount(0);
   await expect(box).toBeFocused();
   await expect(box).toHaveAccessibleName("Dinner time Choose time");
-  await expect(page.getByRole("log")).toHaveText("[null]");
+  await expect(page.getByRole("log")).toHaveText(/,null\]$/u);
 });
 
 test("a required empty box stops its form and takes focus", async ({ page }) => {

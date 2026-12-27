@@ -171,6 +171,13 @@ E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e --workers=4
 E2E_MATRIX=quick E2E_SUITE=components pnpm test:e2e --workers=4
 ```
 
+Quick runs check carousel node identity and selection flags over 24 rotations
+(four trips through all six slides). They compare lightbox node and listener
+counts after 12 open and close cycles following four warm-ups. Full runs
+keep 504 rotations and 200 cycles to catch problems that build up later.
+To run both extended checks locally, leave `E2E_MATRIX` unset and run
+`E2E_SUITE=components pnpm test:e2e --grep "model-driven flags|listener counts flat"`.
+
 Append `--list --reporter=list` to compare selection before and after a
 change. To reproduce a full WebKit app shard, use
 `E2E_SUITE=app pnpm test:e2e --project 'webkit / *' --workers=2 --shard 1/10`.

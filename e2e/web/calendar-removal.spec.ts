@@ -264,34 +264,3 @@ test("reviews and confirms whole-series removal with saved exceptions after a sa
   await expect(page.getByRole("button", { name: new RegExp(newTitle, "u") })).toHaveCount(0);
   expect((await request.get(storedUrl)).status()).toBe(404);
 });
-
-test("keeps a local series with a stamped exception read-only", async ({
-  page,
-  request,
-  calendar,
-}) => {
-  const uid = allocateAppEventUid();
-  const title = "Family practice";
-  await seed(request, calendar.eventsUrl, {
-    event: { uid, calendarId: calendar.id, title, start: date(day), rrule: { freq: "DAILY" } },
-    overrides: [
-      {
-        recurrenceId: date("2026-12-13"),
-        cancelled: false,
-        patch: { title: "Imported practice", dtstamp: "2026-12-01T09:00:00Z" },
-      },
-    ],
-  });
-
-  await page.goto(calendar.pageUrl);
-
-  const read = page.waitForResponse(
-    (response) => response.url() === `${calendar.eventsUrl}/${uid}` && response.ok(),
-  );
-
-  await page.getByRole("button", { name: new RegExp(title, "u") }).click();
-  await read;
-  const details = page.getByRole("dialog", { name: title, exact: true });
-  await expect(details).toBeVisible();
-  await expect(details.getByRole("button", { name: "Edit event" })).toHaveCount(0);
-});

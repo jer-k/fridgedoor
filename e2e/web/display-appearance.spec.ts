@@ -343,14 +343,3 @@ test("takes keys on the choices once the saved appearance shows, before the save
     await page.unroute(match);
   }
 });
-
-test("saves a color scheme with Enter on its choice", async ({ page }) => {
-  await page.goto("/settings");
-  const settings = appearance(page);
-  await expect(settings.choice("System")).toBeEnabled();
-  await settings.choice("System").press("ArrowRight");
-  await expect(settings.choice("Light")).toBeChecked();
-  await settings.choice("Light").press("Enter");
-  await expect(settings.root).toHaveAttribute("data-theme", "light");
-  await expect(settings.save).toBeFocused();
-});

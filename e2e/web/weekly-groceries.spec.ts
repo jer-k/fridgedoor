@@ -526,13 +526,13 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await page.route(`**/api/dinner-groceries/commit`, async (route) => {
     requests.push(route.request().postData());
 
-    if (requests.length > 1) {
+    if (requests.length > 2) {
       await route.continue();
 
       return;
     }
 
-    await expect(await route.fetch()).toBeOK();
+    if (requests.length === 1) await expect(await route.fetch()).toBeOK();
     await route.abort();
   });
 
@@ -552,6 +552,11 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   const { version } = readDinner(await (await request.get(dinnerUrl)).json());
   await expect(await request.put(dinnerUrl, { data: { version, dinner: null } })).toBeOK();
   await pressEnabled(retry);
+  await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
+  await retry.click();
+  await expect(review.getByRole("alert")).toHaveText(/No further action taken/);
+  expect(requests).toHaveLength(2);
+  await pressEnabled(retry);
   await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
   const done = review.getByRole("button", { name: "Done" });
   await done.click();
@@ -560,49 +565,6 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await done.click();
   await page.clock.runFor(500);
   await expect(review).toBeHidden();
-  expect(requests).toHaveLength(2);
-  expect(requests[1]).toBe(requests[0]);
+  expect(requests).toEqual([requests[0], requests[0], requests[0]]);
   expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(4);
-});
-
-test("guards Retry add again after a second lost answer", async ({
-  page,
-  request,
-  emptyHousehold,
-}) => {
-  await seed(request, emptyHousehold);
-  const requests: (string | null)[] = [];
-  await page.route("**/api/dinner-groceries/commit", async (route) => {
-    requests.push(route.request().postData());
-    await route.abort();
-  });
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const now = Date.now();
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(now + 1_000);
-  await page.goto(`${emptyHousehold}/meals?date=${monday}`);
-  await pressEnabled(launch(page));
-
-  const review = dialog(page);
-  await chooseList(review, "Groceries");
-  await pressEnabled(review.getByRole("button", { name: "Add all without matches" }));
-  await pressEnabled(review.getByRole("button", { name: "Review selection" }));
-  await pressEnabled(review.getByRole("button", { name: "Add 2 items" }));
-
-  const retry = review.getByRole("button", { name: "Retry add" });
-  await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
-  await page.clock.fastForward(650);
-  await retry.click();
-  await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
-  await expect.poll(() => requests.length).toBe(2);
-
-  await retry.click();
-  await expect(review.getByRole("alert")).toHaveText(/No further action taken/);
-  expect(requests).toHaveLength(2);
-
-  await page.clock.fastForward(650);
-  await retry.click();
-  await expect.poll(() => requests.length).toBe(3);
-  expect(new Set(requests).size).toBe(1);
 });

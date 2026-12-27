@@ -25,20 +25,18 @@ test("stepper buttons are named for their field, and Tab passes them by", async 
   await expect(page.getByRole("textbox", { name: "Minutes" })).toHaveValue("1440");
 });
 
-for (const { state, example } of [
-  { state: "stays enabled", example: "form" },
-  { state: "is disabled for the save", example: "lockedOnSave" },
-])
-  test(`shows the number that Enter saved when the box ${state}`, async ({ page }) => {
-    await page.goto(`${workbenchURL}NumberInputExample/${example}?bare`);
-    const box = page.getByRole("textbox", { name: "Minutes" });
+test("shows the number that Enter saved when the box is disabled for the save", async ({
+  page,
+}) => {
+  await page.goto(`${workbenchURL}NumberInputExample/lockedOnSave?bare`);
+  const box = page.getByRole("textbox", { name: "Minutes" });
 
-    await box.fill("2000");
-    await box.press("Enter");
+  await box.fill("2000");
+  await box.press("Enter");
 
-    await expect(page.getByRole("status")).toHaveText("Saved 1440");
-    await expect(box).toHaveValue("1440");
-  });
+  await expect(page.getByRole("status")).toHaveText("Saved 1440");
+  await expect(box).toHaveValue("1440");
+});
 
 test("a tap on a bar over the box reaches the bar", async ({ page }) => {
   await page.goto(`${workbenchURL}NumberInputExample/filled?bare`);

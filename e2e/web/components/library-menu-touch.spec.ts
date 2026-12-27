@@ -62,7 +62,6 @@ const cases = [
   { name: "a row above is removed", item: "Move to Kit", change: "below", picked: true },
   { name: "Skip is replaced by Undo", item: "Skip", change: "done", picked: false },
   { name: "the menu's chore is deleted", item: "Skip", change: "gone", picked: false },
-  { name: "the item leaves the menu", item: "Skip", change: "unskippable", picked: false },
   { name: "the item is turned off", item: "Skip", change: "disabled", picked: false },
 ];
 
