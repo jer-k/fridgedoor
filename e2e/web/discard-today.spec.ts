@@ -46,16 +46,12 @@ function layout(page: Page) {
 const displayId = (page: Page) =>
   page.evaluate(() => window.localStorage.getItem("fridgedoor.display-id") ?? "");
 
-/**
- * Checks the page with the question open. The editor behind it is inert then,
- * so axe reads its scrolling list as one the keyboard can't reach. That rule is
- * left out; the list's buttons take focus again once the question is gone.
- */
-async function axe(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .disableRules(["scrollable-region-focusable"])
-    .analyze();
+/** Checks the whole page, or only the question while the editor behind it is inert. */
+async function axe(page: Page, only?: "question") {
+  const builder = new AxeBuilder({ page });
+  const results = await (only ? builder.include("[role=alertdialog]") : builder).analyze();
 
+  expect(results.passes.length).toBeGreaterThan(0);
   expect(results.violations).toEqual([]);
 }
 
@@ -95,6 +91,7 @@ test("a new announcement asks before losing its text, and its buttons never ask 
   await expect(draft).toHaveValue(note);
 
   await page.keyboard.press("Escape");
+  await expect(keep).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
   await expect(draft).toHaveValue(note);
@@ -206,6 +203,7 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
 
   await open.tap();
   await expect(close).toBeVisible();
+  await axe(page);
   await agenda.uncheck();
 
   for (const name of ["Move Chores up", "Move Chores down", "Drag Chores"]) {
@@ -230,7 +228,7 @@ test("Customize Today asks about each kind of change, and keeps your place @phon
   await page.keyboard.press("Escape");
   await expect(question).toContainText("You’ll lose what you changed.");
   await settledSheet(question);
-  await axe(page);
+  await axe(page, "question");
 
   if (browserName === "chromium") {
     await tapOutside(page, question);

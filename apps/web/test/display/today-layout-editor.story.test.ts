@@ -103,3 +103,17 @@ it.effect("asks nothing when another display has saved the same widgets", () =>
     expect(story.model).toMatchObject({ asking: false, open: false, draft: null });
   }),
 );
+
+it.effect("puts the question away when an unconfirmed save turns out to be saved", () =>
+  Effect.gen(function* () {
+    const story = yield* opened(defaultLayout);
+
+    story
+      .send(Message.ToggledWidget({ id: "agenda" }))
+      .send(Message.FailedSave({ issue: "unconfirmed" }))
+      .send(Message.ClosedEditor());
+    expect(story.model).toMatchObject({ asking: true, open: true });
+    story.send(Message.SavedLayout());
+    expect(story.model).toMatchObject({ asking: false, open: true, draft: null, saved: true });
+  }),
+);

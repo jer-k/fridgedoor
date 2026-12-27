@@ -319,7 +319,8 @@ export const TodayLayoutEditorNoDeps = Html.component({
         ),
       );
     },
-    SavedLayout: ($) => $.evolve({ saving: false, draft: null, saved: true, issue: null }),
+    SavedLayout: ($) =>
+      $.evolve({ saving: false, draft: null, saved: true, issue: null, asking: false }),
     FailedSave: ($, { issue }) => $.evolve({ saving: false, issue }),
   },
   subscriptions: ({ model: { draft, issue }, props: { layout } }) => [
