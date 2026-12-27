@@ -99,7 +99,7 @@ function RecipeField(
                 field: control,
                 ref: fieldInput[field],
                 value,
-                kind: field === "name" ? "text" : "decimal",
+                kind: field === "name" ? "text" : "numeric",
                 maxLength: field === "name" ? 200 : undefined,
                 readOnly: locked,
                 onInput,

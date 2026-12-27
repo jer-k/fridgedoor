@@ -26,6 +26,8 @@ it.effect("searches by ingredient, reads a recipe, and saves reordered cooking s
     yield* play.expect(Locator.inside(reader, Locator.text("15 min", { exact: true }))).toExist();
     yield* play.click(Locator.inside(reader, button("Edit meal")));
     yield* play.expect(editor).toExist();
+    yield* play.expect(textbox("Prep time (minutes)")).toHaveAttribute("inputmode", "numeric");
+    yield* play.expect(textbox("Portions")).toHaveAttribute("inputmode", "numeric");
     yield* play
       .expect(textbox("Ingredients (optional)"))
       .toHaveValue(beanTacos.ingredients.join("\n"));
