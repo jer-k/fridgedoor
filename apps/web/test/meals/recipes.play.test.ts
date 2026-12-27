@@ -48,13 +48,16 @@ it.effect("searches by ingredient, reads a recipe, and saves reordered cooking s
     yield* play.click(button("Add step"));
     yield* play.expect(textbox("Step 4")).toBeFocused();
     yield* play.type(textbox("Step 4"), "Serve immediately.");
-    yield* play.click(button("Cancel"));
-    yield* play.expect(button("Keep draft")).toBeFocused();
-    yield* play.click(button("Keep draft"));
     yield* play.expect(textbox("Step 4")).toHaveValue("Serve immediately.");
     yield* play.type(textbox("Prep time (minutes)"), "0");
     yield* play.click(button("Save meal"));
     yield* play.expect(editor).toBeAbsent();
+
+    yield* play.click(Locator.inside(reader, button("Edit meal")));
+    yield* play.type(textbox("Step 4"), "Serve tomorrow.");
+    yield* play.click(button("Cancel"));
+    yield* play.expect(editor).toBeAbsent();
+    yield* play.expect(button("Keep editing")).toBeAbsent();
 
     yield* play
       .expect(Locator.inside(reader, Locator.text("Prep time 0 min · Portions 4")))

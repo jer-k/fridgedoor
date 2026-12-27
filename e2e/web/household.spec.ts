@@ -406,6 +406,11 @@ test.describe("Meals planner", () => {
       .toBe(true);
 
     await input.fill("Soup and bread");
+    await input.press("Escape");
+    const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+    await question.getByRole("button", { name: "Keep editing" }).press("Enter");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Soup and bread");
     await saveDinner.press("Enter");
     await expect(slot.getByText("Soup and bread", { exact: true })).toBeVisible();
     await edit.press("Enter");
@@ -480,9 +485,22 @@ test.describe("Meals planner", () => {
     await create.getByRole("textbox", { name: "Prep time (minutes)" }).fill("20");
     await create.getByRole("textbox", { name: "Portions" }).fill("4");
     await create.getByRole("button", { name: "Add step" }).tap();
-    await create.getByRole("textbox", { name: "Step 1" }).fill("Toast the tortillas.");
+    const step = create.getByRole("textbox", { name: "Step 1" });
+    await step.fill("Toast the tortillas.");
+    const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+    const keep = question.getByRole("button", { name: "Keep editing" });
+    await step.press("Escape");
+    await expect(keep).toBeFocused();
+    await keep.press("Enter");
+    await expect(step).toBeFocused();
+    await expect(step).toHaveValue("Toast the tortillas.");
     await create.getByRole("button", { name: "Save meal" }).tap();
     await expect(create.getByRole("alert")).toContainText("didn’t confirm the save");
+    await create.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(question).toContainText("This may already be saved.");
+    await keep.tap();
+    await expect(create.getByRole("textbox", { name: "Meal name" })).toHaveValue("Bean tacos");
+    expect(payloads).toHaveLength(1);
     await create.getByRole("button", { name: "Retry save" }).tap();
     await expect(create).toBeHidden();
     await expect(library.getByRole("heading", { name: "Bean tacos" })).toBeVisible();
@@ -3167,6 +3185,11 @@ test.describe("Wall idle return", () => {
     await expect(draft).toHaveValue("Leftovers");
     const deadlinesWhileOpen = await readIdleDeadlines(page);
     await draft.press("Escape");
+    const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+    await expect(question).toBeVisible();
+    await page.clock.runFor(500);
+    expect(await readIdleDeadlines(page)).toBe(deadlinesWhileOpen);
+    await question.getByRole("button", { name: "Discard", exact: true }).press("Enter");
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
     await page.clock.runFor(500);
     await expect(add).toBeFocused();
