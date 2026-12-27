@@ -35,18 +35,28 @@ each main revision.
   both landscape theme checks. Each engine installs only its own browser.
   The [calendar provider harness](calendar-provider-testing.md) runs in the
   app suite and also supports standalone verification with disposable Postgres.
-- Quick app jobs use five Chromium and ten WebKit shards with two workers
-  each. WebKit has more tagged cases and longer browser interactions. The
-  live workbench uses five shards per engine. Each starts Vite and warms
-  one case before assertions begin. A separate job builds and tests the
-  static workbench once.
+- Quick CI requests 19 jobs across Check and E2E. Check groups static checks
+  with unit and UI tests, and Storybook packaging with accessibility. The
+  database and Docker jobs stay separate. Preview deployment can add one
+  job on a ready PR. Two simultaneous PRs can use up to 40 slots before
+  any other workflows are counted.
+- Quick browser jobs run four workers per shard. The app uses three Chromium
+  and five WebKit shards. Components use two per engine. Each component
+  shard builds a base-only workbench with opt-in themes and opens one case
+  before assertions begin. A separate Chromium job tests the public themed
+  workbench. Its assets and output directory stay separate.
+- The `emptyHousehold` fixture reuses loaded server modules for at most 20
+  households in one worker. It closes the page and server scope between tests.
+  Each case has its own listener and database. Custom server options keep
+  one process per household.
 - Two independent jobs start the app and MCP Workers, one on Durable Object
   SQLite and one on Hyperdrive Postgres. They exercise requests directly,
   including the admin write guard, ordered roster cases, static serving and
   an MCP write read back through the app API. Neither job needs a browser.
 - The full E2E matrix runs nightly at 09:23 UTC and from **Actions → E2E →
   Run workflow**. It expands both engines to all supported app and workbench
-  viewports, with ten app shards per engine. Cases that set their own size
+  viewports. Each engine uses ten app and five component shards with
+  Playwright’s native sharding and two workers per shard. Cases that set their own size
   or require a specific input device keep the same profiles. CI covers both
   SQL dialects through the server, calendar and workerd jobs on every run.
 
@@ -148,14 +158,28 @@ settings](cloudflare.md) before running the cloudflare command.
 pnpm build
 E2E_SUITE=cloudflare pnpm test:e2e --workers=2
 E2E_SUITE=static pnpm test:e2e --workers=2
-E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e --workers=2
-E2E_MATRIX=quick E2E_SUITE=components pnpm test:e2e --workers=2
+E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e --workers=4
+E2E_MATRIX=quick E2E_SUITE=components pnpm test:e2e --workers=4
 ```
 
 Append `--list --reporter=list` to compare selection before and after a
-change. To reproduce one WebKit app shard, append
-`--project 'webkit / *' --shard 1/10`. Use the same project and total as
-[the workflow](../.github/workflows/e2e.yml). Check actual results for
+change. To reproduce a full WebKit app shard, use
+`E2E_SUITE=app pnpm test:e2e --project 'webkit / *' --workers=2 --shard 1/10`.
+For quick CI use the same shard count as [the workflow](../.github/workflows/e2e.yml).
+
+```sh
+E2E_MATRIX=quick E2E_SUITE=app node tools/ci/quick-shard.ts webkit 1/5
+E2E_MATRIX=quick E2E_SUITE=components node tools/ci/quick-shard.ts chromium 1/2 --list
+```
+
+The [quick planner](../tools/ci/quick-shard.ts) lists the selected projects
+and groups each spec’s cases together. It assigns the longest estimated file
+first to the shard with the least work. Unknown files start at three seconds
+per case. Append `--list` to inspect the final JSON selection with dependencies.
+To refresh [timings](../tools/ci/quick-shard-timings.json), use a successful
+quick run. For each suite, engine and file, divide summed passing durations
+in milliseconds by selected cases including runtime skips. Omit warm-ups
+and record the source run. Estimates are worker time. Check actual results for
 runtime skips and keep traces for failures. When tuning shards, measure
 push to last result, queue, setup, slowest shard and summed job minutes.
 Count failures and cancellations separately from successful timings.

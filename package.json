@@ -23,7 +23,7 @@
     "test": "vitest",
     "verify:model": "node test/support/verify-model.ts",
     "test:e2e": "playwright test",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test --run",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && node --test tools/ci/quick-shard.test.ts && pnpm test --run",
     "verify": "pnpm check && pnpm build && pnpm test:e2e",
     "google:connect": "pnpm --filter @fridgedoor/server google:connect",
     "app:deploy": "pnpm build && alchemy deploy --config alchemy.app.ts --stage main",

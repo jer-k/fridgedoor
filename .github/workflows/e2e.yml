@@ -27,15 +27,26 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: ["1/5", "2/5", "3/5", "4/5", "5/5"]
+        shard: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+            && '["1/5","2/5","3/5","4/5","5/5"]'
+            || '["1/2","2/2"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
         with:
           browsers: ${{ matrix.browser }}
-      - run: pnpm test:e2e --workers=2 --global-timeout=900000 --project "${{ matrix.browser }} / *" --shard "${{ matrix.shard }}"
+      - name: Run browser shard
         env:
           E2E_SUITE: components
+          BROWSER: ${{ matrix.browser }}
+          SHARD: ${{ matrix.shard }}
+        run: &browser-shard |
+          if [[ "$E2E_MATRIX" == quick ]]; then
+            node tools/ci/quick-shard.ts "$BROWSER" "$SHARD"
+          else
+            pnpm test:e2e --workers=2 --global-timeout=900000 --project "$BROWSER / *" --shard "$SHARD"
+          fi
       - uses: actions/upload-artifact@v6
         if: failure() && hashFiles('playwright-report/index.html') != ''
         with:
@@ -72,16 +83,19 @@ jobs:
         shard: >-
           ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
             && '["1/10","2/10","3/10","4/10","5/10","6/10","7/10","8/10","9/10","10/10"]'
-            || '["1/5","2/5","3/5","4/5","5/5"]') }}
+            || '["1/3","2/3","3/3"]') }}
     steps: &app-steps
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
         with:
           browsers: ${{ matrix.browser }}
       - run: pnpm build
-      - run: pnpm test:e2e --workers=2 --global-timeout=900000 --project "${{ matrix.browser }} / *" --shard "${{ matrix.shard }}"
+      - name: Run browser shard
         env:
           E2E_SUITE: app
+          BROWSER: ${{ matrix.browser }}
+          SHARD: ${{ matrix.shard }}
+        run: *browser-shard
       - uses: actions/upload-artifact@v6
         if: failure() && hashFiles('playwright-report/index.html') != ''
         with:
@@ -96,7 +110,10 @@ jobs:
       fail-fast: false
       matrix:
         browser: [webkit]
-        shard: ["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]
+        shard: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+            && '["1/10","2/10","3/10","4/10","5/10","6/10","7/10","8/10","9/10","10/10"]'
+            || '["1/5","2/5","3/5","4/5","5/5"]') }}
     steps: *app-steps
 
   workers:

@@ -126,7 +126,7 @@ ready for review, links them in one PR comment and removes them when the PR
 closes. It skips drafts and PRs that change only tests or docs. The workflows publish public URLs.
 App PR Previews start with demo data.
 Set `E2E_SUITE=components`, `E2E_SUITE=static` or `E2E_SUITE=app` to run the
-live workbench, built workbench or Node app locally.
+base-only component workbench, themed static workbench or Node app locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
 
 For the deployment workflows, actionlint 1.7.12 needs an exclusion for the
@@ -407,6 +407,11 @@ draft. An editor with a nested confirmation needs its own regression case.
   Run affected cases on the retained profiles. Discovery alone misses
   runtime skips. In the PR, name the risk, changed execution counts and
   where each removed assertion or profile is still covered.
+- Quick CI discovers specs before sharding. Keep the timing estimates in
+  `tools/ci/quick-shard-timings.json` separate from project selection.
+  New files run automatically. When changing the shard plan, check that
+  the union of shards matches the unsharded projects, files and test titles,
+  with a warm-up per component shard. See [CI coverage](docs/ci.md).
 - Wait for observable state. Keep real timing where timing is the behavior.
   Investigate failures before changing waits. Preserve isolation, failure
   traces, accessibility checks and model invariants. Never meet the time
