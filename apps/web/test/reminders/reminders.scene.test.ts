@@ -5,7 +5,14 @@ import { Effect } from "effect";
 import { Component, Mount } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Checkbox, CheckboxEvents, NumberField, NumberFieldEvents } from "effect/ui/kit";
+import {
+  Checkbox,
+  CheckboxEvents,
+  CheckboxGroup,
+  CheckboxGroupEvents,
+  NumberField,
+  NumberFieldEvents,
+} from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import { KeepPanelFocus } from "../../src/components/keep-panel-focus.ts";
 import { SettleOnEnter } from "../../src/components/ui/number-input.ts";
@@ -219,10 +226,10 @@ it.effect(
       const exceptions = HtmlLocator.role("group", { name: "Allow during quiet hours" });
       scene.expect(exceptions).toExist();
       scene
-        .expect(HtmlLocator.role("switch", { name: "Time to leave" }))
+        .expect(Locator.inside(exceptions, HtmlLocator.role("checkbox", { name: "Time to leave" })))
         .toHaveAttributes({ disabled: "" });
       scene
-        .click(HtmlLocator.role("switch", { name: "Upcoming events" }))
+        .childEmit(CheckboxGroup, CheckboxGroupEvents.Updated({ value: ["event", "departure"] }))
         .expectMount(KeepPanelFocus({ controls: ["lead", "quiet", "discard"] }));
       scene.click(HtmlLocator.role("button", { name: "Save reminders" }));
       expect(scene.pending[0]?.command.args).toMatchObject({

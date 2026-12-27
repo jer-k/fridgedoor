@@ -393,6 +393,7 @@ export const SettingsPageNoDeps = Html.component({
         ReminderSettings(h, {
           key: h.props.displayId ?? "loading-reminder-settings",
           props: {
+            headingLevel: 3,
             id: h.props.displayId ?? null,
             unavailable: h.props.appearanceUnavailable === true,
           },

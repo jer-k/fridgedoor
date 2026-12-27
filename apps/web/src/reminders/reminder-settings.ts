@@ -14,10 +14,14 @@ import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
-import { Checkbox } from "#components/ui/checkbox";
+import { Checkbox, CheckboxGroup } from "#components/ui/checkbox";
 import { Field } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
+import { HiddenText } from "#components/ui/hidden-text";
 import { NumberInput } from "#components/ui/number-input";
-import { Switch } from "#components/ui/switch";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { TimeInput } from "#components/ui/time-input";
 import "./reminders.css";
 
@@ -41,10 +45,7 @@ export const ReminderSettingsMessage = UiSchema.TaggedEnum({
     field: Schema.Literals(["enabled", "eventAlerts", "departures", "chores", "quiet"]),
     checked: Schema.Boolean,
   },
-  ChangedException: {
-    kind: Schema.Literals(["event", "departure", "chore"]),
-    checked: Schema.Boolean,
-  },
+  ChangedExceptions: { quietExceptions: Draft.fields.quietExceptions },
   ChangedField: { field: Schema.Literals(["lead", "start", "end"]), value: Schema.String },
   SubmittedSettings: {},
   ReceivedSettings: {},
@@ -148,7 +149,11 @@ export function ReminderSwitch<M>(
 
 export const ReminderSettingsNoDeps = Html.component({
   name: "ReminderSettings",
-  props: Schema.Struct({ id: Schema.NullOr(DisplayId), unavailable: Schema.Boolean }),
+  props: Schema.Struct({
+    id: Schema.NullOr(DisplayId),
+    unavailable: Schema.Boolean,
+    headingLevel: Schema.optionalKey(Schema.Literal(3)),
+  }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
     issue: Message.cases.FinishedSave.fields.issue,
@@ -208,13 +213,13 @@ export const ReminderSettingsNoDeps = Html.component({
           saved !== null && Option.isSome(write) && equivalent(write.value, saved) ? null : next,
       });
     },
-    ChangedException: ($, { kind, checked }) => {
+    ChangedExceptions: ($, { quietExceptions }) => {
       const saved = Option.getOrNull(AsyncResult.value($.queries.settings));
       const draft = $.model.draft ?? (saved === null ? null : draftFrom(saved));
 
       if (draft === null || $.model.saving) return $.model;
 
-      const next = { ...draft, quietExceptions: { ...draft.quietExceptions, [kind]: checked } };
+      const next = { ...draft, quietExceptions };
       const write = writeFrom(next);
 
       return $.evolve({
@@ -287,20 +292,6 @@ export const ReminderSettingsNoDeps = Html.component({
           }),
       });
 
-    const exception = (kind: keyof Draft["quietExceptions"], label: string, available: boolean) =>
-      Field(h, {
-        key: kind,
-        label,
-        disabled: disabled || !available,
-        kind: "switch",
-        control: (control) =>
-          Switch(h, {
-            field: control,
-            checked: shown?.quietExceptions[kind] ?? false,
-            onToggle: (checked) => Message.ChangedException({ kind, checked }),
-          }),
-      });
-
     const time = (key: "start" | "end", label: string) =>
       Field(h, {
         key,
@@ -340,9 +331,33 @@ export const ReminderSettingsNoDeps = Html.component({
 
     const startField = time("start", "Quiet hours start");
     const endField = time("end", "Quiet hours end");
-    const eventException = exception("event", "Upcoming events", shown?.eventAlerts ?? false);
-    const departureException = exception("departure", "Time to leave", shown?.departures ?? false);
-    const choreException = exception("chore", "Chores", shown?.chores ?? false);
+
+    const exceptions = Field(h, {
+      key: "exceptions",
+      label: "Allow during quiet hours",
+      kind: "group",
+      disabled,
+      control: (field) =>
+        CheckboxGroup(h, {
+          field,
+          options: [
+            { value: "event", label: "Upcoming events", disabled: !shown?.eventAlerts },
+            { value: "departure", label: "Time to leave", disabled: !shown?.departures },
+            { value: "chore", label: "Chores", disabled: !shown?.chores },
+          ],
+          value: (["event", "departure", "chore"] as const).filter(
+            (kind) => shown?.quietExceptions[kind],
+          ),
+          onChange: (values) =>
+            Message.ChangedExceptions({
+              quietExceptions: {
+                event: values.includes("event"),
+                departure: values.includes("departure"),
+                chore: values.includes("chore"),
+              },
+            }),
+        }),
+    });
 
     const sameTimesAlert = Alert(h, {
       tone: "danger",
@@ -368,14 +383,15 @@ export const ReminderSettingsNoDeps = Html.component({
       !saving &&
       Button(h, {
         key: "discard",
-        label: conflict ? "Use saved settings" : "Discard changes",
+        label: conflict ? "Use saved" : "Discard",
+        accessibleLabel: conflict ? "Use saved settings" : "Discard changes",
         onPress: Message.ClickedUseSaved(),
       });
 
     const save = Button(h, {
       key: "save",
-      label: "Save reminders",
-      variant: "primary",
+      label: "Save",
+      accessibleLabel: "Save reminders",
       type: "submit",
       ref: saveButton,
       pending: saving,
@@ -383,7 +399,8 @@ export const ReminderSettingsNoDeps = Html.component({
     });
 
     const retryButton = Button(h, {
-      label: "Retry loading reminders",
+      label: "Retry",
+      accessibleLabel: "Retry loading reminders",
       pending: result.waiting,
       onPress: Message.ClickedRetry(),
     });
@@ -401,48 +418,47 @@ export const ReminderSettingsNoDeps = Html.component({
 
     const form =
       shown !== null &&
-      h.form
-        .class("reminder-form")
-        .on("submit", Message.SubmittedSettings(), { preventDefault: true })
-        .children(
-          h.div
-            .class("reminder-fields")
-            .children(
+      Stack(h, {
+        element: h.form.on("submit", Message.SubmittedSettings(), { preventDefault: true }),
+        children: [
+          Stack(h, {
+            gap: "small",
+            children: [
               enabledField,
               eventsField,
               shown.eventAlerts && leadField,
               departuresField,
               choresField,
               quietField,
-              shown.quiet &&
-                h.div
-                  .class("reminder-quiet")
-                  .children(
-                    h.p
-                      .class("settings-card-note")
-                      .children(
-                        "Quiet hours follow this device’s clock. Set an earlier end time to continue after midnight.",
-                      ),
-                    h.div.class("editor-grid").children(startField, endField),
-                    sameTimesAlert,
-                    h.fieldset
-                      .class("reminder-fields reminder-exceptions")
-                      .children(
-                        h.legend("Allow during quiet hours"),
-                        eventException,
-                        departureException,
-                        choreException,
-                      ),
-                  ),
-            ),
+            ],
+          }),
+          shown.quiet &&
+            Stack(h, {
+              children: [
+                Text(h, {
+                  tone: "muted",
+                  children: [
+                    "Quiet hours follow this device’s clock. Set an earlier end time to continue after midnight.",
+                  ],
+                }),
+                Grid(h, { minColumn: "medium", children: [startField, endField] }),
+                sameTimesAlert,
+                exceptions,
+              ],
+            }),
           saveAlert,
           saving &&
-            h.p.class("settings-card-note").attr("role", "status").children("Saving reminders…"),
-          h.div.class("reminder-settings-actions").children(useSavedButton, save),
-        );
+            Text(h, {
+              element: h.p.attr("role", "status"),
+              tone: "muted",
+              children: ["Saving reminders…"],
+            }),
+          Row(h, { gap: "small", justify: "end", children: [useSavedButton, save] }),
+        ],
+      });
 
     return h.div
-      .class("settings-card reminder-settings")
+      .class("reminder-settings")
       .attrs({ role: "group", "aria-label": "Reminders", tabindex: "-1" })
       .onMount(
         KeepPanelFocus({
@@ -458,17 +474,19 @@ export const ReminderSettingsNoDeps = Html.component({
       .children(
         Card(h, {
           title: "Reminders",
+          headingLevel: h.props.headingLevel,
           children: [
-            h.p
-              .class("settings-card-note")
-              .children(
+            Text(h, {
+              tone: "muted",
+              children: [
                 "Reminders appear while this app is open. Tabs in this browser profile share snoozes and dismissals. Allowed reminders can wake this display from the dim clock or photo screensaver.",
-              ),
+              ],
+            }),
             loading &&
-              h.p
-                .class("settings-card-status")
-                .attr("role", "status")
-                .children("Loading reminders…"),
+              HiddenText(h, {
+                element: h.p.attr("role", "status"),
+                children: ["Loading reminders…"],
+              }),
             form,
             loadAlert,
           ],
