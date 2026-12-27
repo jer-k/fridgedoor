@@ -1,3 +1,4 @@
+import { DiscardQuestion } from "#components/discard-question";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
@@ -61,6 +62,8 @@ const rejectionText: Record<typeof Rejection.Type, string> = {
 
 const Message = UiSchema.TaggedEnum({
   ClosedDialog: {},
+  KeptSelection: {},
+  DiscardedSelection: {},
   ClickedCloseUnconfirmed: {},
   ChangedList: { listId: Schema.NullOr(ListId) },
   ChangedIngredient: { index: Schema.Int, included: Schema.Boolean },
@@ -232,6 +235,7 @@ const Model = Schema.Struct({
   excluded: Indexes,
   phase: Phase,
   rejection: Schema.NullOr(Rejection),
+  asking: Schema.Boolean,
 });
 
 const queries = {
@@ -280,10 +284,6 @@ function currentReview(
   }
 
   return reviewOf(meal.value, destination.value, model.excluded);
-}
-
-function isPending(phase: typeof Phase.Type) {
-  return Phase.guards.Sending(phase) || Phase.guards.Unconfirmed(phase);
 }
 
 /** The content under the dialog's title, which takes focus when a pressed button goes away. */
@@ -602,6 +602,7 @@ export const IngredientReviewNoDeps = Html.component({
     listId: null,
     excluded: [],
     phase: Phase.Picking(),
+    asking: false,
     rejection: null,
   }),
   subscriptions: ({ model }) => [
@@ -614,8 +615,19 @@ export const IngredientReviewNoDeps = Html.component({
   update: {
     ClickedCloseUnconfirmed: ($) =>
       Phase.guards.Unconfirmed($.model.phase) ? $.emit(IngredientReviewEvents.Closed()) : $.model,
-    ClosedDialog: ($) =>
-      isPending($.model.phase) ? $.model : $.emit(IngredientReviewEvents.Closed()),
+    ClosedDialog: ($) => {
+      const { phase, listId, excluded, asking } = $.model;
+
+      if (asking || Phase.guards.Sending(phase)) return $.model;
+
+      if (Phase.guards.Sent(phase)) return $.emit(IngredientReviewEvents.Closed());
+
+      return listId !== null || excluded.length > 0 || Phase.guards.Unconfirmed(phase)
+        ? $.evolve({ asking: true })
+        : $.emit(IngredientReviewEvents.Closed());
+    },
+    KeptSelection: ($) => $.evolve({ asking: false }),
+    DiscardedSelection: ($) => ($.model.asking ? $.emit(IngredientReviewEvents.Closed()) : $.model),
     ChangedList: ($, { listId }) =>
       Phase.guards.Picking($.model.phase) ? $.evolve({ listId, rejection: null }) : $.model,
     ChangedIngredient: ($, { index, included }) => {
@@ -648,6 +660,8 @@ export const IngredientReviewNoDeps = Html.component({
         : $.run(PrepareReview.make({ review }));
     },
     PreparedReview: ($, { attempt }) => {
+      if ($.model.asking) return $.model;
+
       const review = currentReview($.model, $.props, $.queries);
 
       return Phase.guards.Picking($.model.phase) &&
@@ -665,6 +679,8 @@ export const IngredientReviewNoDeps = Html.component({
             .run(showStepTop)
         : $.model,
     ClickedAdd: ($) => {
+      if ($.model.asking) return $.model;
+
       const { phase } = $.model;
 
       if (Phase.guards.Unconfirmed(phase)) {
@@ -748,7 +764,15 @@ export const IngredientReviewNoDeps = Html.component({
       triggerId: triggerId ?? null,
       keepOpenOnOutsidePress: true,
       onClose: Message.ClosedDialog(),
-      children: [content],
+      children: [
+        content,
+        DiscardQuestion(h, {
+          open: model.asking,
+          unconfirmed: Phase.guards.Unconfirmed(phase),
+          onKeep: Message.KeptSelection(),
+          onDiscard: Message.DiscardedSelection(),
+        }),
+      ],
       actions: (close) => stepActions(h, model, h.props, h.queries, close),
     });
   },

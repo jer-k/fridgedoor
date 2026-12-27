@@ -1,3 +1,4 @@
+import { DiscardQuestion } from "#components/discard-question";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { shoppingCart } from "#components/ui/icons/shopping-cart";
@@ -51,6 +52,8 @@ const confirmationPressDelayMs = 500;
 const Message = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
+  DiscardedSelection: {},
+  KeptSelection: {},
   ClosedUnconfirmed: {},
   ChangedList: { listId: Schema.NullOr(ListId) },
   ChangedConnectivity: { online: Schema.Boolean },
@@ -208,6 +211,7 @@ const Props = Schema.Struct({
 });
 
 const Model = Schema.Struct({
+  asking: Schema.Boolean,
   start: Schema.NullOr(DateString),
   online: Schema.Boolean,
   listId: Schema.NullOr(ListId),
@@ -225,6 +229,7 @@ type Model = typeof Model.Type;
 const emptyChoices: typeof Choices.Type = { selectedIds: [], pantryExcludedIds: [] };
 
 const closedReview = {
+  asking: false,
   start: null,
   listId: null,
   observed: null,
@@ -237,11 +242,6 @@ const closedReview = {
 };
 
 const canEdit = ({ phase }: Model) => Phase.guards.Editing(phase);
-
-const canDismiss = ({ phase }: Model) =>
-  !Phase.guards.Preparing(phase) &&
-  !Phase.guards.Sending(phase) &&
-  !Phase.guards.Unconfirmed(phase);
 
 function currentReview(
   { listId, start }: Model,
@@ -677,7 +677,22 @@ export const WeeklyGroceriesNoDeps = Html.component({
       $.model.start === null
         ? $.evolve({ start: $.props.start }).run(RefreshWeekGroceries.make({}))
         : $.model,
-    Closed: ($) => (canDismiss($.model) ? $.evolve(closedReview) : $.model),
+    Closed: ($) => {
+      const { phase, asking, listId, choices } = $.model;
+
+      if (asking || Phase.guards.Preparing(phase) || Phase.guards.Sending(phase)) return $.model;
+
+      if (Phase.guards.Sent(phase)) return $.evolve(closedReview);
+
+      return listId !== null ||
+        choices.selectedIds.length > 0 ||
+        choices.pantryExcludedIds.length > 0 ||
+        Phase.guards.Unconfirmed(phase)
+        ? $.evolve({ asking: true })
+        : $.evolve(closedReview);
+    },
+    KeptSelection: ($) => $.evolve({ asking: false }),
+    DiscardedSelection: ($) => ($.model.asking ? $.evolve(closedReview) : $.model),
     ClosedUnconfirmed: ($) =>
       Phase.guards.Unconfirmed($.model.phase) ? $.evolve(closedReview) : $.model,
     ChangedConnectivity: ($, { online }) =>
@@ -803,6 +818,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
     ClearedSelection: ($) =>
       canEdit($.model) ? $.evolve({ choices: { ...$.model.choices, selectedIds: [] } }) : $.model,
     ClickedReview: ($) => {
+      if ($.model.asking) return $.model;
+
       const { start, observed, choices } = $.model;
       const problem = reviewProblem($.model, $.queries);
 
@@ -854,6 +871,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
           ? $.evolve({ phase: Phase.Unconfirmed({ ...$.model.phase, repeatedPress: true }) })
           : $.model,
     ClickedSend: ($) => {
+      if ($.model.asking) return $.model;
+
       const { online, phase } = $.model;
 
       if (
@@ -1275,7 +1294,15 @@ export const WeeklyGroceriesNoDeps = Html.component({
         keepOpenOnOutsidePress: true,
         focusTitle: true,
         onClose: Message.Closed(),
-        children: [content],
+        children: [
+          content,
+          DiscardQuestion(h, {
+            open: model.asking,
+            unconfirmed: Phase.guards.Unconfirmed(phase),
+            onKeep: Message.KeptSelection(),
+            onDiscard: Message.DiscardedSelection(),
+          }),
+        ],
         actions,
       });
     };

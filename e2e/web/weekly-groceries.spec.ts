@@ -367,6 +367,12 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   await chooseList(review, "Groceries");
   await add.press("Space");
   await pantry.press("Space");
+  await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  await question.getByRole("button", { name: "Keep editing" }).press("Enter");
+  await expect(pantry).toBeFocused();
+  await expect(pantry).toBeChecked();
+  await expect(add).toBeChecked();
 
   await pressEnabled(selection);
   await preparing.promise;
@@ -546,7 +552,13 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await expect(retry).toBeVisible();
   expect(requests).toHaveLength(1);
   await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  await expect(question).toContainText("This may already be saved.");
+  await question.getByRole("button", { name: "Keep editing" }).press("Enter");
+  await page.clock.runFor(500);
+  await expect(question).toBeHidden();
   await expect(review).toBeVisible();
+  expect(requests).toHaveLength(1);
 
   const dinnerUrl = `${emptyHousehold}/api/dinners/${monday}`;
   const { version } = readDinner(await (await request.get(dinnerUrl)).json());

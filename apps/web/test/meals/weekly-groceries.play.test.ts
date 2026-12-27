@@ -31,6 +31,42 @@ const secondPantry = box("In pantry", /^2 limes, .*December 14.*Line 2$/);
 
 const soup = box("Add", /^2 limes, .*December 17.*Line 1$/);
 
+it.effect("closes a fresh week, keeps pantry choices on request and resets them on discard", () =>
+  Effect.gen(function* () {
+    const { commits, http } = weekFixture();
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
+      const close = button("Close");
+      const question = HtmlLocator.role("alertdialog", { name: "Discard your changes?" });
+
+      yield* play.click(open);
+      yield* play.click(close);
+      yield* play.expect(question).toBeAbsent();
+      yield* play.expect(list).toBeAbsent();
+
+      yield* play.click(open);
+      yield* play.click(list);
+      yield* play.click(option);
+      yield* play.click(secondPantry);
+      yield* play.click(close);
+      yield* play.expect(question).toExist();
+      yield* play.click(button("Keep editing"));
+      yield* play.expect(secondPantry).toBeChecked();
+      yield* play.click(close);
+      yield* play.click(button("Discard"));
+      yield* play.expect(list).toBeAbsent();
+
+      yield* play.click(open);
+      yield* play.expect(secondPantry).toBeAbsent();
+      yield* play.click(list);
+      yield* play.click(option);
+      yield* play.expect(secondPantry).toBeChecked(false);
+      expect(commits).toEqual([]);
+    }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, http)));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
 it.effect(
   "sends two dated occurrences despite active matches and retries the identical request",
   () =>
