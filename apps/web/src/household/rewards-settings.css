@@ -1,51 +1,12 @@
-.rewards-settings,
 .rewards-review {
   container-type: inline-size;
   overflow-wrap: anywhere;
 }
 
-.rewards-settings:not(:has(> :not([hidden]))) {
-  display: none;
-}
-
-.rewards-layout,
-.rewards-area,
-.rewards-account,
-.rewards-box,
-.rewards-conflict,
-.rewards-list,
-.rewards-review {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 0.75rem;
-  min-inline-size: 0;
-}
-
-.rewards-settings > .rewards-actions + .rewards-layout {
-  margin-block-start: 0.75rem;
-}
-
-.rewards-layout[hidden] {
-  display: none;
-}
-
-.rewards-area {
-  padding-block-start: 1rem;
-  border-block-start: 1px solid var(--fd-orchard-line);
-}
-
 .rewards-heading,
-.rewards-name,
-.rewards-text {
+.rewards-name {
   margin: 0;
   min-inline-size: 0;
-}
-
-.rewards-heading,
-.rewards-name,
-.rewards-text,
-.rewards-balance {
   line-height: normal;
 }
 
@@ -63,18 +24,6 @@
   font-weight: 700;
 }
 
-.rewards-review {
-  font-size: 1.0625rem;
-}
-
-[data-density="wall"] .rewards-review {
-  font-size: var(--fd-ui-text-body);
-}
-
-.rewards-review .rewards-text {
-  line-height: 1.45;
-}
-
 .rewards-heading,
 .rewards-name,
 .rewards-review {
@@ -88,79 +37,15 @@
   outline-offset: 2px;
 }
 
-.rewards-title,
-.rewards-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.rewards-title > .rewards-heading {
-  flex: 1 0 auto;
-  max-inline-size: 100%;
-}
-
-.rewards-box {
-  padding: 0.75rem;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-}
-
-.rewards-conflict {
-  padding-inline-start: 0.75rem;
-  border-inline-start: 2px solid var(--fd-orchard-line);
-}
-
-.rewards-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .rewards-balance {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.rewards-balance dd {
-  margin: 0;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.rewards-balance > div {
   min-inline-size: 0;
   padding: 0.625rem;
   border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-tint);
 }
 
-.rewards-balance > div:nth-child(3) {
+.rewards-balance:nth-child(3) {
   background: var(--fd-orchard-accent-surface);
-  color: var(--fd-orchard-accent);
-}
-
-.rewards-muted {
-  color: var(--fd-orchard-muted);
-}
-
-.rewards-warning {
-  color: var(--fd-orchard-warning);
-}
-
-.rewards-review [role="status"]:empty {
-  display: none;
-}
-
-.rewards-main-action,
-.rewards-action,
-.rewards-spend {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
 }
 
 .rewards-celebration {
@@ -199,37 +84,11 @@
 
 @media (width >= 40rem) {
   .rewards-review {
-    min-block-size: min(18em - 11rem, 100dvh - 16rem);
-  }
-}
-
-@container (width < 31em) {
-  .rewards-main-action {
-    flex-basis: 100%;
-  }
-
-  .rewards-action {
-    flex: 1 0 auto;
-    max-inline-size: 100%;
+    min-block-size: min(18 * var(--fd-ui-text-body) - 11rem, 100dvh - 16rem);
   }
 }
 
 @container (width < 12em) {
-  .rewards-box {
-    padding-inline: 0;
-    border-width: 1px 0 0;
-    border-radius: 0;
-  }
-
-  .rewards-list .rewards-actions,
-  .rewards-settings > .rewards-actions {
-    margin-inline: -0.875rem;
-  }
-
-  .rewards-settings > .rewards-actions > .rewards-text {
-    margin-inline: 0.875rem;
-  }
-
   .rewards-celebration {
     display: grid;
     gap: 0.25rem;

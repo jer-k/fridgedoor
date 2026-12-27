@@ -4,6 +4,16 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
+import { Heading } from "#components/ui/heading";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Separator } from "#components/ui/separator";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
+import { pencil } from "#components/ui/icons/pencil";
+import { plus } from "#components/ui/icons/plus";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Input } from "#components/ui/input";
 import { NumberInput } from "#components/ui/number-input";
 import { Progress } from "#components/ui/progress";
@@ -361,6 +371,7 @@ function goalIsCurrent(
 const makeReward = Schema.decodeUnknownOption(RewardCreate);
 
 const props = Schema.Struct({
+  headingLevel: Schema.optionalKey(Schema.Literal(3)),
   locale: Schema.String,
   timeZone: Schema.NullOr(Schema.String),
 });
@@ -802,9 +813,11 @@ export const RewardsSettings = RewardsSettingsNoDeps.pipe(
 );
 
 const status = (h: Html.H<Message>, text: string) =>
-  h.p.class("rewards-text").attr("role", "status").children(text);
+  text === ""
+    ? HiddenText(h, { element: h.p.attr("role", "status"), children: [] })
+    : Text(h, { element: h.p.attr("role", "status"), children: [text] });
 
-const note = (h: Html.H<Message>, text: string) => h.p.class("rewards-text").children(text);
+const note = (h: Html.H<Message>, text: string) => Text(h, { children: [text] });
 
 const alert = (h: Html.H<Message>, message: string) =>
   Alert(h, { tone: "danger", live: true, message });
@@ -829,21 +842,21 @@ function GoalView(h: RewardsH, goal: MemberRewards["goal"]) {
       valueText: starsToGo === 0 ? undefined : toGo,
     });
 
-  return h.div
-    .class("rewards-box")
-    .children(
-      h.p
-        .class("rewards-text")
-        .children(
+  return Stack(h, {
+    children: [
+      Text(h, {
+        children: [
           h.strong(reward.name),
           ` · ${starLabel(reward.starCost)}`,
           reward.archived && " · Archived",
-        ),
+        ],
+      }),
       bar,
       reward.archived
         ? note(h, "Choose an active reward or clear this goal.")
         : starsToGo === 0 && note(h, "Goal reached. Review redemption to spend stars."),
-    );
+    ],
+  });
 }
 
 function AccountView(h: RewardsH, model: Model) {
@@ -900,111 +913,147 @@ function AccountView(h: RewardsH, model: Model) {
       onPress: Message.ResetGoalDraft(),
     });
 
-  return h.div.class("rewards-area").children(
-    h.h3
-      .class("rewards-heading")
-      .ref(AccountHeading)
-      .attr("tabindex", "-1")
-      .children("Member stars and goals"),
-    AsyncResult.match(members, {
-      onInitial: () => status(h, "Loading members…"),
-      onFailure: () => alert(h, "Couldn’t load household members."),
-      onSuccess: ({ value }) => {
-        if (value.length === 0)
-          return note(h, "Add a household member to set goals and redeem rewards.");
+  return Stack(h, {
+    children: [
+      Row(h, {
+        justify: "between",
+        grow: "first",
+        gap: "small",
+        children: [
+          (h.props.headingLevel === 3 ? h.h4 : h.h3)
+            .class("rewards-heading")
+            .ref(AccountHeading)
+            .attr("tabindex", "-1")
+            .children("Member stars and goals"),
+          IconButton(h, {
+            label: "Refresh rewards",
+            icon: refreshCw,
+            variant: "quiet",
+            onPress: Message.Refreshed(),
+          }),
+        ],
+      }),
+      AsyncResult.match(members, {
+        onInitial: () => status(h, "Loading members…"),
+        onFailure: () => alert(h, "Couldn’t load household members."),
+        onSuccess: ({ value }) => {
+          if (value.length === 0)
+            return note(h, "Add a household member to set goals and redeem rewards.");
 
-        const options = value.map(({ id, name }) => ({ value: id, label: name }));
+          const options = value.map(({ id, name }) => ({ value: id, label: name }));
 
-        return Field(h, {
-          key: "member",
-          label: "Member",
-          kind: "popup",
-          disabled: goalBusy || goalDraft !== null,
-          control: (field) =>
-            Select(h, {
-              field,
-              value: memberId,
-              options,
-              onSelect: (id) => Message.PickedMember({ id }),
-            }),
-        });
-      },
-    }),
-    memberId !== null &&
-      AsyncResult.match(account, {
-        onInitial: () => status(h, "Loading member stars…"),
-        onFailure: () => alert(h, "Couldn’t load this member’s stars and goal."),
-        onSuccess: ({
-          value: { memberId, memberName, memberIncarnation, balance, goal, goalVersion },
-          waiting,
-        }) => {
-          const tiles = (
-            [
-              ["Earned", balance.earned],
-              ["Spent", balance.spent],
-              ["Available", balance.available],
-              ["Shortfall", balance.shortfall],
-            ] as const
-          ).map(([label, count]) => h.div.key(label).children(h.dt(label), h.dd(starLabel(count))));
-
-          const setGoal = Button(h, {
-            label: "Set goal",
-            variant: "primary",
-            disabled: !canSave,
-            pending: goalBusy && goalDraft !== null,
-            onPress: Message.SavedGoal(),
-          });
-
-          const clearGoal =
-            (goal !== null || (goalBusy && goalDraft === null)) &&
-            Button(h, {
-              label: "Clear goal",
-              disabled: waiting || goalBusy || goalDraft !== null || goalIssue !== null,
-              pending: goalBusy && goalDraft === null,
-              onPress: Message.ClearedGoal({
-                memberId,
-                incarnation: memberIncarnation,
-                goalVersion,
+          return Field(h, {
+            key: "member",
+            label: "Member",
+            kind: "popup",
+            disabled: goalBusy || goalDraft !== null,
+            control: (field) =>
+              Select(h, {
+                field,
+                value: memberId,
+                options,
+                onSelect: (id) => Message.PickedMember({ id }),
               }),
-            });
-
-          return h.div
-            .class("rewards-account")
-            .attr("aria-busy", waiting ? "true" : undefined)
-            .children(
-              h.h4.class("rewards-name").children(memberName),
-              h.dl.class("rewards-balance").children(tiles),
-              balance.shortfall > 0 &&
-                h.p
-                  .class("rewards-text rewards-warning")
-                  .children("New stars cover the shortfall before they become available."),
-              GoalView(h, goal),
-              h.div
-                .class("rewards-goal-field")
-                .ref(GoalSelect)
-                .attr("tabindex", "-1")
-                .onMount(ForwardToSelect())
-                .children(goalField),
-              selectedReward !== undefined &&
-                note(
-                  h,
-                  `Selected goal: ${selectedReward.name} · ${starLabel(selectedReward.starCost)}`,
-                ),
-              h.div.class("rewards-actions").children(setGoal, clearGoal),
-            );
+          });
         },
       }),
-    goalBusy && status(h, "Saving goal…"),
-    goalIssue !== null
-      ? alert(h, goalIssue)
-      : !goalBusy &&
+      memberId !== null &&
+        AsyncResult.match(account, {
+          onInitial: () => status(h, "Loading member stars…"),
+          onFailure: () => alert(h, "Couldn’t load this member’s stars and goal."),
+          onSuccess: ({
+            value: { memberId, memberName, memberIncarnation, balance, goal, goalVersion },
+            waiting,
+          }) => {
+            const tiles = (
+              [
+                ["Earned", balance.earned],
+                ["Spent", balance.spent],
+                ["Available", balance.available],
+                ["Shortfall", balance.shortfall],
+              ] as const
+            ).map(([label, count]) =>
+              h.div
+                .key(label)
+                .class("rewards-balance")
+                .children(
+                  Text(h, { element: h.dt, children: [label] }),
+                  Text(h, {
+                    element: h.dd,
+                    strong: true,
+                    numbers: true,
+                    children: [starLabel(count)],
+                  }),
+                ),
+            );
+
+            const setGoal = Button(h, {
+              label: "Set goal",
+              variant:
+                goalDraft !== null && model.draft === null && model.archive === null
+                  ? "primary"
+                  : "secondary",
+              disabled: !canSave,
+              pending: goalBusy && goalDraft !== null,
+              onPress: Message.SavedGoal(),
+            });
+
+            const clearGoal =
+              (goal !== null || (goalBusy && goalDraft === null)) &&
+              Button(h, {
+                label: "Clear goal",
+                disabled: waiting || goalBusy || goalDraft !== null || goalIssue !== null,
+                pending: goalBusy && goalDraft === null,
+                onPress: Message.ClearedGoal({
+                  memberId,
+                  incarnation: memberIncarnation,
+                  goalVersion,
+                }),
+              });
+
+            return Stack(h, {
+              element: h.div.attr("aria-busy", waiting ? "true" : undefined),
+              children: [
+                Text(h, {
+                  element: h.props.headingLevel === 3 ? h.h5 : h.h4,
+                  strong: true,
+                  children: [memberName],
+                }),
+                Grid(h, { element: h.dl, minColumn: "narrow", gap: "xsmall", children: tiles }),
+                balance.shortfall > 0 &&
+                  Text(h, {
+                    tone: "warning",
+                    children: ["New stars cover the shortfall before they become available."],
+                  }),
+                GoalView(h, goal),
+                h.div
+                  .ref(GoalSelect)
+                  .class("rewards-goal-field")
+                  .attr("tabindex", "-1")
+                  .onMount(ForwardToSelect())
+                  .children(goalField),
+                selectedReward !== undefined &&
+                  note(
+                    h,
+                    `Selected goal: ${selectedReward.name} · ${starLabel(selectedReward.starCost)}`,
+                  ),
+                Row(h, { justify: "end", gap: "small", children: [clearGoal, setGoal] }),
+              ],
+            });
+          },
+        }),
+      goalBusy && status(h, "Saving goal…"),
+      goalIssue !== null
+        ? alert(h, goalIssue)
+        : !goalBusy &&
           stale &&
           alert(
             h,
             "The member, goal or reward changed. Choose Discard goal change and select a reward again.",
           ),
-    discard && h.div.class("rewards-actions").children(discard),
-  );
+      discard && Row(h, { justify: "end", children: [discard] }),
+    ],
+  });
 }
 
 function CatalogView(h: RewardsH, model: Model) {
@@ -1038,9 +1087,9 @@ function CatalogView(h: RewardsH, model: Model) {
       }),
     );
 
-  const add = Button(h, {
+  const add = IconButton(h, {
     label: "Add reward",
-    variant: "primary",
+    icon: plus,
     disabled: editing || rewards === undefined,
     onPress: Message.AddedReward(),
   });
@@ -1085,7 +1134,8 @@ function CatalogView(h: RewardsH, model: Model) {
     });
 
     const save = Button(h, {
-      label: "Save reward",
+      label: "Save",
+      accessibleLabel: "Save reward",
       variant: "primary",
       type: "submit",
       disabled:
@@ -1099,30 +1149,33 @@ function CatalogView(h: RewardsH, model: Model) {
       onPress: Message.CanceledCatalog(),
     });
 
-    return h.form
-      .class("rewards-box")
-      .on("submit", Message.SubmittedReward())
-      .children(
-        h.h4
-          .class("rewards-name")
-          .children(draft.original === null ? "Add a reward" : `Edit ${draft.original.name}`),
+    return Stack(h, {
+      element: h.form.on("submit", Message.SubmittedReward()),
+      children: [
+        Text(h, {
+          element: h.props.headingLevel === 3 ? h.h5 : h.h4,
+          strong: true,
+          children: [draft.original === null ? "Add a reward" : `Edit ${draft.original.name}`],
+        }),
         name,
         cost,
         editStale &&
           (current === undefined
             ? rewards !== undefined && alert(h, "This reward is no longer active.")
-            : h.div
-                .class("rewards-conflict")
-                .children(
+            : Stack(h, {
+                gap: "small",
+                children: [
                   note(
                     h,
                     `Current catalog entry: ${current.name} · ${starLabel(current.starCost)}.`,
                   ),
                   note(h, "Use this version to keep your edits and review them before saving."),
-                  h.div.class("rewards-actions").children(useLatest),
-                )),
-        h.div.class("rewards-actions").children(save, cancel),
-      );
+                  Row(h, { justify: "end", children: [useLatest] }),
+                ],
+              })),
+        Row(h, { justify: "between", gap: "small", children: [cancel, save] }),
+      ],
+    });
   };
 
   const archiveQuestion = () => {
@@ -1142,10 +1195,9 @@ function CatalogView(h: RewardsH, model: Model) {
       onPress: Message.CanceledCatalog(),
     });
 
-    return h.div
-      .class("rewards-box")
-      .children(
-        h.h4
+    return Stack(h, {
+      children: [
+        (h.props.headingLevel === 3 ? h.h5 : h.h4)
           .class("rewards-name")
           .ref(ArchiveHeading)
           .attr("tabindex", "-1")
@@ -1155,8 +1207,9 @@ function CatalogView(h: RewardsH, model: Model) {
           "This permanently retires the reward. Existing goals and receipts will still show it.",
         ),
         archiveStale && alert(h, "This reward changed. Cancel and review its current details."),
-        h.div.class("rewards-actions").children(confirm, cancel),
-      );
+        Row(h, { justify: "between", gap: "small", children: [cancel, confirm] }),
+      ],
+    });
   };
 
   const rewardItem = (reward: Reward) => {
@@ -1170,76 +1223,91 @@ function CatalogView(h: RewardsH, model: Model) {
 
     const review = Button(h, {
       id: h.id(`review-${id}`),
-      label: "Review redemption",
-      variant: "primary",
+      label: "Review",
+      accessibleLabel: "Review redemption",
       opensDialog: true,
       disabled: !canRedeem,
       onPress: Message.ReviewedRedemption({ id }),
     });
 
-    const edit = Button(h, {
+    const edit = IconButton(h, {
       label: "Edit reward",
+      icon: pencil,
       disabled: editing || rewards === undefined,
       onPress: Message.EditedReward({ id }),
     });
 
     const retire = Button(h, {
-      label: "Archive reward",
+      label: "Archive",
+      accessibleLabel: "Archive reward",
       disabled: editing || rewards === undefined,
       onPress: Message.ReviewedArchive({ id }),
     });
 
-    return h.li
-      .key(id)
-      .class("rewards-box")
-      .attr("aria-label", name)
-      .children(
-        h.h4.class("rewards-name").children(name),
-        h.p.class("rewards-text").children(starLabel(starCost), archived && " · Archived"),
-        !archived &&
-          account !== undefined &&
-          toGo > 0 &&
-          h.p.class("rewards-text rewards-muted").children(`${starLabel(toGo)} more needed`),
-        !archived &&
-          h.div
-            .class("rewards-actions")
-            .children(
-              h.div.class("rewards-main-action").children(review),
-              h.div.class("rewards-action").children(edit),
-              h.div.class("rewards-action").children(retire),
-            ),
-      );
+    return Stack(h, {
+      element: h.li.key(id).attr("aria-label", name),
+      children: [
+        Separator(h),
+        Row(h, {
+          grow: "first",
+          justify: "end",
+          children: [
+            Stack(h, {
+              gap: "xsmall",
+              children: [
+                Text(h, {
+                  element: h.props.headingLevel === 3 ? h.h5 : h.h4,
+                  strong: true,
+                  children: [name],
+                }),
+                Text(h, { children: [starLabel(starCost), archived && " · Archived"] }),
+                !archived &&
+                  account !== undefined &&
+                  toGo > 0 &&
+                  Text(h, { tone: "muted", children: [`${starLabel(toGo)} more needed`] }),
+              ],
+            }),
+            !archived && Row(h, { justify: "end", gap: "small", children: [edit, retire] }),
+          ],
+        }),
+        !archived && review,
+      ],
+    });
   };
 
-  return h.div.class("rewards-area").children(
-    h.div
-      .class("rewards-title")
-      .children(
-        h.h3
-          .class("rewards-heading")
-          .ref(CatalogHeading)
-          .attr("tabindex", "-1")
-          .children("Reward catalog"),
-        add,
-      ),
-    catalogBusy && status(h, "Saving catalog…"),
-    catalogIssue !== null && alert(h, catalogIssue),
-    alreadyCreated &&
-      note(h, "A reward from this request is in the catalog. Check its current details."),
-    form(),
-    archiveQuestion(),
-    AsyncResult.match(h.queries.catalog, {
-      onInitial: () => status(h, "Loading reward catalog…"),
-      onFailure: () => alert(h, "Couldn’t load the reward catalog."),
-      onSuccess: ({ value }) =>
-        value.length === 0
-          ? note(h, "Add a reward to give household members a goal to work toward.")
-          : h.ul
-              .class("rewards-list")
-              .attr("aria-label", "Reward catalog")
-              .children(value.map(rewardItem)),
-    }),
-  );
+  return Stack(h, {
+    children: [
+      Row(h, {
+        justify: "between",
+        gap: "small",
+        children: [
+          (h.props.headingLevel === 3 ? h.h4 : h.h3)
+            .class("rewards-heading")
+            .ref(CatalogHeading)
+            .attr("tabindex", "-1")
+            .children("Reward catalog"),
+          add,
+        ],
+      }),
+      catalogBusy && status(h, "Saving catalog…"),
+      catalogIssue !== null && alert(h, catalogIssue),
+      alreadyCreated &&
+        note(h, "A reward from this request is in the catalog. Check its current details."),
+      form(),
+      archiveQuestion(),
+      AsyncResult.match(h.queries.catalog, {
+        onInitial: () => status(h, "Loading reward catalog…"),
+        onFailure: () => alert(h, "Couldn’t load the reward catalog."),
+        onSuccess: ({ value }) =>
+          value.length === 0
+            ? note(h, "Add a reward to give household members a goal to work toward.")
+            : Stack(h, {
+                element: h.ul.attr("aria-label", "Reward catalog"),
+                children: value.map(rewardItem),
+              }),
+      }),
+    ],
+  });
 }
 
 function HistoryView(h: RewardsH) {
@@ -1266,27 +1334,29 @@ function HistoryView(h: RewardsH) {
           timeStyle: "short",
         });
 
-  return h.div.class("rewards-area").children(
-    h.h3.class("rewards-heading").children("Redemption history"),
-    AsyncResult.match(h.queries.history, {
-      onInitial: () => status(h, "Loading redemption history…"),
-      onFailure: () => alert(h, "Couldn’t load redemption history."),
-      onSuccess: ({ value }) => {
-        if (value.length === 0) return note(h, "No rewards redeemed yet.");
+  return Stack(h, {
+    children: [
+      Heading(h, {
+        level: h.props.headingLevel === 3 ? 4 : 3,
+        children: ["Redemption history"],
+      }),
+      AsyncResult.match(h.queries.history, {
+        onInitial: () => status(h, "Loading redemption history…"),
+        onFailure: () => alert(h, "Couldn’t load redemption history."),
+        onSuccess: ({ value }) => {
+          if (value.length === 0) return note(h, "No rewards redeemed yet.");
 
-        const incarnations = new Map<string, Set<string>>();
+          const incarnations = new Map<string, Set<string>>();
 
-        for (const { memberId, memberIncarnation } of value.toReversed()) {
-          const known = incarnations.get(memberId) ?? new Set<string>();
-          known.add(memberIncarnation);
-          incarnations.set(memberId, known);
-        }
+          for (const { memberId, memberIncarnation } of value.toReversed()) {
+            const known = incarnations.get(memberId) ?? new Set<string>();
+            known.add(memberIncarnation);
+            incarnations.set(memberId, known);
+          }
 
-        return h.ol
-          .class("rewards-list")
-          .attr("aria-label", "Redemption history")
-          .children(
-            value.map((receipt) => {
+          return Stack(h, {
+            element: h.ol.attr("aria-label", "Redemption history"),
+            children: value.map((receipt) => {
               const {
                 memberId,
                 memberIncarnation,
@@ -1308,37 +1378,47 @@ function HistoryView(h: RewardsH) {
               const archived = rewards.get(rewardId)?.archived === true;
               const instant = DateTime.make(redeemedAt);
 
-              return h.li
-                .key(requestId)
-                .class("rewards-box")
-                .children(
-                  h.h4.class("rewards-name").children(rewardName),
-                  h.p
-                    .class("rewards-text")
-                    .children(
+              return Stack(h, {
+                element: h.li.key(requestId),
+                gap: "xsmall",
+                children: [
+                  Separator(h),
+                  Text(h, {
+                    element: h.props.headingLevel === 3 ? h.h5 : h.h4,
+                    strong: true,
+                    children: [rewardName],
+                  }),
+                  Text(h, {
+                    children: [
                       memberName,
                       ` · ${starLabel(starCost)}`,
                       archived && " · Archived reward",
-                    ),
-                  h.p.class("rewards-text rewards-muted").children(
-                    members !== undefined && currentName === undefined && "Former member · ",
-                    previous && "Previous membership · ",
-                    known.length > 1 && `Membership ${known.indexOf(memberIncarnation) + 1} · `,
-                    format === null
-                      ? "Time zone unavailable"
-                      : h.time.attr("datetime", redeemedAt).children(
-                          Option.match(instant, {
-                            onNone: () => redeemedAt,
-                            onSome: format,
-                          }),
-                        ),
-                  ),
-                );
+                    ],
+                  }),
+                  Text(h, {
+                    tone: "muted",
+                    children: [
+                      members !== undefined && currentName === undefined && "Former member · ",
+                      previous && "Previous membership · ",
+                      known.length > 1 && `Membership ${known.indexOf(memberIncarnation) + 1} · `,
+                      format === null
+                        ? "Time zone unavailable"
+                        : h.time.attr("datetime", redeemedAt).children(
+                            Option.match(instant, {
+                              onNone: () => redeemedAt,
+                              onSome: format,
+                            }),
+                          ),
+                    ],
+                  }),
+                ],
+              });
             }),
-          );
-      },
-    }),
-  );
+          });
+        },
+      }),
+    ],
+  });
 }
 
 /** The dialog's way out, and the button that spends inside the element that guards it. */
@@ -1367,7 +1447,7 @@ function RedemptionActions(
       pending: true,
     });
 
-    return [dismiss, h.div.key("sending").class("rewards-spend").children(spending)];
+    return [dismiss, Stack(h, { element: h.div.key("sending"), children: [spending] })];
   }
 
   if (!Redemption.guards.Reviewing(redemption) && !unconfirmed) return [dismiss];
@@ -1379,11 +1459,10 @@ function RedemptionActions(
     onPress: unconfirmed ? Message.RetriedRedemption() : Message.SpentStars(),
   });
 
-  const guarded = h.div
-    .key(unconfirmed ? "retry" : "spend")
-    .class("rewards-spend")
-    .onMount(GuardSpendPress({}))
-    .children(spend);
+  const guarded = Stack(h, {
+    element: h.div.key(unconfirmed ? "retry" : "spend").onMount(GuardSpendPress({})),
+    children: [spend],
+  });
 
   return [dismiss, guarded];
 }
@@ -1436,36 +1515,41 @@ function RedemptionDialog(h: RewardsH, model: Model, returnTo: string) {
     .class("rewards-review")
     .attrs({ tabindex: "-1", role: "group", "aria-label": title })
     .children(
-      reviewing &&
-        note(
-          h,
-          `Available before spending: ${starLabel(redemption.review.member.balance.available)}.`,
-        ),
-      sending && status(h, "Spending stars…"),
-      failure !== null && alert(h, failure),
-      confirmed &&
-        h.div
-          .class("rewards-celebration")
-          .attr("role", "status")
-          .children(
-            h.span.attr("aria-hidden", "true").children("✦"),
-            h.p
-              .class("rewards-text")
+      Stack(h, {
+        children: [
+          reviewing &&
+            note(
+              h,
+              `Available before spending: ${starLabel(redemption.review.member.balance.available)}.`,
+            ),
+          sending && status(h, "Spending stars…"),
+          failure !== null && alert(h, failure),
+          confirmed &&
+            h.div
+              .class("rewards-celebration")
+              .attr("role", "status")
               .children(
-                h.strong(redemption.receipt.memberName),
-                ` redeemed ${redemption.receipt.rewardName} for ${starLabel(redemption.receipt.starCost)}.`,
+                h.span.attr("aria-hidden", "true").children("✦"),
+                Text(h, {
+                  tone: "accent",
+                  children: [
+                    h.strong(redemption.receipt.memberName),
+                    ` redeemed ${redemption.receipt.rewardName} for ${starLabel(redemption.receipt.starCost)}.`,
+                  ],
+                }),
               ),
+          status(
+            h,
+            reviewing && reviewStatus !== ""
+              ? reviewStatus
+              : model.confirmationPressIgnored
+                ? unconfirmed
+                  ? "Press Retry redemption again to resend the same request."
+                  : "Press Spend stars again to confirm."
+                : "",
           ),
-      status(
-        h,
-        reviewing && reviewStatus !== ""
-          ? reviewStatus
-          : model.confirmationPressIgnored
-            ? unconfirmed
-              ? "Press Retry redemption again to resend the same request."
-              : "Press Spend stars again to confirm."
-            : "",
-      ),
+        ],
+      }),
     );
 
   return Dialog(h, {
@@ -1505,6 +1589,7 @@ function RewardsView(h: RewardsH, model: Model) {
       : toggleId;
 
   const toggle = IconButton(h, {
+    key: "toggle",
     id: toggleId,
     label: "Manage rewards",
     icon: open ? chevronUp : chevronDown,
@@ -1519,34 +1604,41 @@ function RewardsView(h: RewardsH, model: Model) {
   const resume = () => {
     const button = Button(h, {
       id: resumeId,
-      label: "Resume redemption",
+      label: "Resume",
+      accessibleLabel: "Resume redemption",
       opensDialog: true,
       onPress: Message.ResumedRedemption(),
     });
 
-    return h.div
-      .class("rewards-actions")
-      .children(button, note(h, "Check this request before starting another redemption."));
+    return Stack(h, {
+      gap: "small",
+      children: [
+        note(h, "Check this request before starting another redemption."),
+        Row(h, { justify: "end", children: [button] }),
+      ],
+    });
   };
 
-  const refresh = () =>
-    h.div
-      .class("rewards-actions")
-      .children(Button(h, { label: "Refresh rewards", onPress: Message.Refreshed() }));
-
-  const panel = h.div
-    .class("rewards-layout")
-    .attrs({ id: panelId, hidden: open ? undefined : "" })
-    .children(
+  const panel = Stack(h, {
+    element: h.div.attrs({ id: panelId, hidden: open ? undefined : "" }),
+    gap: "xlarge",
+    children: [
       open && AccountView(h, model),
       open && CatalogView(h, model),
       open && HistoryView(h),
-      open && refresh(),
-    );
+    ],
+  });
 
-  const body = h.div.class("rewards-settings").children(unconfirmed && resume(), panel);
+  const body = h.div
+    .attr("hidden", open || unconfirmed ? undefined : "")
+    .children(Stack(h, { children: [unconfirmed && resume(), panel] }));
 
-  const card = Card(h, { title: "Member rewards", action: toggle, children: [body] });
+  const card = Card(h, {
+    title: "Member rewards",
+    headingLevel: h.props.headingLevel,
+    action: toggle,
+    children: [body],
+  });
 
   return h.div.class("settings-card").children(card, RedemptionDialog(h, model, returnTo));
 }
