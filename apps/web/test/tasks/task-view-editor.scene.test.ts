@@ -1,5 +1,5 @@
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Checkbox, CheckboxEvents } from "effect/ui/kit";
+import { Checkbox, CheckboxEvents, CheckboxGroup, CheckboxGroupEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
@@ -29,7 +29,7 @@ const select = (index: number) =>
 it.effect("shows selectable members when the member filter is enabled", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TaskViewEditorNoDeps, viewEditorProps);
-    const member = HtmlLocator.role("button", { name: "Ada" });
+    const member = HtmlLocator.role("checkbox", { name: "Ada" });
     const hint = Locator.text("This view will show only up-for-grabs tasks.", { exact: true });
 
     for (let index = 0; index < 4; index++) {
@@ -49,7 +49,7 @@ it.effect("shows selectable members when the member filter is enabled", () =>
       .toExist()
       .expect(hint)
       .toExist()
-      .click(member)
+      .childEmit(CheckboxGroup, "members", CheckboxGroupEvents.Updated({ value: ["ada"] }))
       .expect(hint)
       .toBeAbsent();
   }),

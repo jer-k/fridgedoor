@@ -12,10 +12,6 @@ export const partsOfDay = [
   ["evening", "Evening"],
 ] as const;
 
-export function toggleChoice<A>(values: ReadonlyArray<A>, value: A) {
-  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
-}
-
 export const EditorItemStatus = Schema.Literals(["deleted", "unavailable"]);
 
 export const EditorWriteError = UiSchema.TaggedEnum({
@@ -47,45 +43,8 @@ export function editorError(error: { readonly _tag: string }) {
   return EditorWriteError.Rejected({ reason: "Couldn’t save this change. Try again." });
 }
 
-export function EditorChip<Msg>(
-  h: Html.H<Msg>,
-  key: string,
-  label: string,
-  pressed: boolean,
-  message: Msg,
-  colour?: string,
-) {
-  return h.button
-    .key(key)
-    .class("editor-chip")
-    .attrs({
-      type: "button",
-      "aria-pressed": pressed ? "true" : "false",
-    })
-    .on("click", message)
-    .children(
-      colour === undefined
-        ? null
-        : h.span
-            .attrs({ "aria-hidden": "true", "data-part": "task-member-dot" })
-            .style({ color: colour }),
-      label,
-    );
-}
-
-export function MemberChoices<Msg>(
-  h: Html.H<Msg>,
-  members: ReadonlyArray<typeof Member.Type>,
-  picked: ReadonlyArray<string>,
-  toggled: (id: string) => Msg,
-) {
-  return h.div
-    .class("editor-choices")
-    .children(
-      members.map(({ id, name, colour }) =>
-        EditorChip(h, id, name, picked.includes(id), toggled(id), colour),
-      ),
-    );
+export function memberOptions(members: ReadonlyArray<typeof Member.Type>, disabled: boolean) {
+  return members.map(({ id, name, colour }) => ({ value: id, label: name, dot: colour, disabled }));
 }
 
 /** Brings a new message into view, since the editor's buttons stay put while its content scrolls. */

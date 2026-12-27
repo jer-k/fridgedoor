@@ -13,6 +13,18 @@ test("edits a task in a scrollable phone drawer and cancels deletion", async ({ 
   expect(size?.height).toBeLessThanOrEqual(640);
   expect(size?.width).toBeLessThanOrEqual(390);
 
+  const ada = drawer.getByRole("checkbox", { name: "Ada" });
+  const max = drawer.getByRole("checkbox", { name: "Max" });
+
+  await expect(ada).toBeChecked();
+  await ada.press("Space");
+  await expect(ada).not.toBeChecked();
+  await expect(ada).toBeFocused();
+  await expect(max).toBeChecked();
+  await ada.tap();
+  await expect(ada).toBeChecked();
+  expect((await ada.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
   await drawer.getByRole("button", { name: "Replace schedule" }).tap();
   const repeat = drawer.getByRole("combobox", { name: "Repeat" });
   await repeat.tap();
@@ -43,12 +55,12 @@ test("changes view filters and keeps the draft after a failed save", async ({ pa
   const view = page.getByRole("dialog", { name: "Edit view" });
   await settledSheet(view);
   await view.getByRole("checkbox", { name: "Only selected members" }).check();
-  const ada = view.getByRole("button", { name: "Ada" });
+  const ada = view.getByRole("checkbox", { name: "Ada" });
   await ada.tap();
   await view.getByRole("button", { name: "Save view" }).tap();
 
   await expect(view.getByRole("alert")).toHaveText("Couldn’t save this view.");
-  await expect(ada).toHaveAttribute("aria-pressed", "true");
+  await expect(ada).toBeChecked();
 });
 
 test("keeps the task draft and blocks save until a conflict refreshes the version", async ({

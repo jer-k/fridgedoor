@@ -96,8 +96,8 @@ it.effect("closes without asking when the draft is as it opened", () =>
     story
       .send(TaskEditorMessage.UpdatedTitle({ value: "Other" }))
       .send(TaskEditorMessage.UpdatedTitle({ value: chore.title }))
-      .send(TaskEditorMessage.ToggledAssignee({ id: "ada" }))
-      .send(TaskEditorMessage.ToggledAssignee({ id: "ada" }))
+      .send(TaskEditorMessage.PickedAssignees({ assignees: ["max"] }))
+      .send(TaskEditorMessage.PickedAssignees({ assignees: ["max", "ada"] }))
       .send(TaskEditorMessage.PickedPartsOfDay({ parts: ["evening", "morning"] }))
       .send(TaskEditorMessage.PickedPartsOfDay({ parts: ["morning"] }))
       .send(TaskEditorMessage.PickedWeekdays({ days: ["FR", "TU"] }))
@@ -114,7 +114,7 @@ it.effect("asks before closing once anything a person can change differs", () =>
     const changes = [
       TaskEditorMessage.UpdatedTitle({ value: `${chore.title} ` }),
       TaskEditorMessage.PickedIcon({ icon: "🌱" }),
-      TaskEditorMessage.ToggledAssignee({ id: "max" }),
+      TaskEditorMessage.PickedAssignees({ assignees: ["ada"] }),
       TaskEditorMessage.PickedCompletion({ value: "each" }),
       TaskEditorMessage.PickedPreset({ preset: "daily" }),
       TaskEditorMessage.UpdatedScheduleField({ name: "date", value: "2027-01-02" }),

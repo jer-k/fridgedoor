@@ -19,10 +19,9 @@ import {
   EditorItemStatus,
   EditorNotice,
   EditorWriteError,
-  MemberChoices,
   editorError,
   partsOfDay,
-  toggleChoice,
+  memberOptions,
 } from "./editor-controls.ts";
 
 const options = TaskViewDetails.fields;
@@ -38,7 +37,7 @@ export const TaskViewEditorMessage = UiSchema.TaggedEnum({
   PickedRange: { range: options.range },
   ToggledMemberFilter: {},
   ToggledPartFilter: {},
-  ToggledMember: { id: Schema.String },
+  PickedMembers: { members: Schema.Array(Schema.String) },
   PickedParts: { parts: Schema.Array(PartOfDay) },
   ToggledVisibility: {
     name: Schema.Literals(["includeUnassigned", "showCompleted", "showSkipped"]),
@@ -275,11 +274,7 @@ export const TaskViewEditorNoDeps = Html.component({
         filter: { ...filter, partsOfDay: filter.partsOfDay === null ? [] : null },
       });
     },
-    ToggledMember: ($, { id }) => {
-      const { filter } = $.model;
-
-      return $.evolve({ filter: { ...filter, members: toggleChoice(filter.members ?? [], id) } });
-    },
+    PickedMembers: ($, { members }) => $.evolve({ filter: { ...$.model.filter, members } }),
     PickedParts: ($, { parts }) => $.evolve({ filter: { ...$.model.filter, partsOfDay: parts } }),
     ToggledSettled: ($) =>
       $.model.settled
@@ -537,15 +532,13 @@ export const TaskViewEditorNoDeps = Html.component({
         memberFilter,
         filter.members === null
           ? null
-          : h.fieldset
-              .key("members")
-              .class("task-editor-group task-editor-members")
-              .disabled(busy)
-              .children(
-                MemberChoices(h, members, filter.members, (id) =>
-                  TaskViewEditorMessage.ToggledMember({ id }),
-                ),
-              ),
+          : MultiChips(h, {
+              key: "members",
+              label: "Selected members",
+              values: filter.members,
+              options: memberOptions(members, busy),
+              onChange: (members) => TaskViewEditorMessage.PickedMembers({ members }),
+            }),
         filter.members?.length === 0 && filter.includeUnassigned
           ? h.p.class("task-editor-note").children("This view will show only up-for-grabs tasks.")
           : null,
