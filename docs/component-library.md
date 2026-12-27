@@ -67,6 +67,16 @@ A button that opens a dialog with `part: dialog.trigger` says so itself. When
 with `onPress` only. It draws nothing different for them: pass another icon,
 such as `chevronUp`, while the section is open.
 
+For a fresh draft on each activation of a Button or IconButton, pass
+`part: pressWithId((id) => Message.ClickedAddMember({ id }))`. This makes a
+UUID when someone presses the button. Keep that ID for the life of the draft,
+including retries. A Button whose custom part opens a dialog can set
+`opensDialog: true` and name that dialog with `controls`.
+
+On a submit button, use `controls` to name a mounted panel that submitting
+will focus, such as the current recipe when a save needs review. Remove
+the reference once the panel closes.
+
 Use `Input` with `kind: "numeric"` to request a whole-number keypad for
 fields such as portions and prep minutes. Use `decimal` for amounts with a
 fraction. Both keep the exact text, including an empty draft, leading zeros
