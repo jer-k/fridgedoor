@@ -352,3 +352,62 @@ test.describe("on Android", () => {
     await expect(title).toHaveValue("Swimming");
   });
 });
+
+test("an event keeps independent raw start and end dates through the picker and discard question", async ({
+  page,
+  request,
+  calendar,
+}) => {
+  await seedDentist(request, calendar);
+  await calendar.open();
+  const { keep, question } = asked(page);
+  const sheet = await editEvent(page, "Dentist");
+  const start = sheet.getByRole("textbox", { name: "Start date" });
+  const end = sheet.getByRole("textbox", { name: "Last day" });
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes(calendar.eventsUrl) && req.method() !== "GET") writes.push(req.method());
+  });
+  await start.fill("08/1");
+  await start.press("Escape");
+  await expect(keep).toBeFocused();
+  await keep.tap();
+  await expect(start).toBeFocused();
+  await expect(start).toHaveValue("08/1");
+  await end.fill("02/30/2027");
+  await end.press("Tab");
+  await expect(start).toHaveValue("08/1");
+
+  for (const input of [start, end]) await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  await sheet.getByRole("button", { name: "Save event" }).tap();
+
+  for (const input of [start, end]) {
+    await expect(input).toHaveAccessibleDescription(/valid date.*MM\/DD\/YYYY/u);
+  }
+
+  const picker = sheet.getByRole("button", { name: "Choose date for Start date" });
+  await picker.tap();
+
+  const original = page
+    .getByRole("dialog", { name: "Start date" })
+    .getByRole("button", { name: /December 12, 2026/u });
+
+  await expect(original).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(start).toHaveValue("08/1");
+  await expect(question).toHaveCount(0);
+  await picker.tap();
+  await original.tap();
+  await expect(start).toHaveValue("12/12/2026");
+  await expect(end).toHaveValue("02/30/2027");
+  await end.press("Escape");
+  await keep.tap();
+  await expect(end).toBeFocused();
+  await expect(end).toHaveValue("02/30/2027");
+  await end.fill("12/12/2026");
+  await end.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  expect(writes).toEqual([]);
+});

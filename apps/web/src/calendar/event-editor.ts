@@ -40,7 +40,7 @@ import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
-import { DateInput } from "#components/ui/date-input";
+import { DateInput, DateDraft, emptyDateDraft, checkDate } from "#components/ui/date-input";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Select } from "#components/ui/select";
@@ -540,6 +540,7 @@ const TextField = Schema.Literals([
 
 const Message = UiSchema.TaggedEnum({
   AllocatedEventId: { uid: Id },
+  EditedDate: { field: Schema.Literals(["startDate", "endDate"]), input: DateDraft },
   ChangedField: { field: TextField, value: Schema.String },
   ChangedCalendar: { calendarId: Id },
   ChangedRepeat: { repeat: EventDraft.fields.repeat },
@@ -595,14 +596,36 @@ function afterFailure(
   return error === "conflict" || error === "missing" ? "review-google" : "retry-failed";
 }
 
+const Dates = Schema.Struct({ startDate: DateDraft, endDate: DateDraft });
+
+const emptyDates = { startDate: emptyDateDraft, endDate: emptyDateDraft };
+
+const Parked = Schema.Struct({ draft: EventDraft, dates: Dates });
+
+const eventDate = (
+  draft: EventDraft,
+  dates: typeof Dates.Type,
+  field: keyof typeof Dates.Type,
+) => ({ value: draft[field] || null, draft: dates[field], required: true });
+
+function resolveDates({ draft, dates }: typeof Parked.Type) {
+  const { value: startDate } = checkDate(eventDate(draft, dates, "startDate"));
+  const { value: endDate } = checkDate(eventDate(draft, dates, "endDate"));
+
+  if (!startDate || !endDate) return undefined;
+
+  return { ...draft, startDate, endDate };
+}
+
 const EditorModel = Schema.Struct({
+  dates: Dates,
   uid: Schema.NullOr(Id),
   draft: EventDraft,
   scope: Schema.NullOr(SeriesEditScope),
   seriesDrafts: Schema.Struct({
-    this: Schema.optionalKey(EventDraft),
-    following: Schema.optionalKey(EventDraft),
-    all: Schema.optionalKey(EventDraft),
+    this: Schema.optionalKey(Parked),
+    following: Schema.optionalKey(Parked),
+    all: Schema.optionalKey(Parked),
   }),
   saving: Schema.Boolean,
   validation: Schema.NullOr(Schema.String),
@@ -640,19 +663,27 @@ const sameDraft = Schema.toEquivalence(EventDraft);
  */
 function changedDrafts(
   { initial, original, recurrenceId, zone }: typeof EditorProps.Type,
-  { draft, scope, seriesDrafts }: typeof EditorModel.Type,
+  editor: typeof EditorModel.Type,
 ) {
+  const { scope, seriesDrafts } = editor;
+
   const opened = (choice: SeriesEditScope | null) =>
     choice === null || choice === "this" || original === null || recurrenceId === undefined
       ? initial
       : (seriesScheduleAnchor(original, recurrenceId, choice, zone)?.draft ?? initial);
 
+  const changed = (state: typeof Parked.Type, choice: SeriesEditScope | null) => {
+    const resolved = resolveDates(state);
+
+    return resolved === undefined || !sameDraft(resolved, opened(choice));
+  };
+
   return (
-    !sameDraft(draft, opened(scope)) ||
+    changed(editor, scope) ||
     SeriesEditScope.literals.some((choice) => {
       const parked = seriesDrafts[choice];
 
-      return choice !== scope && parked !== undefined && !sameDraft(parked, opened(choice));
+      return choice !== scope && parked !== undefined && changed(parked, choice);
     })
   );
 }
@@ -921,22 +952,27 @@ function textField(
 function dateField(
   h: Html.H<typeof Message.Type>,
   draft: EventDraft,
+  dates: typeof Dates.Type,
   field: "startDate" | "endDate",
   label: string,
   today: string,
   locked: boolean,
 ) {
+  const options = eventDate(draft, dates, field);
+  const { error } = checkDate(options);
+
   return Field(h, {
     key: field,
     label,
+    error,
     kind: "popup",
     disabled: locked,
     control: (control) =>
       DateInput(h, {
         field: control,
-        value: draft[field] === "" ? null : draft[field],
+        ...options,
         today,
-        required: true,
+        onDraft: (input) => Message.EditedDate({ field, input }),
         onChange: (value) => Message.ChangedField({ field, value: value ?? "" }),
       }),
   });
@@ -966,10 +1002,12 @@ function timeField(
 function repeatField(
   h: Html.H<typeof Message.Type>,
   draft: EventDraft,
+  dates: typeof Dates.Type,
   creating: boolean,
   locked: boolean,
 ) {
-  const date = isDate(draft.startDate) ? Temporal.PlainDate.from(draft.startDate) : undefined;
+  const { value } = checkDate(eventDate(draft, dates, "startDate"));
+  const date = value && isDate(value) ? Temporal.PlainDate.from(value) : undefined;
   const weekday = date?.toLocaleString("en-US", { weekday: "long" });
   const anniversary = date?.toLocaleString("en-US", { month: "long", day: "numeric" });
 
@@ -1064,6 +1102,7 @@ export const LocalEventEditorNoDeps = Html.component({
     const model = {
       uid: original?.value.event.uid ?? null,
       draft: initial,
+      dates: emptyDates,
       scope: null,
       seriesDrafts: {},
       saving: false,
@@ -1077,10 +1116,21 @@ export const LocalEventEditorNoDeps = Html.component({
   },
   update: {
     AllocatedEventId: ($, { uid }) => $.evolve({ uid }),
+    EditedDate: ($, { field, input }) =>
+      $.model.saving || uncertain($.model.failure) || uncertain($.model.removal?.failure)
+        ? $.model
+        : $.evolve({ dates: { ...$.model.dates, [field]: input }, validation: null }),
     ChangedField: ($, { field, value }) =>
       $.model.saving || uncertain($.model.failure) || uncertain($.model.removal?.failure)
         ? $.model
-        : $.evolve({ draft: { ...$.model.draft, [field]: value }, validation: null }),
+        : $.evolve({
+            dates:
+              field === "startDate" || field === "endDate"
+                ? { ...$.model.dates, [field]: emptyDateDraft }
+                : $.model.dates,
+            draft: { ...$.model.draft, [field]: value },
+            validation: null,
+          }),
     ChangedCalendar: ($, { calendarId }) =>
       $.props.googleLinkId !== undefined ||
       $.props.original !== null ||
@@ -1113,7 +1163,7 @@ export const LocalEventEditorNoDeps = Html.component({
       }
 
       const next =
-        seriesDrafts[scope] ??
+        seriesDrafts[scope]?.draft ??
         (scope === "this"
           ? initial
           : seriesScheduleAnchor(original, recurrenceId, scope, zone)?.draft);
@@ -1124,7 +1174,11 @@ export const LocalEventEditorNoDeps = Html.component({
       return $.evolve({
         scope,
         draft: next,
-        seriesDrafts: previous === null ? seriesDrafts : { ...seriesDrafts, [previous]: draft },
+        dates: seriesDrafts[scope]?.dates ?? emptyDates,
+        seriesDrafts:
+          previous === null
+            ? seriesDrafts
+            : { ...seriesDrafts, [previous]: { draft, dates: $.model.dates } },
         validation: null,
         failure: null,
       });
@@ -1239,7 +1293,7 @@ export const LocalEventEditorNoDeps = Html.component({
       });
     },
     SubmittedEvent: ($) => {
-      const { draft, scope, saving, uid, failure } = $.model;
+      const { dates, scope, saving, uid, failure } = $.model;
       const { calendars, original, recurrenceId, initial, zone } = $.props;
 
       if (
@@ -1250,6 +1304,17 @@ export const LocalEventEditorNoDeps = Html.component({
         freezesSave(failure)
       )
         return $.model;
+
+      const draft = resolveDates($.model);
+
+      if (!draft)
+        return $.evolve({
+          validation: null,
+          dates: {
+            startDate: { ...dates.startDate, attempted: true },
+            endDate: { ...dates.endDate, attempted: true },
+          },
+        });
 
       if (
         !calendars.some((calendar) =>
@@ -1291,6 +1356,8 @@ export const LocalEventEditorNoDeps = Html.component({
               : { scope: "series" };
 
           return $.evolve({
+            draft,
+            dates: emptyDates,
             saving: true,
             validation: null,
             failure: uncertain(failure) ? failure : null,
@@ -1309,7 +1376,13 @@ export const LocalEventEditorNoDeps = Html.component({
           );
         }
 
-        return $.evolve({ saving: true, validation: null, failure: null }).run(
+        return $.evolve({
+          draft,
+          dates: emptyDates,
+          saving: true,
+          validation: null,
+          failure: null,
+        }).run(
           SaveRepeatingEvent.make({
             uid,
             version: original.version,
@@ -1338,6 +1411,8 @@ export const LocalEventEditorNoDeps = Html.component({
         });
 
       return $.evolve({
+        draft,
+        dates: emptyDates,
         saving: true,
         validation: null,
         failure: uncertain(failure) ? failure : null,
@@ -1524,13 +1599,22 @@ export const LocalEventEditorNoDeps = Html.component({
     const zoneNote =
       !draft.allDay && h.p.key("zone").class("event-editor-context").children(`Time zone: ${zone}`);
 
-    const startDate = dateField(h, draft, "startDate", "Start date", today, fieldsLocked);
+    const startDate = dateField(
+      h,
+      draft,
+      model.dates,
+      "startDate",
+      "Start date",
+      today,
+      fieldsLocked,
+    );
 
     const startTime = !draft.allDay && timeField(h, draft, "startTime", "Start time", fieldsLocked);
 
     const endDate = dateField(
       h,
       draft,
+      model.dates,
       "endDate",
       draft.allDay ? "Last day" : "End date",
       today,
@@ -1546,7 +1630,7 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const repeat =
       (!editing || scope === "following" || scope === "all") &&
-      repeatField(h, draft, !editing, fieldsLocked);
+      repeatField(h, draft, model.dates, !editing, fieldsLocked);
 
     const location = textField(h, draft, "location", "Location", fieldsLocked);
 

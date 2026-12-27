@@ -91,3 +91,49 @@ test("opens by keyboard on the value's day after typing or browsing another mont
   await page.keyboard.press("Enter");
   await expect(input).toHaveValue("03/11/2027");
 });
+
+test("keeps exact text on Tab, switching tabs and picker dismissal, and announces a range only on Enter", async ({
+  page,
+}) => {
+  await page.goto(`${workbenchURL}DateInputExample/limits?bare`);
+  const input = page.getByRole("textbox", { name: "Visit date" });
+  const button = page.getByRole("button", { name: "Choose date for Visit date" });
+  await input.fill("  01/1 ");
+  await input.press("Tab");
+  await expect(input).toHaveValue("  01/1 ");
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  const other = await page.context().newPage();
+  await other.bringToFront();
+  await other.close();
+  await page.bringToFront();
+  await button.tap();
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await expect(input).toHaveValue("  01/1 ");
+  await input.fill("02/29/2027");
+  await input.press("Tab");
+  await expect(input).toHaveValue("02/29/2027");
+  await input.fill("01/16/2027");
+  await input.press("Enter");
+  await expect(input).toHaveValue("01/16/2027");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAccessibleDescription(/12\/10\/2026.*01\/15\/2027.*MM\/DD\/YYYY/u);
+  await button.tap();
+  await page.getByRole("button", { name: /December 22, 2026/u }).tap();
+  await expect(input).toHaveValue("12/22/2026");
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+});
+
+test("checks the latest text on immediate submit even without blur", async ({ page }) => {
+  await page.goto(`${workbenchURL}DateInputExample/form?bare`);
+  const input = page.getByRole("textbox", { name: "Party date" });
+  const submit = () => input.evaluate((el: HTMLInputElement) => el.form!.requestSubmit());
+  await input.fill("06/31/2027");
+  await submit();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAccessibleDescription(/MM\/DD\/YYYY/u);
+  await expect(page.getByRole("status")).toBeEmpty();
+  await input.fill("6/30/2027");
+  await submit();
+  await expect(page.getByRole("status")).toHaveText("Saved 2027-06-30");
+});

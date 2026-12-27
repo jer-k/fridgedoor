@@ -21,6 +21,7 @@ const meta: Meta = {
     hint: { control: "text" },
     error: { control: "text" },
     locale: { control: "text" },
+    required: { control: "boolean" },
     optional: { control: "boolean" },
     disabled: { control: "boolean" },
     layout: {
@@ -32,5 +33,5 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the date, limits, locale and layout with Controls. */
+/** Type a partial date and press Enter to check it, then reselect the original day to replace it. */
 export const DateInput: StoryObj = {};

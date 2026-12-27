@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import { Effect, Scheduler } from "effect";
 import { BrowserHost } from "effect/ui/html";
 import { setImmediate } from "node:timers/promises";
+import { checkDate } from "../../../src/components/ui/date-input.ts";
 import { dateInputExamples, DateInputExample } from "./date-input.cases.ts";
 
 const settle = Effect.promise(async () => {
@@ -154,7 +155,7 @@ describe("DateInput behavior", () => {
       yield* box.click(box.trigger);
       yield* box.type("02/29/2027");
       yield* box.blur;
-      expect(box.input.value).toBe("02/29/2028");
+      expect(box.input.value).toBe("02/29/2027");
       expect(box.sent()).toBe("[]");
     }),
   );
@@ -175,7 +176,7 @@ describe("DateInput behavior", () => {
     }),
   );
 
-  it.live("goes back to the last date when the text can't be read", () =>
+  it.live("keeps unresolved text until a day is picked, even the original day", () =>
     Effect.gen(function* () {
       const box = yield* mount(dateInputExamples.filled.props);
 
@@ -183,6 +184,9 @@ describe("DateInput behavior", () => {
       yield* box.key("Enter");
       expect(box.input.value).toBe("next Friday");
       yield* box.blur;
+      expect(box.input.value).toBe("next Friday");
+      yield* box.click(box.trigger);
+      yield* box.click(box.day("December 22, 2026"));
       expect(box.input.value).toBe("12/22/2026");
       expect(box.sent()).toBe("[]");
     }),
@@ -196,7 +200,7 @@ describe("DateInput behavior", () => {
       yield* box.blur;
       yield* box.type("01/16/2027");
       yield* box.blur;
-      expect(box.input.value).toBe("12/22/2026");
+      expect(box.input.value).toBe("01/16/2027");
       yield* box.click(box.trigger);
       expect(box.day("December 9, 2026").disabled).toBe(true);
       expect(box.day("December 10, 2026").disabled).toBe(false);
@@ -254,4 +258,88 @@ describe("DateInput behavior", () => {
       expect(box.popup()).toBeNull();
     }),
   );
+});
+
+describe("date drafts", () => {
+  it("accepts local digits and ISO, keeps year zero and rejects impossible dates", () => {
+    for (const [locale, text, expected] of [
+      ["en-US", "3/4/2028", "2028-03-04"],
+      ["en-GB", "3/4/2028", "2028-04-03"],
+      ["en-GB", "2028-03-04", "2028-03-04"],
+      ["de-DE", "29.02.2028", "2028-02-29"],
+      ["ar-EG", "٢٩/٠٢/٢٠٢٨", "2028-02-29"],
+      ["en-US", "03/08/0000", "0000-03-08"],
+      ["en-US", "02/29/2027", undefined],
+      ["en-US", "02/30/2028", undefined],
+      ["en-US", "13/01/2027", undefined],
+      ["en-US", "  ", undefined],
+      ["en-US", "", null],
+    ] as const) {
+      const result = checkDate({ locale, value: "2027-01-01", draft: { text, attempted: false } });
+      expect(result.value).toBe(expected);
+      expect(result.text).toBe(text);
+      expect(result.error).toBeUndefined();
+    }
+  });
+  it("describes the range in the same date order after attempting a required clear", () => {
+    const result = checkDate({
+      locale: "en-GB",
+      value: "2027-03-30",
+      min: "2027-03-27",
+      max: "2027-03-31",
+      required: true,
+      draft: { text: "", attempted: true },
+    });
+
+    expect(result.value).toBeUndefined();
+    expect(result.error).toBe("Enter a valid date between 27/03/2027 and 31/03/2027 (DD/MM/YYYY).");
+  });
+});
+
+it("round-trips localized drafts without interpreting year-day-month as ISO", () => {
+  for (const locale of [
+    "mk",
+    "yo",
+    "kkj",
+    "bg-BG",
+    "ky-KG",
+    "ar-EG",
+    "fa-IR",
+    "ko-KR",
+    "en-US",
+    "bn-BD",
+    "hu-HU",
+  ]) {
+    for (const value of ["2027-03-05", "2028-02-29", "0000-02-29", "0001-01-01", "9999-12-31"]) {
+      const shown = checkDate({ locale, value, draft: { text: null, attempted: false } });
+
+      const typed = checkDate({
+        locale,
+        value: null,
+        draft: { text: shown.text, attempted: true },
+      });
+
+      expect(typed.value, locale).toBe(value);
+    }
+
+    const value = "2027-03-05";
+
+    const read = (text: string | null) =>
+      checkDate({ locale, value, draft: { text, attempted: true } });
+
+    const shown = read(null);
+    expect(read(shown.text).value, locale).toBe(value);
+    expect(read("2027-05-03").value, locale).toBe("2027-05-03");
+    expect(read("2027-13-02").value, locale).toBeUndefined();
+    expect(read("2027-02-29").value, locale).toBeUndefined();
+
+    if (locale === "ky-KG") {
+      expect(shown.text).toBe("2027/05/03");
+      expect(read("2027-31-03").error).toContain("YYYY/DD/MM");
+    }
+
+    if (locale === "bg-BG") expect(read("05.03.2027 г.").value).toBe(value);
+
+    if (locale === "ar-EG") expect(read("٢٠٢٧-٠٣-٠٥").value).toBe(value);
+  }
 });

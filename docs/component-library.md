@@ -124,6 +124,23 @@ the inputs with `group.group(...)` and give each inner Field its own
 label and `memberOf: group`. Each input keeps its label and any local
 description, inherits the disabled state and references the shared hint.
 
+## Typed dates
+
+Give each `DateInput` its own `DateDraft` alongside the committed ISO date.
+Start a new editor with `emptyDateDraft`. Keep the draft sent by `onDraft`,
+including through a discard question, and reset it when `onChange` commits
+a day or clears an optional field. Closing the picker keeps the exact text.
+Choosing a day replaces the text even when that day was already selected.
+
+Use the same `{ draft, value, locale, required, min, max }` for the input
+and `checkDate`. Pass the returned `error` to its popup `Field`. For every
+save, including Enter or a direct action that might precede blur, read
+`checkDate` from the current model. An undefined value blocks saving.
+Set `attempted: true` on the draft so the field explains its date order and
+limits. Only an empty optional box resolves to `null`. Otherwise use the
+returned ISO date. Compare resolved dates for discard, and include any
+unresolved edits. Closing with Cancel or Discard drops the draft.
+
 ## Popups
 
 A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` opens a popup 8px

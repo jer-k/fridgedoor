@@ -6,7 +6,7 @@ import { Alert } from "#components/ui/alert";
 import { Chips, MultiChips } from "#components/ui/chips";
 import { DiscardQuestion } from "#components/discard-question";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
-import { DateInput } from "#components/ui/date-input";
+import { DateInput, DateDraft, emptyDateDraft, checkDate } from "#components/ui/date-input";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { NumberInput } from "#components/ui/number-input";
@@ -43,6 +43,7 @@ export const TaskEditorMessage = UiSchema.TaggedEnum({
   PickedCompletion: { value: TaskDetails.fields.completion },
   PickedPreset: { preset: SchedulePreset },
   ClickedChangeSchedule: {},
+  EditedDate: { input: DateDraft },
   UpdatedScheduleField: {
     name: Schema.Literals(["date", "time", "everyDays"]),
     value: Schema.String,
@@ -203,14 +204,23 @@ function picker<const Value extends string>(
   });
 }
 
+function scheduleDate(draft: typeof ScheduleDraft.Type, input: typeof DateDraft.Type) {
+  return {
+    value: draft.date || null,
+    draft: input,
+    required: draft.preset !== "once" || draft.timing === "time",
+  };
+}
+
 function ScheduleFields(
   h: EditorHtml,
   draft: typeof ScheduleDraft.Type,
+  input: typeof DateDraft.Type,
   schedule: TaskDetails["schedule"] | undefined,
   today: string,
   busy: boolean,
 ) {
-  const { preset, date, time, timeZone, timing, days, parts, everyDays } = draft;
+  const { preset, time, timeZone, timing, days, parts, everyDays } = draft;
 
   if (preset === "custom") {
     const summary =
@@ -245,21 +255,25 @@ function ScheduleFields(
   if (preset === "once") dateLabel = "Due date";
 
   if (preset === "weekly" || preset === "weekdays") dateLabel = "Start on or after";
-  const optionalDate = preset === "once" && timing !== "time";
+  const options = scheduleDate(draft, input);
 
   const repeatField = picker(h, "Repeat", preset, presets, busy, (preset) =>
     TaskEditorMessage.PickedPreset({ preset }),
   );
 
+  const { error } = checkDate(options);
+
   const dateField = Field(h, {
     key: "date",
-    label: optionalDate ? "Due date (optional)" : dateLabel,
+    error,
+    label: !options.required ? "Due date (optional)" : dateLabel,
     disabled: busy,
     kind: "popup",
     control: (field) =>
       DateInput(h, {
         field,
-        value: date === "" ? null : date,
+        ...options,
+        onDraft: (input) => TaskEditorMessage.EditedDate({ input }),
         today,
         onChange: (value) =>
           TaskEditorMessage.UpdatedScheduleField({ name: "date", value: value ?? "" }),
@@ -387,6 +401,7 @@ const TaskEditorModel = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   /** The draft as the editor opened, to tell whether anything changed. */
   opened: Schema.String,
+  dateDraft: DateDraft,
   /** Whether the editor is asking about the changes before it closes. */
   asking: Schema.Boolean,
 });
@@ -440,6 +455,7 @@ export const TaskEditorNoDeps = Html.component({
     return {
       ...fields,
       opened: draftText(fields),
+      dateDraft: emptyDateDraft,
       asking: false,
       initialVersion: task?.version ?? null,
       conflictVersion: null,
@@ -469,9 +485,17 @@ export const TaskEditorNoDeps = Html.component({
       });
     },
     ClickedChangeSchedule: ($) =>
-      $.evolve({ draft: defaultSchedule($.props.today, $.props.timeZone), customSchedule: null }),
+      $.evolve({
+        dateDraft: emptyDateDraft,
+        draft: defaultSchedule($.props.today, $.props.timeZone),
+        customSchedule: null,
+      }),
+    EditedDate: ($, { input }) => ($.model.busy ? $.model : $.evolve({ dateDraft: input })),
     UpdatedScheduleField: ($, { name, value }) =>
-      $.evolve({ draft: { ...$.model.draft, [name]: value } }),
+      $.evolve({
+        dateDraft: name === "date" ? emptyDateDraft : $.model.dateDraft,
+        draft: { ...$.model.draft, [name]: value },
+      }),
     PickedTiming: ($, { timing }) => $.evolve({ draft: { ...$.model.draft, timing } }),
     PickedWeekdays: ($, { days }) => $.evolve({ draft: { ...$.model.draft, days } }),
     PickedPartsOfDay: ($, { parts }) => $.evolve({ draft: { ...$.model.draft, parts } }),
@@ -481,7 +505,15 @@ export const TaskEditorNoDeps = Html.component({
       if (busy) return $.model;
       const gone = deleted || ($.props.task === "deleted" && removing === null);
 
-      return !gone && draftText($.model) !== $.model.opened
+      const { draft, dateDraft } = $.model;
+      const pending = checkDate(scheduleDate(draft, dateDraft));
+
+      const fields =
+        dateDraft.text === null
+          ? $.model
+          : { ...$.model, draft: { ...draft, date: pending.value ?? dateDraft.text } };
+
+      return !gone && draftText(fields) !== $.model.opened
         ? $.evolve({ asking: true })
         : $.emit(TaskEditorEvents.RequestedClose());
     },
@@ -511,7 +543,12 @@ export const TaskEditorNoDeps = Html.component({
       if (conflictVersion !== null && task?.version === conflictVersion) return $.model;
 
       if (title.trim() === "") return $.evolve({ error: "Enter a title." });
-      const scheduled = writeSchedule(draft, customSchedule);
+      const date = checkDate(scheduleDate(draft, $.model.dateDraft));
+
+      if (draft.preset !== "custom" && date.value === undefined)
+        return $.evolve({ dateDraft: { ...$.model.dateDraft, attempted: true }, error: null });
+      const resolved = draft.preset === "custom" ? draft : { ...draft, date: date.value ?? "" };
+      const scheduled = writeSchedule(resolved, customSchedule);
 
       if (Result.isFailure(scheduled)) return $.evolve({ error: scheduled.failure });
 
@@ -535,7 +572,7 @@ export const TaskEditorNoDeps = Html.component({
               version: conflictVersion === null ? (initialVersion ?? task.version) : task.version,
             };
 
-      return $.evolve({ busy: true, error: null }).run(
+      return $.evolve({ draft: resolved, dateDraft: emptyDateDraft, busy: true, error: null }).run(
         SaveTask.make({ original, details }).pipe(
           Command.match({
             onSuccess: () => TaskEditorMessage.SucceededSaveTask(),
@@ -690,7 +727,14 @@ export const TaskEditorNoDeps = Html.component({
         }),
     });
 
-    const scheduleFields = ScheduleFields(h, draft, customSchedule?.schedule, h.props.today, busy);
+    const scheduleFields = ScheduleFields(
+      h,
+      draft,
+      model.dateDraft,
+      customSchedule?.schedule,
+      h.props.today,
+      busy,
+    );
 
     const removedName = task?.title ?? removing;
 
