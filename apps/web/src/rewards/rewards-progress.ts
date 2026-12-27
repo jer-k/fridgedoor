@@ -15,7 +15,7 @@ import type { MemberRewards } from "@fridgedoor/domain/rewards";
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RewardsApi } from "../services/api.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
@@ -42,6 +42,53 @@ const GoalObservation = Schema.Struct({ key: Schema.String, reached: Schema.Bool
 const ProgressHeading = Html.ref("RewardsProgressHeading", "h2");
 
 const BrowseCatalog = Html.ref("BrowseRewardsCatalog", "button");
+
+/**
+ * On a short wall, focusing the catalog button can leave its outline above
+ * the viewport. A later account read can also move it by the height of the
+ * goal. Reveal only the still-focused button, without moving focus back.
+ */
+export const RevealCatalogToggle = Mount.make(
+  "RevealCatalogToggle",
+  { args: { account: Schema.Boolean, catalog: Schema.Boolean } },
+  (row: HTMLElement, _, changes) => {
+    const { documentElement } = row.ownerDocument;
+    let focusScroll: number | undefined;
+
+    const reveal = () => {
+      const { activeElement } = row.ownerDocument;
+
+      if (
+        !activeElement ||
+        !row.contains(activeElement) ||
+        !activeElement.matches(":focus-visible")
+      )
+        return;
+
+      const rect = activeElement.getBoundingClientRect();
+      const style = getComputedStyle(activeElement);
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+
+      if (rect.top < ring || rect.bottom + ring > documentElement.clientHeight) {
+        row.scrollIntoView({ block: "center", inline: "nearest" });
+      }
+
+      focusScroll = documentElement.scrollTop;
+    };
+
+    const afterRead = () => {
+      if (focusScroll === documentElement.scrollTop) reveal();
+    };
+
+    return Effect.acquireRelease(
+      Effect.sync(() => row.addEventListener("focusin", reveal)),
+      () => Effect.sync(() => row.removeEventListener("focusin", reveal)),
+    ).pipe(
+      Effect.andThen(Stream.runForEach(changes, () => Effect.sync(afterRead))),
+      Effect.as(Component.noop),
+    );
+  },
+);
 
 const focusAfterRetry = (area: typeof RetryArea.Type) =>
   area === "account"
@@ -438,7 +485,16 @@ export const RewardsProgressNoDeps = Html.component({
           children: ["Rewards progress"],
         }),
         progress(),
-        mode === "routine" && Row(h, { children: [toggle] }),
+        mode === "routine" &&
+          Row(h, {
+            element: h.div.onMount(
+              RevealCatalogToggle({
+                account: account !== undefined,
+                catalog: AsyncResult.isSuccess(catalogRead),
+              }),
+            ),
+            children: [toggle],
+          }),
         mode === "routine" &&
           h.div
             .attrs({ id: catalogId, hidden: browsing ? undefined : "" })
