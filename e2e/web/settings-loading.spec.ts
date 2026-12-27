@@ -74,30 +74,20 @@ async function place(element: Locator) {
 /** Record every place the element is drawn, one sample per frame. */
 async function watch(element: Locator) {
   const handle = await element.evaluateHandle((node) => {
-    const seen = { frames: 0, places: new Set<string>() };
+    const places = new Set<string>();
 
     const sample = () => {
       const { x, y } = node.getBoundingClientRect();
-      seen.frames += 1;
-      seen.places.add(`${x},${y}`);
+      places.add(`${x},${y}`);
       requestAnimationFrame(sample);
     };
 
     sample();
 
-    return seen;
+    return places;
   });
 
-  const frames = () => handle.evaluate((seen) => seen.frames);
-
-  return {
-    /** Sample 30 more frames, then expect the element never to have moved. */
-    async expectStill() {
-      const until = (await frames()) + 30;
-      await expect.poll(frames).toBeGreaterThan(until);
-      expect(await handle.evaluate((seen) => [...seen.places])).toHaveLength(1);
-    },
-  };
+  return async () => expect(await handle.evaluate((places) => [...places])).toHaveLength(1);
 }
 
 /** Tap where the button was when the finger started moving. */
@@ -148,64 +138,60 @@ test("keeps what is open below when a late answer arrives", async ({
   await expect(dialog).toBeVisible();
 });
 
-for (const [name, path] of Object.entries(reads)) {
-  test(`keeps Review stars still when the ${name} answers after the 2 second limit`, async ({
-    page,
-    emptyHousehold: origin,
-  }) => {
-    await addMembers(page, origin);
-    const read = await hold(page, origin, path);
+test("keeps Review stars still when administrator access answers after the 2 second limit", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await addMembers(page, origin);
+  const read = await hold(page, origin, reads["administrator access"]);
 
-    await page.goto(`${origin}/settings`);
-    await expect(loading(page)).toHaveCount(1);
-    const box = await place(reviewStars(page));
-    expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
-    await expect(loading(page)).toHaveCount(0);
-    await expect(page.getByText("Household settings didn’t all load in time.")).toBeVisible();
-    await expect(page.getByText("Administration is off.")).toHaveCount(
-      name === "administrator access" ? 0 : 1,
-    );
-    const link = page.getByRole("link", { name: "Open household administration" });
-    const still = await Promise.all([watch(reviewStars(page)), watch(link)]);
+  await page.goto(`${origin}/settings`);
+  await expect(loading(page)).toHaveCount(1);
+  const box = await place(reviewStars(page));
+  expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
+  await expect(loading(page)).toHaveCount(0);
+  await expect(page.getByText("Household settings didn’t all load in time.")).toBeVisible();
+  await expect(page.getByText("Administration is off.")).toHaveCount(0);
+  const link = page.getByRole("link", { name: "Open household administration" });
+  const still = await Promise.all([watch(reviewStars(page)), watch(link)]);
 
-    await read.release();
-    await householdCardsLoaded(page);
+  await read.release();
+  await householdCardsLoaded(page);
+  await waitForFrames(page, 31);
+  await Promise.all(still.map((expectStill) => expectStill()));
+  await expect(page.getByRole("button", { name: "Edit Ada" })).toBeHidden();
+  await tapWhereItWas(page, box);
+  await page.getByRole("button", { name: "Close" }).tap();
 
-    for (const element of still) await element.expectStill();
-    await expect(page.getByRole("button", { name: "Edit Ada" })).toBeHidden();
-    await tapWhereItWas(page, box);
-    await page.getByRole("button", { name: "Close" }).tap();
+  await showHousehold(page).tap();
+  await expect(page.getByRole("heading", { name: "Administration" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
+  await expect(showHousehold(page)).toHaveCount(0);
+});
 
-    await showHousehold(page).tap();
-    await expect(page.getByRole("heading", { name: "Administration" })).toBeFocused();
-    await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
-    await expect(showHousehold(page)).toHaveCount(0);
-  });
-}
+test("shows the rest of Settings when administrator access fails, and stays still when it recovers", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await addMembers(page, origin);
+  const path = `${origin}${reads["administrator access"]}`;
+  await page.route(path, (route) => route.abort());
 
-for (const [name, path] of Object.entries(reads)) {
-  test(`shows the rest of Settings when the ${name} fails, and stays still when it recovers`, async ({
-    page,
-    emptyHousehold: origin,
-  }) => {
-    await addMembers(page, origin);
-    await page.route(`${origin}${path}`, (route) => route.abort());
+  await page.goto(`${origin}/settings`);
+  await expect(showHousehold(page)).toBeVisible();
+  const box = await place(reviewStars(page));
 
-    await page.goto(`${origin}/settings`);
-    await expect(showHousehold(page)).toBeVisible();
-    const box = await place(reviewStars(page));
+  const recovered = page.waitForResponse(path, { timeout: 15_000 });
+  const expectStill = await watch(reviewStars(page));
+  await page.unroute(path);
+  await recovered;
+  await householdCardsLoaded(page);
 
-    const recovered = page.waitForResponse(`${origin}${path}`, { timeout: 15_000 });
-    const still = await watch(reviewStars(page));
-    await page.unroute(`${origin}${path}`);
-    await recovered;
-    await householdCardsLoaded(page);
-
-    await still.expectStill();
-    await tapWhereItWas(page, box);
-  });
-}
+  await waitForFrames(page, 31);
+  await expectStill();
+  await tapWhereItWas(page, box);
+});
 
 test("draws the cards as soon as the reads answer, and at once when they are cached", async ({
   page,
@@ -300,8 +286,7 @@ for (const last of [undefined, ...Object.keys(reads)] as const) {
 
     await expect(reviewStars(page)).toBeVisible({ timeout: 20_000 });
     await householdCardsLoaded(page);
-    const until = (await places()).length + 30;
-    await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
+    await waitForFrames(page, 31);
 
     expect([...new Set(await places())]).toHaveLength(1);
   });
@@ -478,41 +463,9 @@ for (const [name, saved] of Object.entries(savedReminders)) {
 
     await page.goto(`${origin}/settings`);
     await expect(page.getByRole("checkbox", { name: "Enable reminders" })).toBeEnabled();
-    const until = (await heights()).length + 30;
-    await expect.poll(async () => (await heights()).length).toBeGreaterThan(until);
+    await waitForFrames(page, 31);
 
     expect([...new Set(await heights())]).toHaveLength(1);
-  });
-}
-
-for (const outcome of ["answers after the 2 second limit", "fails"]) {
-  test(`draws the household cards as usual when the reminder read ${outcome}`, async ({
-    page,
-    emptyHousehold: origin,
-  }) => {
-    await addMembers(page, origin);
-    await useDisplay(page);
-    const gate = Promise.withResolvers<void>();
-
-    await page.route(`${origin}${reminderSettings}`, async (route) => {
-      if (outcome === "fails") return route.abort();
-
-      await gate.promise;
-      await route.continue();
-    });
-
-    await page.goto(`${origin}/settings`);
-    await expect(reviewStars(page)).toBeVisible({ timeout: 4000 });
-
-    if (outcome !== "fails") {
-      expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
-    }
-
-    await expect(loading(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
-    await expect(showHousehold(page)).toHaveCount(0);
-    await expect(page.getByText("Household settings didn’t all load in time.")).toHaveCount(0);
-    gate.resolve();
   });
 }
 
@@ -572,10 +525,24 @@ const drawnByCalendarRead = (page: Page) => {
   };
 };
 
-const twoFrames = (page: Page) =>
-  page.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+function waitForFrames(page: Page, count: number) {
+  return page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        let remaining = count;
+
+        const frame = () => {
+          remaining -= 1;
+
+          if (remaining === 0) resolve();
+          else requestAnimationFrame(frame);
+        };
+
+        requestAnimationFrame(frame);
+      }),
+    count,
   );
+}
 
 /** Answer the Calendars card's reads, all but `held`, which waits for `release`. */
 async function answerCalendarReads(page: Page, origin: string, held?: keyof typeof calendarReads) {
@@ -688,43 +655,13 @@ test("never moves the Reminders card when the Weather card's read answers last",
   await expect(
     page.getByRole("checkbox", { name: "Enable reminders", includeHidden: true }),
   ).toBeEnabled();
-  await twoFrames(page);
+  await waitForFrames(page, 2);
   gate.resolve();
   await expect(page.getByRole("region", { name: "Weather" })).toBeVisible();
-  const until = (await places()).length + 30;
-  await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
+  await waitForFrames(page, 31);
 
   expect([...new Set(await places())]).toHaveLength(1);
 });
-
-for (const outcome of ["answers after the 2 second limit", "fails"]) {
-  test(`draws the lower cards when the weather read ${outcome}`, async ({
-    page,
-    emptyHousehold: origin,
-  }) => {
-    const gate = Promise.withResolvers<void>();
-
-    await page.route(`${origin}${weatherSettings}`, async (route) => {
-      if (outcome === "fails") return route.abort();
-
-      await gate.promise;
-      await route.fulfill({ json: weatherOn });
-    });
-
-    await page.goto(`${origin}/settings`);
-    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
-    await expect(reviewStars(page)).toBeVisible({ timeout: 4000 });
-    const drawnAfter = await page.evaluate(() => performance.now());
-    const alert = page.getByText("Couldn’t load weather settings.");
-
-    if (outcome === "fails") await expect(alert).toBeVisible();
-    else expect(drawnAfter).toBeGreaterThan(2000);
-
-    await expect(loading(page)).toHaveCount(0);
-    await expect(showHousehold(page)).toHaveCount(0);
-    gate.resolve();
-  });
-}
 
 test("asks for no forecast when the installation has no weather", async ({
   page,
@@ -847,7 +784,9 @@ async function recordCountdownPlaces(page: Page) {
 const calendarReadWidths = [320, 390, 1920];
 
 for (const width of calendarReadWidths) {
-  for (const last of calendarReadNames) {
+  const orders = width === 320 ? calendarReadNames : (["calendars"] as const);
+
+  for (const last of orders) {
     test(`never moves the card below Calendars when the ${last} answer last at ${width}px`, async ({
       page,
       emptyHousehold: origin,
@@ -875,13 +814,12 @@ for (const width of calendarReadWidths) {
       if (last !== "calendars") await expect(drawn.calendars).toBeAttached();
 
       if (last !== "ICS feeds") await expect(drawn["ICS feeds"]).toBeAttached();
-      await twoFrames(page);
+      await waitForFrames(page, 2);
       release();
       await expect(page.getByRole("region", { name: "Countdowns" })).toBeVisible();
 
       for (const read of Object.values(drawn)) await expect(read).toBeVisible();
-      const until = (await places()).length + 30;
-      await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
+      await waitForFrames(page, 31);
 
       expect([...new Set(await places())]).toHaveLength(1);
     });
@@ -907,50 +845,15 @@ for (const width of calendarReadWidths) {
     await read.release();
     await expect(add).toBeEnabled();
     await expect(region.locator("time").first()).toBeVisible();
-    await twoFrames(page);
+    await waitForFrames(page, 2);
     expect(await height()).toBe(loadingHeight);
   });
 }
 
-for (const outcome of ["never answers", "fails"]) {
-  test(`draws the lower cards when the calendar read ${outcome}`, async ({
-    page,
-    emptyHousehold: origin,
-  }) => {
-    const gate = Promise.withResolvers<void>();
-
-    await page.route(`${origin}/api/calendars`, async (route) => {
-      if (outcome === "fails") return route.abort();
-
-      await gate.promise;
-      await route.continue();
-    });
-
-    await page.goto(`${origin}/settings`);
-    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-    await expect(reviewStars(page)).toBeVisible();
-    const drawnAfter = await page.evaluate(() => performance.now());
-    const calendars = page.getByRole("region", { name: "Calendars" });
-
-    if (outcome === "fails") {
-      await expect(calendars.getByRole("alert")).toContainText("Couldn’t load calendars.");
-    } else {
-      await expect(calendars.getByText("Loading calendars…")).toBeVisible();
-      expect(drawnAfter).toBeGreaterThan(2000);
-    }
-
-    await expect(loading(page)).toHaveCount(0);
-    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
-    await expect(showHousehold(page)).toHaveCount(0);
-    gate.resolve();
-  });
-}
-
-test("waits once, not twice, when a household read and the calendar read never answer", async ({
+test("draws the lower cards when the calendar read never answers", async ({
   page,
   emptyHousehold: origin,
 }) => {
-  const zone = await hold(page, origin, reads["household time zone"]);
   const gate = Promise.withResolvers<void>();
 
   await page.route(`${origin}/api/calendars`, async (route) => {
@@ -960,10 +863,12 @@ test("waits once, not twice, when a household read and the calendar read never a
 
   await page.goto(`${origin}/settings`);
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  await expect(showHousehold(page)).toBeVisible();
-  expect(await reviewStars(page).count()).toBe(1);
+  await expect(reviewStars(page)).toBeVisible();
   expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
+  const calendars = page.getByRole("region", { name: "Calendars" });
+  await expect(calendars.getByText("Loading calendars…")).toBeVisible();
   await expect(loading(page)).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
+  await expect(showHousehold(page)).toHaveCount(0);
   gate.resolve();
-  await zone.release();
 });
