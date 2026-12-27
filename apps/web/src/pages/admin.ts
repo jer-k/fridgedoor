@@ -6,6 +6,7 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Stack } from "#components/ui/stack";
 import { PageHeader } from "#components/ui/page-header";
 import { AdminAccess, AdminHousehold } from "@fridgedoor/domain/admin";
 import { Effect, Layer, Predicate, Schema } from "effect";
@@ -542,8 +543,13 @@ export const AdminPageNoDeps = Html.component({
                 .key("displays")
                 .attr("hidden", authorized && guide === null ? undefined : "")
                 .children(
-                  NamedDisplays(h, {}),
-                  authorized && mode === "protected" && model.photos && LibraryAdmin(h, {}),
+                  Stack(h, {
+                    gap: "large",
+                    children: [
+                      NamedDisplays(h, {}),
+                      authorized && mode === "protected" && model.photos && LibraryAdmin(h, {}),
+                    ],
+                  }),
                 ),
             authorized &&
               step !== null &&

@@ -152,10 +152,6 @@ body {
   margin-inline: auto;
 }
 
-.settings-card + .settings-card {
-  margin-block-start: 1rem;
-}
-
 .settings-card-note {
   margin: 0;
   color: var(--fd-orchard-muted);
