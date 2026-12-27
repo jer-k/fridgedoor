@@ -1,11 +1,15 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { Button } from "effect/ui/kit";
-import { IconButton } from "./icon-button.ts";
-import "./date-navigator.css";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Heading } from "#components/ui/heading";
+import { IconButton } from "#components/ui/icon-button";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
+import { chevronRight } from "#components/ui/icons/chevron-right";
+import { Row } from "#components/ui/row";
 
 /** The caller's localized labels, navigation boundaries and messages. */
-export interface DateNavigatorOptions<M> {
+export interface DateNavigatorOptions<M, Action> {
   /** The formatted day or range to display and announce. */
   readonly label: string;
   /** The localized name of the backward action, such as “Previous week”. */
@@ -21,61 +25,53 @@ export interface DateNavigatorOptions<M> {
   readonly onNext: M;
   readonly onToday: M;
   /** An additional action alongside the day controls. */
-  readonly action?: View.Content<M>;
-}
-
-/** Keep the same button when a press reaches a range boundary. */
-function arrowButton<M>(
-  h: Html.H<M>,
-  direction: "previous" | "next",
-  label: string,
-  disabled: boolean | undefined,
-  onPress: M,
-) {
-  const icon = h.svg
-    .attrs({
-      "aria-hidden": "true",
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "2",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-    })
-    .children(h.path.attr("d", direction === "previous" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"));
-
-  return IconButton(h, { icon, label, disabled, focusableWhenDisabled: true, onPress }).class(
-    "fd-date-navigator-step",
-  );
+  readonly action?: Action | undefined;
 }
 
 /**
  * Render a controlled date navigation header. The parent handles each press and
  * supplies the new label and boundaries. Disabled buttons retain keyboard focus.
- * The arrows and control order follow the surrounding direction.
+ * The control order follows the surrounding direction.
  */
-export function DateNavigator<M>(h: Html.H<M>, options: DateNavigatorOptions<M>) {
-  return h.div.class("fd-date-navigator").children(
-    h.h2
-      .class("fd-date-navigator-label")
-      .attrs({ "aria-live": "polite", "aria-atomic": "true", dir: "auto" })
-      .children(options.label),
-    h.div.class("fd-date-navigator-controls").children(
-      arrowButton(
-        h,
-        "previous",
-        options.previousLabel,
-        options.previousDisabled,
-        options.onPrevious,
-      ),
-      arrowButton(h, "next", options.nextLabel, options.nextDisabled, options.onNext),
-      Button(h, {
-        props: { disabled: options.todayDisabled, focusableWhenDisabled: true },
-        onPress: options.onToday,
-      })
-        .class("fd-date-navigator-today")
-        .children(options.todayLabel ?? "Today"),
-      options.action,
-    ),
+export function DateNavigator<M, S, const Action extends View.Input<M, S> = never>(
+  h: Html.H<M>,
+  options: DateNavigatorOptions<M, Action>,
+): View.Element<M, NoInfer<View.Requirements<Action>>> {
+  const label = h.div.attrs({ "aria-live": "polite", "aria-atomic": "true" }).children(
+    Heading(h, {
+      level: 2,
+      size: "subtitle",
+      children: [h.bdi.attr("dir", "auto").children(options.label)],
+    }),
   );
+
+  const controls = Row(h, {
+    gap: "small",
+    children: [
+      IconButton(h, {
+        icon: chevronLeft,
+        label: options.previousLabel,
+        disabled: options.previousDisabled,
+        keepFocusWhenDisabled: true,
+        onPress: options.onPrevious,
+      }),
+      IconButton(h, {
+        icon: chevronRight,
+        label: options.nextLabel,
+        disabled: options.nextDisabled,
+        keepFocusWhenDisabled: true,
+        onPress: options.onNext,
+      }),
+      Button(h, {
+        label: options.todayLabel ?? "Today",
+        disabled: options.todayDisabled,
+        onPress: options.onToday,
+      }),
+      options.action,
+    ],
+  });
+
+  return Card(h, {
+    children: [Row(h, { justify: "between", children: [label, controls] })],
+  });
 }

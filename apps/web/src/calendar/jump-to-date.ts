@@ -1,9 +1,10 @@
 import { MiniMonth, MiniMonthEvents } from "#components/mini-month";
+import { Button } from "#components/ui/button";
+import { Dialog } from "#components/ui/dialog";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { CalendarDate } from "#domain/day-range";
 
 const { month } = MiniMonthEvents.cases.RequestedMonth.fields;
@@ -42,47 +43,32 @@ export const JumpToDate = Html.component({
   view: (h, month) => {
     const { date, now, timeZone, locale } = h.props;
 
+    const calendar = h.div.class("calendar-jump-month").children(
+      MiniMonth(h, {
+        props: {
+          month: month ?? date.slice(0, 7),
+          selectedDay: date,
+          now,
+          zone: timeZone,
+          locale,
+        },
+        headingLevel: 3,
+        autoFocusSelectedDay: true,
+        onEmit: {
+          PressedDay: ({ day }) => Message.PickedDate({ date: day }),
+          RequestedMonth: Message.RequestedMonth,
+        },
+      }),
+    );
+
     return Dialog(h, {
-      props: { open: month !== null },
-      onEmit: {
-        RequestedOpen: () => Message.RequestedOpen(),
-        RequestedClose: () => Message.RequestedClose(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        h.div.class("calendar-jump").children(
-          dialog
-            .finalFocus(dialog.trigger(h.button.class("calendar-action")))
-            .children("Jump to date"),
-          dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("calendar-backdrop")),
-            dialog.viewport(h.div.class("calendar-viewport calendar-jump-viewport")).children(
-              dialog.popup(h.div.class("calendar-details calendar-jump-dialog")).children(
-                h.header
-                  .class("calendar-jump-header")
-                  .children(
-                    dialog.title(h.h2).children("Jump to date"),
-                    dialog.close(h.button.class("calendar-action")).children("Cancel"),
-                  ),
-                MiniMonth(h, {
-                  props: {
-                    month: month ?? date.slice(0, 7),
-                    selectedDay: date,
-                    now,
-                    zone: timeZone,
-                    locale,
-                  },
-                  headingLevel: 3,
-                  autoFocusSelectedDay: true,
-                  onEmit: {
-                    PressedDay: ({ day }) => Message.PickedDate({ date: day }),
-                    RequestedMonth: Message.RequestedMonth,
-                  },
-                }),
-              ),
-            ),
-          ),
-        ),
+      open: month !== null,
+      title: "Jump to date",
+      trigger: (part) => Button(h, { label: "Jump to date", part }),
+      onOpen: Message.RequestedOpen(),
+      onClose: Message.RequestedClose(),
+      children: [calendar],
+      actions: (close) => [Button(h, { label: "Cancel", part: close })],
     });
   },
 });

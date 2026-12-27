@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { fromCase } from "@fridgedoor/storybook-effect-ui";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { DateNavigatorCases } from "./date-navigator.cases.ts";
 
 describe("DateNavigator", () => {
@@ -17,9 +18,12 @@ describe("DateNavigator", () => {
         const scene = yield* HtmlScene.make(component, args);
         const { previousLabel, nextLabel, todayLabel, todayRange } = args;
 
+        scene.expect(HtmlLocator.role("heading", { name: todayRange })).toExist();
         scene
-          .expect(HtmlLocator.role("heading", { name: todayRange }))
-          .toHaveAttributes({ "aria-live": "polite", "aria-atomic": "true" });
+          .expect(
+            Locator.and(Locator.attr("aria-live", "polite"), Locator.attr("aria-atomic", "true")),
+          )
+          .toHaveText(todayRange);
 
         for (const name of [previousLabel, nextLabel, todayLabel ?? "Today"]) {
           scene.expect(HtmlLocator.role("button", { name })).toHaveAttributes({ type: "button" });

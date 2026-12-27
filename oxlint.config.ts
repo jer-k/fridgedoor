@@ -8,7 +8,6 @@ import { defineConfig } from "oxlint";
 export const rawControlFiles = [
   "apps/web/src/calendar/event-preparation-editor.ts",
   "apps/web/src/calendar/event-travel-editor.ts",
-  "apps/web/src/calendar/jump-to-date.ts",
   "apps/web/src/calendar/month-view.ts",
   "apps/web/src/calendar/occurrence-details.ts",
   "apps/web/src/calendar/people-view.ts",
@@ -23,7 +22,6 @@ export const rawControlFiles = [
   "apps/web/src/components/month-grid.ts",
   "apps/web/src/components/preparation-items.ts",
   "apps/web/src/components/time-grid.ts",
-  "apps/web/src/components/view-switcher.ts",
   "apps/web/src/display/appearance-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
   "apps/web/src/lists/list-items.ts",
@@ -43,11 +41,8 @@ export const rawControlFiles = [
  */
 export const kitControlFiles = [
   "apps/web/src/components/chore-progress-card.ts",
-  "apps/web/src/components/date-navigator.ts",
-  "apps/web/src/components/icon-button.ts",
   "apps/web/src/components/member-picker.ts",
   "apps/web/src/components/preparation-items.ts",
-  "apps/web/src/components/view-switcher.ts",
 ];
 
 /**
