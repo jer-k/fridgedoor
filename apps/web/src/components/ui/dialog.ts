@@ -81,7 +81,8 @@ export const Dialog = <M, RC = never, RA = never, RT = never>(
       Settled: () => undefined,
     },
     view: (parts) => {
-      const shown = keep(options, options.open, parts.portal(h.div) !== undefined);
+      const onPage = parts.portal(h.div) !== undefined;
+      const shown = keep(options, options.open, onPage, parts.nestedDialogs > 0);
 
       return h.div.class("contents").children(
         trigger?.(parts.trigger),

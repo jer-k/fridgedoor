@@ -208,14 +208,17 @@ const anchorOf = <M>(h: Html.H<M>, key: string) => h.div.key(key);
  * clears or renames it in the update that closes it. Call this while the page
  * draws, with an `id` of the overlay's own, and call what it returns while the
  * overlay draws: `current` comes back while it's `open`, and what was last open
- * while it closes. Nothing is held once it has left the page.
+ * while it closes. Nothing is held once it has left the page, or while another
+ * dialog is open over it: a question drawn inside can only close if the content
+ * around it is still drawn, and until it does, the page stays inert and focus
+ * can't go back.
  */
 export const keepWhileClosing = <M>(h: Html.H<M>, id: string) => {
   const anchor = h.lazy(anchorOf, `fd-overlay:${id}`);
 
-  return <T>(current: T, open: boolean, onPage: boolean): T => {
-    if (open) kept.set(anchor, current);
-    else if (!onPage) kept.delete(anchor);
+  return <T>(current: T, open: boolean, onPage: boolean, under: boolean): T => {
+    if (open && !under) kept.set(anchor, current);
+    else if (open || !onPage) kept.delete(anchor);
     else {
       // SAFETY: one anchor belongs to one overlay, which always keeps the same type.
       const last = kept.get(anchor) as T | undefined;

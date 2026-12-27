@@ -135,7 +135,8 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
           Snapped: () => undefined,
         },
         view: (drawer) => {
-          const shown = keep(options, options.open, drawer.portal(h.div) !== undefined);
+          const onPage = drawer.portal(h.div) !== undefined;
+          const shown = keep(options, options.open, onPage, drawer.nestedDialogs > 0);
           const { actions, description, onSubmit } = shown;
           const instant = isInstant(drawer) ? "" : undefined;
 
