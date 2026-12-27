@@ -1,3 +1,6 @@
+import { Heading } from "#components/ui/heading";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
 import { ColorPicker } from "#components/ui/color-picker";
 import { IconButton } from "#components/ui/icon-button";
 import { pencil } from "#components/ui/icons/pencil";
@@ -199,6 +202,7 @@ export const HouseholdSettingsNoDeps = Html.component({
     live: Schema.Boolean,
     members: Schema.optionalKey(Schema.Array(Member)),
     reserveRoster: Schema.optionalKey(Schema.Boolean),
+    headingLevel: Schema.optionalKey(Schema.Literal(3)),
   }),
   model: Schema.Struct({
     live: Schema.Boolean,
@@ -396,7 +400,8 @@ export const HouseholdSettingsNoDeps = Html.component({
         pending: busy,
         trigger: (part) =>
           Button(h, {
-            label: "Remove member",
+            label: "Remove",
+            accessibleLabel: "Remove member",
             variant: "danger",
             disabled: busy,
             part,
@@ -410,7 +415,8 @@ export const HouseholdSettingsNoDeps = Html.component({
     });
 
     const saveButton = Button(h, {
-      label: "Save member",
+      label: "Save",
+      accessibleLabel: "Save member",
       variant: "primary",
       type: "submit",
       pending: saving,
@@ -419,35 +425,38 @@ export const HouseholdSettingsNoDeps = Html.component({
 
     const form =
       draft !== null &&
-      h.form
-        .key("member-editor")
-        .class("member-editor")
-        .on("submit", Message.SubmittedMember())
-        .children(
-          h.h3(original ? `Edit ${original.name}` : "Add member"),
+      Stack(h, {
+        element: h.form.key("member-editor").on("submit", Message.SubmittedMember()),
+        children: [
+          Heading(h, {
+            level: h.props.headingLevel === 3 ? 4 : 3,
+            size: "subtitle",
+            children: [original ? `Edit ${original.name}` : "Add member"],
+          }),
           nameField,
           colourField,
-          h.div
-            .class("member-actions")
-            .children(
+          Row(h, {
+            justify: "end",
+            children: [
               removeDialog,
-              h.div.class("member-actions").children(cancelButton, saveButton),
-            ),
-        );
-
-    return h.div.class("settings-card").children(
-      Card(h, {
-        title: "Members",
-        action: form ? undefined : addButton,
-        children: [
-          h.div
-            .class(h.props.reserveRoster ? "member-roster" : "member-list")
-            .children(more, list, loadAlert),
-          errorAlert,
-          form,
+              Row(h, { justify: "end", gap: "small", children: [cancelButton, saveButton] }),
+            ],
+          }),
         ],
-      }),
-    );
+      });
+
+    return Card(h, {
+      title: "Members",
+      headingLevel: h.props.headingLevel,
+      action: form ? undefined : addButton,
+      children: [
+        h.props.reserveRoster
+          ? h.div.class("member-roster").children(more, list, loadAlert)
+          : Stack(h, { children: [list, loadAlert] }),
+        errorAlert,
+        form,
+      ],
+    });
   },
 });
 

@@ -644,7 +644,7 @@ test("never moves the Reminders card when the Weather card's read answers last",
   const household = page.getByRole("region", { name: "Shared", exact: true });
   const display = page.getByRole("region", { name: "This device", exact: true });
 
-  const members = household.getByRole("heading", { name: "Members", exact: true });
+  const members = household.getByRole("heading", { name: "Members", exact: true, level: 3 });
 
   await expect(
     household.getByRole("link", { name: "Open household administration" }),
@@ -678,7 +678,7 @@ test("shows the lower cards with the household cards when display storage is una
     Object.assign(window, { householdFrames: seen });
 
     const sample = () => {
-      if (document.querySelector(".household-time-zone-form")?.checkVisibility()) {
+      if (document.querySelector("form[name=household-time-zone]")?.checkVisibility()) {
         if (document.querySelector(".settings-loading-cards") === null) seen.together += 1;
         else seen.waiting += 1;
       }
@@ -727,6 +727,9 @@ for (const width of cardWidths) {
     await page.evaluate(() => document.fonts.ready);
     const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
     const loadingHeight = await height();
+    await expect(
+      region.getByRole("heading", { name: "Household time zone", level: 3 }),
+    ).toBeVisible();
 
     await read.release();
     await expect(zone).toBeEnabled();

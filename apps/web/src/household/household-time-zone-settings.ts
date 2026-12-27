@@ -1,3 +1,9 @@
+import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { SetupProgress } from "./setup-progress.ts";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
@@ -92,7 +98,10 @@ const isZoneChoice = Schema.is(HouseholdTimeZone.fields.timeZone);
 
 export const HouseholdTimeZoneSettingsNoDeps = Html.component({
   name: "HouseholdTimeZoneSettings",
-  props: HouseholdTimeZoneState,
+  props: Schema.Struct({
+    ...HouseholdTimeZoneState.fields,
+    headingLevel: Schema.optionalKey(Schema.Literal(3)),
+  }),
   model: Schema.Struct({
     draft: Schema.NullOr(HouseholdTimeZone),
     phase: Phase,
@@ -231,7 +240,11 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
         : saved === null
           ? "Couldn’t load the household time zone."
           : "Couldn’t refresh the household time zone. Showing the last known setting.",
-      action: Button(h, { label: "Retry time zone", onPress: Message.RequestedRetry() }),
+      action: IconButton(h, {
+        label: "Retry time zone",
+        icon: refreshCw,
+        onPress: Message.RequestedRetry(),
+      }),
     });
 
     const denialAlert = Alert(h, { tone: "danger", live: true, message: denial ?? undefined });
@@ -279,73 +292,80 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
 
     const saveButton = Button(h, {
       key: "save",
-      label: "Save time zone",
-      variant: "primary",
+      label: "Save",
+      accessibleLabel: "Save time zone",
       type: "submit",
       ref: SaveButton,
       pending: busy,
       disabled: !canSave,
     });
 
-    return h.div.class("settings-card household-time-zone").children(
-      Card(h, {
-        title: "Household time zone",
-        children: [
-          failed && saved === null && h.p.class("settings-card-note").children(description),
-          saved !== null &&
-            h.p
-              .class("settings-card-note")
-              .attr("role", "status")
-              .children(
-                saved.timeZone === null
-                  ? ["Current time zone on this device: ", zoneLabel(deviceTimeZone)]
-                  : ["Current household time zone: ", zoneLabel(saved.timeZone)],
-              ),
-          loading &&
-            h.p
-              .class("settings-card-note household-time-zone-reserve")
-              .attr("aria-hidden", "true")
-              .children("Current time zone on this device: ", zoneLabel(deviceTimeZone)),
-          loading &&
-            h.p
-              .class("settings-card-status")
-              .attr("role", "status")
-              .children("Loading household time zone…"),
-          loadAlert,
-          (saved !== null || loading) &&
-            h.form
-              .class("household-time-zone-form")
-              .on("submit", Message.SubmittedTimeZone())
-              .children(
-                zoneField,
-                showChoice &&
-                  h.p
-                    .class("settings-card-note")
-                    .children(
-                      value === null
-                        ? ["Use this device’s time zone (", zoneLabel(deviceTimeZone), ")"]
-                        : ["Selected: ", zoneLabel(value ?? "")],
-                    ),
-                denialAlert,
-                busy &&
-                  h.p
-                    .class("settings-card-note")
-                    .attr("role", "status")
-                    .children("Saving time zone…"),
-                (phase === "saved" || confirmed) &&
-                  h.p
-                    .class("settings-card-note")
-                    .attr("role", "status")
-                    .children("Household time zone saved."),
-                reviewAlert,
-                unconfirmedAlert,
-                h.div
-                  .class("household-time-zone-actions")
-                  .children(keepButton, retrySaveButton, discardButton, saveButton),
-              ),
-        ],
-      }),
-    );
+    const deviceZone = ["Current time zone on this device: ", zoneLabel(deviceTimeZone)];
+
+    return Card(h, {
+      title: "Household time zone",
+      headingLevel: h.props.headingLevel,
+      children: [
+        failed && saved === null && Text(h, { tone: "muted", children: [description] }),
+        saved !== null &&
+          Text(h, {
+            element: h.p.attr("role", "status"),
+            tone: "muted",
+            children:
+              saved.timeZone === null
+                ? deviceZone
+                : ["Current household time zone: ", zoneLabel(saved.timeZone)],
+          }),
+        loading &&
+          h.div
+            .class("household-time-zone-reserve")
+            .attr("aria-hidden", "true")
+            .children(Text(h, { tone: "muted", children: deviceZone })),
+        loading &&
+          HiddenText(h, {
+            element: h.p.attr("role", "status"),
+            children: ["Loading household time zone…"],
+          }),
+        loadAlert,
+        (saved !== null || loading) &&
+          Stack(h, {
+            element: h.form
+              .attr("name", "household-time-zone")
+              .on("submit", Message.SubmittedTimeZone()),
+            children: [
+              zoneField,
+              showChoice &&
+                Text(h, {
+                  tone: "muted",
+                  children:
+                    value === null
+                      ? ["Use this device’s time zone (", zoneLabel(deviceTimeZone), ")"]
+                      : ["Selected: ", zoneLabel(value ?? "")],
+                }),
+              denialAlert,
+              busy &&
+                Text(h, {
+                  element: h.p.attr("role", "status"),
+                  tone: "muted",
+                  children: ["Saving time zone…"],
+                }),
+              (phase === "saved" || confirmed) &&
+                Text(h, {
+                  element: h.p.attr("role", "status"),
+                  tone: "muted",
+                  children: ["Household time zone saved."],
+                }),
+              reviewAlert,
+              unconfirmedAlert,
+              Row(h, {
+                justify: "end",
+                gap: "small",
+                children: [keepButton, retrySaveButton, discardButton, saveButton],
+              }),
+            ],
+          }),
+      ],
+    });
   },
 });
 

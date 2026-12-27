@@ -177,20 +177,6 @@ body {
   border-radius: 50%;
 }
 
-.member-list {
-  padding-block-start: 0.5rem;
-}
-
-.member-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
-.member-editor h3 {
-  margin: 0;
-}
-
 .member-roster {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -206,22 +192,6 @@ body {
     linear-gradient(var(--fd-orchard-surface), var(--fd-orchard-surface)) bottom / 100% 0.75rem
       no-repeat local,
     linear-gradient(transparent, var(--fd-orchard-line)) bottom / 100% 0.75rem no-repeat;
-}
-
-.admin-page .member-editor h3 {
-  line-height: normal;
-  font-size: 1.17rem;
-}
-
-.admin-page[data-density="wall"] .member-editor h3 {
-  font-size: calc(1.17 * var(--fd-orchard-text-size));
-}
-
-.member-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
