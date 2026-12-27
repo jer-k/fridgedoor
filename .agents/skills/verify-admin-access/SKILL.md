@@ -112,4 +112,4 @@ Covered paths and normalized contents are hashed in
 `apps/server/test/admin/admin-spec.ts`. Review changes to these paths
 and rerun the models and replays before refreshing the hash.
 
-**Covered fingerprint:** `sha256:5b22c2f95b52005b77b68ccac63260db4712709a50130aa8bf492968ca1c561c`
+**Covered fingerprint:** `sha256:ce37689a53d41a926bf2af42af9a24a7684b0a1181fa147d9091bb7c1367824d`
