@@ -106,6 +106,10 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await expect(button("Set goal")).toBeEnabled();
   await button("Set goal").press("Enter");
   await expect(button("Clear goal")).toBeEnabled();
+  const progressBar = page.getByRole("progressbar", { name: "Reward goal progress" });
+  await expect(progressBar).toHaveAttribute("aria-valuetext", "100%");
+  await expect(progressBar).not.toContainText("100%");
+
   const review = button("Review redemption");
   await expect(review).toBeEnabled();
   await review.press("Enter");
@@ -152,6 +156,8 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await button("Done").press("Enter");
 
   if (await button("Manage rewards").isVisible()) await button("Manage rewards").press("Enter");
+
+  await expect(progressBar).toContainText("1 star to go");
 
   const [receipt] = Schema.decodeUnknownSync(Schema.Array(RewardReceipt))(
     await (await request.get(history)).json(),

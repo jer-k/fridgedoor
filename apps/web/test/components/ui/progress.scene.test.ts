@@ -73,6 +73,37 @@ describe("Progress", () => {
     }),
   );
 
+  it.effect("hides just the number and keeps custom value text accessible", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ProgressExample, {
+        ...progressExamples.partly.props,
+        valueHidden: true,
+      });
+
+      scene
+        .expect(bar("Chores done"))
+        .toHaveAttribute("aria-valuetext", "3 of 5")
+        .expect(Locator.text("3 of 5"))
+        .toBeAbsent()
+        .expect(Locator.text("Chores done"))
+        .toExist();
+    }),
+  );
+
+  it.effect("keeps the full named bar with both captions hidden", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ProgressExample, progressExamples.reached.props);
+
+      scene
+        .expect(bar("Reward goal progress"))
+        .toHaveAttributes({ "aria-valuetext": "100%", "aria-valuenow": "5" })
+        .expect(Locator.text("100%"))
+        .toBeAbsent()
+        .expect(filled(100))
+        .toExist();
+    }),
+  );
+
   it.effect("moves to a new value", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ProgressExample, progressExamples.press.props);
