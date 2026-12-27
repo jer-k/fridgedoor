@@ -54,6 +54,7 @@ async function enableReminders(page: Page, origin: string, leadMinutes?: number)
   await page.goto(`${origin}/settings`);
 
   const panel = page.getByRole("region", { name: "Reminders", exact: true });
+  await expect(panel.getByRole("heading", { name: "Reminders", level: 3 })).toBeVisible();
   const toggle = panel.getByRole("checkbox", { name: "Enable reminders on this display" });
 
   await expect(toggle).not.toBeChecked();
@@ -1200,6 +1201,7 @@ test("allows a type and a timed series through quiet hours @phone", async ({
         eventLeadMinutes: 30,
         departures: true,
         chores: false,
+        quietExceptions: { event: false, departure: false, chore: true },
         quietHours,
       },
     }),
@@ -1219,11 +1221,16 @@ test("allows a type and a timed series through quiet hours @phone", async ({
 
   await page.goto(`${origin}/settings`);
   const exceptions = page.getByRole("group", { name: "Allow during quiet hours" });
-  await expect(exceptions.getByRole("switch", { name: "Chores" })).toBeDisabled();
-  await expect(exceptions.getByRole("switch", { name: "Upcoming events" })).not.toBeChecked();
-  await exceptions.getByRole("switch", { name: "Time to leave" }).tap();
+  const chores = exceptions.getByRole("checkbox", { name: "Chores" });
+  await expect(chores).toBeDisabled();
+  await expect(chores).toBeChecked();
+  await expect(exceptions.getByRole("checkbox", { name: "Upcoming events" })).not.toBeChecked();
+  const departure = exceptions.getByRole("checkbox", { name: "Time to leave" });
+  await departure.tap();
+  await expect(departure).toBeChecked();
   await page.getByRole("button", { name: "Save reminders" }).tap();
   await expect(page.getByRole("button", { name: "Save reminders" })).toBeDisabled();
+  await expect(chores).toBeChecked();
 
   const reminders = page.getByRole("complementary", { name: "Reminders" });
   await expect(reminders).toContainText("Time to leave");
