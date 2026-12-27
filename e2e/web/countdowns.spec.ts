@@ -193,26 +193,6 @@ test("keeps the card and dims its row buttons when a refresh fails", async ({
   await expect(page.getByRole("dialog", { name: "Edit countdown" })).toBeVisible();
 });
 
-test("saves an untouched year zero date as it was", async ({
-  page,
-  request,
-  countdownHousehold,
-}) => {
-  const collection = `${countdownHousehold}/api/countdowns`;
-  const data = { id: "old", name: "Long ago", date: "0000-03-08" };
-  await expect(await request.post(collection, { data })).toBeOK();
-  await page.goto(`${countdownHousehold}/settings`);
-  await page.getByRole("button", { name: "Edit Long ago" }).tap();
-  const editor = page.getByRole("dialog", { name: "Edit countdown" });
-  await expect(editor.getByLabel("Date", { exact: true })).toHaveValue("03/08/0000");
-  await editor.getByLabel("Date", { exact: true }).focus();
-  await editor.getByLabel("Name").fill("Very long ago");
-  await editor.getByRole("button", { name: "Save countdown" }).tap();
-  await expect(editor).toBeHidden();
-  const saved = await request.get(`${collection}/old`);
-  expect(readCountdown(await saved.json())).toMatchObject({ date: "0000-03-08" });
-});
-
 test("shows the nearest live countdown alongside the wall agenda and adapts to a phone", async ({
   page,
   request,

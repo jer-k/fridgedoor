@@ -47,68 +47,75 @@ const wholly = (locator: Locator) =>
     { message: "shows the whole element" },
   );
 
-const setups = [
-  { name: "a phone", size: { width: 320, height: 700 }, covered: 300 },
-  { name: "a phone on its side", size: { width: 844, height: 390 }, covered: 200 },
+const portrait = { name: "a phone", size: { width: 320, height: 700 }, covered: 300 };
+
+const landscape = { name: "a phone on its side", size: { width: 844, height: 390 }, covered: 200 };
+
+const single = { name: "one field", path: "required", opener: "Name a shelf", field: "Shelf name" };
+
+const multiple = {
+  name: "the last of four fields",
+  path: "requiredLast",
+  opener: "Add a gift",
+  field: "Gift",
+};
+
+/** Cover every pair of orientation, density and form length, including the tightest combination. */
+const scenarios = [
+  { setup: portrait, density: "standard", form: multiple },
+  { setup: portrait, density: "wall", form: single },
+  { setup: landscape, density: "standard", form: single },
+  { setup: landscape, density: "wall", form: multiple },
 ];
 
-const forms = [
-  { name: "one field", path: "required", opener: "Name a shelf", field: "Shelf name" },
-  { name: "the last of four fields", path: "requiredLast", opener: "Add a gift", field: "Gift" },
-];
+for (const { setup, density, form } of scenarios) {
+  test(`keeps ${form.name} and its error in view on ${setup.name}, ${density}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(setup.size);
+    await page.addInitScript(fakeKeyboard);
+    await page.goto(`${workbenchURL}DialogExample/${form.path}?bare`);
+    await page.getByRole("button", { name: form.opener }).waitFor();
+    await page.evaluate((value) => {
+      document.documentElement.setAttribute("data-density", value);
+    }, density);
+    await page.getByRole("button", { name: form.opener }).click();
 
-for (const setup of setups) {
-  for (const density of ["standard", "wall"]) {
-    for (const form of forms) {
-      test(`keeps ${form.name} and its error in view on ${setup.name}, ${density}`, async ({
-        page,
-      }) => {
-        await page.setViewportSize(setup.size);
-        await page.addInitScript(fakeKeyboard);
-        await page.goto(`${workbenchURL}DialogExample/${form.path}?bare`);
-        await page.getByRole("button", { name: form.opener }).waitFor();
-        await page.evaluate((value) => {
-          document.documentElement.setAttribute("data-density", value);
-        }, density);
-        await page.getByRole("button", { name: form.opener }).click();
+    const dialog = page.getByRole("dialog");
+    const field = dialog.getByRole("textbox", { name: form.field });
+    const error = dialog.getByText("Write something here before saving.");
+    const save = dialog.getByRole("button", { name: "Save" });
 
-        const dialog = page.getByRole("dialog");
-        const field = dialog.getByRole("textbox", { name: form.field });
-        const error = dialog.getByText("Write something here before saving.");
-        const save = dialog.getByRole("button", { name: "Save" });
+    await expect(dialog).not.toHaveAttribute("data-starting-style");
+    await field.click();
+    await keyboard(page, setup.covered);
+    await field.fill("");
+    await field.press("Enter");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await wholly(field).toBe(true);
+    await wholly(error).toBe(true);
 
-        await expect(dialog).not.toHaveAttribute("data-starting-style");
-        await field.click();
-        await keyboard(page, setup.covered);
-        await field.fill("");
-        await field.press("Enter");
-        await expect(field).toHaveAttribute("aria-invalid", "true");
-        await wholly(field).toBe(true);
-        await wholly(error).toBe(true);
+    await field.evaluate((node) => node.blur());
+    await dialog.evaluate((node) => {
+      for (const element of node.querySelectorAll("*")) element.scrollTop = 0;
+    });
+    await field.evaluate((node) => node.focus({ preventScroll: true }));
+    await wholly(field).toBe(true);
+    await wholly(error).toBe(true);
 
-        await field.evaluate((node) => node.blur());
-        await dialog.evaluate((node) => {
-          for (const element of node.querySelectorAll("*")) element.scrollTop = 0;
-        });
-        await field.evaluate((node) => node.focus({ preventScroll: true }));
-        await wholly(field).toBe(true);
-        await wholly(error).toBe(true);
+    await field.fill("x");
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await field.fill("");
+    await save.tap();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toBeFocused();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await wholly(field).toBe(true);
+    await wholly(error).toBe(true);
 
-        await field.fill("x");
-        await expect(field).not.toHaveAttribute("aria-invalid", "true");
-        await field.fill("");
-        await save.tap();
-        await expect(field).toHaveAttribute("aria-invalid", "true");
-        await expect(field).toBeFocused();
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-        await wholly(field).toBe(true);
-        await wholly(error).toBe(true);
-
-        await save.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
-        await wholly(save).toBe(true);
-      });
-    }
-  }
+    await save.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
+    await wholly(save).toBe(true);
+  });
 }
 
 test("keeps a confirm dialog's buttons in place on a very short screen", async ({ page }) => {

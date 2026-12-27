@@ -86,7 +86,9 @@ test("reviews live per-display settings before saving a pending change", async (
   await expect(form.save).toBeDisabled();
   await form.panel.getByRole("button", { name: "Keep my changes" }).tap();
   await expect(form.save).toBeFocused();
-  await form.slide.press("Enter");
+  await form.idle.fill("119");
+  await form.idle.press("Enter");
+  await expect(form.idle).toHaveValue("120");
   await expect(form.save).toBeFocused();
   await expect(form.save).toBeDisabled();
   await expect(form.toggle).toBeChecked();
@@ -103,22 +105,6 @@ test("reviews live per-display settings before saving a pending change", async (
   await form.panel.getByRole("button", { name: "Discard changes" }).tap();
   await expect(form.save).toBeFocused();
   await expect(form.slide).toHaveValue("10");
-});
-
-test("shows the number Enter saved", async ({ page, emptyHousehold: origin }) => {
-  await page.goto(`${origin}/settings`);
-  const form = settings(page);
-  await expect(form.toggle).toBeEnabled();
-  await form.idle.fill("119");
-
-  const saved = page.waitForResponse(
-    (response) => response.request().method() === "PUT" && response.url().endsWith("/screensaver"),
-  );
-
-  await form.idle.press("Enter");
-
-  expect(await (await saved).json()).toMatchObject({ idleSeconds: 120 });
-  await expect(form.idle).toHaveValue("120");
 });
 
 test("stacks the two timings when a label would wrap beside the other", async ({

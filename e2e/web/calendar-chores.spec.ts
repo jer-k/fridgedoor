@@ -160,73 +160,69 @@ test("opts into scheduled chores and checks the right part and person across rel
   await expect(bins(page)).toHaveCount(0);
 });
 
-for (const view of ["agenda", "people"]) {
-  test(
-    "keeps appointments and pauses saved chores through an outage and stale write in " +
-      view +
-      " @phone",
-    async ({ page, request, emptyHousehold }) => {
-      const url = await household(request, emptyHousehold);
-      const schedule = page.getByText("Rehearsal", { exact: true });
-      let offline = true;
-      await page.route("**/api/task-occurrences?*", (route) =>
-        offline ? route.abort() : route.continue(),
-      );
-      await page.goto(url + "&chores=show&calendarView=" + view);
-      const retry = page.getByRole("button", { name: "Retry chores" });
-      await expect(retry).toBeVisible();
-      await expect(schedule).toBeVisible();
-      await failReadsUntilNextClick(page, "/api/task-occurrences");
-      offline = false;
-      await retry.press("Enter");
-      await expect(bins(page)).toBeEnabled();
-      offline = true;
+test("keeps appointments and pauses saved chores through an outage and stale write in agenda @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const schedule = page.getByText("Rehearsal", { exact: true });
+  let offline = true;
+  await page.route("**/api/task-occurrences?*", (route) =>
+    offline ? route.abort() : route.continue(),
+  );
+  await page.goto(url + "&chores=show&calendarView=agenda");
+  const retry = page.getByRole("button", { name: "Retry chores" });
+  await expect(retry).toBeVisible();
+  await expect(schedule).toBeVisible();
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
+  offline = false;
+  await retry.press("Enter");
+  await expect(bins(page)).toBeEnabled();
+  offline = true;
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(bins(page)).toBeDisabled();
+  await expect(schedule).toBeVisible();
+  await expect(page.getByText(/Showing saved chores/)).toBeVisible();
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
+  offline = false;
+  await retry.click();
+  await expect(bins(page)).toBeEnabled();
+  await page.route(
+    "**/api/task-completions?*",
+    async (route) => {
       await expect(
-        await request.post(emptyHousehold + "/api/members", {
-          data: { name: "Jules", id: "jules", colour: "#345678" },
+        await request.put(emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York", {
+          data: {
+            taskId: "bins",
+            occurrenceKey: "once",
+            partOfDay: null,
+            status: "done",
+            memberId: "sam",
+          },
         }),
       ).toBeOK();
-      await expect(bins(page)).toBeDisabled();
-      await expect(schedule).toBeVisible();
-      await expect(page.getByText(/Showing saved chores/)).toBeVisible();
-      await failReadsUntilNextClick(page, "/api/task-occurrences");
-      offline = false;
-      await retry.click();
-      await expect(bins(page)).toBeEnabled();
-      await page.route(
-        "**/api/task-completions?*",
-        async (route) => {
-          await expect(
-            await request.put(
-              emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York",
-              {
-                data: {
-                  taskId: "bins",
-                  occurrenceKey: "once",
-                  partOfDay: null,
-                  status: "done",
-                  memberId: "sam",
-                },
-              },
-            ),
-          ).toBeOK();
-          await route.continue();
-        },
-        { times: 1 },
-      );
-      await bins(page).press("Space");
-      await expect(page.getByText(/This chore changed/)).toBeVisible();
-      await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
-      await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
-      await bins(page).press("Space");
-      await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
-      await expect(bins(page)).toBeChecked();
-      await expect(schedule).toBeVisible();
-      await bins(page).press("Space");
-      await expect(bins(page)).not.toBeChecked();
+      await route.continue();
     },
+    { times: 1 },
   );
+  await bins(page).press("Space");
+  await expect(page.getByText(/This chore changed/)).toBeVisible();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
+  await bins(page).press("Space");
+  await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
+  await expect(bins(page)).toBeChecked();
+  await expect(schedule).toBeVisible();
+  await bins(page).press("Space");
+  await expect(bins(page)).not.toBeChecked();
+});
 
+for (const view of ["agenda", "people"]) {
   test(
     "ignores held touch and Space when a shared slot changes on another display in " + view,
     async ({ browserName, page, request, emptyHousehold }) => {
@@ -584,127 +580,125 @@ test("prevents a held Agenda appointment from completing a chore after a refresh
   }
 });
 
-for (const view of ["day", "week"]) {
-  test(`jumps to a precise chore time in ${view} beside an appointment without writing @phone @wall`, async ({
-    page,
-    request,
-    emptyHousehold,
-  }) => {
-    const instant = "2032-03-14T21:37:00Z";
-    const url = await household(request, emptyHousehold, instant);
-    await expect(
-      await request.post(emptyHousehold + "/api/tasks", {
-        data: {
-          id: "dogs",
-          title: "Walk the dog",
-          assignees: ["ada", "sam"],
-          partsOfDay: [],
-          completion: "each",
-          position: 1,
-          schedule: OnceSchedule.make({ due: UtcValue.make({ value: instant }) }),
-        },
-      }),
-    ).toBeOK();
-    const writes: string[] = [];
-    page.on("request", (req) => {
-      if (
-        ["PUT", "DELETE", "POST", "PATCH"].includes(req.method()) &&
-        /\/api\/(tasks|task-completions|calendars)/u.test(req.url())
-      )
-        writes.push(req.method());
-    });
-
-    if (page.viewportSize()?.width === 390) await page.setViewportSize({ width: 320, height: 650 });
-    await page.goto(url + "&calendarView=" + view + "&chores=show");
-    const open = page.getByRole("button", { name: /Open 7 chores for /u, expanded: false });
-    const close = page.getByRole("button", { name: /Hide 7 chores for /u, expanded: true });
-    const panel = page.getByRole("group", { name: "Calendar chores" });
-    await expect(open).toBeVisible();
-    await expect(open).toHaveAttribute("aria-expanded", "false");
-    await expect(open).not.toHaveAttribute("aria-controls", /.+/u);
-    await expect(panel).toHaveCount(0);
-    const point = page.getByRole("img", { name: /5:37\sPM.*Walk the dog · Ada, Sam/u });
-    await expect(point).toHaveCount(1);
-    await open.press("Enter");
-    await expect(panel).toBeFocused();
-    await expect(close).toHaveAttribute("aria-controls", "calendar-chores-panel");
-    await expect(panel).toHaveAttribute("id", "calendar-chores-panel");
-    const sam = panel.getByRole("checkbox", { name: /Walk the dog · Sam · 5:37\sPM/u });
-    const ada = panel.getByRole("checkbox", { name: /Walk the dog · Ada · 5:37\sPM/u });
-    await expect(panel.getByRole("button", { name: "Water the plants" })).toHaveCount(0);
-    await expect(ada).toBeVisible();
-    await sam.press("Tab");
-    const jump = panel.getByRole("button", { name: "Walk the dog" }).last();
-    await expect(jump).toBeFocused();
-    await expect(jump).toHaveAccessibleDescription(/Sam · 5:37\sPM/u);
-    await page.keyboard.press("Enter");
-    await expect(point).toBeFocused();
-    await expect(point).toBeInViewport({ ratio: 1 });
-    await expect
-      .poll(() =>
-        point.evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          const column = el.parentElement;
-
-          const before = column
-            ?.querySelector('[data-calendar-minute="1050"]')
-            ?.getBoundingClientRect();
-
-          const after = column
-            ?.querySelector('[data-calendar-minute="1080"]')
-            ?.getBoundingClientRect();
-
-          if (!before || !after) return false;
-
-          return (
-            Math.abs(box.top + box.height / 2 - before.top - ((after.top - before.top) * 7) / 30) <
-              1 &&
-            Boolean(
-              document
-                .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-                ?.closest('[data-part="time-slot"]'),
-            )
-          );
-        }),
-      )
-      .toBe(true);
-    const appointment = page.getByRole("button", { name: /, Rehearsal$/u });
-    await expect(appointment).toBeVisible();
-    await appointment.click();
-    const details = page.getByRole("dialog", { name: "Rehearsal", exact: true });
-    await expect(details).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(details).toBeHidden();
-    await expect(appointment).toBeFocused();
-    expect(writes).toEqual([]);
-    await sam.press("Space");
-    await expect(sam).toBeChecked();
-    await expect(ada).not.toBeChecked();
-    await expect(sam).toBeFocused();
-    await expect(sam).toBeEnabled();
-    await expect(panel.getByText(/Sam · 5:37\sPM · Done$/u)).toBeVisible();
-    await panel.getByRole("button", { name: "Hide list" }).press("Enter");
-    await expect(open).toBeFocused();
-    await expect(open).toBeInViewport({ ratio: 1 });
-    await expect(open).not.toHaveAttribute("aria-controls", /.+/u);
-    expect(
-      await open.evaluate((el) => {
-        const box = el.getBoundingClientRect();
-
-        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
-      }),
-    ).toBe(true);
-    await expect(panel).toHaveCount(0);
-    await expect(page.getByRole("switch", { name: "Show chores" })).toBeChecked();
-    await open.click();
-    await expect(close).toHaveAttribute("aria-controls", "calendar-chores-panel");
-    await expect(panel).toBeFocused();
-    await expect(sam).toBeChecked();
-    await sam.click();
-    await expect(sam).not.toBeChecked();
-    expect(writes).toEqual(["PUT", "DELETE"]);
+test("jumps to a precise chore time in week beside an appointment without writing @phone @wall", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const instant = "2032-03-14T21:37:00Z";
+  const url = await household(request, emptyHousehold, instant);
+  await expect(
+    await request.post(emptyHousehold + "/api/tasks", {
+      data: {
+        id: "dogs",
+        title: "Walk the dog",
+        assignees: ["ada", "sam"],
+        partsOfDay: [],
+        completion: "each",
+        position: 1,
+        schedule: OnceSchedule.make({ due: UtcValue.make({ value: instant }) }),
+      },
+    }),
+  ).toBeOK();
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (
+      ["PUT", "DELETE", "POST", "PATCH"].includes(req.method()) &&
+      /\/api\/(tasks|task-completions|calendars)/u.test(req.url())
+    )
+      writes.push(req.method());
   });
-}
+
+  if (page.viewportSize()?.width === 390) await page.setViewportSize({ width: 320, height: 650 });
+  await page.goto(url + "&calendarView=week&chores=show");
+  const open = page.getByRole("button", { name: /Open 7 chores for /u, expanded: false });
+  const close = page.getByRole("button", { name: /Hide 7 chores for /u, expanded: true });
+  const panel = page.getByRole("group", { name: "Calendar chores" });
+  await expect(open).toBeVisible();
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(open).not.toHaveAttribute("aria-controls", /.+/u);
+  await expect(panel).toHaveCount(0);
+  const point = page.getByRole("img", { name: /5:37\sPM.*Walk the dog · Ada, Sam/u });
+  await expect(point).toHaveCount(1);
+  await open.press("Enter");
+  await expect(panel).toBeFocused();
+  await expect(close).toHaveAttribute("aria-controls", "calendar-chores-panel");
+  await expect(panel).toHaveAttribute("id", "calendar-chores-panel");
+  const sam = panel.getByRole("checkbox", { name: /Walk the dog · Sam · 5:37\sPM/u });
+  const ada = panel.getByRole("checkbox", { name: /Walk the dog · Ada · 5:37\sPM/u });
+  await expect(panel.getByRole("button", { name: "Water the plants" })).toHaveCount(0);
+  await expect(ada).toBeVisible();
+  await sam.press("Tab");
+  const jump = panel.getByRole("button", { name: "Walk the dog" }).last();
+  await expect(jump).toBeFocused();
+  await expect(jump).toHaveAccessibleDescription(/Sam · 5:37\sPM/u);
+  await page.keyboard.press("Enter");
+  await expect(point).toBeFocused();
+  await expect(point).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      point.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const column = el.parentElement;
+
+        const before = column
+          ?.querySelector('[data-calendar-minute="1050"]')
+          ?.getBoundingClientRect();
+
+        const after = column
+          ?.querySelector('[data-calendar-minute="1080"]')
+          ?.getBoundingClientRect();
+
+        if (!before || !after) return false;
+
+        return (
+          Math.abs(box.top + box.height / 2 - before.top - ((after.top - before.top) * 7) / 30) <
+            1 &&
+          Boolean(
+            document
+              .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+              ?.closest('[data-part="time-slot"]'),
+          )
+        );
+      }),
+    )
+    .toBe(true);
+  const appointment = page.getByRole("button", { name: /, Rehearsal$/u });
+  await expect(appointment).toBeVisible();
+  await appointment.click();
+  const details = page.getByRole("dialog", { name: "Rehearsal", exact: true });
+  await expect(details).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(appointment).toBeFocused();
+  expect(writes).toEqual([]);
+  await sam.press("Space");
+  await expect(sam).toBeChecked();
+  await expect(ada).not.toBeChecked();
+  await expect(sam).toBeFocused();
+  await expect(sam).toBeEnabled();
+  await expect(panel.getByText(/Sam · 5:37\sPM · Done$/u)).toBeVisible();
+  await panel.getByRole("button", { name: "Hide list" }).press("Enter");
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(open).not.toHaveAttribute("aria-controls", /.+/u);
+  expect(
+    await open.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
+    }),
+  ).toBe(true);
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Show chores" })).toBeChecked();
+  await open.click();
+  await expect(close).toHaveAttribute("aria-controls", "calendar-chores-panel");
+  await expect(panel).toBeFocused();
+  await expect(sam).toBeChecked();
+  await sam.click();
+  await expect(sam).not.toBeChecked();
+  expect(writes).toEqual(["PUT", "DELETE"]);
+});
 
 test("keeps a keyboard path after resizing and losing a focused chore point in Week @fixed-app", async ({
   page,

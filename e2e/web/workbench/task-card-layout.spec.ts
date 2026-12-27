@@ -50,25 +50,11 @@ const scenarios = [
     wall: true,
   },
   {
-    width: 430,
-    height: 932,
-    colorScheme: "dark",
-    fontSize: "16px",
-    wall: true,
-  },
-  {
     width: 1179,
     height: 820,
     colorScheme: "light",
     fontSize: "16px",
     wall: false,
-  },
-  {
-    width: 1600,
-    height: 900,
-    colorScheme: "dark",
-    fontSize: "16px",
-    wall: true,
   },
   {
     width: 1920,
@@ -208,7 +194,6 @@ for (const { width, height, colorScheme, fontSize, wall } of scenarios) {
 for (const { width, height, wall } of [
   { width: 320, height: 568, wall: true },
   { width: 320, height: 568, wall: false },
-  { width: 390, height: 844, wall: false },
   { width: 1179, height: 820, wall: false },
 ]) {
   test(`keeps each assignee beside their box beneath the title at ${width}px (${wall ? "wall" : "standard"})`, async ({

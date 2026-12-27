@@ -12,7 +12,6 @@ type Setting = {
 const settings: ReadonlyArray<Setting> = [
   { name: "320px", width: 320 },
   { name: "320px, 200% text", width: 320, large: true },
-  { name: "wall density at 1280px", width: 1280, wall: true },
   { name: "wall density, 200% text at 390px", width: 390, wall: true, large: true },
 ];
 
@@ -135,20 +134,6 @@ test("Row runs right to left", async ({ page }) => {
     .toBe(true);
 });
 
-test("gaps are the spacing tokens, and grow on walls", async ({ page }) => {
-  const read = () =>
-    page
-      .locator(".fd-piece")
-      .evaluateAll((stacks) =>
-        stacks.map((stack) => Math.round(Number.parseFloat(getComputedStyle(stack).rowGap))),
-      );
-
-  await open(page, "StackShowcase/all", { width: 1280 });
-  await expect.poll(read).toEqual([4, 8, 12, 16, 24]);
-  await page.evaluate(() => (document.documentElement.dataset["density"] = "wall"));
-  await expect.poll(read).toEqual([5, 11, 16, 21, 32]);
-});
-
 test("a fitted grid draws as many columns as fit", async ({ page }) => {
   const columns = () =>
     page.locator(".fd-piece").evaluate(
@@ -160,7 +145,6 @@ test("a fitted grid draws as many columns as fit", async ({ page }) => {
 
   const expected = [
     { width: 320, narrow: 2, medium: 1, wide: 1 },
-    { width: 390, narrow: 2, medium: 1, wide: 1 },
     { width: 1280, narrow: 5, medium: 5, wide: 2 },
   ];
 

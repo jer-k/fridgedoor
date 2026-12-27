@@ -377,7 +377,7 @@ test("fit mode hands horizontal scrolling to Carousel", async ({ page }) => {
   await expect(dialog.getByRole("group", { name: "Glacier" })).toHaveAttribute("data-selected", "");
 });
 
-test("200 open and close cycles keep node and listener counts flat", async ({
+test("repeated open and close cycles keep node and listener counts flat", async ({
   page,
   browserName,
 }) => {
@@ -418,7 +418,9 @@ test("200 open and close cycles keep node and listener counts flat", async ({
   try {
     const before = await counters();
 
-    for (let iteration = 0; iteration < 200; iteration++) await cycle();
+    const cycles = process.env["E2E_MATRIX"] === "quick" ? 12 : 200;
+
+    for (let iteration = 0; iteration < cycles; iteration++) await cycle();
 
     expect(await counters()).toEqual(before);
     await expect(trigger).toBeFocused();

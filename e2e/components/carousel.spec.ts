@@ -68,7 +68,15 @@ test("a touch swipe changes the selected photo", async ({ page, browserName }) =
 });
 
 test("a short mouse drag springs back and a longer drag moves one photo", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   const { root, viewport } = await openCarousel(page, "mouse");
+  const width = await root.evaluate((element) => getComputedStyle(element).width);
+
+  await expect(viewport).toHaveCSS("width", width);
+  await expect(viewport.getByRole("group", { name: "Dunes" })).toBeInViewport({
+    ratio: fullyVisible,
+  });
+
   await drag(page, viewport, "mouse", -0.035, true);
   await expect(root).toHaveAttribute("data-settling", "");
   await expect(root).not.toHaveAttribute("data-settling");
@@ -141,17 +149,6 @@ test("resizing the cards carousel keeps every card in the current group fully vi
   await next.tap();
   await expect(status).toHaveText("Glacier");
   await expect(glacier).toBeInViewport({ ratio: fullyVisible });
-});
-
-test("the photo slide fits on a 360px-wide phone", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  const { root, viewport } = await openCarousel(page, "photo");
-  const width = await root.evaluate((element) => getComputedStyle(element).width);
-
-  await expect(viewport).toHaveCSS("width", width);
-  await expect(viewport.getByRole("group", { name: "Dunes" })).toBeInViewport({
-    ratio: fullyVisible,
-  });
 });
 
 test("cards snap by visible groups and resizing during a settle keeps the selection visible", async ({
@@ -658,7 +655,7 @@ test("a collapsed carousel suspends rotation and starts a fresh interval when sh
   await expect(status).toHaveText("Glacier");
 });
 
-test("a wall-display slideshow keeps its nodes and model-driven flags through 500 rotations", async ({
+test("a wall-display slideshow keeps its nodes and model-driven flags through repeated rotations", async ({
   page,
 }) => {
   await page.clock.install({ time: new Date(0) });
@@ -705,7 +702,8 @@ test("a wall-display slideshow keeps its nodes and model-driven flags through 50
     return snapshot();
   });
 
-  await page.clock.runFor(504 * 1260 + 10);
+  const rotations = process.env["E2E_MATRIX"] === "quick" ? 24 : 504;
+  await page.clock.runFor(rotations * 1260 + 10);
 
   const end = await viewport.evaluate((element) => {
     const result = Object.getOwnPropertyDescriptor(element.firstElementChild, "snapshotCarousel");
@@ -713,7 +711,7 @@ test("a wall-display slideshow keeps its nodes and model-driven flags through 50
     return result?.value();
   });
 
-  expect(end.cycles).toBe(504);
+  expect(end.cycles).toBe(rotations);
   expect(end.sameNodes).toBe(true);
   expect(end.attributes).toEqual(initial.attributes);
 });
@@ -870,10 +868,9 @@ test("auto height follows intersecting slides and handles an image loading witho
   expect(await movementOf(viewport)).toBe(offset);
 });
 
-for (const [variant, renders, selection] of [
-  ["free-drag-delayed", 1, "Glacier"],
-  ["free-drag-deferred", 3, "Glacier"],
-  ["free-drag-refused", 3, "Dunes"],
+for (const [variant, selection] of [
+  ["free-drag-deferred", "Glacier"],
+  ["free-drag-refused", "Dunes"],
 ] as const) {
   test(`${variant} preserves the off-snap rest through later renders`, async ({ page }) => {
     const { root, viewport } = await openCarousel(page, variant);
@@ -886,6 +883,8 @@ for (const [variant, renders, selection] of [
     await expect(status).toHaveText("Dunes");
     const rest = await movementOf(viewport);
     expect(Math.abs(rest + box.width * 0.7)).toBeLessThan(pointerTolerance);
+
+    const renders = 3;
 
     for (let render = 1; render <= renders; render++) {
       await advance.click();

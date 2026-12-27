@@ -1,9 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
 
+/** All three panels use native scrolling. Exercise each key and both directions across the set. */
 const panels = [
   {
     name: "dialog",
+    down: "PageDown",
+    up: "PageUp",
     path: "DialogExample/longText",
     opener: "Read house rules",
     title: "House rules",
@@ -13,6 +16,8 @@ const panels = [
   },
   {
     name: "confirm dialog",
+    down: "Space",
+    up: "ArrowUp",
     path: "ConfirmDialogExample/long",
     opener: "Delete long list",
     title: "Delete Donaudampfschifffahrtsgesellschaftskapitänskajüte?",
@@ -22,6 +27,8 @@ const panels = [
   },
   {
     name: "sheet",
+    down: "ArrowDown",
+    up: "ArrowUp",
     path: "LibrarySheetExample/long",
     opener: "See party plan",
     title: "Pool day",
@@ -95,34 +102,25 @@ for (const panel of panels) {
     const overlay = await open(page, panel.path, panel.opener);
     const body = overlay.getByRole("group", { name: panel.title });
 
+    if (panel.name === "confirm dialog")
+      await expect(overlay.getByRole("button", { name: "Cancel" })).toBeFocused();
+
     await tabTo(page, body);
     await expect(body).toHaveClass(/fd-dialog-body/);
     await expect(body).toHaveCSS("outline-style", "solid");
     await expect(body).toHaveCSS("outline-offset", "-3px");
 
+    await page.keyboard.press(panel.down, scrollKey);
+    await scrolled(body).toBeGreaterThan(0);
+    await scrollStopped(body);
     await page.keyboard.press("End");
     await fromEnd(body).toBeLessThan(1);
+    await scrollStopped(body);
+    await page.keyboard.press(panel.up, scrollKey);
+    await fromEnd(body).toBeGreaterThan(0);
+    await scrollStopped(body);
     await page.keyboard.press("Home");
     await scrolled(body).toBe(0);
-
-    for (const key of ["ArrowDown", "PageDown", "Space"]) {
-      await page.keyboard.press(key, scrollKey);
-      await scrolled(body).toBeGreaterThan(0);
-      await scrollStopped(body);
-      await page.keyboard.press("Home");
-      await scrolled(body).toBe(0);
-    }
-
-    for (const [back, forth] of [
-      ["ArrowUp", "End"],
-      ["PageUp", "End"],
-    ] as const) {
-      await page.keyboard.press(forth);
-      await fromEnd(body).toBeLessThan(1);
-      await page.keyboard.press(back, scrollKey);
-      await fromEnd(body).toBeGreaterThan(0);
-      await scrollStopped(body);
-    }
 
     await page.keyboard.press("Tab");
     await expect(overlay.getByRole("button", { name: panel.next })).toBeFocused();
@@ -132,15 +130,6 @@ for (const panel of panels) {
     await expect(overlay.getByRole("button", { name: panel.previous })).toBeFocused();
   });
 }
-
-test("starts a confirm dialog with text to scroll on Cancel", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 260 });
-
-  const overlay = await open(page, "ConfirmDialogExample/long", "Delete long list");
-
-  await expect(bodyOf(overlay)).toHaveAttribute("tabindex", "0");
-  await expect(overlay.getByRole("button", { name: "Cancel" })).toBeFocused();
-});
 
 test("leaves initial focus on the first button past text that scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 280 });

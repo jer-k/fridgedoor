@@ -390,6 +390,31 @@ draft. An editor with a nested confirmation needs its own regression case.
 
 ### Browser coverage
 
+- Before adding a scenario, name the user-visible defect the closest
+  existing test would miss. Before removing one, compare the assertions
+  and ask what could break without failing another test. A similar title,
+  a long runtime or a history of passing runs is weak evidence of overlap.
+- Put request-only cases in the HTTP suite. Use pure or headless tests for
+  rules and draft values. Keep the browser interaction that proves the user
+  can act on the result. For example, test the calendar editability rule
+  with each kind of exception and open a representative read-only event
+  in the app.
+- Assert the outcome a user relies on. A heading can match the expected
+  font size and still overlap a button. Check that the label fits and
+  the button remains reachable.
+- Extend an existing flow when it reaches the same state. A second lost
+  grocery reply belongs in the retry flow that already checks for duplicate
+  items. Keep unrelated journeys isolated. Preserve distinct outcomes even
+  when setup looks identical. During a stalled refresh, Calendar removes
+  the completion button while Today disables it. Each needs a working retry.
+- Keep positive controls that make a negative assertion meaningful. A
+  disabled form can appear to block submission when the fixture cannot
+  submit at all. Verify the enabled form works too.
+- For a table of cases, pick examples that exercise different code paths,
+  layout boundaries or user actions. When dimensions interact, start with
+  representative pairs and include the tightest combination. Add a full
+  product only for a documented interaction that needs it. Extra delays,
+  fixture names and intermediate sizes need their own failure rationale.
 - Choose a representative project for each flow. For every additional
   engine, viewport or store, identify the distinct failure it could catch.
   Keep regressions on the profile that exposed them. Preserve both engines
@@ -401,12 +426,12 @@ draft. An editor with a nested confirmation needs its own regression case.
   Never replay UI workflows to test another database in CI.
   Avoid whole-file repeats for one case and extra size projects when a test
   sets its own viewport. Check the actual viewport, density and input mode.
-- For selection changes, compare Playwright `--list --reporter=list` before
-  and after across quick and full, including app, components, the static
-  workbench and both workerd stores.
-  Run affected cases on the retained profiles. Discovery alone misses
-  runtime skips. In the PR, name the risk, changed execution counts and
-  where each removed assertion or profile is still covered.
+- For repeated operations, choose enough cycles in quick CI to exercise
+  the boundary, such as wrapping through every slide. Keep longer leak
+  checks in the [full matrix](docs/ci.md#local-runs). When shortening a
+  leak check, inject a temporary fault locally, confirm the shortened
+  test catches it, then remove the fault and rerun. State which late
+  failures only the longer run can catch.
 - Quick CI discovers specs before sharding. Keep the timing estimates in
   `tools/ci/quick-shard-timings.json` separate from project selection.
   New files run automatically. When changing the shard plan, check that
@@ -420,34 +445,32 @@ draft. An editor with a nested confirmation needs its own regression case.
 
 ### CI cleanup plan
 
-This is a sequence for assigned cleanup work. Keep feature changes scoped
-to their own coverage. Repeat the measurements as coverage changes.
+Keep feature changes scoped to their own coverage. For a coverage audit,
+use the following steps.
 
-1. **Refresh the baseline after in-flight work lands.** Sync the planning
-   branch with `main`. Record the base SHA, selected and executed cases by
-   project and store, recent failing profiles, queue time, setup, slow jobs,
-   per-case durations and total runner-minutes. Compare Check and E2E on
-   the same SHA. Track cancellations and failures separately.
-2. **Restore full runs and measure parallelism.** Recover nightly results,
-   including both Worker checks, and investigate failures inside cancelled
-   runs. Trial duration-balanced Playwright shards and keep the database
-   and unit jobs separate. Keep coverage fixed while comparing elapsed
-   time, contention and runner-minutes.
-3. **Remove proven repeats.** Start with fixed-size task and theme tests.
-   Replace file-wide tablet selection with explicit native touch and
-   regression cases. Verify that every scenario still executes somewhere
-   in quick CI and that required browser and store combinations survive.
-4. **Move permutations and reduce setup.** Take separate passes over
-   discard flows, Settings read order, and task recovery. Add and run the
-   replacement tests before trimming browser steps. Benchmark household
-   startup and workbench navigation separately. Check for leaked state
-   across tests before sharing any setup.
-5. **Validate before narrowing the default matrix.** Require a green full
-   run before relying on nightly coverage. Compare the candidate with the
-   previous matrix on the same revisions. Restore any profile that catches
-   a missed failure. Report median and p95 push-to-result time, runner-minutes
-   and first-attempt failures. Update [CI coverage](docs/ci.md) with the
-   rules that actually shipped.
+1. **Compare what the tests prove.** Record the base SHA and check recent
+   failures on the affected profiles. Keep distinct cases, fold related
+   assertions into one flow, move checks to a lower layer or retire a
+   low-value assertion. Run any replacement before removing the original.
+   In the PR, point to the surviving test or explain what will go untested
+   and why that risk is acceptable.
+2. **Verify the selection.** Compare Playwright `--list --reporter=list`
+   before and after by project, file and full title. Cover quick and full
+   app and component runs, the static workbench and both workerd stores.
+   Check that every retained browser scenario still runs in quick CI.
+   Run the affected cases on their retained profiles to catch runtime skips.
+   Report unique scenarios separately from executions across projects.
+3. **Measure the result.** Compare Check and E2E on each head SHA. Report
+   elapsed time including queueing, the last job to finish and total
+   runner-minutes separately from test counts. A smaller suite can take
+   longer. Use [multiple runs](docs/ci.md#measuring-reliability) before
+   claiming a speedup. Track first-attempt failures, retries and cancellations
+   separately.
+4. **Validate infrastructure changes independently.** Hold coverage fixed
+   when comparing runners, shards or setup costs. Check for leaked state
+   before sharing setup. Require a green full run before moving coverage
+   to nightly only. Restore any profile that catches a missed regression
+   and update [CI coverage](docs/ci.md) when selection rules change.
 
 For parallel cleanup, give each assignment disjoint files and one measurable
 outcome. One owner integrates changes to workflow files, test selectors and

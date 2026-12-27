@@ -6,29 +6,29 @@ const panels = [
     name: "dialog",
     path: "DialogExample/long",
     opener: "Plan the party",
-    standard: { width: 320, height: 568 },
-    wall: { width: 1920, height: 1080 },
+    density: "standard",
+    viewport: { width: 320, height: 568 },
   },
   {
     name: "confirm dialog",
     path: "ConfirmDialogExample/long",
     opener: "Delete long list",
-    standard: { width: 320, height: 260 },
-    wall: { width: 420, height: 440 },
+    density: "wall",
+    viewport: { width: 420, height: 440 },
   },
   {
     name: "sheet",
     path: "LibrarySheetExample/long",
     opener: "See party plan",
-    standard: { width: 320, height: 568 },
-    wall: { width: 1920, height: 700 },
+    density: "wall",
+    viewport: { width: 1920, height: 700 },
   },
   {
     name: "sheet without actions",
     path: "LibrarySheetExample/elsewhere",
     opener: "See packing list",
-    standard: { width: 320, height: 180 },
-    wall: { width: 420, height: 220 },
+    density: "standard",
+    viewport: { width: 320, height: 180 },
   },
 ];
 
@@ -98,45 +98,43 @@ const scrollBack = (page: Page, fromEnd: number) =>
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   }, fromEnd);
 
-for (const panel of panels) {
-  for (const density of ["standard", "wall"] as const) {
-    test(`keeps the ${density} ${panel.name} divider on the clipping edge`, async ({ page }) => {
-      await page.setViewportSize(panel[density]);
-      await paintDivider(page);
-      await page.goto(`${workbenchURL}${panel.path}?bare`);
-      await page.locator("html").evaluate((element, value) => {
-        element.dataset["density"] = value;
-      }, density);
-      await page.getByRole("button", { name: panel.opener }).click();
+for (const { name, path, opener, viewport, density } of panels) {
+  test(`keeps the ${density} ${name} divider on the clipping edge`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await paintDivider(page);
+    await page.goto(`${workbenchURL}${path}?bare`);
+    await page.locator("html").evaluate((element, value) => {
+      element.dataset["density"] = value;
+    }, density);
+    await page.getByRole("button", { name: opener }).click();
 
-      const body = page.locator(".fd-dialog-body");
-      await expect(body).toBeVisible();
-      await settled(page);
+    const body = page.locator(".fd-dialog-body");
+    await expect(body).toBeVisible();
+    await settled(page);
 
-      const timelines = await page.evaluate(() => CSS.supports("animation-timeline: scroll()"));
-      test.skip(!timelines, "This engine has no scroll timelines, so it draws no divider");
+    const timelines = await page.evaluate(() => CSS.supports("animation-timeline: scroll()"));
+    test.skip(!timelines, "This engine has no scroll timelines, so it draws no divider");
 
-      const range = await body.evaluate((element) => element.scrollHeight - element.clientHeight);
-      expect(range, "the body must scroll for this check to mean anything").toBeGreaterThan(30);
+    const range = await body.evaluate((element) => element.scrollHeight - element.clientHeight);
+    expect(range, "the body must scroll for this check to mean anything").toBeGreaterThan(30);
 
-      await scrollBack(page, Math.round(range / 2));
-      await expect.poll(() => paintedLine(page), "part way through").toEqual([1]);
+    await scrollBack(page, Math.round(range / 2));
+    await expect.poll(() => paintedLine(page), "part way through").toEqual([1]);
 
-      for (let distance = 12; distance > 0; distance -= 1) {
-        await scrollBack(page, distance);
+    for (let distance = 12; distance > 0; distance -= 1) {
+      await scrollBack(page, distance);
 
-        const line = await paintedLine(page);
+      const line = await paintedLine(page);
 
-        expect(
-          line.filter((above) => above !== 1),
-          `${distance}px from the end, a line off the edge`,
-        ).toEqual([]);
-      }
+      expect(
+        line.filter((above) => above !== 1),
+        `${distance}px from the end, a line off the edge`,
+      ).toEqual([]);
+    }
 
-      await scrollBack(page, 0);
-      await expect.poll(() => paintedLine(page), "at the end").toEqual([]);
-    });
-  }
+    await scrollBack(page, 0);
+    await expect.poll(() => paintedLine(page), "at the end").toEqual([]);
+  });
 }
 
 test("draws no divider when the content fits", async ({ page }) => {

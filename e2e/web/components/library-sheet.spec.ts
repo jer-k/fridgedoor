@@ -126,22 +126,20 @@ test.describe("on a phone", () => {
     await expect(sheet).toBeHidden();
   });
 
-  for (const density of ["standard", "wall"]) {
-    test(`keeps a field and its new error above the keyboard, ${density}`, async ({ page }) => {
-      const sheet = await open(page, "editor", "Edit swim lesson", density);
-      const field = sheet.getByRole("textbox", { name: "What to bring" });
+  test("keeps a field and its new error above the keyboard, standard", async ({ page }) => {
+    const sheet = await open(page, "editor", "Edit swim lesson", "standard");
+    const field = sheet.getByRole("textbox", { name: "What to bring" });
 
-      await field.click();
-      await keyboard(page, 300);
-      await field.fill("");
-      await field.press("Enter");
+    await field.click();
+    await keyboard(page, 300);
+    await field.fill("");
+    await field.press("Enter");
 
-      await uncovered(field);
-      await uncovered(sheet.getByText("Write something here before saving."));
-      await uncovered(sheet.getByRole("heading", { name: "Swim lesson" }));
-      await uncovered(sheet.getByRole("button", { name: "Save" }));
-    });
-  }
+    await uncovered(field);
+    await uncovered(sheet.getByText("Write something here before saving."));
+    await uncovered(sheet.getByRole("heading", { name: "Swim lesson" }));
+    await uncovered(sheet.getByRole("button", { name: "Save" }));
+  });
 
   test("shows a field with its two-line error whenever both fit", async ({ page }) => {
     const sheet = await open(page, "editor", "Edit swim lesson", "wall");
@@ -247,28 +245,26 @@ test.describe("on a phone", () => {
 test.describe("on a phone on its side", () => {
   test.use({ viewport: sizes.side, hasTouch: true });
 
-  for (const density of ["standard", "wall"]) {
-    test(`keeps field, error, title and actions reachable, ${density}`, async ({ page }) => {
-      const sheet = await open(page, "rename", "Rename list", density);
-      const field = sheet.getByRole("textbox", { name: "List name" });
-      const title = sheet.getByRole("heading", { name: "Rename list" });
+  test("keeps field, error, title and actions reachable, wall", async ({ page }) => {
+    const sheet = await open(page, "rename", "Rename list", "wall");
+    const field = sheet.getByRole("textbox", { name: "List name" });
+    const title = sheet.getByRole("heading", { name: "Rename list" });
 
-      await field.click();
-      await keyboard(page, 200);
-      await field.fill("");
-      await field.press("Enter");
+    await field.click();
+    await keyboard(page, 200);
+    await field.fill("");
+    await field.press("Enter");
 
-      await uncovered(field);
-      await uncovered(sheet.getByText("Write something here before saving."));
-      await uncovered(title);
+    await uncovered(field);
+    await uncovered(sheet.getByText("Write something here before saving."));
+    await uncovered(title);
 
-      const save = sheet.getByRole("button", { name: "Save" });
+    const save = sheet.getByRole("button", { name: "Save" });
 
-      await save.scrollIntoViewIfNeeded();
-      await uncovered(save);
-      await uncovered(title);
-    });
-  }
+    await save.scrollIntoViewIfNeeded();
+    await uncovered(save);
+    await uncovered(title);
+  });
 });
 
 test.describe("on a tablet", () => {

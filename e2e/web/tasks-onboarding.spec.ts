@@ -92,24 +92,22 @@ test("keeps a new task draft open when the last task is deleted remotely", async
   await expectEditorStaysClosed(page, request, emptyHousehold);
 });
 
-for (const action of ["Add view", "Edit view"]) {
-  test(`keeps the ${action} draft open when the last task is deleted remotely`, async ({
-    page,
-    request,
-    emptyHousehold,
-    lastTask,
-  }) => {
-    await page.getByRole("button", { name: /^Board view:/ }).tap();
-    await page.getByRole("menuitem", { name: action, exact: true }).tap();
-    const editor = page.getByRole("dialog", { name: action });
-    await settledSheet(editor);
-    const name = editor.getByRole("textbox", { name: "View name" });
-    await name.fill("My view draft");
+test("keeps the Edit view draft open when the last task is deleted remotely", async ({
+  page,
+  request,
+  emptyHousehold,
+  lastTask,
+}) => {
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
+  await page.getByRole("menuitem", { name: "Edit view", exact: true }).tap();
+  const editor = page.getByRole("dialog", { name: "Edit view" });
+  await settledSheet(editor);
+  const name = editor.getByRole("textbox", { name: "View name" });
+  await name.fill("My view draft");
 
-    await deleteTask(request, emptyHousehold, lastTask);
-    await expect(page.getByText(lastTask.title, { exact: true })).toHaveCount(0);
-    await expect(name).toHaveValue("My view draft");
-    await editor.getByRole("button", { name: "Cancel" }).tap();
-    await expectEditorStaysClosed(page, request, emptyHousehold);
-  });
-}
+  await deleteTask(request, emptyHousehold, lastTask);
+  await expect(page.getByText(lastTask.title, { exact: true })).toHaveCount(0);
+  await expect(name).toHaveValue("My view draft");
+  await editor.getByRole("button", { name: "Cancel" }).tap();
+  await expectEditorStaysClosed(page, request, emptyHousehold);
+});

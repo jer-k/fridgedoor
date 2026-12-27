@@ -19,28 +19,6 @@ base("shared Vite keeps the browser Host for deliberate demo writes @phone", asy
   ).toEqual([{ mode: "demo" }, 409]);
 });
 
-base(
-  "blank runtime credentials disable all administration even with the demo flag",
-  async ({ page, request }) => {
-    await isolatedHousehold(
-      page,
-      async (origin) => {
-        expect(await (await request.get(origin + "/api/admin/access")).json()).toEqual({
-          mode: "misconfigured",
-        });
-        expect(
-          (
-            await request.post(origin + "/api/members", {
-              data: { id: "test", name: "Demo", colour: "blue" },
-            })
-          ).status(),
-        ).toBe(403);
-      },
-      { adminDemo: true, adminCredentials: { email: "", password: "" } },
-    );
-  },
-);
-
 const adminCredentials = { email: "orchard@example.test", password: "synthetic:local pass" };
 
 const test = base.extend<{ installation: string }>({

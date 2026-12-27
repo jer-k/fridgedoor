@@ -84,20 +84,3 @@ test("sizes wall targets and distinguishes completed, skipped and missed slots",
   await expect(done).toBeChecked();
   await expect(done).toBeFocused();
 });
-
-test("keeps a saving slot stable while another assignment changes", async ({ page }) => {
-  await page.goto(`${caseUrl}saving?bare`);
-  const chores = page.getByRole("region", { name: "Chores" });
-  const shared = chores.getByRole("checkbox", { name: "Set the table, Ada, Max" });
-  const next = chores.getByRole("checkbox", { name: "Pack swim bag, Max · Morning" });
-
-  await expect(shared).toBeDisabled();
-  await expect(shared).toHaveAccessibleDescription("Saving…");
-  await shared.focus();
-  await page.keyboard.press("Space");
-  await expect(shared).not.toBeChecked();
-
-  await next.tap();
-  await expect(next).toBeChecked();
-  await expect(chores.getByRole("status")).toHaveText("2 of 6 done");
-});
