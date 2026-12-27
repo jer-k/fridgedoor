@@ -27,7 +27,9 @@ it.effect("retries the same confirmed redemption after the price and balance cha
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(RewardsSettings, rewardsProps);
 
+    yield* play.expect(HtmlLocator.role("heading", { name: "Member rewards", level: 2 })).toExist();
     yield* play.click(manage);
+    yield* play.expect(HtmlLocator.role("heading", { name: "Reward catalog", level: 3 })).toExist();
     yield* play.expect(Locator.text("Previous membership", { exact: false })).toExist();
     yield* play.expect(Locator.text("Dec 14, 2026", { exact: false })).toExist();
     yield* play.expect(Locator.text("Archived reward", { exact: false })).toExist();
@@ -181,13 +183,25 @@ it.effect(
     const { state, goalWrites, layer } = rewardsFixture();
 
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RewardsSettings, rewardsProps);
+      const play = yield* HtmlPlay.make(RewardsSettings, { ...rewardsProps, headingLevel: 3 });
       const select = HtmlLocator.role("combobox", { name: "Reward goal" });
       const save = button("Set goal");
       const goalField = Locator.className("rewards-goal-field");
       const catalogReady = yield* Deferred.make<void>();
 
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Member rewards", level: 3 }))
+        .toExist();
       yield* play.click(manage);
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Member stars and goals", level: 4 }))
+        .toExist();
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Reward catalog", level: 4 }))
+        .toExist();
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Redemption history", level: 4 }))
+        .toExist();
       state.beforeCatalogRead = Deferred.await(catalogReady);
       yield* play.click(button("Refresh rewards"));
       yield* play.click(select);
