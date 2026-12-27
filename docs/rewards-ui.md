@@ -3,7 +3,7 @@
 ## My routine and Today
 
 Open **My routine** in Tasks and choose a person to see their available
-stars, reward goal and any shortfall. **Browse rewards** shows active
+stars, reward goal and any shortfall. **Show** in Rewards progress lists active
 rewards and their current prices. An archived goal stays visible and is
 marked unavailable. If the routine is open while a person reaches their
 current goal, the star animates once and the goal is announced. With reduced

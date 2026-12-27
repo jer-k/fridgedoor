@@ -98,7 +98,7 @@ it.effect.each(["manual", "SSE", "timer"] as const)(
         const automatic = retry === "SSE" ? reconnected : TestClock.adjust("5 seconds");
         const requested = Locator.text("Refreshing rewards…", { exact: true });
 
-        yield* play.click(HtmlLocator.role("button", { name: "Browse rewards" }));
+        yield* play.click(HtmlLocator.role("button", { name: "Show rewards" }));
         yield* play.expect(accountError).toExist();
         yield* play.expect(catalogError).toExist();
         yield* play.focus(catalogRetry);

@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { RewardsProgressNoDeps } from "../../src/rewards/rewards-progress.ts";
+import { RevealCatalogToggle, RewardsProgressNoDeps } from "../../src/rewards/rewards-progress.ts";
 import {
   longReward,
   progressAccount,
@@ -13,7 +13,7 @@ import {
 
 const routine = { memberId: "ada", mode: "routine" } as const;
 
-const browse = HtmlLocator.role("button", { name: "Browse rewards" });
+const browse = HtmlLocator.role("button", { name: "Show rewards" });
 
 const celebrating = Locator.attr("data-celebrating");
 
@@ -51,6 +51,8 @@ it.effect("celebrates a live goal crossing once and keeps an already reached goa
 
     const reloaded = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
     reloaded.loaded("account", reachedAccount);
+    scene.expectMount(RevealCatalogToggle({ account: true, catalog: false }));
+    reloaded.expectMount(RevealCatalogToggle({ account: true, catalog: false }));
     reloaded.expect(goalReached).toExist();
     reloaded.expect(celebrating).toBeAbsent();
   }),
@@ -79,7 +81,9 @@ it.effect("shows archived goals and shortfalls while browsing only active catalo
     scene.expect(progress).toHaveAttribute("aria-valuenow", "0");
     scene.expect(Locator.text("6 stars to go")).toExist();
 
+    scene.expectMount(RevealCatalogToggle({ account: true, catalog: false }));
     scene.click(browse).loaded("catalog", [longReward, retiredReward]);
+    scene.expectMount(RevealCatalogToggle({ account: true, catalog: true }));
     const catalog = HtmlLocator.role("list");
     scene.expect(Locator.inside(catalog, Locator.text(longReward.name))).toExist();
     scene.expect(Locator.inside(catalog, Locator.text("5 stars"))).toExist();
@@ -121,6 +125,7 @@ it.effect(
       scene.expect(Locator.text("5 stars available")).toExist();
       scene.loadFailed("account", new RewardsReadFailed({ permanent: true }));
       scene.expect(goalReached).toBeAbsent();
+      scene.expectMount(RevealCatalogToggle({ account: false, catalog: false }));
       scene.expect(progress).toBeAbsent();
     }),
 );

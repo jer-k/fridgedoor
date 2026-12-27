@@ -1,8 +1,15 @@
 import { shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
+import { HiddenText } from "#components/ui/hidden-text";
+import { List, ListRow } from "#components/ui/list-row";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Progress } from "#components/ui/progress";
 import { readWaiting } from "#queries/retry-failed-read";
 import { GetMemberRewards, ListRewards } from "#queries/rewards";
@@ -10,7 +17,7 @@ import type { MemberRewards } from "@fridgedoor/domain/rewards";
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RewardsApi } from "../services/api.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
@@ -37,6 +44,53 @@ const GoalObservation = Schema.Struct({ key: Schema.String, reached: Schema.Bool
 const ProgressHeading = Html.ref("RewardsProgressHeading", "h2");
 
 const BrowseCatalog = Html.ref("BrowseRewardsCatalog", "button");
+
+/**
+ * On a short wall, focusing the catalog button can leave its outline above
+ * the viewport. A later account read can also move it by the height of the
+ * goal. Reveal only the still-focused button, without moving focus back.
+ */
+export const RevealCatalogToggle = Mount.make(
+  "RevealCatalogToggle",
+  { args: { account: Schema.Boolean, catalog: Schema.Boolean } },
+  (row: HTMLElement, _, changes) => {
+    const { documentElement } = row.ownerDocument;
+    let focusScroll: number | undefined;
+
+    const reveal = () => {
+      const { activeElement } = row.ownerDocument;
+
+      if (
+        !activeElement ||
+        !row.contains(activeElement) ||
+        !activeElement.matches(":focus-visible")
+      )
+        return;
+
+      const rect = activeElement.getBoundingClientRect();
+      const style = getComputedStyle(activeElement);
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+
+      if (rect.top < ring || rect.bottom + ring > documentElement.clientHeight) {
+        row.scrollIntoView({ block: "center", inline: "nearest" });
+      }
+
+      focusScroll = documentElement.scrollTop;
+    };
+
+    const afterRead = () => {
+      if (focusScroll === documentElement.scrollTop) reveal();
+    };
+
+    return Effect.acquireRelease(
+      Effect.sync(() => row.addEventListener("focusin", reveal)),
+      () => Effect.sync(() => row.removeEventListener("focusin", reveal)),
+    ).pipe(
+      Effect.andThen(Stream.runForEach(changes, () => Effect.sync(afterRead))),
+      Effect.as(Component.noop),
+    );
+  },
+);
 
 const focusAfterRetry = (area: typeof RetryArea.Type) =>
   area === "account"
@@ -247,19 +301,13 @@ export const RewardsProgressNoDeps = Html.component({
     const heading = mode === "routine" ? h.h3 : h.h2;
 
     const retry = (area: typeof RetryArea.Type, label: string) => {
-      const button = Button(h, {
+      const button = IconButton(h, {
         label,
+        icon: refreshCw,
         disabled: retrying !== null && retrying !== area,
         pending: retrying === area,
         onPress: Message.ClickedRetry({ area }),
       });
-
-      const action = View.build(
-        h.div
-          .on("focusin", Message.FocusedRetry({ area }))
-          .on("focusout", Message.BlurredRetry({ area })),
-        [button],
-      );
 
       const alert = Alert(h, {
         tone: "danger",
@@ -268,16 +316,31 @@ export const RewardsProgressNoDeps = Html.component({
           area === "catalog" ? "Couldn’t load available rewards." : "Couldn’t check your stars.",
       });
 
-      return h.div
-        .class("rewards-progress-retry")
-        .children(
+      return Stack(h, {
+        gap: "small",
+        children: [
           alert,
-          action,
-          retrying === area && h.p.attr("role", "status").children("Refreshing rewards…"),
-        );
+          Row(h, {
+            element: h.div
+              .on("focusin", Message.FocusedRetry({ area }))
+              .on("focusout", Message.BlurredRetry({ area })),
+            children: [button],
+          }),
+          retrying === area &&
+            Text(h, { element: h.p.attr("role", "status"), children: ["Refreshing rewards…"] }),
+        ],
+      });
     };
 
-    const refreshing = (label: string) => h.p.class("rewards-progress-refreshing").children(label);
+    const reading = (waiting: boolean, label: string, content: View.Element<typeof Message.Type>) =>
+      h.div
+        .class("rewards-progress-read")
+        .attr("aria-busy", waiting ? "true" : undefined)
+        .children(
+          h.div.class("rewards-progress-reading").children(content),
+          waiting &&
+            h.div.class("rewards-progress-refreshing").children(Text(h, { children: [label] })),
+        );
 
     const catalog = () => {
       const available = shownReadValue(catalogRead)?.filter(({ archived }) => !archived);
@@ -285,55 +348,54 @@ export const RewardsProgressNoDeps = Html.component({
       if (available === undefined)
         return AsyncResult.isFailure(catalogRead)
           ? retry("catalog", "Retry rewards catalog")
-          : h.p(online ? "Loading rewards…" : "Connect to see available rewards.");
+          : Text(h, {
+              children: [online ? "Loading rewards…" : "Connect to see available rewards."],
+            });
 
-      return h.div
-        .class("rewards-progress-read")
-        .attr("aria-busy", readWaiting(catalogRead) ? "true" : undefined)
-        .children(
-          h.div
-            .class("rewards-progress-reading")
-            .children(
-              available.length === 0
-                ? h.p("There are no rewards available yet.")
-                : h.ul
-                    .class("rewards-progress-catalog")
-                    .children(
-                      available.map((reward) =>
-                        h.li
-                          .key(reward.id)
-                          .children(
-                            h.strong.attr("dir", "auto").children(reward.name),
-                            h.span(stars(reward.starCost)),
-                          ),
-                      ),
-                    ),
-            ),
-          readWaiting(catalogRead) && refreshing("Loading rewards…"),
-        );
+      return reading(
+        readWaiting(catalogRead),
+        "Loading rewards…",
+        available.length === 0
+          ? Text(h, { children: ["There are no rewards available yet."] })
+          : List(h, {
+              children: available.map((reward) =>
+                ListRow(h, {
+                  key: reward.id,
+                  title: reward.name,
+                  trailing: Text(h, { numbers: true, children: [stars(reward.starCost)] }),
+                }),
+              ),
+            }),
+      );
     };
+
+    const noGoal = "You don’t have a reward goal yet.";
+
+    const balance = (count: number) =>
+      Text(h, { strong: true, numbers: true, children: [`${stars(count)} available`] });
 
     const progress = () => {
       if (memberId === null)
-        return h.p("Choose a person in the Today filter to see their rewards progress.");
+        return Text(h, {
+          children: ["Choose a person in the Today filter to see their rewards progress."],
+        });
 
       if (account === undefined) {
         if (AsyncResult.isFailure(accountRead)) return retry("account", "Refresh rewards");
 
-        if (!online) return h.p("You’re offline. Connect to see your stars.");
+        if (!online) return Text(h, { children: ["You’re offline. Connect to see your stars."] });
 
-        const line = h.p("Checking your stars…");
+        const line = Text(h, { children: ["Checking your stars…"] });
 
         return mode === "routine"
           ? h.div.class("rewards-progress-loading").children(
-              h.div
-                .class("rewards-progress-account")
-                .attr("aria-hidden", "true")
-                .children(
-                  h.p(h.strong(stars(0), " available")),
-                  h.p("You don’t have a reward goal yet."),
-                ),
-              line,
+              h.div.attr("aria-hidden", "true").children(
+                Stack(h, {
+                  gap: "small",
+                  children: [balance(0), Text(h, { children: [noGoal] })],
+                }),
+              ),
+              h.div.children(line),
             )
           : line;
       }
@@ -341,79 +403,115 @@ export const RewardsProgressNoDeps = Html.component({
       const starsTowardGoal =
         goal == null ? 0 : Math.min(account.balance.available, goal.reward.starCost);
 
-      return h.div
-        .class("rewards-progress-read")
-        .attr("aria-busy", readWaiting(accountRead) ? "true" : undefined)
-        .children(
-          h.div.class("rewards-progress-account", "rewards-progress-reading").children(
-            mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
-            h.p(h.strong(`${stars(account.balance.available)} available`)),
+      return reading(
+        readWaiting(accountRead),
+        "Checking your stars…",
+        Stack(h, {
+          gap: "small",
+          children: [
+            mode === "today" &&
+              Text(h, { element: h.p.attr("dir", "auto"), children: [account.memberName] }),
+            balance(account.balance.available),
             account.balance.shortfall > 0 &&
-              h.p(`Your next ${stars(account.balance.shortfall)} will cover the shortfall.`),
+              Text(h, {
+                children: [
+                  `Your next ${stars(account.balance.shortfall)} will cover the shortfall.`,
+                ],
+              }),
             goal == null
-              ? h.p("You don’t have a reward goal yet.")
-              : h.div.class("rewards-progress-goal").children(
-                  h.p("Goal · ", h.strong.attr("dir", "auto").children(goal.reward.name)),
-                  goal.reward.archived
-                    ? h.p("This reward is no longer available.")
-                    : [
-                        Progress(h, {
-                          key: "rewards-goal",
-                          label: "Stars toward your reward goal",
-                          labelHidden: true,
-                          value: starsTowardGoal,
-                          max: goal.reward.starCost,
-                          valueText: `${starsTowardGoal} of ${stars(goal.reward.starCost)}`,
-                        }),
-                        reached
-                          ? h.p
-                              .class("rewards-progress-reached")
-                              .attr("data-celebrating", showCelebration ? "" : undefined)
-                              .children(
-                                h.span.attr("aria-hidden", "true").children("★"),
-                                " Goal reached!",
-                              )
-                          : h.p(`${stars(goal.starsToGo)} to go`),
+              ? Text(h, { children: [noGoal] })
+              : Stack(h, {
+                  gap: "small",
+                  children: [
+                    Text(h, {
+                      children: [
+                        "Goal · ",
+                        h.strong.attr("dir", "auto").children(goal.reward.name),
                       ],
-                ),
-          ),
-          readWaiting(accountRead) && refreshing("Checking your stars…"),
-        );
+                    }),
+                    goal.reward.archived
+                      ? Text(h, { children: ["This reward is no longer available."] })
+                      : Stack(h, {
+                          gap: "small",
+                          children: [
+                            Progress(h, {
+                              key: "rewards-goal",
+                              label: "Stars toward your reward goal",
+                              labelHidden: true,
+                              value: starsTowardGoal,
+                              max: goal.reward.starCost,
+                              valueText: `${starsTowardGoal} of ${stars(goal.reward.starCost)}`,
+                            }),
+                            reached
+                              ? h.div
+                                  .attr("data-celebrating", showCelebration ? "" : undefined)
+                                  .children(
+                                    Text(h, {
+                                      strong: true,
+                                      tone: "accent",
+                                      children: [
+                                        h.span
+                                          .class("rewards-goal-star")
+                                          .attr("aria-hidden", "true")
+                                          .children("★"),
+                                        " Goal reached!",
+                                      ],
+                                    }),
+                                  )
+                              : Text(h, { children: [`${stars(goal.starsToGo)} to go`] }),
+                          ],
+                        }),
+                  ],
+                }),
+          ],
+        }),
+      );
     };
 
     const toggle = Button(h, {
-      label: browsing ? "Hide rewards" : "Browse rewards",
+      label: browsing ? "Hide" : "Show",
+      accessibleLabel: browsing ? "Hide rewards" : "Show rewards",
       ref: BrowseCatalog,
       expanded: browsing,
       controls: catalogId,
       onPress: Message.ToggledCatalog(),
     });
 
-    const body = h.div.class("rewards-progress-body").children(
-      reportReadOutage(h, [
-        ...(account !== undefined ? [accountRead] : []),
-        ...(memberId !== null && mode === "routine" && browsing ? [catalogRead] : []),
-      ]),
-      heading
-        .ref(ProgressHeading)
-        .attrs({ id: headingId, tabindex: "-1" })
-        .children("Rewards progress"),
-      progress(),
-      mode === "routine" &&
-        h.div
-          .class("rewards-progress-browse")
-          .children(
-            h.div.class("rewards-progress-toggle").children(toggle),
-            h.div
-              .attrs({ id: catalogId, hidden: browsing ? undefined : "" })
-              .children(browsing && catalog()),
-          ),
-      mode === "routine" &&
-        h.p
-          .class("rewards-progress-announcement")
-          .attr("role", "status")
-          .children(showCelebration && goal != null ? `Goal reached! ${goal.reward.name}` : null),
-    );
+    const body = Stack(h, {
+      children: [
+        reportReadOutage(h, [
+          ...(account !== undefined ? [accountRead] : []),
+          ...(memberId !== null && mode === "routine" && browsing ? [catalogRead] : []),
+        ]),
+        Text(h, {
+          element: heading.ref(ProgressHeading).attrs({ id: headingId, tabindex: "-1" }),
+          strong: true,
+          children: ["Rewards progress"],
+        }),
+        progress(),
+        mode === "routine" &&
+          Row(h, {
+            element: h.div.onMount(
+              RevealCatalogToggle({
+                account: account !== undefined,
+                catalog: AsyncResult.isSuccess(catalogRead),
+              }),
+            ),
+            children: [toggle],
+          }),
+        mode === "routine" &&
+          h.div
+            .attrs({ id: catalogId, hidden: browsing ? undefined : "" })
+            .children(browsing && catalog()),
+        mode === "routine" &&
+          HiddenText(h, {
+            element: h.p.attr("role", "status"),
+            children: [
+              showCelebration && goal != null ? `Goal reached! ${goal.reward.name}` : null,
+            ],
+          }),
+      ],
+    });
 
     const card = Card(h, { children: [body] });
 

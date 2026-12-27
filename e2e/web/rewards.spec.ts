@@ -1,6 +1,6 @@
 import { Member } from "../../packages/domain/src/members.ts";
 import { MemberRewards, Reward, RewardReceipt } from "../../packages/domain/src/rewards.ts";
-import { expect, type APIRequestContext, type Locator } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { Schema } from "effect";
 import { TaskRecognition } from "../../packages/domain/src/task-recognition.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
@@ -200,7 +200,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await expect(
     today.getByRole("progressbar", { name: "Stars toward your reward goal" }),
   ).toHaveAttribute("aria-valuenow", "0");
-  await expect(today.getByRole("button", { name: "Browse rewards" })).toHaveCount(0);
+  await expect(today.getByRole("button", { name: "Show rewards" })).toHaveCount(0);
 
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
   await page.getByRole("tab", { name: "My routine" }).press("Enter");
@@ -261,7 +261,7 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
   await person.press("Enter");
   const mark = routine.getByRole("button", { name: `Mark done: ${step}` });
   const progress = routine.getByRole("region", { name: "Rewards progress" });
-  await progress.getByRole("button", { name: "Browse rewards" }).press("Enter");
+  await progress.getByRole("button", { name: "Show rewards" }).press("Enter");
   const balance = progress.getByText("1 star available", { exact: true });
   const price = progress.getByText("2 stars", { exact: true });
   await expect(balance).toBeVisible();
@@ -303,12 +303,33 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
 test("returns focus inside the short routine panel when both rewards reads recover", async ({
   page,
   request,
-  emptyHousehold: origin,
-}) => {
+  emptyHousehold,
+}) => checkRewardFocus(page, request, emptyHousehold, false));
+
+test("keeps the catalog button in view when a tall goal arrives after the catalog", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => checkRewardFocus(page, request, emptyHousehold, true));
+
+async function checkRewardFocus(
+  page: Page,
+  request: APIRequestContext,
+  origin: string,
+  delayed: boolean,
+) {
   await earn(request, origin);
   const account = `${origin}/api/member-rewards/${member.id}`;
   const catalog = `${origin}/api/rewards`;
-  const goal = { id: "picnic", name: "Choose a picnic spot beside the river", starCost: 2 };
+
+  const goal = {
+    id: "picnic",
+    name: delayed
+      ? "Choose a picnic spot beside the river and a family movie for everyone to watch together"
+      : "Choose a picnic spot beside the river",
+    starCost: 2,
+  };
+
   const created = await request.post(catalog, { data: goal });
   await expect(created).toBeOK();
   const reward = Schema.decodeUnknownSync(Reward)(await created.json());
@@ -327,6 +348,22 @@ test("returns focus inside the short routine panel when both rewards reads recov
   const progress = routine.getByRole("region", { name: "Rewards progress" });
   const heading = progress.getByRole("heading", { name: "Rewards progress" });
   const hide = progress.getByRole("button", { name: "Hide rewards" });
+  const show = progress.getByRole("button", { name: "Show rewards" });
+
+  const expectOneLine = async (target: Locator) => {
+    await expect
+      .poll(() =>
+        target.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+
+          return (
+            range.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1.1);
+  };
 
   const expectInView = async (target: Locator) => {
     await expect(target).toBeFocused();
@@ -344,7 +381,10 @@ test("returns focus inside the short routine panel when both rewards reads recov
             rect.top - ring >= 0 &&
             rect.bottom + ring <= viewport.clientHeight &&
             rect.left - ring >= 0 &&
-            rect.right + ring <= viewport.clientWidth
+            rect.right + ring <= viewport.clientWidth &&
+            [rect.top + 1, rect.bottom - 1].every((y) =>
+              element.contains(document.elementFromPoint(rect.left + rect.width / 2, y)),
+            )
           );
         }),
       )
@@ -352,12 +392,22 @@ test("returns focus inside the short routine panel when both rewards reads recov
   };
 
   let fail = true;
+  let accountGate = Promise.withResolvers<void>();
 
   for (const endpoint of [account, catalog])
-    await page.route(endpoint, (route) => (fail ? route.abort() : route.continue()));
+    await page.route(endpoint, async (route) => {
+      if (fail) return route.abort();
 
-  for (const name of ["Refresh rewards", "Retry rewards catalog"]) {
+      if (delayed && endpoint === account) await accountGate.promise;
+      await route.continue();
+    });
+
+  const retries = delayed ? ["catalog", "move-on", "scroll-away"] : ["account", "catalog"];
+
+  for (const retryPath of retries) {
+    const name = retryPath === "account" ? "Refresh rewards" : "Retry rewards catalog";
     fail = true;
+    accountGate = Promise.withResolvers<void>();
 
     const connected = page.waitForResponse(
       (response) => response.url() === `${origin}/api/changes` && response.ok(),
@@ -370,16 +420,41 @@ test("returns focus inside the short routine panel when both rewards reads recov
     });
     await page.getByRole("tab", { name: "My routine" }).tap();
     await routine.getByRole("button", { name: member.name, exact: true }).tap();
-    await progress.getByRole("button", { name: "Browse rewards" }).tap();
+    await expectOneLine(show);
+    await show.tap();
     await expect(progress.getByRole("alert")).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expectOneLine(hide);
     const retry = progress.getByRole("button", { name });
     await expect(retry).toBeEnabled();
     await retry.focus();
     await retry.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await failReadsUntilNextClick(page, `/api/member-rewards/${member.id}`, "/api/rewards");
     fail = false;
-    await retry.press("Enter");
+    let scrolled: number | undefined;
+
+    try {
+      await retry.press("Enter");
+
+      if (delayed) {
+        await expect(progress.getByRole("list")).toContainText(goal.name);
+        await expectInView(hide);
+
+        if (retryPath === "move-on") await heading.focus();
+
+        if (retryPath === "scroll-away") {
+          scrolled = await page.evaluate(() => {
+            window.scrollBy(0, -innerHeight);
+
+            return window.scrollY;
+          });
+          await expect(hide).not.toBeInViewport();
+        }
+      }
+    } finally {
+      accountGate.resolve();
+    }
+
     await expect(progress.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
     await expect(progress.getByRole("list")).toContainText(goal.name);
 
@@ -395,9 +470,14 @@ test("returns focus inside the short routine panel when both rewards reads recov
       await page.keyboard.press("Tab");
     }
 
-    await expectInView(hide);
+    if (scrolled !== undefined) {
+      await expect(hide).toBeFocused();
+      await expect(hide).not.toBeInViewport();
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    } else if (retryPath === "move-on") await expectInView(heading);
+    else await expectInView(hide);
   }
-});
+}
 
 test("requires a fresh confirmation after a second tap and a change during a disabled press", async ({
   page,
