@@ -73,6 +73,13 @@ fraction. Both keep the exact text, including an empty draft, leading zeros
 and pasted characters. Validate the value on the page. Use `NumberInput`
 when people should also be able to step the value up and down.
 
+For codes that must stay out of the model, pass `formOnly: { name, resetKey }`
+to `Input` instead of `value` and `onInput`. Only the native form holds the
+entry. Read it on submit and wrap it in `Redacted` before sending a message.
+Keep the key stable through edits and local validation. Change it when the
+entry should be cleared. This is a visible code field with spelling,
+autocorrection and autocomplete off. Use synthetic values for tests.
+
 ## Tokens
 
 `components/ui/theme.css` maps the Orchard variables into Tailwind with

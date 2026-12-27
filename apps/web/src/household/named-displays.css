@@ -44,34 +44,3 @@
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }
-
-.named-display-issue {
-  display: contents;
-}
-
-.named-displays .named-display-code {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: var(--fd-orchard-target-size);
-  margin: 0;
-  padding: calc(var(--fd-ui-spacing) * 2) calc(var(--fd-ui-spacing) * 3);
-  appearance: none;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font-family: var(--fd-orchard-font);
-  font-size: var(--fd-ui-text-body);
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-.named-displays .named-display-code:focus {
-  outline: 3px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
-}
-
-.named-displays .named-display-code:disabled {
-  opacity: 0.5;
-}

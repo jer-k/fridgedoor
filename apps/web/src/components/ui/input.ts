@@ -13,6 +13,15 @@ const identifier = {
   spellcheck: "false",
 } as const;
 
+const code = {
+  ...identifier,
+  type: "text",
+  dir: "ltr",
+  autocapitalize: "characters",
+  inputmode: undefined,
+  enterKey: undefined,
+} as const;
+
 const kinds = {
   text: {
     type: "text",
@@ -82,15 +91,9 @@ export type InputEnterKey = "done" | "next" | "search" | "send";
  * What a one-line text box holds and reports. There is no way to add classes
  * or styles, and no way to draw one outside a `Field`.
  */
-export interface InputOptions<M> {
+interface InputBase<M> {
   /** The value `Field` hands to `control`, which names and describes the input. */
   readonly field: FieldControl;
-  /** What the box shows. Store what `onInput` sends and pass it back. */
-  readonly value: string;
-  /** The message an edit sends. Apply it in `update` at once, not after a Command. */
-  readonly onInput: (value: string) => M;
-  /** Defaults to `text`. Use `numeric` for a whole-number keypad. */
-  readonly kind?: InputKind | undefined;
   /** An example of what to type, such as "Sheet-pan chicken". It never replaces the label. */
   readonly placeholder?: string | undefined;
   readonly maxLength?: number | undefined;
@@ -100,15 +103,37 @@ export interface InputOptions<M> {
    * text that is being saved or shown for copying.
    */
   readonly readOnly?: boolean | undefined;
-  /**
-   * The browser's autofill token. Defaults to `off`, since household things
-   * are not the user's own details.
-   */
-  readonly autoComplete?: AutoFill | undefined;
   /** Says what Enter does. A `search` input says "search" unless told otherwise. */
   readonly enterKey?: InputEnterKey | undefined;
   readonly ref?: Parameters<Html.H<M>["input"]["ref"]>[0] | undefined;
 }
+
+/** Controlled text by default, or a code read only when its form is submitted. */
+export type InputOptions<M> = InputBase<M> &
+  (
+    | {
+        /** What the box shows. Store what `onInput` sends and pass it back. */
+        readonly value: string;
+        /** The message an edit sends. Apply it in `update` at once, not after a Command. */
+        readonly onInput: (value: string) => M;
+        /** Defaults to `text`. Use `numeric` for a whole-number keypad. */
+        readonly kind?: InputKind | undefined;
+        /**
+         * The browser's autofill token. Defaults to `off`, since household things
+         * are not the user's own details.
+         */
+        readonly autoComplete?: AutoFill | undefined;
+        readonly formOnly?: never;
+      }
+    | {
+        /** Keep the code in the browser. Change resetKey to discard the current entry. */
+        readonly formOnly: { readonly name: string; readonly resetKey: string };
+        readonly value?: never;
+        readonly onInput?: never;
+        readonly kind?: never;
+        readonly autoComplete?: never;
+      }
+  );
 
 /**
  * A one-line text box for names, titles, searches, addresses and amounts. Draw
@@ -116,8 +141,8 @@ export interface InputOptions<M> {
  * `Field(h, { key, label, control: (field) => Input(h, { field, value, onInput }) })`.
  */
 export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M> => {
-  const { field, maxLength, onInput, placeholder, ref, value } = options;
-  const kind = kinds[options.kind ?? "text"];
+  const { field, maxLength, placeholder, ref } = options;
+  const kind = options.formOnly === undefined ? kinds[options.kind ?? "text"] : code;
   const enterKey = options.enterKey ?? kind.enterKey;
 
   let bare: InputElement<M> = field
@@ -145,6 +170,14 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
   const readOnly = options.readOnly === true;
 
   if (readOnly) bare = bare.attr("readonly", "");
+
+  if (options.formOnly !== undefined) {
+    const { name, resetKey } = options.formOnly;
+
+    return View.build(bare.key(resetKey).attr("name", name).disabled(field.disabled), []);
+  }
+
+  const { value, onInput } = options;
 
   const input = KitInput(h, {
     element: bare,
