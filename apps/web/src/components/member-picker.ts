@@ -45,7 +45,7 @@ export const MemberPickerNoDeps = Html.component({
         ...members.map((member) => ({
           value: member.id,
           label: member.name.trim() || "Household member",
-          avatar: { name: member.name, color: member.colour },
+          dot: member.colour,
         })),
       ],
       onSelect: (picked) =>
