@@ -113,7 +113,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   const review = button("Review redemption");
   await expect(review).toBeEnabled();
   await review.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Confirm redemption" });
+  const dialog = page.getByRole("dialog", { name: "Redeem?" });
   await expect(dialog).toContainText(title);
   await expect(dialog).toContainText(member.name);
   await page.keyboard.press("Escape");
@@ -672,12 +672,15 @@ test("keeps a reviewed price pinned across a peer edit and refuses a recreated m
   await button("Manage rewards").press("Enter");
   const review = button("Review redemption");
   const spend = button("Spend stars");
-  const dialog = page.getByRole("dialog", { name: "Confirm redemption" });
+  const dialog = page.getByRole("dialog", { name: "Redeem?" });
   await expect(review).toBeEnabled();
   await review.press("Enter");
   await expect(spend).toBeEnabled();
 
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  await expect(dialog).toHaveAccessibleDescription("Ada Rose · Picnic · 1 star");
+  await expect(dialog.getByText(member.name, { exact: true })).toBeInViewport({ ratio: 1 });
 
   for (const label of [review, spend]) {
     const brokenWords = await label.evaluate((element) => {

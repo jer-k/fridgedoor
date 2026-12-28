@@ -236,6 +236,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
       return Dialog(h, {
         ...opener,
         title: "House rules",
+        description: ["For ", { strong: "Robin" }, " and ", { strong: "Taylor" }, "."],
         focusTitle: true,
         children: houseRules.map((rule) => text(h, rule)),
         actions: (close) => [Button(h, { label: "Close", part: close })],

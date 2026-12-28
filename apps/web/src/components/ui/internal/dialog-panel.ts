@@ -1,4 +1,4 @@
-import { Effect, Stream } from "effect";
+import { Effect, Predicate, Stream } from "effect";
 import { Mount, type Component, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Form, VirtualKeyboard, type Dialog as KitDialog } from "effect/ui/kit";
@@ -230,12 +230,24 @@ export const keepWhileClosing = <M>(h: Html.H<M>, id: string) => {
   };
 };
 
+/** Plain text with optional emphasis for names in a dialog message. */
+export type DialogDescription = string | ReadonlyArray<string | { readonly strong: string }>;
+
+const descriptionText = <M>(h: Html.H<M>, description: DialogDescription) =>
+  Predicate.isString(description)
+    ? [description]
+    : description.map((part) =>
+        Predicate.isString(part)
+          ? part
+          : h.strong.class("font-semibold text-ink").attr("dir", "auto").children(part.strong),
+      );
+
 /** What a dialog panel shows. */
 export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
   readonly key?: string | undefined;
   readonly title: string;
-  readonly description?: string | undefined;
+  readonly description?: DialogDescription | undefined;
   /** Puts initial focus on the title, for a panel that is read rather than filled in. */
   readonly focusTitle?: boolean | undefined;
   /** Wraps the panel in a form, so Enter and a submit button send it. */
@@ -269,7 +281,7 @@ export const DialogPanel = <M, RC = never, RA = never>(
 
   const content = [
     h.div
-      .class("fd-dialog-header flex flex-none flex-col gap-1 px-5 pt-5 pb-3")
+      .class("fd-dialog-header flex-none px-5 pt-5 pb-3")
       .children(
         parts
           .title(
@@ -278,15 +290,19 @@ export const DialogPanel = <M, RC = never, RA = never>(
               : heading,
           )
           .children(title),
-        description !== undefined &&
-          parts.description(h.p.class("m-0 text-muted wrap-anywhere")).children(description),
       ),
     h.div
       .class(
         "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
       )
       .onMount(TrackOverlayScroll())
-      .children(...children),
+      .children(
+        description !== undefined &&
+          parts
+            .description(h.p.class("m-0 text-muted wrap-anywhere"))
+            .children(...descriptionText(h, description)),
+        ...children,
+      ),
     h.div
       .class(
         "fd-dialog-footer flex flex-none flex-wrap justify-end gap-3 px-5 pt-3 max-sm:*:min-w-fit max-sm:*:flex-1 max-sm:*:basis-0",
