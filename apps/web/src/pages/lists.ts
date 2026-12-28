@@ -11,6 +11,8 @@ import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { PageHeader } from "#components/ui/page-header";
 import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { plus } from "#components/ui/icons/plus";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Tabs } from "#components/ui/tabs";
@@ -163,6 +165,7 @@ export const ListsPageNoDeps = Html.component({
           key: "panel",
           props: {
             listId: selected,
+            creating: $.model.draft !== null,
             implicitSelection: search.list === undefined,
             availableIds:
               AsyncResult.isSuccess(result) && !result.waiting
@@ -269,12 +272,16 @@ export const ListsPageNoDeps = Html.component({
       .class("lists-page")
       .attr("data-prevent-idle", draft === null ? undefined : "");
 
-    const newListButton = Button(h, {
+    const newList = {
       label: "New list",
-      variant: "primary",
       ref: NewListButton,
       onPress: Message.ClickedNewList(),
-    });
+    };
+
+    const newListButton =
+      AsyncResult.isSuccess(h.queries.lists) && lists.length === 0
+        ? Button(h, { ...newList, variant: "primary" })
+        : IconButton(h, { ...newList, icon: plus });
 
     const newListForm = () => {
       if (draft === null) return null;

@@ -18,6 +18,7 @@ it.effect("keeps a pending check per item and permits undo with the refreshed ve
       listId,
       availableIds: [listId],
       implicitSelection: false,
+      creating: false,
     });
 
     story

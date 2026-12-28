@@ -14,6 +14,7 @@ it.effect("reports an unconfirmed add as an alert without marking the typed item
       listId,
       availableIds: [listId],
       implicitSelection: false,
+      creating: false,
     });
 
     scene.given(
