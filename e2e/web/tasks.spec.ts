@@ -1405,7 +1405,7 @@ test("rejects stale Skip while the board occurrence read is held", async ({
     const freshUndo = page.getByRole("menuitem", { name: "Undo", exact: true });
 
     await expect
-      .poll(() => freshUndo.getAttribute("data-task-menu-touch"))
+      .poll(() => freshUndo.getAttribute("data-menu-item"))
       .toContain(intervening.slotVersion);
 
     const [saved] = await Promise.all([
@@ -1440,7 +1440,7 @@ test("cancels a native touch on Undo when ada replaces its completion @native-ta
   await trigger.tap();
   await undo.tap({ trial: true });
   const box = await undo.boundingBox();
-  const original = await undo.getAttribute("data-task-menu-touch");
+  const original = await undo.getAttribute("data-menu-item");
 
   if (box === null || original === null) throw new Error("Expected a touch-enabled Undo action");
 
@@ -1461,7 +1461,7 @@ test("cancels a native touch on Undo when ada replaces its completion @native-ta
     await reads.started;
     await chore.markDone("ada");
     reads.release();
-    await expect(undo).not.toHaveAttribute("data-task-menu-touch", original);
+    await expect(undo).not.toHaveAttribute("data-menu-item", original);
     await expect(undo).toBeVisible();
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.keyboard.press("Escape");

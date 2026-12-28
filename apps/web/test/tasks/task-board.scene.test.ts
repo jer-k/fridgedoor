@@ -19,7 +19,6 @@ import { RevealTab } from "../../src/components/ui/tabs.ts";
 import { TrackOpenTabPress } from "../../src/tasks/open-tab-press.ts";
 import { HoldTaskTitle } from "../../src/tasks/task-hold.ts";
 import { KeepTaskMenuFocus } from "../../src/tasks/task-menu-focus.ts";
-import { TrackTaskMenuTouch } from "../../src/tasks/task-menu-touch.ts";
 import {
   boardProps,
   chores,
@@ -59,8 +58,7 @@ const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: str
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TaskBoardNoDeps, { ...boardProps, viewId });
 
-    return scene
-      .expectMount(TrackTaskMenuTouch({}))
+    scene
       .expectMount(TrackMenuRoot())
       .expectMount(TrackOpenTabPress({}))
       .expectMount(RevealTab({}))
@@ -71,7 +69,43 @@ const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: str
       .loaded("occurrences", [withTaskRevisions(occurrence)])
       .expectMount(KeepTaskMenuFocus({}))
       .expectMount(HoldTaskTitle({}));
+    expectRowMenus(scene);
+
+    return scene;
   });
+
+type TaskScene = Effect.Success<ReturnType<typeof scene>>;
+
+/** The Board view picker is mounted before the individual row menus. */
+function expectRowMenus(board: TaskScene) {
+  const rows = Locator.inside(
+    Locator.attr("data-part", "task-slot-menu"),
+    Locator.className("fd-popup-root"),
+  );
+
+  for (const [index] of board.all(rows).entries()) {
+    board.expectMount(
+      Locator.make(`row menu ${index}`, (root) => rows.all(root).slice(index, index + 1)),
+      TrackMenuRoot(),
+    );
+  }
+
+  return board;
+}
+
+function picked(board: TaskScene, name: string) {
+  const value = board.get(menuitem(name)).attrs?.["data-menu-item"];
+
+  if (value === undefined) throw new Error(`Missing action ${name}`);
+
+  return MenuEvents.Picked({ value });
+}
+
+function pick(board: TaskScene, id: string, name: string) {
+  board.childEmit(Menu, id, opened);
+
+  return board.childEmit(Menu, id, picked(board, name));
+}
 
 it.effect("credits Max for a shared completion in each assignee’s column", () =>
   Effect.gen(function* () {
@@ -113,7 +147,6 @@ it.effect("shows and names the day of each occurrence in a weekly member column"
 
     const board = yield* HtmlScene.make(TaskBoardNoDeps, boardProps);
     board
-      .expectMount(TrackTaskMenuTouch({}))
       .expectMount(TrackMenuRoot())
       .expectMount(TrackOpenTabPress({}))
       .expectMount(RevealTab({}))
@@ -123,7 +156,8 @@ it.effect("shows and names the day of each occurrence in a weekly member column"
       .loaded("views", [{ ...personView, range: "week" }])
       .loaded("occurrences", [today, tomorrow])
       .expectMount(KeepTaskMenuFocus({}))
-      .expectMount(HoldTaskTitle({}))
+      .expectMount(HoldTaskTitle({}));
+    expectRowMenus(board)
       .expect(Locator.text("Today", { exact: true }))
       .toExist()
       .expect(Locator.text("Wed, Dec 2", { exact: true }))
@@ -189,10 +223,14 @@ it.effect("offers skip and unskip through the task menu", () =>
       .childEmit(Menu, key, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
       .expect(menu)
       .toExist()
-      .childEmit(Menu, key, MenuEvents.Picked({ value: "skipped" }))
+      .childEmit(Menu, key, picked(board, "Skip"))
       .expectExact(WriteCompletion)
       .expect(mark)
       .toBeDisabled()
+      .keepPending(WriteCompletion)
+      .childEmit(Menu, key, opened)
+      .expect(menu)
+      .toBeAbsent()
       .resolve(WriteCompletion, undefined)
       .loaded("occurrences", [
         withTaskRevisions({
@@ -203,7 +241,7 @@ it.effect("offers skip and unskip through the task menu", () =>
       .childEmit(Menu, key, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
       .expect(HtmlLocator.role("menuitem", { name: "Unskip" }))
       .toExist()
-      .childEmit(Menu, key, MenuEvents.Picked({ value: "undo" }))
+      .childEmit(Menu, key, picked(board, "Unskip"))
       .expectExact(WriteCompletion)
       .resolve(WriteCompletion, undefined)
       .loaded("occurrences", [pending])
@@ -217,8 +255,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const board = yield* scene(pending);
-      board
-        .childEmit(Menu, key, MenuEvents.Picked({ value: "member:ada" }))
+      expectRowMenus(pick(board, key, "Move to Ada"))
         .expectExact(WriteTaskOrder)
         .expect(checkbox("Mark Wash dishes done for Ada"))
         .toExist()
@@ -229,6 +266,7 @@ it.effect(
         .toExist()
         .expect(alert)
         .toHaveText("Couldn’t move this chore. Try again.");
+      expectRowMenus(board);
     }),
 );
 
@@ -245,7 +283,7 @@ for (const action of ["menu", "drop"] as const) {
       const board = yield* scene(teeth);
 
       if (action === "menu") {
-        board.childEmit(Menu, teethMenu, MenuEvents.Picked({ value: "unassigned" }));
+        pick(board, teethMenu, "Move to Up for Grabs");
       } else {
         const item = JSON.stringify({
           viewId: personView.id,
@@ -270,7 +308,7 @@ for (const action of ["menu", "drop"] as const) {
         partOfDay: teeth.partOfDay,
       });
 
-      board
+      expectRowMenus(board)
         .expectExact(WriteTaskOrder)
         .expect(teethIn("unassigned"))
         .toExist()
@@ -303,15 +341,14 @@ it.effect("rejects moving a finished cycle when it would disappear from the dest
 
     const board = yield* scene(completed);
 
-    board
-      .loaded(
-        "tasks",
-        definitions([completed]).map((task) => ({
-          ...task,
-          schedule: AfterCompletionSchedule.make({ start: day, everyDays: 1 }),
-        })),
-      )
-      .childEmit(Menu, teethMenu, MenuEvents.Picked({ value: "unassigned" }))
+    board.loaded(
+      "tasks",
+      definitions([completed]).map((task) => ({
+        ...task,
+        schedule: AfterCompletionSchedule.make({ start: day, everyDays: 1 }),
+      })),
+    );
+    pick(board, teethMenu, "Move to Up for Grabs")
       .expect(teethIn("member:ada"))
       .toExist()
       .expect(teethIn("unassigned"))
@@ -325,8 +362,7 @@ it.effect("withholds the move announcement if the refreshed destination is empty
   Effect.gen(function* () {
     const board = yield* scene(teeth);
 
-    board
-      .childEmit(Menu, teethMenu, MenuEvents.Picked({ value: "unassigned" }))
+    expectRowMenus(pick(board, teethMenu, "Move to Up for Grabs"))
       .expect(teethIn("unassigned"))
       .toExist()
       .resolve(WriteTaskOrder, undefined)
@@ -405,7 +441,9 @@ const menuKey = (id: string) => JSON.stringify(["member:ada", JSON.stringify([id
 const adaColumn = Effect.gen(function* () {
   const board = yield* scene(alpha);
 
-  return board.loaded("tasks", definitions([alpha, bravo])).loaded("occurrences", [alpha, bravo]);
+  return expectRowMenus(
+    board.loaded("tasks", definitions([alpha, bravo])).loaded("occurrences", [alpha, bravo]),
+  );
 });
 
 const menuitem = (name: string) => HtmlLocator.role("menuitem", { name });
@@ -434,8 +472,7 @@ it.effect("announces the new position after moving a chore down", () =>
   Effect.gen(function* () {
     const board = yield* adaColumn;
     const [first, second] = definitions([alpha, bravo]);
-    board
-      .childEmit(Menu, menuKey("Alpha"), MenuEvents.Picked({ value: "down" }))
+    pick(board, menuKey("Alpha"), "Move down")
       .expectExact(WriteTaskOrder)
       .resolve(WriteTaskOrder, undefined)
       .loaded("tasks", [
@@ -464,19 +501,15 @@ const charlie = exampleOccurrence("Charlie", { assignees: ["ada"] });
 
 const threeTasks = definitions([alpha, bravo, charlie]);
 
-const up = MenuEvents.Picked({ value: "up" });
-
 /** Charlie asked to move up twice, with the first save still on its way. */
 const twoStepsQueued = Effect.gen(function* () {
   const board = yield* scene(alpha);
 
-  return board
-    .loaded("tasks", threeTasks)
-    .loaded("occurrences", [alpha, bravo, charlie])
-    .childEmit(Menu, menuKey("Charlie"), up)
-    .keepPending(WriteTaskOrder)
-    .childEmit(Menu, menuKey("Charlie"), up)
-    .keepPending(WriteTaskOrder);
+  board.loaded("tasks", threeTasks).loaded("occurrences", [alpha, bravo, charlie]);
+  expectRowMenus(board);
+  pick(board, menuKey("Charlie"), "Move up").keepPending(WriteTaskOrder);
+
+  return pick(board, menuKey("Charlie"), "Move up").keepPending(WriteTaskOrder);
 });
 
 const announcement = Locator.attr("data-part", "task-announcement");
@@ -512,7 +545,8 @@ it.effect("frees the board when the view changes before a queued step runs", () 
       .keepPending(WriteTaskOrder)
       .resolve(WriteTaskOrder, undefined)
       .loaded("tasks", threeTasks)
-      .loaded("occurrences", [alpha, bravo, charlie])
+      .loaded("occurrences", [alpha, bravo, charlie]);
+    expectRowMenus(board)
       .expect(checkbox("Mark Bravo done for Ada"))
       .toBeDisabled(false)
       .childEmit(Menu, menuKey("Charlie"), opened)
@@ -542,8 +576,7 @@ it.effect("frees the board when the task of a queued step is deleted", () =>
 it.effect("leaves every box on while a move is being saved and sends no tick", () =>
   Effect.gen(function* () {
     const board = yield* adaColumn;
-    board
-      .childEmit(Menu, menuKey("Alpha"), MenuEvents.Picked({ value: "down" }))
+    pick(board, menuKey("Alpha"), "Move down")
       .expectExact(WriteTaskOrder)
       .expect(checkbox("Mark Alpha done for Ada"))
       .toBeDisabled(false)
@@ -562,7 +595,9 @@ it.effect("leaves every box on while a move is being saved and sends no tick", (
 const threeChores = Effect.gen(function* () {
   const board = yield* scene(alpha);
 
-  return board.loaded("tasks", threeTasks).loaded("occurrences", [alpha, bravo, charlie]);
+  return expectRowMenus(
+    board.loaded("tasks", threeTasks).loaded("occurrences", [alpha, bravo, charlie]),
+  );
 });
 
 const withoutAlpha = [threeTasks[1]!, threeTasks[2]!];
@@ -573,7 +608,7 @@ for (const action of ["menu", "drop"] as const) {
       const board = yield* threeChores;
 
       if (action === "menu") {
-        board.childEmit(Menu, menuKey("Alpha"), MenuEvents.Picked({ value: "unassigned" }));
+        pick(board, menuKey("Alpha"), "Move to Up for Grabs");
       } else {
         const item = JSON.stringify({
           viewId: personView.id,
@@ -589,10 +624,11 @@ for (const action of ["menu", "drop"] as const) {
         );
       }
 
-      board
+      expectRowMenus(board)
         .expectExact(WriteTaskOrder)
         .keepPending(WriteTaskOrder)
-        .loaded("tasks", withoutAlpha)
+        .loaded("tasks", withoutAlpha);
+      expectRowMenus(board)
         .keepPending(WriteTaskOrder)
         .loaded("occurrences", [bravo, charlie])
         .fail(WriteTaskOrder, "The board changed on another device. Try moving the chore again.")
@@ -612,7 +648,8 @@ it.effect("frees the board when a chore is deleted while its tick is being saved
       .childEmit(Checkbox, menuKey("Alpha"), CheckboxEvents.Toggled({ checked: true }))
       .expectExact(WriteCompletion)
       .keepPending(WriteCompletion)
-      .loaded("tasks", withoutAlpha)
+      .loaded("tasks", withoutAlpha);
+    expectRowMenus(board)
       .keepPending(WriteCompletion)
       .loaded("occurrences", [bravo, charlie])
       .fail(WriteCompletion, "unavailable")

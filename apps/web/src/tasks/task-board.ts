@@ -25,7 +25,6 @@ import {
 } from "#queries/task-board";
 import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { Menu as KitMenu } from "effect/ui/kit";
 import { Placement } from "@fridgedoor/components/dnd";
 import { DragArea } from "#components/drag-area";
 import type { Member } from "@fridgedoor/domain/members";
@@ -74,7 +73,6 @@ import {
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
 import { HoldTaskTitle } from "./task-hold.ts";
 import { KeepTaskMenuFocus } from "./task-menu-focus.ts";
-import { taskMenuTouchAttribute, TrackTaskMenuTouch } from "./task-menu-touch.ts";
 import { TaskRoutineNoDeps, taskRoutineLayer } from "./task-routine.ts";
 import { TaskStreakAudience, TaskStreaksNoDeps } from "./task-streaks.ts";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
@@ -117,7 +115,7 @@ const Step = Schema.Struct({
   after: Schema.Boolean,
 });
 
-const TaskMenuTouch = Schema.Struct({
+const RowChoice = Schema.Struct({
   viewId: Schema.String,
   sectionId: Schema.String,
   slot: SlotAction,
@@ -131,8 +129,6 @@ const TaskMenuTouch = Schema.Struct({
     Schema.Struct({ step: Step }),
   ]),
 });
-
-const readTaskMenuTouch = Schema.decodeUnknownOption(Schema.fromJsonString(TaskMenuTouch));
 
 const CompletionPatch = Schema.Struct({
   ...SlotAction.fields,
@@ -169,8 +165,6 @@ const tabLabels = {
 
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
-  PickedMove: { source: DragSource, sectionId: Schema.String },
-  PickedStep: { step: Step },
   SavedTaskOrder: { destination: Schema.NullOr(MoveDestination) },
   RejectedTaskOrder: { reason: Schema.String },
   WaitedToSettle: { revision: Schema.Int },
@@ -196,7 +190,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
     status: WriteStatus,
     observed: TaskCompletionObservation,
   },
-  ReleasedTaskMenuTouch: { choice: Schema.String },
+  PickedRowAction: RowChoice.fields,
   ClickedDoneToggle: {
     slot: SlotAction,
     pressed: Schema.Boolean,
@@ -718,13 +712,6 @@ function stepAnnouncement(board: BoardState | null, step: typeof Step.Type) {
   return `${title} is ${index + 1} of ${rows.length}${within}.`;
 }
 
-const writeOrder = Board.update("PickedMove", ($, message) => {
-  const { source, sectionId } = message;
-  const target = { sectionId, rowId: null, after: true };
-
-  return saveDrop($, source, target);
-});
-
 /** Shows an editor, closing the menu. A new revision gives it a fresh draft. */
 function openEditor(
   $: BoardUpdate,
@@ -820,12 +807,9 @@ function saveDrop(
     );
 }
 
-const pickTouchedItem = Board.update("ReleasedTaskMenuTouch", ($, { choice }) => {
-  const picked = Option.getOrUndefined(readTaskMenuTouch(choice));
-
-  if (picked === undefined || $.model.editorOpen) return $.model;
-
-  const { viewId, sectionId, slot, action } = picked;
+/** Recheck the displayed slot and revisions before acting on a menu choice. */
+const pickRowAction = Board.update("PickedRowAction", ($, { viewId, sectionId, slot, action }) => {
+  if ($.model.editorOpen) return $.model;
 
   if ($.model.openMenu !== taskMenuId(sectionId, slot.slotId)) return $.model;
 
@@ -849,7 +833,7 @@ const pickTouchedItem = Board.update("ReleasedTaskMenuTouch", ($, { choice }) =>
   if ("step" in action) return takeStep($, action.step, $.model);
 
   if ("source" in action) {
-    return writeOrder($, TaskBoardMessage.PickedMove(action));
+    return saveDrop($, action.source, { sectionId: action.sectionId, rowId: null, after: true });
   }
 
   const item = completionMenuItem(current.status);
@@ -1071,31 +1055,47 @@ const SlotControls = (h: BoardHtml, current: Slot, row: BoardRow, context: RowCo
 
   const item = completionMenuItem(current.status);
 
-  const completion =
-    observed === undefined || item === undefined ? undefined : { ...item, observed };
+  /** A held press must never inherit a newer revision, actor or destination. */
+  const choice = (action: typeof RowChoice.Type.action, name: string, disabled: boolean) => {
+    const selected = { viewId, sectionId, slot, action };
 
-  const moveItems = context.destinations.map(({ id, title }) => ({
-    value: id,
-    label: `Move to ${title}`,
-    disabled: context.readOnly || context.orderBusy || busySlots.size > 0,
-  }));
+    return {
+      key: JSON.stringify(selected),
+      label: name,
+      disabled: context.readOnly || disabled,
+      onPress: TaskBoardMessage.PickedRowAction(selected),
+    };
+  };
 
-  const stepItems =
-    source === null
-      ? []
-      : (["up", "down"] as const).map((value) => ({
-          value,
-          label: value === "up" ? "Move up" : "Move down",
-          disabled: context.readOnly || busySlots.size > 0 || !context.steps[value],
-        }));
+  const menuItems = [];
 
-  const menuItems = [
-    ...(completion === undefined
-      ? []
-      : [{ ...completion, disabled: context.readOnly || context.orderBusy }]),
-    ...stepItems,
-    ...moveItems,
-  ];
+  if (item !== undefined && observed !== undefined) {
+    menuItems.push(
+      choice({ status: item.value, label: item.label, observed }, item.label, context.orderBusy),
+    );
+  }
+
+  if (source !== null) {
+    for (const direction of ["up", "down"] as const) {
+      menuItems.push(
+        choice(
+          { step: stepFrom(source, direction) },
+          direction === "up" ? "Move up" : "Move down",
+          busySlots.size > 0 || !context.steps[direction],
+        ),
+      );
+    }
+
+    for (const destination of context.destinations) {
+      menuItems.push(
+        choice(
+          { source, sectionId: destination.id },
+          `Move to ${destination.title}`,
+          context.orderBusy || busySlots.size > 0,
+        ),
+      );
+    }
+  }
 
   return h.div
     .key(slotId)
@@ -1128,82 +1128,24 @@ const SlotControls = (h: BoardHtml, current: Slot, row: BoardRow, context: RowCo
         ),
       menuItems.length === 0
         ? null
-        : KitMenu(h, {
-            key: menuId,
-            props: {
+        : h.div.attr("data-part", "task-slot-menu").children(
+            Menu(h, {
+              id: menuId,
               open: menuOpen,
               items: menuItems,
-              disabled: busySlots.has(slotId),
-            },
-            onEmit: {
-              RequestedOpen: () => TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
-              RequestedClose: () => TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
-              Picked: ({ value }) => {
-                if (context.readOnly) return undefined;
-
-                if (value === "undo" || value === "skipped") {
-                  return completion?.value === value
-                    ? TaskBoardMessage.PickedTaskMenuAction({
-                        slot,
-                        status: value,
-                        observed: completion.observed,
-                      })
-                    : undefined;
-                }
-
-                if (source === null) return undefined;
-
-                return value === "up" || value === "down"
-                  ? TaskBoardMessage.PickedStep({ step: stepFrom(source, value) })
-                  : TaskBoardMessage.PickedMove({ source, sectionId: value });
-              },
-              Highlighted: () => undefined,
-              RequestedQuery: () => undefined,
-              Settled: () => undefined,
-            },
-            view: (menu) =>
-              h.div.attr("data-part", "task-slot-menu").children(
+              onOpen: busySlots.has(slotId)
+                ? TaskBoardMessage.IgnoredPress()
+                : TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
+              onClose: TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
+              trigger: (part) =>
                 IconButton(h, {
                   label: `Actions for ${label}`,
                   icon: ellipsis,
                   variant: "quiet",
-                  part: (element) => menu.trigger({ element }),
+                  part,
                 }),
-                menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
-                  menu
-                    .popup(h.div)
-                    .attr("data-part", "task-menu")
-                    .children(
-                      menuItems.map(({ value, label }) => {
-                        let action;
-
-                        if (value === completion?.value)
-                          action = {
-                            status: completion.value,
-                            label,
-                            observed: completion.observed,
-                          };
-                        else if (source !== null)
-                          action =
-                            value === "up" || value === "down"
-                              ? { step: stepFrom(source, value) }
-                              : { source, sectionId: value };
-
-                        return menu
-                          .item({ element: h.div.key(value), value })
-                          .attr("data-part", "task-menu-item")
-                          .attr(
-                            taskMenuTouchAttribute,
-                            menuOpen && action !== undefined
-                              ? JSON.stringify({ viewId, sectionId, slot, action })
-                              : undefined,
-                          )
-                          .children(label);
-                      }),
-                    ),
-                ),
-              ),
-          }),
+            }),
+          ),
     );
 };
 
@@ -1438,8 +1380,6 @@ export const TaskBoardNoDeps = Board.make({
 
       return source === undefined || target === null ? $.model : saveDrop($, source, target);
     },
-    PickedMove: writeOrder,
-    PickedStep: ($, { step }) => takeStep($, step, $.model),
     IgnoredPress: ($) => $.model,
     SavedTaskOrder: ($, { destination }) => {
       const saved = $.evolve({ pendingOrder: null });
@@ -1562,7 +1502,7 @@ export const TaskBoardNoDeps = Board.make({
     RequestedCloseTaskMenu: ($, { menuId }) =>
       $.model.openMenu === menuId ? $.evolve({ openMenu: null }) : $.model,
     PickedTaskMenuAction: writeSlot,
-    ReleasedTaskMenuTouch: pickTouchedItem,
+    PickedRowAction: pickRowAction,
     ClickedDoneToggle: ($, { slot, pressed, observed }) =>
       writeSlot(
         $,
@@ -1945,13 +1885,7 @@ export const TaskBoardNoDeps = Board.make({
           })
         : null;
 
-    const board = h.section
-      .attrs({ "data-task-board": "", "data-density": density })
-      .onMount(
-        TrackTaskMenuTouch({}).pipe(
-          Mount.map((choice) => TaskBoardMessage.ReleasedTaskMenuTouch({ choice })),
-        ),
-      );
+    const board = h.section.attrs({ "data-task-board": "", "data-density": density });
 
     const busy = boardBusy(model);
 
