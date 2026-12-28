@@ -1,13 +1,23 @@
 import { NamedDisplay } from "@fridgedoor/domain/display-pairing";
 import { PhotoLibrary, PhotoChange } from "@fridgedoor/domain/photos";
 import { Effect, Layer, Predicate, Queue, Redacted, Schema, Stream } from "effect";
-import { Command, Component, Mount, UiSchema, View } from "effect/ui";
+import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Input } from "#components/ui/input";
 import { Field } from "#components/ui/field";
 import { Checkbox } from "#components/ui/checkbox";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
+import { Row } from "#components/ui/row";
+import { Grid } from "#components/ui/grid";
+import { Heading } from "#components/ui/heading";
+import { check } from "#components/ui/icons/check";
+import { plus } from "#components/ui/icons/plus";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import { KeepPanelFocus } from "../components/keep-panel-focus.ts";
 import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { NamedDisplaysApi, PhotoLibraryApi } from "../services/api.ts";
@@ -364,7 +374,6 @@ export const LibraryAdminNoDeps = Html.component({
     const invite = code ? Redacted.value(code) : "";
 
     return h.div
-      .class("settings-card")
       .attr("tabindex", "-1")
       .onMount(
         KeepPanelFocus({
@@ -374,8 +383,9 @@ export const LibraryAdminNoDeps = Html.component({
       .children(
         Card(h, {
           title: "Household photos",
-          action: View.build(
-            h.div.class("settings-card-buttons").children(
+          action: Row(h, {
+            gap: "small",
+            children: [
               open &&
                 IconButton(h, {
                   key: "reload",
@@ -396,61 +406,72 @@ export const LibraryAdminNoDeps = Html.component({
                 keepFocusWhenDisabled: true,
                 onPress: open ? Message.ClosedLibrary() : Message.RequestedLibrary(),
               }),
-            ),
-            [],
-          ),
+            ],
+          }),
           children: [
             open &&
-              h.p
-                .class("settings-card-note")
-                .children(
+              Text(h, {
+                tone: "muted",
+                children: [
                   "Private display copies on this server. Keep your originals. Only walls you choose and approve can show an album.",
-                ),
-            h.p
-              .attr("role", "status")
-              .class(batch || feedback ? "settings-card-note" : "sr-only")
-              .children(
-                batch
-                  ? "Uploading photo " +
-                      (model.sent + problems.length + 1) +
-                      " of " +
-                      Redacted.value(batch).length +
-                      "…"
-                  : feedback,
-              ),
+                ],
+              }),
+            batch || feedback
+              ? Text(h, {
+                  element: h.p.key("status").attr("role", "status"),
+                  tone: "muted",
+                  children: [
+                    batch
+                      ? "Uploading photo " +
+                        (model.sent + problems.length + 1) +
+                        " of " +
+                        Redacted.value(batch).length +
+                        "…"
+                      : feedback,
+                  ],
+                })
+              : HiddenText(h, { element: h.p.key("status").attr("role", "status"), children: [] }),
             ...problems.map((problem) =>
-              h.p.key(problem).class("settings-card-note").children(problem),
+              Text(h, { element: h.p.key(problem), tone: "warning", children: [problem] }),
             ),
             invite &&
-              h.div
-                .class("album-code")
-                .attr("role", "status")
-                .children(
-                  h.p("On this display, open Settings → Household album. Enter within 10 minutes."),
+              Stack(h, {
+                element: h.div.attr("role", "status"),
+                gap: "small",
+                children: [
+                  Text(h, {
+                    children: [
+                      "On this display, open Settings → Household album. Enter within 10 minutes.",
+                    ],
+                  }),
                   h.strong.class("photo-code").children(invite.slice(0, 4) + " " + invite.slice(4)),
-                ),
+                ],
+              }),
             pending &&
               Redacted.value(pending).question &&
-              h.div
-                .key("confirm")
-                .class("album-section")
-                .children(
-                  h.p(Redacted.value(pending).question),
-                  h.div.class("album-actions").children(
-                    Button(h, {
-                      label: "Cancel",
-                      disabled: busy(model),
-                      onPress: Message.CancelledChange(),
-                    }),
-                    h.div.onMount(guard({})).children(
+              Stack(h, {
+                element: h.div.key("confirm"),
+                children: [
+                  Text(h, { children: [Redacted.value(pending).question] }),
+                  Row(h, {
+                    justify: "between",
+                    children: [
                       Button(h, {
-                        label: "Confirm",
-                        pending: phase === "writing",
-                        onPress: Message.ConfirmedChange(),
+                        label: "Cancel",
+                        disabled: busy(model),
+                        onPress: Message.CancelledChange(),
                       }),
-                    ),
-                  ),
-                ),
+                      h.div.onMount(guard({})).children(
+                        Button(h, {
+                          label: "Confirm",
+                          pending: phase === "writing",
+                          onPress: Message.ConfirmedChange(),
+                        }),
+                      ),
+                    ],
+                  }),
+                ],
+              }),
             data && !pending && albumEditor(h, model, data),
           ],
         }),
@@ -502,191 +523,230 @@ function albumEditor(
   const start = model.page * groupSize;
   const visible = library.photos.slice(start, start + groupSize);
 
-  return h.div.class("album-section").children(
-    h.h3("Albums"),
-    h.div.class("album-actions").children(
-      library.albums.map((a) =>
-        Button(h, {
-          key: a.id,
-          label: labelFor(a) + " (" + a.photos.length + ")",
-          disabled,
-          variant: a.id === album?.id ? "primary" : "secondary",
-          onPress: select(a.id),
+  const selectedId = h.id("selected-album");
+  const heading = (title: string) => Heading(h, { level: 3, size: "subtitle", children: [title] });
+
+  return Stack(h, {
+    children: [
+      heading("Albums"),
+      album && HiddenText(h, { element: h.span.id(selectedId), children: ["Selected album"] }),
+      library.albums.length > 0 &&
+        Row(h, {
+          gap: "small",
+          children: [
+            ...library.albums.map((a) =>
+              Button(h, {
+                key: a.id,
+                label: labelFor(a) + " (" + a.photos.length + ")",
+                disabled,
+                icon: a.id === album?.id ? check : undefined,
+                describedBy: a.id === album?.id ? selectedId : undefined,
+                onPress: select(a.id),
+              }),
+            ),
+            album &&
+              IconButton(h, { icon: plus, label: "New album", disabled, onPress: select("") }),
+          ],
         }),
-      ),
-      album && Button(h, { label: "New album", disabled, onPress: select("") }),
-    ),
-    Field(h, {
-      key: "name",
-      label: "Album name",
-      disabled,
-      control: (field) =>
-        Input(h, {
-          field,
-          value: name,
-          onInput: (value) => Message.ChangedName({ name: Redacted.make(value) }),
-        }),
-    }),
-    album &&
       Field(h, {
-        key: "order",
-        label: "Shuffle photos",
-        kind: "checkbox",
+        key: "name",
+        label: "Album name",
         disabled,
         control: (field) =>
-          Checkbox(h, {
+          Input(h, {
             field,
-            checked: model.shuffle,
-            onToggle: (shuffle) => Message.ChangedShuffle({ shuffle }),
+            value: name,
+            onInput: (value) => Message.ChangedName({ name: Redacted.make(value) }),
           }),
-      }),
-    h.div.class("album-actions").children(
-      Button(h, {
-        label: album ? "Save album" : "Create album",
-        disabled: disabled || !valid,
-        variant: "primary",
-        onPress: request(
-          album
-            ? { action: "edit", albumId: album.id, name: name.trim(), shuffle: model.shuffle }
-            : { action: "create", name: name.trim() },
-        ),
       }),
       album &&
-        Button(h, {
-          label: "Delete album",
-          variant: "danger",
+        Field(h, {
+          key: "order",
+          label: "Shuffle photos",
+          kind: "checkbox",
           disabled,
-          onPress: request(
-            { action: "deleteAlbum", albumId: album.id },
-            "Delete " + labelFor(album) + " and stop it on every wall? Photos stay in the library.",
-          ),
+          control: (field) =>
+            Checkbox(h, {
+              field,
+              checked: model.shuffle,
+              onToggle: (shuffle) => Message.ChangedShuffle({ shuffle }),
+            }),
         }),
-    ),
-    album &&
-      h.div.class("album-section").children(
-        h.h3("Walls for " + labelFor(album)),
-        h.p
-          .class("settings-card-note")
-          .children(
-            displays.length
-              ? "Assignments include future changes and replace the current album. Confirm on each wall."
-              : "Pair a display under Manage displays to share this album.",
-          ),
-        displays.map((d) => {
-          const label = d.name + " · " + d.preferences.id.slice(-6);
-          const grant = library.grants.find((g) => g.linkId === d.linkId);
-          const current = library.albums.find((a) => a.id === grant?.albumId);
-
-          return h.div
-            .key(d.linkId)
-            .class("album-section")
-            .children(
-              h.p(
-                label +
-                  " — " +
-                  (current && grant ? labelFor(current) + " · " + grant.state : "No album"),
+      Row(h, {
+        justify: "end",
+        gap: "small",
+        children: [
+          album &&
+            Button(h, {
+              label: "Delete album",
+              variant: "danger",
+              disabled,
+              onPress: request(
+                { action: "deleteAlbum", albumId: album.id },
+                "Delete " +
+                  labelFor(album) +
+                  " and stop it on every wall? Photos stay in the library.",
               ),
-              h.div.class("album-actions").children(
+            }),
+          Button(h, {
+            label: album ? "Save" : "Create",
+            accessibleLabel: album ? "Save album" : "Create album",
+            disabled: disabled || !valid,
+            variant: "primary",
+            onPress: request(
+              album
+                ? { action: "edit", albumId: album.id, name: name.trim(), shuffle: model.shuffle }
+                : { action: "create", name: name.trim() },
+            ),
+          }),
+        ],
+      }),
+      album &&
+        Stack(h, {
+          children: [
+            heading("Walls for " + labelFor(album)),
+            Text(h, {
+              tone: "muted",
+              children: [
+                displays.length
+                  ? "Assignments include future changes and replace the current album. Confirm on each wall."
+                  : "Pair a display under Manage displays to share this album.",
+              ],
+            }),
+            ...displays.map((d) => {
+              const label = d.name + " · " + d.preferences.id.slice(-6);
+              const grant = library.grants.find((g) => g.linkId === d.linkId);
+              const current = library.albums.find((a) => a.id === grant?.albumId);
+
+              return Stack(h, {
+                element: h.div.key(d.linkId),
+                gap: "small",
+                children: [
+                  Text(h, {
+                    children: [
+                      label +
+                        " — " +
+                        (current && grant ? labelFor(current) + " · " + grant.state : "No album"),
+                    ],
+                  }),
+                  Row(h, {
+                    gap: "small",
+                    justify: "end",
+                    children: [
+                      grant &&
+                        Button(h, {
+                          label: "Revoke",
+                          accessibleLabel: `Revoke access for ${label}`,
+                          variant: "danger",
+                          disabled,
+                          onPress: request(
+                            { action: "revoke", grantId: grant.grantId },
+                            "Revoke photo access for " +
+                              label +
+                              "? Offline copies can play for up to 15 minutes.",
+                          ),
+                        }),
+                      Button(h, {
+                        label: "Assign",
+                        accessibleLabel: `Assign to ${label}`,
+                        disabled,
+                        onPress: request(
+                          { action: "assign", albumId: album.id, linkId: d.linkId },
+                          "Show " +
+                            labelFor(album) +
+                            " on " +
+                            label +
+                            " after local approval? This stops any previous album now. Offline copies may play for up to 15 minutes.",
+                        ),
+                      }),
+                    ],
+                  }),
+                ],
+              });
+            }),
+            heading("Upload to " + labelFor(album)),
+            Text(h, {
+              tone: "muted",
+              children: [
+                "Choose JPEGs up to 12 MiB and 24 megapixels each. We resize before uploading. Keep this page open until the batch finishes.",
+              ],
+            }),
+            h.div
+              .key(album.id)
+              .onMount(ChooseFiles({}).pipe(Mount.map((files) => Message.SelectedFiles({ files }))))
+              .children(Button(h, { label: "Upload photos", disabled })),
+          ],
+        }),
+      heading("Photo library · " + library.photos.length + " of 200"),
+      !album && Text(h, { tone: "muted", children: ["Create or select an album to add photos."] }),
+      visible.length > 0 &&
+        Grid(h, {
+          element: h.div.key("gallery"),
+          minColumn: "medium",
+          children: visible.map((id, i) => {
+            const number = start + i + 1;
+            const label = "Photo " + number;
+            const member = album?.photos.includes(id);
+
+            return Stack(h, {
+              element: h.div.key(id),
+              gap: "small",
+              children: [
+                h.canvas
+                  .class("album-thumbnail")
+                  .attrs({ role: "img", "aria-label": label })
+                  .onMount(ShowThumbnail({ id }).pipe(Mount.map(() => Message.FailedThumbnail()))),
+                Text(h, { strong: true, children: [label] }),
+                album &&
+                  Button(h, {
+                    label: member ? "Remove from album" : "Add to album",
+                    accessibleLabel: member
+                      ? `Remove from album · ${label}`
+                      : `Add to album · ${label}`,
+                    disabled,
+                    onPress: request({
+                      action: member ? "remove" : "add",
+                      albumId: album.id,
+                      photoId: id,
+                    }),
+                  }),
                 Button(h, {
-                  label: "Assign to " + label,
+                  label: "Delete photo",
+                  accessibleLabel: `Delete photo · ${label}`,
+                  variant: "danger",
                   disabled,
                   onPress: request(
-                    { action: "assign", albumId: album.id, linkId: d.linkId },
-                    "Show " +
-                      labelFor(album) +
-                      " on " +
+                    { action: "deletePhoto", photoId: id },
+                    "Delete " +
                       label +
-                      " after local approval? This stops any previous album now. Offline copies may play for up to 15 minutes.",
+                      " from this library and every album? This cannot be undone.",
                   ),
                 }),
-                grant &&
-                  Button(h, {
-                    label: "Revoke access",
-                    accessibleLabel: `Revoke access for ${label}`,
-                    variant: "danger",
-                    disabled,
-                    onPress: request(
-                      { action: "revoke", grantId: grant.grantId },
-                      "Revoke photo access for " +
-                        label +
-                        "? Offline copies can play for up to 15 minutes.",
-                    ),
-                  }),
-              ),
-            );
+              ],
+            });
+          }),
         }),
-        h.h3("Upload to " + labelFor(album)),
-        h.p
-          .class("settings-card-note")
-          .children(
-            "Choose JPEGs up to 12 MiB and 24 megapixels each. We resize before uploading. Keep this page open until the batch finishes.",
-          ),
-        h.div
-          .key(album.id)
-          .onMount(ChooseFiles({}).pipe(Mount.map((files) => Message.SelectedFiles({ files }))))
-          .children(Button(h, { label: "Upload photos", disabled })),
-      ),
-    h.h3("Photo library · " + library.photos.length + " of 200"),
-    !album && h.p.class("settings-card-note").children("Create or select an album to add photos."),
-    h.div
-      .key("gallery")
-      .class("album-gallery")
-      .children(
-        visible.map((id, i) => {
-          const number = start + i + 1;
-          const label = "Photo " + number;
-          const member = album?.photos.includes(id);
-
-          return h.div
-            .key(id)
-            .class("album-item")
-            .children(
-              h.canvas
-                .attrs({ role: "img", "aria-label": label })
-                .onMount(ShowThumbnail({ id }).pipe(Mount.map(() => Message.FailedThumbnail()))),
-              h.p(label),
-              album &&
-                Button(h, {
-                  label: member ? "Remove from album" : "Add to album",
-                  accessibleLabel: member
-                    ? `Remove from album · ${label}`
-                    : `Add to album · ${label}`,
-                  disabled,
-                  onPress: request({
-                    action: member ? "remove" : "add",
-                    albumId: album.id,
-                    photoId: id,
-                  }),
-                }),
-              Button(h, {
-                label: "Delete photo",
-                accessibleLabel: `Delete photo · ${label}`,
-                variant: "danger",
+      library.photos.length > groupSize &&
+        Row(h, {
+          element: h.div.key("paging"),
+          justify: "end",
+          children: [
+            start > 0 &&
+              IconButton(h, {
+                icon: chevronLeft,
+                label: "Previous photos",
                 disabled,
-                onPress: request(
-                  { action: "deletePhoto", photoId: id },
-                  "Delete " + label + " from this library and every album? This cannot be undone.",
-                ),
+                onPress: Message.ChangedPage({ page: model.page - 1 }),
               }),
-            );
+            start + visible.length < library.photos.length &&
+              IconButton(h, {
+                icon: chevronRight,
+                label: "More photos",
+                disabled,
+                onPress: Message.ChangedPage({ page: model.page + 1 }),
+              }),
+          ],
         }),
-      ),
-    h.div
-      .key("paging")
-      .class("album-actions")
-      .children(
-        start > 0 &&
-          Button(h, {
-            label: "Previous photos",
-            disabled,
-            onPress: Message.ChangedPage({ page: model.page - 1 }),
-          }),
-        start + visible.length < library.photos.length &&
-          Button(h, {
-            label: "More photos",
-            disabled,
-            onPress: Message.ChangedPage({ page: model.page + 1 }),
-          }),
-      ),
-  );
+    ],
+  });
 }

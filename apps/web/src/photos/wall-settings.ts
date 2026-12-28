@@ -7,6 +7,10 @@ import { Card } from "#components/ui/card";
 import { Checkbox } from "#components/ui/checkbox";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
+import { Row } from "#components/ui/row";
 import { KeepPanelFocus } from "../components/keep-panel-focus.ts";
 import { Offer, WallAccess, wallFailure } from "./wall-access.ts";
 import { guardConfirmationPress } from "../components/confirmation-press.ts";
@@ -238,93 +242,109 @@ function wallPanel(
   const approve =
     offer !== null &&
     !offer.active &&
-    h.div.class("album-section").children(
-      h.p(
-        offer.name
-          ? "Show " + offer.name + " and future updates here?"
-          : "Use the code from your administrator to show the assigned album and future updates on this display.",
-      ),
-      offer.requiresCode &&
+    Stack(h, {
+      children: [
+        Text(h, {
+          children: [
+            offer.name
+              ? "Show " + offer.name + " and future updates here?"
+              : "Use the code from your administrator to show the assigned album and future updates on this display.",
+          ],
+        }),
+        offer.requiresCode &&
+          Field(h, {
+            key: "code",
+            label: "Photo code",
+            disabled: busy,
+            control: (field) =>
+              Input(h, {
+                field,
+                value: code,
+                onInput: (value) => Message.EnteredCode({ code: Redacted.make(value) }),
+              }),
+          }),
         Field(h, {
-          key: "code",
-          label: "Photo code",
+          key: "offline",
+          label: "Keep offline copies for 15 minutes",
+          kind: "checkbox",
           disabled: busy,
           control: (field) =>
-            Input(h, {
+            Checkbox(h, {
               field,
-              value: code,
-              onInput: (value) => Message.EnteredCode({ code: Redacted.make(value) }),
+              checked: model.offline,
+              onToggle: (offline) => Message.ChangedOffline({ offline }),
             }),
         }),
-      Field(h, {
-        key: "offline",
-        label: "Keep offline copies for 15 minutes",
-        kind: "checkbox",
-        disabled: busy,
-        control: (field) =>
-          Checkbox(h, {
-            field,
-            checked: model.offline,
-            onToggle: (offline) => Message.ChangedOffline({ offline }),
-          }),
-      }),
-      h.p
-        .class("settings-card-note")
-        .children(
-          "Up to 32 copies can play offline in this open browser. Removed photos may stay visible for 15 minutes after the last check.",
-        ),
-      h.div
-        .key(offer.grantId)
-        .onMount(deliberate({}))
-        .children(
-          Button(h, {
-            label: "Approve album",
-            variant: "primary",
-            disabled:
-              busy ||
-              (offer.requiresCode && !/^[2-9A-HJ-NP-Z]{8}$/iu.test(code.replaceAll(" ", ""))),
-            onPress: Message.ApprovedAlbum(),
-          }),
-        ),
-    );
+        Text(h, {
+          tone: "muted",
+          children: [
+            "Up to 32 copies can play offline in this open browser. Removed photos may stay visible for 15 minutes after the last check.",
+          ],
+        }),
+        Row(h, {
+          justify: "end",
+          children: [
+            h.div
+              .key(offer.grantId)
+              .onMount(deliberate({}))
+              .children(
+                Button(h, {
+                  label: "Approve album",
+                  variant: "primary",
+                  disabled:
+                    busy ||
+                    (offer.requiresCode && !/^[2-9A-HJ-NP-Z]{8}$/iu.test(code.replaceAll(" ", ""))),
+                  onPress: Message.ApprovedAlbum(),
+                }),
+              ),
+          ],
+        }),
+      ],
+    });
 
-  const controls = h.div.class("album-section").children(
+  const notice =
+    enabled || model.stopResult
+      ? feedback
+      : status === "disabled"
+        ? "The household photo library is off. You can forget the photo key on this browser."
+        : "Couldn’t check library access. You can still remove local access.";
+
+  const playing =
     enabled &&
-      h.p
-        .class("settings-card-note")
-        .children(
-          "Ask an administrator to assign an album to this linked display. Photos saved only in this browser stay separate.",
-        ),
-    enabled &&
-      Button(h, { label: "Check for album", pending: busy, onPress: Message.RequestedOffer() }),
-    h.p
-      .attr("role", "status")
-      .children(
-        enabled || model.stopResult
-          ? feedback
-          : status === "disabled"
-            ? "The household photo library is off. You can forget the photo key on this browser."
-            : "Couldn’t check library access. You can still remove local access.",
-        enabled &&
-          offer?.active &&
-          "Showing " +
-            offer.name +
-            " when the screensaver starts. " +
-            (offer.offline
-              ? "Offline copies expire after 15 minutes without a check."
-              : "Requires a connection."),
-      ),
-    enabled && approve,
-    saved !== null &&
-      Button(h, {
-        label: saved.active ? "Stop album" : "Forget photo access",
-        disabled: busy,
-        onPress: Message.StoppedAlbum(),
-      }),
-  );
+    offer?.active &&
+    "Showing " +
+      offer.name +
+      " when the screensaver starts. " +
+      (offer.offline
+        ? "Offline copies expire after 15 minutes without a check."
+        : "Requires a connection.");
+
+  const controls = Stack(h, {
+    children: [
+      enabled &&
+        Text(h, {
+          tone: "muted",
+          children: [
+            "Ask an administrator to assign an album to this linked display. Photos saved only in this browser stay separate.",
+          ],
+        }),
+      enabled &&
+        Button(h, { label: "Check for album", pending: busy, onPress: Message.RequestedOffer() }),
+      notice || playing
+        ? Text(h, { element: h.p.attr("role", "status"), children: [notice, playing] })
+        : HiddenText(h, { element: h.p.attr("role", "status"), children: [] }),
+      enabled && approve,
+      saved !== null &&
+        Button(h, {
+          label: saved.active ? "Stop album" : "Forget photo access",
+          disabled: busy,
+          onPress: Message.StoppedAlbum(),
+        }),
+    ],
+  });
 
   const show = enabled || saved !== null || model.stopResult;
-  const card = Card(h, { title: "Household album", children: [controls] });
+  const card = Card(h, { title: "Household album", headingLevel: 3, children: [controls] });
 
   const observer = h.span
     .key(status)
@@ -333,7 +353,6 @@ function wallPanel(
 
   return View.build(
     h.div
-      .class("settings-card")
       .attr("hidden", show ? undefined : "")
       .attr("tabindex", "-1")
       .onMount(

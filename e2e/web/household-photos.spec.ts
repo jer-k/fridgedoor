@@ -593,6 +593,8 @@ test("distinguishes equal albums in selection, assignment and deletion @phone", 
         for (const text of labels) {
           const name = text.replace(" (0)", "");
           await button(phone, text).click();
+          await expect(button(phone, text)).toHaveAccessibleDescription("Selected album");
+          await expect(choices.filter({ hasNotText: text })).toHaveAccessibleDescription("");
           await expect(phone.getByRole("heading", { name: "Walls for " + name })).toBeVisible();
           await expect(phone.getByRole("textbox", { name: "Album name" })).toHaveValue("Garden");
           await button(phone, /^Assign to Kitchen · /u).click();
