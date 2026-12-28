@@ -18,12 +18,20 @@ import {
 } from "@fridgedoor/domain/departure-preparation";
 import { Effect, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { Command, UiSchema, View } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Button, Dialog, DialogTrigger } from "effect/ui/kit";
 import { DeparturePreparationApi } from "../services/api.ts";
-import { calendarDetailsId } from "./calendar-details.ts";
-import "./preparation-items.css";
+import { Button } from "./ui/button.ts";
+import { CheckRow } from "./ui/check-row.ts";
+import { Dialog } from "./ui/dialog.ts";
+import { HiddenText } from "./ui/hidden-text.ts";
+import { IconButton } from "./ui/icon-button.ts";
+import { refreshCw } from "./ui/icons/refresh-cw.ts";
+import { LinkButton } from "./ui/link-button.ts";
+import { ListRow } from "./ui/list-row.ts";
+import { Row } from "./ui/row.ts";
+import { Stack } from "./ui/stack.ts";
+import { Text } from "./ui/text.ts";
 
 const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
 
@@ -108,7 +116,7 @@ export class SetPreparationCompletion extends Command.Service<SetPreparationComp
         const outcome = yield* api.departurePreparation
           .setCompletion({ params, payload: { ...payload, operationId: id } })
           .pipe(
-            Effect.timeout("6 seconds"),
+            Effect.timeout("3 seconds"),
             Effect.match({
               onSuccess: () => Outcome.Confirmed(),
               onFailure: (error) => {
@@ -158,7 +166,7 @@ function selectionFor(
 
 /** A stalled refresh of the task board must not block recovery of an unconfirmed write. */
 const submit = (attempt: typeof Attempt.Type) =>
-  SetPreparationCompletion.make(attempt).pipe(Command.afterRefetch("6 seconds"));
+  SetPreparationCompletion.make(attempt).pipe(Command.afterRefetch("2 seconds"));
 
 const RefreshPreparation = Command.make("today/RefreshPreparation", {}, () =>
   Effect.all(
@@ -300,167 +308,148 @@ export const PreparationItemsNoDeps = Html.component({
       Outcome.guards.TimeZoneChanged(outcome) &&
       zoneReviewBlocked({ timeZone: outcome.timeZone, version: attemptVersion }, h.props);
 
-    const action = (
-      label: string,
-      onPress: typeof PreparationItemsMessage.Type,
-      disabled = false,
-    ) =>
-      Button(h, {
-        element: h.button.class("calendar-action"),
-        props: { disabled, focusableWhenDisabled: true },
-        onPress,
-      }).children(label);
+    const refresh = (label: string) =>
+      IconButton(h, {
+        label,
+        icon: refreshCw,
+        disabled: saving || waiting,
+        keepFocusWhenDisabled: true,
+        onPress: PreparationItemsMessage.ClickedRefreshPreparation(),
+      });
 
     const rows = () => {
       if (checklist === null)
         return (
           taskBoardHref !== undefined &&
-          h.div.children(
-            h.p.attr("role", "status").children(missingText[missing ?? "unavailable"]),
-            missing === "failed" &&
-              action(
-                "Reload checklist",
-                PreparationItemsMessage.ClickedRefreshPreparation(),
-                saving || waiting,
-              ),
-          )
+          Row(h, {
+            grow: "first",
+            children: [
+              Text(h, {
+                element: h.p.attr("role", "status"),
+                children: [missingText[missing ?? "unavailable"]],
+              }),
+              missing === "failed" && refresh("Reload checklist"),
+            ],
+          })
         );
 
-      if (checklist.items.length === 0) return h.p("No preparation chores linked.");
+      if (checklist.items.length === 0)
+        return Text(h, { children: ["No preparation chores linked."] });
 
       const { eventVersion, travelVersion } = checklist;
 
-      return h.ul
-        .class("preparation-items")
-        .attr("aria-busy", waiting ? "true" : "false")
-        .children(
-          checklist.items.map((item) => {
-            const details = preparationSlotDetails(item, members);
-            const selection = selectionFor(checklist, item, timeZone);
-            const label = item.status === "done" ? "Undo" : "Check off";
+      return Stack(h, {
+        element: h.ul.attr("aria-busy", waiting ? "true" : "false"),
+        gap: "xsmall",
+        children: checklist.items.map((item) => {
+          const details = preparationSlotDetails(item, members);
+          const selection = selectionFor(checklist, item, timeZone);
 
-            return h.li.key(item.linkId).children(
-              h.div.children(h.bdi(item.title), h.small(details, " · ", statuses[item.status])),
-              ((selection !== undefined && canComplete) || unlink !== undefined) &&
-                h.div.class("preparation-item-actions").children(
-                  selection !== undefined &&
-                    canComplete &&
-                    action(
-                      label,
-                      PreparationItemsMessage.ClickedCompletion({ selection }),
-                      saving || waiting || readOnly || uncertain || timeZoneBlocked,
-                    ).attr("aria-label", `${label} ${item.title} · ${details}`),
-                  unlink !== undefined &&
-                    action(
-                      "Unlink",
-                      PreparationItemsMessage.ClickedUnlink({
-                        linkId: item.linkId,
-                        base: { eventVersion, travelVersion, version: unlink.version },
-                      }),
-                      !unlink.enabled || saving || uncertain,
-                    ).attr("aria-label", `Unlink ${item.title} · ${details}`),
-                ),
-            );
-          }),
-        );
+          const trailing =
+            unlink === undefined
+              ? undefined
+              : Button(h, {
+                  label: "Unlink",
+                  accessibleLabel: `Unlink ${item.title} · ${details}`,
+                  disabled: !unlink.enabled || saving || uncertain,
+                  onPress: PreparationItemsMessage.ClickedUnlink({
+                    linkId: item.linkId,
+                    base: { eventVersion, travelVersion, version: unlink.version },
+                  }),
+                });
+
+          const row = { key: item.linkId, title: item.title, trailing };
+
+          if (selection === undefined || !canComplete)
+            return ListRow(h, { ...row, detail: `${details} · ${statuses[item.status]}` });
+
+          return CheckRow(h, {
+            ...row,
+            detail: details,
+            checked: item.status === "done",
+            locked: saving || waiting || readOnly || uncertain || timeZoneBlocked,
+            onToggle: () => PreparationItemsMessage.ClickedCompletion({ selection }),
+          });
+        }),
+      });
     };
 
-    const list = () =>
-      h.div
-        .class("preparation-checklist")
-        .attr("data-prevent-idle", saving ? "" : undefined)
-        .children(
-          rows(),
-          saving && h.p.attr("role", "status").children("Saving chore status…"),
-          Outcome.guards.Conflict(outcome) &&
-            h.p
-              .attr("role", "alert")
-              .children("Preparation changed. Check the latest status before choosing again."),
-          Outcome.guards.TimeZoneChanged(outcome) &&
-            h.div(
-              h.p
-                .attr("role", "alert")
-                .children(
-                  "The household time zone changed. Review the refreshed checklist before trying again.",
-                ),
-              timeZoneBlocked &&
-                missing !== "departed" &&
-                action(
-                  "Refresh time zone",
-                  PreparationItemsMessage.ClickedRefreshPreparation(),
-                  waiting || saving,
-                ),
-            ),
-          Outcome.guards.Unavailable(outcome) &&
-            h.p
-              .attr("role", "alert")
-              .children("This change is no longer available for the departure."),
-          uncertain &&
-            !saving &&
-            h.div
-              .class("preparation-retry")
-              .children(
-                h.p
-                  .attr("role", "alert")
-                  .children("The chore status change couldn’t be confirmed."),
-                h.div
-                  .class("preparation-item-actions")
-                  .children(
-                    action(
-                      "Retry completion change",
-                      PreparationItemsMessage.ClickedRetryCompletion(),
-                    ),
-                    action(
-                      "Review current checklist",
-                      PreparationItemsMessage.ClickedReviewChecklist(),
-                      waiting || readOnly || checklist === null,
-                    ),
-                  ),
-              ),
-        );
+    const idle = saving ? "" : undefined;
 
-    if (taskBoardHref === undefined) return list();
+    const alert = (message: string) =>
+      Text(h, { element: h.p.attr("role", "alert"), tone: "warning", children: [message] });
 
-    const triggerId = h.id("today-preparation-trigger");
-
-    return h.div
-      .class("today-preparation")
-      .attr("data-prevent-idle", saving ? "" : undefined)
-      .children(
-        DialogTrigger(h, {
-          element: h.button.id(triggerId).class("today-action today-preparation-trigger"),
-          props: { popupId: calendarDetailsId(h), open },
-          onPress: PreparationItemsMessage.OpenedPreparation(),
-        }).children(checklist === null ? "Prep unavailable" : preparationLabel(checklist)),
-        Dialog(h, {
-          props: { id: calendarDetailsId(h), open, triggerId },
-          onEmit: {
-            RequestedOpen: () => undefined,
-            RequestedClose: () => PreparationItemsMessage.ClosedPreparation(),
-            Settled: () => undefined,
-          },
-          view: (dialog) =>
-            dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div.class("calendar-backdrop")),
-              dialog.viewport(h.div.class("calendar-viewport")).children(
-                dialog.popup(h.div.class("calendar-details")).children(
-                  dialog.title(h.h2).children("Departure preparation"),
-                  h.div
-                    .class("today-preparation-details")
-                    .children(
-                      checklist !== null &&
-                        h.p.children(h.bdi(checklist.departure.title || "Untitled event")),
-                      list(),
-                      h.a.class("today-action").attr("href", taskBoardHref).children("Open Tasks"),
-                    ),
-                  dialog
-                    .initialFocus(dialog.close(h.button.class("calendar-action")))
-                    .attr("aria-disabled", saving ? "true" : undefined)
-                    .children("Close"),
-                ),
-              ),
-            ) ?? View.text(""),
+    const list = Stack(h, {
+      element: h.div.attr("data-prevent-idle", idle),
+      children: [
+        rows(),
+        HiddenText(h, {
+          element: h.p.attr("role", "status"),
+          children: [saving ? "Saving chore status…" : ""],
         }),
-      );
+        Outcome.guards.Conflict(outcome) &&
+          alert("Preparation changed. Check the latest status before choosing again."),
+        Outcome.guards.TimeZoneChanged(outcome) &&
+          Row(h, {
+            grow: "first",
+            children: [
+              alert(
+                "The household time zone changed. Review the refreshed checklist before trying again.",
+              ),
+              timeZoneBlocked && missing !== "departed" && refresh("Refresh time zone"),
+            ],
+          }),
+        Outcome.guards.Unavailable(outcome) &&
+          alert("This change is no longer available for the departure."),
+        uncertain && !saving && alert("The chore status change couldn’t be confirmed."),
+        uncertain &&
+          !saving &&
+          Row(h, {
+            justify: "end",
+            children: [
+              Button(h, {
+                label: "Review",
+                accessibleLabel: "Review current checklist",
+                onPress: PreparationItemsMessage.ClickedReviewChecklist(),
+                disabled: waiting || readOnly || checklist === null,
+              }),
+              IconButton(h, {
+                label: "Retry completion change",
+                icon: refreshCw,
+                onPress: PreparationItemsMessage.ClickedRetryCompletion(),
+              }),
+            ],
+          }),
+      ],
+    });
+
+    if (taskBoardHref === undefined) return list;
+
+    return h.div.attr("data-prevent-idle", idle).children(
+      Dialog(h, {
+        open,
+        title: "Departure preparation",
+        focusTitle: true,
+        onOpen: PreparationItemsMessage.OpenedPreparation(),
+        onClose: PreparationItemsMessage.ClosedPreparation(),
+        trigger: (part) =>
+          Button(h, {
+            part,
+            label: checklist === null ? "Prep unavailable" : preparationLabel(checklist),
+          }),
+        children: [
+          checklist !== null &&
+            Text(h, {
+              strong: true,
+              children: [h.bdi(checklist.departure.title || "Untitled event")],
+            }),
+          list,
+        ],
+        actions: (close) => [
+          Button(h, { label: "Close", part: close, disabled: saving }),
+          LinkButton(h, { label: "Open Tasks", href: taskBoardHref, variant: "primary" }),
+        ],
+      }),
+    );
   },
 });

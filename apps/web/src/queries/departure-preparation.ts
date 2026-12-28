@@ -27,7 +27,7 @@ export class GetDeparturePreparation extends Query.Service<GetDeparturePreparati
       DeparturePreparationApi,
       (api) => (params) =>
         api.departurePreparation.get({ params }).pipe(
-          Effect.timeout("6 seconds"),
+          Effect.timeout("4 seconds"),
           Effect.mapError(
             (error) =>
               new CalendarReadFailed({
@@ -55,7 +55,7 @@ export class ListPreparationChoices extends Query.Service<ListPreparationChoices
       DeparturePreparationApi,
       (api) => (request) =>
         api.departurePreparation.choices(request).pipe(
-          Effect.timeout("6 seconds"),
+          Effect.timeout("4 seconds"),
           Effect.mapError(
             (error) =>
               new CalendarReadFailed({
@@ -83,7 +83,7 @@ export class ListDeparturePreparation extends Query.Service<ListDeparturePrepara
       DeparturePreparationApi,
       (api) => (query) =>
         api.departurePreparation.list({ query }).pipe(
-          Effect.timeout("6 seconds"),
+          Effect.timeout("4 seconds"),
           Effect.mapError(
             (error) =>
               new CalendarReadFailed({

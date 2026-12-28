@@ -39,26 +39,3 @@
   font-size: 0.875em;
   font-variant-numeric: tabular-nums;
 }
-
-.today-preparation-trigger {
-  padding: 0.25em 0.5em;
-  font-size: 0.875em;
-}
-
-.today-preparation-details {
-  display: grid;
-  gap: 0.75rem;
-  justify-self: stretch;
-}
-
-.today-preparation-details p {
-  margin: 0;
-  font-weight: 650;
-}
-
-.today-preparation-details > a {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  box-sizing: border-box;
-}

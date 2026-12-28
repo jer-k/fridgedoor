@@ -14,6 +14,7 @@ import { OnceSchedule, type TaskDetails } from "../../packages/domain/src/tasks.
 import { weatherAttribution, type HouseholdWeather } from "../../packages/domain/src/weather.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 
 const timeZone = "America/Los_Angeles";
 
@@ -221,15 +222,19 @@ test("protects a preparation selection through a conflict and retries an uncerta
 
   await choice.selectOption({ label: "Chore 1 · Robin" });
   const draft = await choice.inputValue();
-  const complete = region.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+  const complete = region.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
   await expect(complete).toBeEnabled();
-  await complete.press("Enter");
-  const undo = region.getByRole("button", { name: "Undo Pack swim bag · Robin" });
+  await complete.focus();
+  const beforeTick = await complete.boundingBox();
+  await complete.press("Space");
+  const undo = region.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true });
   await expect(undo).toBeFocused();
+  expect(await undo.boundingBox()).toEqual(beforeTick);
   await expect(travel).toHaveValue("35");
   await expect(choice).toHaveValue(draft);
   await undo.tap();
   await expect(complete).toBeEnabled();
+  expect(await complete.boundingBox()).toEqual(beforeTick);
   await expect(choice).toHaveValue(draft);
 
   await region.getByRole("button", { name: "Unlink Pack swim bag · Robin" }).tap();
@@ -373,8 +378,9 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   const dialog = page.getByRole("dialog", { name: "Departure preparation" });
   const details = dialog.getByRole("listitem");
   await expect(details).toContainText("Pack swim bag");
-  await expect(details).toContainText("Robin · To do");
-  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  const slot = details.getByRole("checkbox", { name: "Pack swim bag, Robin" });
+  await expect(slot).toBeEnabled();
+  await expect(slot).not.toBeChecked();
   await expect(dialog.getByRole("link", { name: "Open Tasks" })).toHaveAttribute(
     "href",
     "/tasks?view=by-person&density=wall",
@@ -387,7 +393,7 @@ test("shows live preparation and keeps the wall layout through countdown rollove
       data: { ...target, partOfDay: null, status: "done" },
     }),
   ).toBeOK();
-  await expect(details).toContainText("Robin · Done");
+  await expect(slot).toBeChecked();
   await expect(
     await request.put(completions, {
       params: { timeZone },
@@ -409,7 +415,8 @@ test("shows live preparation and keeps the wall layout through countdown rollove
       params: { timeZone, ...target },
     }),
   ).toBeOK();
-  await expect(details).toContainText("Robin · To do");
+  await expect(slot).toBeEnabled();
+  await expect(slot).not.toBeChecked();
   await close.press("Enter");
   await page.clock.runFor(34);
   await expect(prep).toBeFocused();
@@ -490,17 +497,20 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
 
   const prep = page.getByRole("button", { name: "Prep: 0/1 done", exact: true });
   await prep.tap();
-  await page.clock.runFor(34);
+  await page.clock.runFor(120);
   const dialog = page.getByRole("dialog", { name: "Departure preparation" });
+  await settledSheet(dialog);
   const row = dialog.getByRole("listitem");
-  const complete = row.getByRole("button", { name: "Check off Pack swim bag · Robin" });
-  const undo = row.getByRole("button", { name: "Undo Pack swim bag · Robin" });
+  const complete = row.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
+  const undo = row.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true });
 
   try {
     expect((await complete.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await complete.press("Enter");
+    const beforeTick = await complete.boundingBox();
+    await complete.press("Space");
     await firstWrite.promise;
     await expect(complete).toBeDisabled();
+    expect(await complete.boundingBox()).toEqual(beforeTick);
     await complete.dispatchEvent("click");
     await expect(complete).toBeFocused();
     await expect(
@@ -509,10 +519,11 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
         data: { ...target, partOfDay: null, status: "done" },
       }),
     ).toBeOK();
-    await expect(row).toContainText("Robin · Done");
+    await expect(undo).toBeChecked();
     await expect(undo).toBeDisabled();
+    expect(await undo.boundingBox()).toEqual(beforeTick);
     await expect(await request.delete(completions, { params: { ...target, timeZone } })).toBeOK();
-    await expect(row).toContainText("Robin · To do");
+    await expect(complete).not.toBeChecked();
     expect(writes).toHaveLength(1);
   } finally {
     release.resolve();
@@ -525,7 +536,7 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
 
   await complete.tap();
   await expect(dialog.getByRole("alert")).toContainText("couldn’t be confirmed");
-  await expect(row).toContainText("Robin · Done");
+  await expect(undo).toBeChecked();
   await expect(undo).toBeDisabled();
   const completedPrep = page.getByRole("button", { name: "Prep: 1/1 done" });
   const close = dialog.getByRole("button", { name: "Close", exact: true });
@@ -533,7 +544,8 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
   await page.clock.runFor(34);
   await expect(completedPrep).toBeFocused();
   await completedPrep.tap();
-  await page.clock.runFor(34);
+  await page.clock.runFor(120);
+  await settledSheet(dialog);
   await expect(dialog.getByRole("alert")).toContainText("couldn’t be confirmed");
 
   const decodeWrite = Schema.decodeUnknownSync(Schema.fromJsonString(PreparationCompletion));
@@ -645,9 +657,10 @@ for (const result of ["lost", "confirmed"] as const) {
     await page.goto(`${emptyHousehold}/today`);
     await ready;
     await page.getByRole("button", { name: "Prep: 0/1 done" }).tap();
-    await page.clock.runFor(34);
+    await page.clock.runFor(120);
     const dialog = page.getByRole("dialog", { name: "Departure preparation" });
-    const complete = dialog.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+    await settledSheet(dialog);
+    const complete = dialog.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
     await expect(complete).toBeEnabled();
     const held = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -681,7 +694,7 @@ for (const result of ["lost", "confirmed"] as const) {
       );
 
       const reply = result === "confirmed" ? page.waitForResponse(completion) : undefined;
-      const undo = dialog.getByRole("button", { name: "Undo Pack swim bag · Robin" });
+      const undo = dialog.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true });
       const saving = dialog.getByText("Saving chore status…", { exact: true });
 
       await complete.tap();
@@ -704,12 +717,12 @@ for (const result of ["lost", "confirmed"] as const) {
         { items: [{ status: result === "confirmed" ? "done" : "pending" }] },
       ]);
       await expect(dialog.getByRole("list")).toHaveAttribute("aria-busy", "false");
-      await page.clock.runFor(7_000);
+      await page.clock.runFor(5_000);
       await expect(saving).toHaveCount(0);
 
       if (result === "confirmed") {
         await expect(dialog.getByRole("alert")).toHaveCount(0);
-        await expect(dialog.getByRole("listitem")).toContainText("Robin · Done");
+        await expect(undo).toBeChecked();
         await expect(undo).toBeEnabled();
         await expect(complete).toHaveCount(0);
       } else {
@@ -741,9 +754,11 @@ for (const surface of ["Today", "Calendar"] as const) {
     await page.goto(emptyHousehold + path);
     await ready;
     await page.getByRole("button", { name: today ? "Prep: 0/1 done" : /Swim lesson/u }).tap();
-    await page.clock.runFor(34);
+    await page.clock.runFor(120);
     const panel = page.getByRole(today ? "dialog" : "region", { name: "Departure preparation" });
-    const complete = panel.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+
+    if (today) await settledSheet(panel);
+    const complete = panel.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
     await expect(complete).toBeEnabled();
 
     const held = Promise.withResolvers<void>();
@@ -788,7 +803,7 @@ for (const surface of ["Today", "Calendar"] as const) {
         ]);
 
       await expect(panel.getByText("Saving chore status…")).toBeVisible();
-      await page.clock.runFor(7_000);
+      await page.clock.runFor(5_000);
       await expect(panel.getByText("The chore status change couldn’t be confirmed.")).toBeVisible();
 
       if (today) await expect(complete).toBeDisabled();
@@ -800,7 +815,9 @@ for (const surface of ["Today", "Calendar"] as const) {
       const replay = page.waitForResponse(completion);
       await retry.tap();
       expect((await replay).status()).toBe(200);
-      await expect(panel.getByRole("button", { name: "Undo Pack swim bag · Robin" })).toBeEnabled();
+      await expect(
+        panel.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true }),
+      ).toBeEnabled();
       await expect(panel.getByRole("alert")).toHaveCount(0);
       expect(writes).toEqual([writes[0], writes[0]]);
     } finally {
@@ -827,7 +844,7 @@ test("Calendar requires a fresh check-off after a rejected zone is restored", as
   await page.getByRole("button", { name: /Swim lesson/u }).tap();
   await page.clock.runFor(34);
   const panel = page.getByRole("region", { name: "Departure preparation" });
-  const complete = panel.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+  const complete = panel.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
   await expect(complete).toBeEnabled();
 
   const hold = Promise.withResolvers<void>();
@@ -870,7 +887,9 @@ test("Calendar requires a fresh check-off after a rejected zone is restored", as
   const accepted = page.waitForResponse(completion);
   await complete.tap();
   expect((await accepted).status()).toBe(200);
-  await expect(panel.getByRole("button", { name: "Undo Pack swim bag · Robin" })).toBeEnabled();
+  await expect(
+    panel.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true }),
+  ).toBeEnabled();
   expect(writes).toHaveLength(2);
   expect(writes[1]).not.toBe(writes[0]);
 });
