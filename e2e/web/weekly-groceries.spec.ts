@@ -232,6 +232,14 @@ test("keeps live recovery within reach partway down a short 320px review", async
   const addBeans = lineBox(review, "Add", /^1 can beans, .*December 14/);
 
   await chooseList(review, "Groceries");
+  await page.setViewportSize({ width: 320, height: 740 });
+  const larger = await page.addStyleTag({ content: "html { font-size: 24px !important }" });
+
+  await destination.click({ trial: true });
+  await larger.evaluate((element) => {
+    element.parentNode?.removeChild(element);
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
   await addLime.check();
   await pantry.check();
   await addBeans.check();

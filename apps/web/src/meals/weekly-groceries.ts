@@ -5,6 +5,15 @@ import { shoppingCart } from "#components/ui/icons/shopping-cart";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
+import { Heading } from "#components/ui/heading";
+import { IconButton } from "#components/ui/icon-button";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
+import { LinkButton } from "#components/ui/link-button";
+import { Row } from "#components/ui/row";
+import { Separator } from "#components/ui/separator";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Select } from "#components/ui/select";
 import { readWaiting } from "#queries/retry-failed-read";
 import { DateString } from "@fridgedoor/calendar/model";
@@ -519,29 +528,37 @@ function weekOverview(h: Html.H<Message>, review: WeekGroceriesReview, locale: s
     calendar: "gregory",
   });
 
-  return h.section
-    .class("weekly-groceries-plan")
-    .attr("aria-label", "Seven dinners")
-    .children(
-      h.ol
-        .attr("role", "list")
-        .children(
-          review.days.map(({ date, dinner }) =>
-            h.li
-              .key(date)
-              .children(
-                h.time.attr("datetime", date).children(format.format(Date.parse(date))),
-                h.strong(dinnerLabel(dinner)),
-                dinner !== null &&
-                  h.small(
-                    dinner.kind === "meal"
-                      ? countLabel(dinner.ingredientCount, "ingredient line")
-                      : "No ingredient lines",
-                  ),
-              ),
-          ),
-        ),
-    );
+  return h.section.attr("aria-label", "Seven dinners").children(
+    Grid(h, {
+      element: h.ol.attr("role", "list"),
+      minColumn: "narrow",
+      children: review.days.map(({ date, dinner }) =>
+        Stack(h, {
+          element: h.li.key(date),
+          gap: "xsmall",
+          children: [
+            Text(h, {
+              element: h.time.attr("datetime", date),
+              tone: "muted",
+              size: "caption",
+              children: [format.format(Date.parse(date))],
+            }),
+            Text(h, { strong: true, children: [dinnerLabel(dinner)] }),
+            dinner !== null &&
+              Text(h, {
+                size: "caption",
+                tone: "muted",
+                children: [
+                  dinner.kind === "meal"
+                    ? countLabel(dinner.ingredientCount, "ingredient line")
+                    : "No ingredient lines",
+                ],
+              }),
+          ],
+        }),
+      ),
+    }),
+  );
 }
 
 function ingredientGroups(
@@ -562,26 +579,38 @@ function ingredientGroups(
     ]),
   );
 
-  return h.div.class("weekly-groceries-groups").children(
-    review.ingredients.map(({ text, sources, count, activeMatchCount }) => {
+  return Stack(h, {
+    gap: "large",
+    children: review.ingredients.map(({ text, sources, count, activeMatchCount }) => {
       const lines = confirming ? sources.filter(({ id }) => selected.has(id)) : sources;
 
       if (lines.length === 0) return false;
 
-      return h.section
-        .key(text)
-        .class("weekly-groceries-group")
-        .children(
-          h.div
-            .class("weekly-groceries-group-title")
-            .children(
-              h.h4.class("weekly-groceries-text").children(text),
-              h.small(
-                `${confirming ? `${lines.length} of ` : ""}${countLabel(count, "line")} · ${activeMatchCount} on list`,
-              ),
-            ),
-          h.ul.attr("role", "list").children(
-            lines.map(({ id, date, line }) => {
+      return Stack(h, {
+        element: h.section.key(text),
+        gap: "small",
+        children: [
+          Separator(h),
+          h.div.class("weekly-groceries-text").children(
+            Row(h, {
+              justify: "between",
+              gap: "small",
+              children: [
+                Heading(h, { level: 4, size: "subtitle", children: [text] }),
+                Text(h, {
+                  tone: "muted",
+                  size: "caption",
+                  children: [
+                    `${confirming ? `${lines.length} of ` : ""}${countLabel(count, "line")} · ${activeMatchCount} on list`,
+                  ],
+                }),
+              ],
+            }),
+          ),
+          Stack(h, {
+            element: h.ul.attr("role", "list"),
+            gap: "small",
+            children: lines.map(({ id, date, line }) => {
               const day = days.get(date);
               const detail = `${day?.date ?? date} · ${day?.name ?? ""} · Line ${line}`;
               const haveIt = pantry.has(id);
@@ -616,20 +645,32 @@ function ingredientGroups(
 
               return h.li
                 .key(id)
+                .class("weekly-groceries-source")
                 .attr("data-pantry", haveIt ? "" : undefined)
                 .children(
-                  h.span(detail),
-                  !confirming &&
-                    h.div
-                      .class("weekly-groceries-line-actions")
-                      .attrs({ role: "group", "aria-label": `${text}, ${detail}` })
-                      .children(add, inPantry),
+                  Row(h, {
+                    justify: "between",
+                    gap: "small",
+                    children: [
+                      Text(h, { children: [detail] }),
+                      !confirming &&
+                        Row(h, {
+                          element: h.div.attrs({
+                            role: "group",
+                            "aria-label": `${text}, ${detail}`,
+                          }),
+                          gap: "xlarge",
+                          children: [add, inPantry],
+                        }),
+                    ],
+                  }),
                 );
             }),
-          ),
-        );
+          }),
+        ],
+      });
     }),
-  );
+  });
 }
 
 /** A review for the week selected in Meals. Opening pins that week through route and clock changes. */
@@ -986,7 +1027,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
       if (editing) {
         const review = Button(h, {
           key: "primary",
-          label: preparing && phase.retry ? "Retry review" : "Review selection",
+          label: preparing && phase.retry ? "Retry" : "Review",
+          accessibleLabel: preparing && phase.retry ? "Retry review" : "Review selection",
           variant: "primary",
           disabled: preparing || choices.selectedIds.length === 0 || !ready,
           onPress: Message.ClickedReview(),
@@ -1068,6 +1110,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
       return next === undefined ? [closing] : [closing, next];
     };
 
+    const statusText = (message: string) =>
+      Text(h, { element: h.p.attr("role", "status"), children: [message] });
+
     const status = () => {
       if (problem !== null) {
         const message = online
@@ -1078,19 +1123,19 @@ export const WeeklyGroceriesNoDeps = Html.component({
       }
 
       if (!online && !Phase.guards.Sent(phase)) {
-        return h.p.attr("role", "status").children("You’re offline. Reconnect to continue.");
+        return statusText("You’re offline. Reconnect to continue.");
       }
 
-      if (preparing) return h.p.attr("role", "status").children("Checking your selection…");
+      if (preparing) return statusText("Checking your selection…");
 
       return (
         (editing || confirming) &&
-        h.p
-          .attr("aria-live", "polite")
-          .attr("aria-atomic", "true")
-          .children(
+        Text(h, {
+          element: h.p.attr("aria-live", "polite").attr("aria-atomic", "true"),
+          children: [
             `${countLabel(choices.selectedIds.length, "line")} to add · ${choices.pantryExcludedIds.length} in pantry`,
-          )
+          ],
+        })
       );
     };
 
@@ -1144,81 +1189,91 @@ export const WeeklyGroceriesNoDeps = Html.component({
         onPress: Message.ClearedSelection(),
       });
 
-      const openLists = h.a
-        .class("weekly-groceries-list-link")
-        .attr(
-          "href",
-          AppRoute.Lists.href({
-            search: { density: density === "wall" ? "wall" : undefined, view },
-          }),
-        )
-        .children("Lists");
+      const openLists = LinkButton(h, {
+        label: "Lists",
+        href: AppRoute.Lists.href({
+          search: { density: density === "wall" ? "wall" : undefined, view },
+        }),
+      });
 
-      return h.div
-        .class("weekly-groceries-section")
-        .children(
+      return Stack(h, {
+        children: [
           destination(),
           AsyncResult.isSuccess(h.queries.lists) &&
             destinations.length === 0 &&
-            h.p("Create a destination in ", openLists, "."),
+            Text(h, { children: ["Create a destination in ", openLists, "."] }),
           observed === null &&
             problem === null &&
             (readWaiting(h.queries.week) || readWaiting(h.queries.lists)) &&
-            h.p.attr("role", "status").children("Checking the dinner plan and destination…"),
-          priorDestination && h.p(`Showing the last review for ${listName}.`),
+            statusText("Checking the dinner plan and destination…"),
+          priorDestination && Text(h, { children: [`Showing the last review for ${listName}.`] }),
           dropped > 0 &&
-            h.p
-              .attr("role", "status")
-              .children(
-                `${countLabel(dropped, "choice")} cleared where recipe lines or list matches changed.`,
-              ),
+            statusText(
+              `${countLabel(dropped, "choice")} cleared where recipe lines or list matches changed.`,
+            ),
           observed !== null && weekOverview(h, observed, locale),
           observed !== null &&
-            h.section
-              .class("weekly-groceries-section")
-              .children(
-                h.h3("Ingredient lines"),
+            Stack(h, {
+              element: h.section,
+              children: [
+                Heading(h, { level: 3, size: "subtitle", children: ["Ingredient lines"] }),
                 observed.ingredients.length === 0
-                  ? h.p("There are no recipe ingredients in this week’s plan.")
-                  : h.div
-                      .class("weekly-groceries-section")
-                      .children(
-                        h.p(
+                  ? Text(h, { children: ["There are no recipe ingredients in this week’s plan."] })
+                  : [
+                      Text(h, {
+                        children: [
                           "Choose Add for each line you need, or In pantry if you have it. List matches count unchecked items with the same wording.",
-                        ),
-                        h.div.class("weekly-groceries-bulk").children(selectUnmatched, clear),
-                        ingredientGroups(
-                          h,
-                          observed,
-                          choices,
-                          locale,
-                          false,
-                          preparing || priorDestination,
-                        ),
+                        ],
+                      }),
+                      Row(h, { gap: "small", children: [selectUnmatched, clear] }),
+                      ingredientGroups(
+                        h,
+                        observed,
+                        choices,
+                        locale,
+                        false,
+                        preparing || priorDestination,
                       ),
-              ),
-        );
+                    ],
+              ],
+            }),
+        ],
+      });
     };
 
     const confirmation = () => {
       if (!confirming || observed === null) return false;
 
-      const back = Button(h, { label: "Back to ingredients", onPress: Message.ClickedBack() });
+      const back = IconButton(h, {
+        label: "Back to ingredients",
+        icon: chevronLeft,
+        onPress: Message.ClickedBack(),
+      });
 
-      return h.section
-        .class("weekly-groceries-section")
-        .children(
-          h.div.class("weekly-groceries-back").attr("data-weekly-action", "").children(back),
-          h.h3(`Add to ${listName}`),
-          h.p
-            .attr("aria-live", "polite")
-            .children(
+      return Stack(h, {
+        element: h.section,
+        children: [
+          Row(h, {
+            children: [
+              h.div.attr("data-weekly-action", "").children(back),
+              Text(h, {
+                tone: "muted",
+                children: [calendarPeriodLabel(phase.payload.start, 7, locale)],
+              }),
+            ],
+          }),
+          Heading(h, { level: 3, size: "subtitle", children: [`Add to ${listName}`] }),
+          Text(h, {
+            element: h.p.attr("aria-live", "polite"),
+            children: [
               phase.repeatedPress
                 ? "Review the selected lines, then press Add again."
                 : "Each selected line makes a separate list item.",
-            ),
+            ],
+          }),
           ingredientGroups(h, observed, phase.payload, locale, true, true),
-        );
+        ],
+      });
     };
 
     const open = Button(h, {
@@ -1262,34 +1317,37 @@ export const WeeklyGroceriesNoDeps = Html.component({
           }),
         )
         .children(
-          editing && picking(),
-          confirmation(),
-          Phase.guards.Sending(phase) &&
-            h.p.attr("role", "status").children(`Adding groceries to ${listName}…`),
-          Phase.guards.Unconfirmed(phase) &&
-            Alert(h, {
-              tone: "danger",
-              live: true,
-              message: phase.repeatedPress
-                ? `The add to ${listName} is still unconfirmed. No further action taken. Choose Retry add or Close without confirming again.`
-                : `Couldn’t confirm the add to ${listName}. Items may already be there. Retry the original send, or check the list before adding again.`,
-            }),
-          Phase.guards.Sent(phase) &&
-            h.p
-              .attr("role", "status")
-              .children(`${countLabel(phase.receipt.added.length, "item")} added to ${listName}.`),
-          statusLine &&
-            h.div
-              .key("status")
-              .class("weekly-groceries-status")
-              .attr("data-problem", problem === null ? undefined : "")
-              .children(statusLine),
+          Stack(h, {
+            children: [
+              editing && picking(),
+              confirmation(),
+              Phase.guards.Sending(phase) && statusText(`Adding groceries to ${listName}…`),
+              Phase.guards.Unconfirmed(phase) &&
+                Alert(h, {
+                  tone: "danger",
+                  live: true,
+                  message: phase.repeatedPress
+                    ? `The add to ${listName} is still unconfirmed. No further action taken. Choose Retry add or Close without confirming again.`
+                    : `Couldn’t confirm the add to ${listName}. Items may already be there. Retry the original send, or check the list before adding again.`,
+                }),
+              Phase.guards.Sent(phase) &&
+                statusText(
+                  `${countLabel(phase.receipt.added.length, "item")} added to ${listName}.`,
+                ),
+              statusLine &&
+                h.div
+                  .key("status")
+                  .class("weekly-groceries-status")
+                  .attr("data-problem", problem === null ? undefined : "")
+                  .children(statusLine),
+            ],
+          }),
         );
 
       return Dialog(h, {
         open: true,
         title: confirming ? "Confirm weekly groceries" : "Weekly groceries",
-        description: calendarPeriodLabel(start, 7, locale),
+        description: editing ? calendarPeriodLabel(start, 7, locale) : undefined,
         triggerId,
         keepOpenOnOutsidePress: true,
         focusTitle: true,
