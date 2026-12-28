@@ -381,11 +381,15 @@ function CountdownEditor(
         onDiscard: Message.RequestedClose({ discard: true }),
       }),
     ],
-    actions: (close) => {
+    actions: (close, initialFocus) => {
       const cancel = Button(h, {
         key: "cancel",
         label: retrying ? "Close" : "Cancel",
-        ...(retrying ? { part: close } : { onPress: Message.RequestedClose({ discard: true }) }),
+        ...(removing
+          ? { part: (button) => initialFocus(close(button)) }
+          : retrying
+            ? { part: close }
+            : { onPress: Message.RequestedClose({ discard: true }) }),
         disabled: busy,
         describedBy: removing ? descriptionId : undefined,
       });
@@ -414,14 +418,6 @@ const runWrite = (write: typeof Write.Type) =>
     }),
     Command.afterRefetch("8 seconds"),
   );
-
-/**
- * How the dialog is told Delete was pressed. After a touch it focuses no
- * control, but the confirmation starts on Cancel, so a tap counts as a mouse
- * press.
- */
-const confirmationOpenMethod = (method: DialogInteraction): DialogInteraction =>
-  method === "touch" ? "mouse" : method;
 
 export const CountdownSettingsNoDeps = Html.component({
   name: "CountdownSettings",
@@ -488,7 +484,7 @@ export const CountdownSettingsNoDeps = Html.component({
             ? Draft.Delete({ original: row, triggerId })
             : Draft.Edit({ original: row, triggerId, name: row.name, date: row.date }),
         status: null,
-        openMethod: mode === "Delete" ? confirmationOpenMethod(method) : method,
+        openMethod: method,
         today,
       });
     },

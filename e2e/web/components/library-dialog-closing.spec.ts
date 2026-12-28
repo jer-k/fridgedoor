@@ -10,6 +10,7 @@ test("a closing dialog keeps its height, and nothing in it can be used", async (
 
   const dialog = page.getByRole("dialog");
 
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(dialog).not.toHaveAttribute("data-starting-style");
   await dialog.evaluate((node) =>
     Promise.all(node.getAnimations().map((animation) => animation.finished)),

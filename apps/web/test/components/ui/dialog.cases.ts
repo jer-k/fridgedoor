@@ -336,11 +336,15 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         description: state.emptied ? undefined : "Its items go too.",
         onSubmit: Message.EmptiedDialog(),
         children: state.emptied ? [] : [field(h, state.values, "Reason")],
-        actions: (close) =>
+        actions: (close, initialFocus) =>
           state.emptied
             ? []
             : [
-                Button(h, { key: "cancel", label: "Cancel", part: close }),
+                Button(h, {
+                  key: "cancel",
+                  label: "Cancel",
+                  part: (button) => initialFocus(close(button)),
+                }),
                 Button(h, { key: "delete", label: "Delete", variant: "danger", type: "submit" }),
               ],
       });

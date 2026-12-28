@@ -1,7 +1,12 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Dialog as KitDialog, type ButtonElement, type DialogInteraction } from "effect/ui/kit";
-import { DialogPanel, keepWhileClosing, type DialogDescription } from "./internal/dialog-panel.ts";
+import {
+  DialogPanel,
+  InitialDialogFocus,
+  keepWhileClosing,
+  type DialogDescription,
+} from "./internal/dialog-panel.ts";
 
 /**
  * Turns a `Button` into the dialog's opener or a way out of it, as in
@@ -31,9 +36,13 @@ export type DialogOptions<M, RC, RA, RT> = {
   readonly children: ReadonlyArray<View.Input<M, RC>>;
   /**
    * The buttons at the bottom, which stay there except on a very short screen.
-   * Use `close` on at least one of them.
+   * Use `close` on at least one of them. To focus a particular action even on
+   * touch, use `part: (button) => initialFocus(close(button))` on it.
    */
-  readonly actions: (close: DialogPart<M>) => ReadonlyArray<View.Input<M, RA>>;
+  readonly actions: (
+    close: DialogPart<M>,
+    initialFocus: DialogPart<M>,
+  ) => ReadonlyArray<View.Input<M, RA>>;
   /** The `id` of the trigger drawn elsewhere that the dialog is open for. */
   readonly triggerId?: string | null | undefined;
   /** How a trigger drawn elsewhere was pressed, so touch opens no keyboard. */
@@ -85,17 +94,20 @@ export const Dialog = <M, RC = never, RA = never, RT = never>(
       const onPage = parts.portal(h.div) !== undefined;
       const shown = keep(options, options.open, onPage, parts.nestedDialogs > 0);
 
+      const initialFocus: DialogPart<M> = (button) =>
+        parts.open ? parts.initialFocus(button.onMount(InitialDialogFocus())) : button;
+
       return h.div.class("contents").children(
         trigger?.(parts.trigger),
         DialogPanel(h, parts, {
           key: id,
           title: shown.title,
           description: shown.description,
-          focusTitle: shown.focusTitle,
+          focusTitle: parts.open && shown.focusTitle,
           onSubmit: shown.onSubmit,
           actionsScrollWhenShort: true,
           children: shown.children,
-          actions: shown.actions(parts.close),
+          actions: shown.actions(parts.close, initialFocus),
         }),
       );
     },

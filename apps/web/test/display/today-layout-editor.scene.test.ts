@@ -20,6 +20,7 @@ const openEditor = (scene: HtmlScene.Steps<typeof TodayLayoutEditorNoDeps>) =>
     .expectMount(returnToEditing)
     .expectMount(dialogMount("TrackOverlayKeyboard"))
     .expectMount(dialogMount("RevealDialogField"))
+    .expectMount(dialogMount("InitialDialogFocus"))
     .expectMount(dialogMount("TrackOverlayScroll"));
 
 const button = (name: string) => HtmlLocator.role("button", { name });

@@ -76,7 +76,6 @@ const Message = UiSchema.TaggedEnum({
   SampledTimerClock: { now: Schema.Finite },
   OpenedTimers: {},
   ClosedTimers: {},
-  FocusedTimerForm: {},
   ChangedDraft: { field: DraftField, value: Schema.String },
   SubmittedStart: {},
   ClickedAction: Action.fields,
@@ -252,7 +251,6 @@ export const KitchenTimersNoDeps = Html.component({
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    enteredForm: Schema.Boolean,
     visible: Schema.Boolean,
     online: Schema.Boolean,
     now: Schema.Finite,
@@ -269,7 +267,6 @@ export const KitchenTimersNoDeps = Html.component({
 }).make({
   init: () => ({
     open: false,
-    enteredForm: false,
     visible: false,
     online: true,
     now: 0,
@@ -282,9 +279,8 @@ export const KitchenTimersNoDeps = Html.component({
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
     ChangedConnectivity: ($, { online }) => $.evolve({ online }),
     SampledTimerClock: ($, { now }) => $.evolve({ now }),
-    OpenedTimers: ($) => $.evolve({ open: true, enteredForm: false }),
+    OpenedTimers: ($) => $.evolve({ open: true }),
     ClosedTimers: ($) => $.evolve({ open: false }),
-    FocusedTimerForm: ($) => $.evolve({ enteredForm: true }),
     ChangedDraft: ($, { field, value }) => {
       const { draft, error } = $.model;
 
@@ -364,7 +360,7 @@ export const KitchenTimersNoDeps = Html.component({
       ) &&
       Subscription.make("timer-clock", clockTicks),
   ],
-  view: (h, { open, enteredForm, now, draft, online, saving, unconfirmed, error }) => {
+  view: (h, { open, now, draft, online, saving, unconfirmed, error }) => {
     const result = h.queries.timers;
     const snapshot = shownReadValue(result) ?? null;
     const timers = timerDisplay(snapshot, now);
@@ -519,7 +515,7 @@ export const KitchenTimersNoDeps = Html.component({
       open,
       title: "Kitchen timers",
       keepOpenOnOutsidePress: true,
-      focusTitle: !enteredForm,
+      focusTitle: true,
       triggerId: showTrigger ? triggerId : h.props.fallbackFocusId,
       onSubmit: Message.SubmittedStart(),
       onClose: Message.ClosedTimers(),
@@ -544,7 +540,6 @@ export const KitchenTimersNoDeps = Html.component({
         writeAlert,
         unconfirmed !== null && Row(h, { children: [retryButton, stopButton] }),
         Stack(h, {
-          element: h.div.on("focusin", Message.FocusedTimerForm()),
           children: [
             nameField,
             Grid(h, { minColumn: "medium", children: [minutesField, secondsField] }),

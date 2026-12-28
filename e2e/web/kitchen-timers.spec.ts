@@ -295,6 +295,7 @@ test("names finished timers on focus and opens from the visible counts", async (
 
     await page.touchscreen.tap(point.x, point.y);
     const timers = manager(page);
+    await expect(timers.getByRole("heading", { name: "Kitchen timers" })).toBeFocused();
     await expect(timers.getByRole("button", { name: "Dismiss Tea" })).toBeEnabled();
     await timers.getByRole("button", { name: "Close" }).tap();
     await expect(trigger).toBeFocused();
