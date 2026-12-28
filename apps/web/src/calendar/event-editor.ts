@@ -42,9 +42,13 @@ import { Checkbox } from "#components/ui/checkbox";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import { DateInput, DateDraft, emptyDateDraft, checkDate } from "#components/ui/date-input";
 import { Field } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
+import { HiddenText } from "#components/ui/hidden-text";
 import { Input } from "#components/ui/input";
+import { Row } from "#components/ui/row";
 import { Select } from "#components/ui/select";
 import { Sheet } from "#components/ui/sheet";
+import { Text } from "#components/ui/text";
 import { Textarea } from "#components/ui/textarea";
 import { TimeInput } from "#components/ui/time-input";
 import { CalendarApi } from "../services/api.ts";
@@ -59,7 +63,6 @@ import {
 } from "./event-draft.ts";
 import { LoadSeriesValidator, type SeriesValidationUnavailable } from "./load-series-validator.ts";
 import { SeriesEditScope, seriesEditorZone, seriesScheduleAnchor } from "./series-edit.ts";
-import "./event-editor.css";
 
 export const EventEditorEvents = UiSchema.TaggedEnum({ ClickedEditEvent: OpenEventEditor.fields });
 
@@ -1510,14 +1513,15 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const context =
       (editing || google) &&
-      h.p
-        .key("context")
-        .class("event-editor-context")
-        .children(
+      Text(h, {
+        tone: "muted",
+        element: h.p.key("context"),
+        children: [
           google ? "Google Calendar · " : "",
           calendar?.value.name ?? draft.calendarId,
           google && calendar?.google && " · " + calendar.google.calendarId,
-        );
+        ],
+      });
 
     const calendarField =
       !(editing || google) &&
@@ -1555,21 +1559,23 @@ export const LocalEventEditorNoDeps = Html.component({
       recurrenceId !== undefined &&
       original !== null &&
       !canChangeGoogleSeries(original) &&
-      h.p
-        .key("only-this")
-        .class("event-editor-context")
-        .children(
+      Text(h, {
+        tone: "muted",
+        element: h.p.key("only-this"),
+        children: [
           "Only this event can change here. Review the full schedule and any exceptions in Google Calendar.",
-        );
+        ],
+      });
 
     const explanation =
       original !== null &&
       recurrenceId !== undefined &&
       scope !== null &&
-      h.p
-        .key("explanation")
-        .class("event-editor-context")
-        .children(scopeDescription(scope, original.value.event.start, recurrenceId));
+      Text(h, {
+        tone: "muted",
+        element: h.p.key("explanation"),
+        children: [scopeDescription(scope, original.value.event.start, recurrenceId)],
+      });
 
     const first = (key: string, leads: boolean, field: View.Input<typeof Message.Type>) => {
       const wrapper = h.div.key(key);
@@ -1597,7 +1603,8 @@ export const LocalEventEditorNoDeps = Html.component({
     });
 
     const zoneNote =
-      !draft.allDay && h.p.key("zone").class("event-editor-context").children(`Time zone: ${zone}`);
+      !draft.allDay &&
+      Text(h, { tone: "muted", element: h.p.key("zone"), children: [`Time zone: ${zone}`] });
 
     const startDate = dateField(
       h,
@@ -1623,10 +1630,22 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const endTime = !draft.allDay && timeField(h, draft, "endTime", "End time", fieldsLocked);
 
-    const dates = h.div
-      .key("dates")
-      .class("event-editor-dates")
-      .children(startDate, startTime, endDate, endTime);
+    /**
+     * A date stays with its time: two pairs, one under the other. All day,
+     * the two dates share a line where there is room.
+     */
+    const dates = Grid(h, {
+      minColumn: draft.allDay ? "medium" : "wide",
+      element: h.div.key("dates"),
+      children: [
+        Grid(h, {
+          minColumn: "medium",
+          element: h.div.key("start"),
+          children: [startDate, startTime],
+        }),
+        Grid(h, { minColumn: "medium", element: h.div.key("end"), children: [endDate, endTime] }),
+      ],
+    });
 
     const repeat =
       (!editing || scope === "following" || scope === "all") &&
@@ -1651,17 +1670,21 @@ export const LocalEventEditorNoDeps = Html.component({
     const shownNotice = confirmingRemoval ? null : notice;
     const progress = saving && !confirmingRemoval;
 
-    const messages = h.div
-      .key("messages")
-      .class(shownNotice === null && !progress ? "event-editor-quiet" : "")
-      .onMount(RevealMessage({ message: shownNotice }))
-      .children(
-        Alert(h, { tone: "danger", live: true, message: shownNotice ?? undefined }),
-        h.p
-          .class("event-editor-context")
-          .attr("role", "status")
-          .children(progress ? "Saving…" : ""),
-      );
+    const messageArea = h.div.key("messages").onMount(RevealMessage({ message: shownNotice }));
+
+    const messageLines = [
+      Alert(h, { tone: "danger", live: true, message: shownNotice ?? undefined }),
+      Text(h, {
+        tone: "muted",
+        element: h.p.attr("role", "status"),
+        children: [progress ? "Saving…" : ""],
+      }),
+    ];
+
+    const messages =
+      shownNotice === null && !progress
+        ? HiddenText(h, { element: messageArea, children: messageLines })
+        : messageArea.children(messageLines);
 
     const removalButtons = removalOptions.map((option) =>
       Button(h, {
@@ -1681,14 +1704,14 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const removals =
       removalOptions.length > 0 &&
-      h.div.key("removals").class("event-editor-removals").children(removalButtons);
+      Row(h, { element: h.div.key("removals"), children: removalButtons });
 
     const question =
       removal !== null &&
       original !== null &&
       h.div
         .key("question")
-        .class("event-editor-question")
+        .class("contents")
         .children(
           removalConfirmation(
             h,
