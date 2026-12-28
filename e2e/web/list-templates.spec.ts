@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { Schema } from "effect";
 import { ListItem, ListTemplate, SharedListDetail } from "../../packages/domain/src/lists.ts";
+import { asked } from "../support/discard-question.ts";
 import { test } from "../support/isolated-household.ts";
 
 const source = { id: "groceries", name: "Groceries" };
@@ -195,7 +196,10 @@ test("retries identical saves and copies after the source and template disappear
   const saving = saveDialog(page);
   await expect(saving.getByRole("alert")).toHaveText(/template may already have been saved/);
   await page.keyboard.press("Escape");
-  await expect(saving).toBeVisible();
+  const { question, keep } = asked(page);
+  await expect(question).toContainText("You can’t try again after closing.");
+  await keep.tap();
+  await expect(question).toHaveCount(0);
   const renamed = readList(await (await request.get(listUrl)).json());
   await expect(await request.delete(listUrl, { params: { version: renamed.version } })).toBeOK();
   await saving.getByRole("button", { name: "Retry", exact: true }).tap();
