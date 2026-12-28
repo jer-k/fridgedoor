@@ -15,16 +15,6 @@
   }
 }
 
-.calendar-month-status {
-  margin-block: 0.5rem 0;
-  color: var(--fd-orchard-muted);
-  font: var(--fd-orchard-text-size) / 1.4 var(--fd-orchard-font);
-}
-
-.calendar-month-status p {
-  margin: 0 0 0.5rem;
-}
-
 @media (width <= 360px) {
   .calendar-month-view .fd-calendar-pager {
     margin-inline: -0.75rem;

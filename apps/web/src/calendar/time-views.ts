@@ -14,6 +14,7 @@ import {
 } from "#components/calendar-details";
 import { List, ListRow } from "#components/ui/list-row";
 import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
 import { CalendarPager } from "#components/calendar-pager";
 import {
   TimeGrid,
@@ -46,6 +47,7 @@ import {
   scheduleTarget,
   gridTarget,
 } from "./schedule-change.ts";
+import { calendarFailure, calendarStatus } from "./calendar-status.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";
@@ -154,6 +156,13 @@ const DetailClose = Renderer.ref<HTMLButtonElement>("CalendarTimeViewDetailClose
  */
 const rowDetail = (timing: string, name: string) =>
   `\u2066${timing}\u2069 \u00B7 \u2068${name}\u2069`;
+
+/** Write instants as the rest of Calendar does, with no line break inside a time. */
+function rowClock(locale: string, timeZone: string) {
+  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
+
+  return (instant: string) => clock.format(Date.parse(instant)).replace(/\s/gu, "\u00a0");
+}
 
 const targetKey = (day: string, minutes?: number) =>
   JSON.stringify(minutes === undefined ? [day] : [day, minutes]);
@@ -581,6 +590,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
             calendarDayRange(Temporal.PlainDate.from(selection.day), timeZone),
           );
 
+    const clock = rowClock(locale, timeZone);
+
     const details =
       selection && event
         ? eventDetails(h, event, locale, selection.timeZone, {
@@ -617,9 +628,9 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
                       const timing =
                         "startInstant" in item
-                          ? (start.day === selection.day ? start.clock : "Continues") +
+                          ? (start.day === selection.day ? clock(item.startInstant) : "Continues") +
                             " – " +
-                            (end.day === selection.day ? end.clock : "continues")
+                            (end.day === selection.day ? clock(item.endInstant) : "continues")
                           : "All day";
 
                       return ListRow(h, {
@@ -641,20 +652,23 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
     const choreButton =
       h.props.route.search.chores === "show"
-        ? h.div.class("calendar-chore-legend").children(
-            h.span.class("calendar-chore-symbol").attr("aria-hidden", "true"),
-            Button(h, {
-              key: "chore-list",
-              id: "calendar-show-list",
-              label: choreLabel,
-              accessibleLabel:
-                (showList ? "Hide " : "Open ") + choreLabel + " for " + periodLabel(period.index),
-              expanded: showList,
-              controls: showList ? "calendar-chores-panel" : undefined,
-              variant: "secondary",
-              onPress: Message.ToggledChoreList(),
-            }),
-          )
+        ? Row(h, {
+            gap: "small",
+            children: [
+              h.span.class("calendar-chore-symbol").attr("aria-hidden", "true"),
+              Button(h, {
+                key: "chore-list",
+                id: "calendar-show-list",
+                label: choreLabel,
+                accessibleLabel:
+                  (showList ? "Hide " : "Open ") + choreLabel + " for " + periodLabel(period.index),
+                expanded: showList,
+                controls: showList ? "calendar-chores-panel" : undefined,
+                variant: "secondary",
+                onPress: Message.ToggledChoreList(),
+              }),
+            ],
+          })
         : undefined;
 
     const renderPeriod = (index: number) => {
@@ -755,32 +769,28 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
     return schedule.children(
       activeResult !== undefined && reportReadOutage(h, [activeResult]),
-      CalendarPager(h, {
-        key: "time-view-pager",
-        index: period.index,
-        min: 0,
-        max: period.max,
-        label: view === "week" ? "Browse weeks" : "Browse days",
-        periodLabel: periodLabel(period.index),
-        renderPeriod,
-        onRequestPeriod: (index) => Message.RequestedPeriod({ index }),
+      Stack(h, {
+        children: [
+          CalendarPager(h, {
+            key: "time-view-pager",
+            index: period.index,
+            min: 0,
+            max: period.max,
+            label: view === "week" ? "Browse weeks" : "Browse days",
+            periodLabel: periodLabel(period.index),
+            renderPeriod,
+            onRequestPeriod: (index) => Message.RequestedPeriod({ index }),
+          }),
+          (activeRead === undefined || !("value" in activeRead)) &&
+          activeResult !== undefined &&
+          AsyncResult.isFailure(activeResult)
+            ? calendarFailure(h, "Couldn’t load events for these dates.", Message.ClickedRetry())
+            : calendarStatus(
+                h,
+                activeRead === undefined || !("value" in activeRead) ? "Loading events…" : "\u00a0",
+              ),
+        ],
       }),
-      activeRead === undefined || !("value" in activeRead)
-        ? h.div
-            .class("calendar-feedback")
-            .children(
-              activeResult !== undefined && AsyncResult.isFailure(activeResult)
-                ? [
-                    h.p.attr("role", "alert").children("Couldn’t load events for these dates."),
-                    h.button
-                      .class("calendar-action")
-                      .attr("type", "button")
-                      .on("click", Message.ClickedRetry())
-                      .children("Try again"),
-                  ]
-                : h.p.attr("role", "status").children("Loading events…"),
-            )
-        : null,
       CalendarDetails(h, details, Message.ClosedDetails(), {
         triggerId: openerId,
         closeRef: DetailClose,

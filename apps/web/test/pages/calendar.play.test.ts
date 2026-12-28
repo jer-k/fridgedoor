@@ -1549,7 +1549,10 @@ it.effect.each(["day", "week", "agenda"] as const)(
         const listed = Locator.inside(dayDialog, button("Afternoon practice"));
         yield* play
           .expect(listed)
-          .toHaveAttribute("aria-description", /\u206613:00.*14:00\u2069 · \u2068Ada\u2069/u);
+          .toHaveAttribute(
+            "aria-description",
+            /\u20661:00\u00a0PM – 2:00\u00a0PM\u2069 · \u2068Ada\u2069/u,
+          );
         yield* play.click(listed);
 
         const close = Locator.inside(

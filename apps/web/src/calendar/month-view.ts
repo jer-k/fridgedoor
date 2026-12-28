@@ -25,6 +25,7 @@ import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "eff
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarApi, DeparturePreparationApi, TasksApi } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "#domain/day-range";
+import { calendarFailure, calendarStatus } from "./calendar-status.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import {
@@ -474,19 +475,10 @@ export const MonthViewNoDeps = Html.component({
         },
       }),
       !h.props.showChores &&
-        AsyncResult.isInitial(result) &&
-        h.p.class("calendar-month-status").attr("role", "status").children("Loading events…"),
+        read.state !== "error" &&
+        calendarStatus(h, AsyncResult.isInitial(result) ? "Loading events…" : "\u00a0"),
       read.state === "error" &&
-        h.div
-          .class("calendar-month-status")
-          .children(
-            h.p.attr("role", "alert").children("Couldn’t load events for this month."),
-            h.button
-              .class("calendar-action")
-              .attr("type", "button")
-              .on("click", MonthViewMessage.ClickedRetry())
-              .children("Try again"),
-          ),
+        calendarFailure(h, "Couldn’t load events for this month.", MonthViewMessage.ClickedRetry()),
       CalendarDetails(h, details, MonthViewMessage.ClosedDetails(), {
         triggerId,
         content: [

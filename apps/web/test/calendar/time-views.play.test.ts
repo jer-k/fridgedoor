@@ -161,7 +161,7 @@ const mountDay = Effect.gen(function* () {
       route: AppRoute.Calendar({ search: { ...props.route.search, member: "max" } }),
     });
 
-  return { document, button, hasButton, resize, hideEvents };
+  return { document, root, button, hasButton, resize, hideEvents };
 });
 
 it.effect("returns event details focus to the opener, its new group, or the day header", () =>
@@ -206,6 +206,37 @@ it.effect("returns event details focus to the opener, its new group, or the day 
       expect
         .poll(() => document.activeElement?.getAttribute("aria-label"))
         .toBe("Sunday, November 1, 2026"),
+    );
+  }),
+);
+
+it.effect.each([
+  ["en-US", "9:00\u00a0AM – 10:00\u00a0AM"],
+  ["de-DE", "09:00 – 10:00"],
+])("writes a day list time as %s writes it", ([locale = "en-US", timing = ""]) =>
+  Effect.gen(function* () {
+    const { document, root, hasButton } = yield* mountDay;
+    root.setProps({ ...props, locale });
+    yield* hasButton(practiceButton);
+
+    const day = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
+      Date.parse(`${date}T00:00:00Z`),
+    );
+
+    yield* Effect.promise(() =>
+      expect
+        .poll(() => HtmlLocator.queryAllByRole(document, "button", { name: day }))
+        .not.toHaveLength(0),
+    );
+    HtmlLocator.queryAllByRole(document, "button", { name: day })[0]?.click();
+    yield* Effect.promise(() =>
+      expect
+        .poll(() =>
+          HtmlLocator.queryAllByRole(document, "button", { name: "Practice" }).map((row) =>
+            row.getAttribute("aria-description"),
+          ),
+        )
+        .toEqual([`\u2066${timing}\u2069 · \u2068Ada\u2069`]),
     );
   }),
 );

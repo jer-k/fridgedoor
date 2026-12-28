@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "../support/isolated-household.ts";
 
-test("keeps focus and the chores switch in place as the date and the people arrive", async ({
+test("keeps focus, the chores switch and the view in place as the calendar arrives", async ({
   page,
   emptyHousehold: origin,
 }) => {
@@ -57,4 +57,27 @@ test("keeps focus and the chores switch in place as the date and the people arri
   );
 
   expect(await page.evaluate("[...window.switchPlaces]")).toHaveLength(1);
+
+  for (const [view, name] of [
+    ["month", "Calendar month"],
+    ["day", "Calendar day"],
+  ] as const) {
+    const events = Promise.withResolvers<void>();
+    await page.route(`${origin}/api/occurrences?*`, async (route) => {
+      await events.promise;
+      await route.continue();
+    });
+    await page.goto(`${origin}/calendar?calendarView=${view}`);
+    await page.evaluate("window.show()");
+    const loading = page.getByRole("status").filter({ hasText: "Loading events…" });
+    await expect(loading).toBeVisible();
+    const calendar = page.getByRole("region", { name, exact: true });
+    const height = async () => (await calendar.boundingBox())?.height;
+    await page.evaluate(() => document.fonts.ready);
+    const before = await height();
+    events.resolve();
+    await expect(loading).toHaveCount(0);
+    await expect.poll(height).toBe(before);
+    await page.unroute(`${origin}/api/occurrences?*`);
+  }
 });

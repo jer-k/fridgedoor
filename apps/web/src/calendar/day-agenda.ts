@@ -1,4 +1,3 @@
-import { Button } from "#components/ui/button";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
@@ -24,6 +23,7 @@ import {
   calendarDayRange,
   occurrencesOnDay,
 } from "#domain/day-range";
+import { calendarFailure, calendarStatus } from "./calendar-status.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";
@@ -137,18 +137,9 @@ function reconciledAgendaDetails(
 }
 
 export function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
-  return h.div.class("calendar-feedback").children(
-    error === null
-      ? h.p.attr("role", "status").children("Loading calendar…")
-      : [
-          h.p.attr("role", "alert").children(error),
-          Button<M, "Try again">(h, {
-            label: "Try again",
-            onPress: onRetry,
-            variant: "secondary",
-          }),
-        ],
-  );
+  return error === null
+    ? calendarStatus(h, "Loading calendar…")
+    : calendarFailure(h, error, onRetry);
 }
 
 /** Scope Agenda and People details and occurrence results to the active date and member. */

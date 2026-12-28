@@ -4,6 +4,10 @@ import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { Member } from "@fridgedoor/domain/members";
 import { repeatedCalendarTime } from "./calendar-time-zones.ts";
 import type { Html } from "effect/ui/html";
+import { EmptyState } from "#components/ui/empty-state";
+import { Heading } from "#components/ui/heading";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { DialogTrigger } from "effect/ui/kit";
 import { ChoreList, type ChoreItem } from "./chore-list.ts";
 import "./people-view.css";
@@ -146,6 +150,9 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     return [clockPart(startInstant, start), " – ", clockPart(endInstant, end)];
   };
 
+  const choreHeading = (title: string) =>
+    h.div.class("calendar-people-inset").children(Heading(h, { level: 3, children: [title] }));
+
   const column = (id: string | null, name: string, colour?: string) => {
     const entries = entriesByOwner.get(id) ?? [];
     const overlapping = conflicts(entries);
@@ -198,24 +205,27 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
       .class("calendar-people-column")
       .attr("aria-labelledby", headingId)
       .children(
-        h.h2
-          .id(headingId)
-          .class("calendar-people-heading")
-          .children(
-            colour &&
-              h.span
-                .class("calendar-people-member-mark")
-                .attr("aria-hidden", "true")
-                .style({ "--calendar-people-colour": colourValue(colour) }),
-            h.span.children(name),
-          ),
+        h.div.class("calendar-people-heading").children(
+          Heading(h, {
+            level: 2,
+            id: headingId,
+            children: [
+              colour &&
+                h.span
+                  .class("calendar-people-member-mark")
+                  .attr("aria-hidden", "true")
+                  .style({ "--calendar-people-colour": colourValue(colour) }),
+              h.bdi.children(name),
+            ],
+          }),
+        ),
         props.chores !== undefined &&
           h.div
             .class("calendar-people-chores")
             .children(
-              rows.some((item) => !item.carried) && h.h3.children("Chores"),
+              rows.some((item) => !item.carried) && choreHeading("Chores"),
               rows.some((item) => !item.carried) && ChoreList(h, rows, false, props.chores.onChore),
-              rows.some((item) => item.carried) && h.h3.children("Carried forward"),
+              rows.some((item) => item.carried) && choreHeading("Carried forward"),
               rows.some((item) => item.carried) && ChoreList(h, rows, true, props.chores.onChore),
             ),
         h.div
@@ -223,18 +233,20 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
           .attr("data-after-chores", rows.length > 0 && entries.length > 0 ? "" : undefined)
           .children(
             allDay.length > 0 &&
-              h.ul.class("calendar-people-list").children(allDay.map(renderEntry)),
+              Stack(h, { element: h.ul, gap: "xsmall", children: allDay.map(renderEntry) }),
           ),
         timed.length > 0
-          ? h.ul.class("calendar-people-list").children(timed.map(renderEntry))
+          ? Stack(h, { element: h.ul, gap: "xsmall", children: timed.map(renderEntry) })
           : entries.length === 0 && includesEvents && props.hasEventsRead !== false
-            ? h.p.class("calendar-people-empty").children("No events scheduled.")
+            ? h.div
+                .class("calendar-people-inset")
+                .children(Text(h, { tone: "muted", children: ["No events scheduled."] }))
             : null,
       );
   };
 
   return columns.length === 0 && missing.length === 0 && !shared && props.hasEventsRead !== false
-    ? h.p.class("calendar-feedback").children("No events scheduled.")
+    ? EmptyState(h, { title: "No events scheduled." })
     : h.div
         .class("calendar-people-schedule")
         .attr("data-chores", props.chores === undefined ? undefined : "")
