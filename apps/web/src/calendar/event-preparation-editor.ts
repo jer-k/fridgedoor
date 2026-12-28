@@ -1,3 +1,4 @@
+import { DepartureEvents, type DepartureChange } from "./departure-drafts.ts";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
@@ -38,6 +39,9 @@ import "./event-preparation-editor.css";
 const { eventVersion, travelVersion, version } = PreparationChange.fields;
 
 const Revisions = Schema.Struct({ eventVersion, travelVersion, version });
+
+const changed = (state: DepartureChange["state"]) =>
+  DepartureEvents.ChangedDeparture({ editor: "preparation", state });
 
 const Draft = Schema.Struct({ choice: PreparationChoice, base: Revisions, timeZone: TimeZone });
 
@@ -172,6 +176,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     retrying: Schema.Boolean,
   }),
   message: Message,
+  events: DepartureEvents,
   restore: false,
   queries: {
     preparation: { query: GetDeparturePreparation, args: ({ props }) => props.params },
@@ -215,7 +220,7 @@ export const EventPreparationEditorNoDeps = Html.component({
           choice === undefined
             ? null
             : { choice, base: revisions(choices), timeZone: $.props.timeZone },
-      });
+      }).emit(changed(choice === undefined ? "clean" : "changed"));
     },
     SubmittedLink: ($) => {
       const { draft, saving, issue } = $.model;
@@ -244,7 +249,9 @@ export const EventPreparationEditorNoDeps = Html.component({
         change: PreparationLink.make({ target: draft.choice.target, timeZone: $.props.timeZone }),
       };
 
-      return $.evolve({ submitted: payload, saving: true }).run(submit($.props.params, payload));
+      return $.evolve({ submitted: payload, saving: true })
+        .emit(changed("saving"))
+        .run(submit($.props.params, payload));
     },
     ClickedUnlink: ($, { linkId, base }) => {
       const current = available($.queries.preparation);
@@ -261,7 +268,9 @@ export const EventPreparationEditorNoDeps = Html.component({
 
       const payload = { ...base, change: PreparationUnlink.make({ linkId }) };
 
-      return $.evolve({ submitted: payload, saving: true }).run(submit($.props.params, payload));
+      return $.evolve({ submitted: payload, saving: true })
+        .emit(changed("saving"))
+        .run(submit($.props.params, payload));
     },
     ClickedRetryLoad: ($) =>
       $.model.retrying
@@ -282,7 +291,9 @@ export const EventPreparationEditorNoDeps = Html.component({
         issue !== "unconfirmed" ||
         linkUsesOtherZone(submitted, $.props.timeZone)
         ? $.model
-        : $.evolve({ saving: true, issue: null }).run(submit($.props.params, submitted));
+        : $.evolve({ saving: true, issue: null })
+            .emit(changed("saving"))
+            .run(submit($.props.params, submitted));
     },
     ClickedReviewLatest: ($) => {
       const { draft, saving } = $.model;
@@ -313,7 +324,7 @@ export const EventPreparationEditorNoDeps = Html.component({
         draft: canKeep ? { ...draft, base: revisions(eligible), timeZone: $.props.timeZone } : null,
         submitted: null,
         issue: null,
-      });
+      }).emit(changed(canKeep ? "changed" : "clean"));
     },
     SucceededChange: ($, { version }) => {
       const { draft, submitted } = $.model;
@@ -330,14 +341,16 @@ export const EventPreparationEditorNoDeps = Html.component({
         submitted: null,
         issue: null,
         saving: false,
-      });
+      }).emit(changed(remainingDraft === null ? "clean" : "changed"));
     },
     FailedChange: ($, { issue }) =>
       $.evolve({
         submitted: issue === "unconfirmed" ? $.model.submitted : null,
         issue,
         saving: false,
-      }),
+      }).emit(
+        changed(issue === "unconfirmed" ? issue : $.model.draft === null ? "clean" : "changed"),
+      ),
   },
   view: (h, { draft, submitted, issue, saving, retrying }) => {
     const { preparation, choices } = h.queries;
@@ -578,6 +591,7 @@ export function eventPreparationEditor<M>(
   members: ReadonlyArray<typeof Member.Type>,
   suspended: boolean,
   zoneReview: typeof ZoneReview.Type | undefined,
+  onChange: (change: DepartureChange) => M,
 ) {
   if (occurrence === undefined) return undefined;
 
@@ -589,6 +603,7 @@ export function eventPreparationEditor<M>(
   return EventPreparationEditorNoDeps(h, {
     key: JSON.stringify([calendarId, uid]),
     props: { params: { calendarId, uid }, timeZone, members, suspended, zoneReview },
+    onEmit: { ChangedDeparture: onChange },
   });
 }
 

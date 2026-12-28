@@ -1,3 +1,11 @@
+import {
+  DepartureDrafts,
+  beforeClosing,
+  cleanDeparture,
+  departureMessages,
+  departureQuestion,
+  hasDepartureDraft,
+} from "./departure-drafts.ts";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
@@ -71,6 +79,7 @@ export function calendarMonthLabel(date: string, locale: string) {
 
 /** Calendar page inputs, with the parent supplying the current clock and roster. */
 export const MonthViewProps = Schema.Struct({
+  editorOpen: Schema.optional(Schema.Boolean),
   zoneReview: Schema.optional(ZoneReview),
   date: CalendarDate,
   now: UtcDateTime,
@@ -110,7 +119,7 @@ export const MonthViewMessage = UiSchema.TaggedEnum({
   Paged: { index: Schema.Int },
   ChangedDate: {},
   LeftMonthView: {},
-  ClosedDetails: {},
+  ...departureMessages,
   ClickedEditEvent: OpenEventEditor.fields,
   ReconciledDetails: {},
   ClickedRetry: {},
@@ -235,6 +244,7 @@ export const MonthViewNoDeps = Html.component({
   name: "MonthView",
   props: MonthViewProps,
   model: Schema.Struct({
+    departure: DepartureDrafts,
     selected: Schema.NullOr(Selection),
     focus: Schema.NullOr(Schema.Struct({ from: CalendarDate, to: CalendarDate })),
     returnToMonth: Schema.Boolean,
@@ -264,7 +274,7 @@ export const MonthViewNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ selected: null, focus: null, returnToMonth: false }),
+  init: () => ({ departure: cleanDeparture, selected: null, focus: null, returnToMonth: false }),
   update: {
     Paged: ($, { index }) => {
       const period = calendarMonthPeriod($.props.date);
@@ -302,18 +312,30 @@ export const MonthViewNoDeps = Html.component({
       return snapshot === undefined
         ? $.model
         : $.evolve({
+            departure: cleanDeparture,
             selected: { day, calendarId, occurrenceId, date, member, timeZone, snapshot },
             focus: null,
             returnToMonth: false,
           });
     },
-    ClosedDetails: ($) =>
-      $.evolve({
+    ChangedDeparture: ($, { editor, state }) =>
+      $.evolve({ departure: { ...$.model.departure, [editor]: state } }),
+    KeptDeparture: ($) => $.evolve({ departure: { ...$.model.departure, asking: false } }),
+    ClosedDetails: ($, { discard }) => {
+      const departure = beforeClosing($.model.departure, discard);
+
+      if (departure !== null) return $.evolve({ departure });
+
+      return $.evolve({
+        departure: cleanDeparture,
         selected: null,
         returnToMonth: $.model.selected !== null && $.model.selected.timeZone !== $.props.timeZone,
-      }),
+      });
+    },
     ClickedEditEvent: ($, target) =>
-      $.evolve({ selected: null }).emit(MonthViewEvents.ClickedEditEvent(target)),
+      $.evolve({ selected: hasDepartureDraft($.model.departure) ? $.model.selected : null }).emit(
+        MonthViewEvents.ClickedEditEvent(target),
+      ),
     ReconciledDetails: ($) => {
       const selected = reconciledMonthDetails($.model.selected, $.props, $.queries.occurrences);
 
@@ -342,7 +364,7 @@ export const MonthViewNoDeps = Html.component({
         Subscription.make("month-details", Stream.succeed(MonthViewMessage.ReconciledDetails())),
     ];
   },
-  view: (h, { selected: storedSelection, focus, returnToMonth }) => {
+  view: (h, { departure, selected: storedSelection, focus, returnToMonth }) => {
     const { date, now, timeZone, locale, members } = h.props;
     const { index, max } = calendarMonthPeriod(date);
     const result = h.queries.occurrences;
@@ -368,10 +390,22 @@ export const MonthViewNoDeps = Html.component({
     const calendar = selected === null ? undefined : calendars.get(selected.calendarId);
     const occurrence = selected?.snapshot;
 
-    const travel = h.props.editable ? eventTravelEditor(h, occurrence, pending) : undefined;
+    const suspended = pending || h.props.editorOpen === true;
+
+    const travel = h.props.editable
+      ? eventTravelEditor(h, occurrence, suspended, MonthViewMessage.ChangedDeparture)
+      : undefined;
 
     const preparation = h.props.editable
-      ? eventPreparationEditor(h, occurrence, timeZone, members, pending, h.props.zoneReview)
+      ? eventPreparationEditor(
+          h,
+          occurrence,
+          timeZone,
+          members,
+          suspended,
+          h.props.zoneReview,
+          MonthViewMessage.ChangedDeparture,
+        )
       : undefined;
 
     const detailTriggerId = (day: string, occurrenceId: string) =>
@@ -490,7 +524,7 @@ export const MonthViewNoDeps = Html.component({
             ),
         ],
       }),
-      CalendarDetails(h, details, MonthViewMessage.ClosedDetails(), {
+      CalendarDetails(h, details, MonthViewMessage.ClosedDetails({}), {
         triggerId,
         content: [
           occurrence &&
@@ -499,6 +533,11 @@ export const MonthViewNoDeps = Html.component({
           travel,
           preparation,
         ],
+        discard: departureQuestion(
+          departure,
+          MonthViewMessage.KeptDeparture(),
+          MonthViewMessage.ClosedDetails({ discard: true }),
+        ),
         edit:
           !pending &&
           h.props.editable &&

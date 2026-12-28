@@ -1,3 +1,4 @@
+import { asked } from "../support/discard-question.ts";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Predicate, Schema } from "effect";
 import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
@@ -219,6 +220,10 @@ test("protects a preparation selection through a conflict and retries an uncerta
   await expect(save).toHaveAccessibleDescription("Pack swim bag · Robin");
   await save.press("Enter");
   await expect(region.getByRole("alert")).toContainText("couldn’t be confirmed");
+  const { question, keep, discard } = asked(page);
+  await page.keyboard.press("Escape");
+  await expect(question).toContainText("This may already be saved");
+  await keep.tap();
   await region.getByRole("button", { name: "Retry preparation change" }).tap();
   await expect(region.getByRole("alert")).toHaveCount(0);
   await expect(region.getByText(task.title, { exact: true })).toBeVisible();
@@ -265,8 +270,28 @@ test("protects a preparation selection through a conflict and retries an uncerta
   });
   await expect(await request.get(`${emptyHousehold}/api/tasks/${task.id}`)).toBeOK();
 
-  await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await close.press("Enter");
+  await expect(keep).toBeFocused();
+  await keep.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(close).toBeFocused();
+  await expect(choice).toHaveText(draft);
+  await expect(travel).toHaveValue("35");
+  await dialog.getByRole("button", { name: "Edit event" }).press("Enter");
+  const editor = page.getByRole("dialog", { name: "Edit event" });
+  await settledSheet(editor);
+  await expect(page.getByRole("textbox", { name: "Travel minutes" })).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Personal chore" })).toBeHidden();
+  await editor.getByRole("button", { name: "Cancel" }).tap();
+  await expect(editor).toBeHidden();
+  await expect(choice).toHaveText(draft);
+  await expect(travel).toHaveValue("35");
+  await travel.focus();
+  await page.keyboard.press("Escape");
+  await discard.tap();
   await expect(opener).toBeFocused();
+  expect(puts).toHaveLength(4);
   await page.getByRole("button", { name: /Soccer practice/u }).tap();
   await expect(page.getByRole("region", { name: "Departure preparation" })).toContainText(
     "Preparation is available for one-time events.",
@@ -857,7 +882,8 @@ test("Calendar requires a fresh check-off after a rejected zone is restored", as
   await page.goto(emptyHousehold + path);
   await ready;
   await page.getByRole("button", { name: /Swim lesson/u }).tap();
-  await page.clock.runFor(34);
+  await page.clock.runFor(120);
+  await settledSheet(page.getByRole("dialog", { name: appointment.title }));
   const panel = page.getByRole("region", { name: "Departure preparation" });
   const complete = panel.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
   await expect(complete).toBeEnabled();

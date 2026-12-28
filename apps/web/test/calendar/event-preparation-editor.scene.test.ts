@@ -1,3 +1,4 @@
+import { DepartureEvents, type DepartureChange } from "../../src/calendar/departure-drafts.ts";
 import { TrackSelectInput } from "#components/ui/select";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarReadFailed } from "#queries/calendar";
@@ -21,6 +22,9 @@ import {
   EventPreparationEditorNoDeps,
   RefreshEventPreparation,
 } from "../../src/calendar/event-preparation-editor.ts";
+
+const departure = (state: DepartureChange["state"]) =>
+  DepartureEvents.ChangedDeparture({ editor: "preparation", state });
 
 const params = { calendarId: "home", uid: "practice" };
 
@@ -97,9 +101,11 @@ const afterUnlink = Effect.fnUntraced(function* (
     .loaded("preparation", checklist(initial, [linked]))
     .loaded("choices", choices(initial, [selected]))
     .send(Message.ChangedSlot({ key: selectedKey }))
+    .emitted(departure("changed"))
     .loaded("preparation", checklist(beforeUnlink, [linked]))
     .loaded("choices", choices(beforeUnlink, [selected]))
     .send(Message.ClickedUnlink({ linkId: linked.linkId, base: beforeUnlink }))
+    .emitted(departure("saving"))
     .expectExact(
       ChangeEventPreparation.make({
         params,
@@ -108,7 +114,8 @@ const afterUnlink = Effect.fnUntraced(function* (
     )
     .resolve(ChangeEventPreparation, Message.SucceededChange({ version: confirmed.version }))
     .loaded("preparation", preparation)
-    .loaded("choices", eligible);
+    .loaded("choices", eligible)
+    .emitted(departure("changed"));
 
   const scene = yield* HtmlScene.make(EventPreparationEditorNoDeps, props);
 
@@ -132,10 +139,12 @@ it.effect("keeps an eligible selection ready to link after a confirmed unlink", 
     scene.expect(link).toHaveAttribute("aria-disabled", false);
     scene
       .submit(link)
+      .emitted(departure("saving"))
       .expectMount(TrackSelectInput({}))
       .expectExact(linkSelected(confirmed))
       .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
       .waitExpired(ChangeEventPreparation)
+      .emitted(departure("clean"))
       .expectMount(TrackSelectInput({}));
   }),
 );
@@ -150,15 +159,18 @@ it.effect("requires review when the refetch sees a later checklist revision", ()
     scene.expect(link).toHaveAttribute("aria-disabled", "true");
     scene
       .click(review)
+      .emitted(departure("changed"))
       .expectMount(TrackSelectInput({}))
       .expect(choice)
       .toHaveText("Pack bag · Robin");
     scene
       .submit(link)
+      .emitted(departure("saving"))
       .expectMount(TrackSelectInput({}))
       .expectExact(linkSelected(latest))
       .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
       .waitExpired(ChangeEventPreparation)
+      .emitted(departure("clean"))
       .expectMount(TrackSelectInput({}));
   }),
 );
@@ -184,6 +196,7 @@ it.effect("requires review when the selected chore changes during an unlink", ()
     scene.expect(link).toHaveAttribute("aria-disabled", "true");
     scene
       .click(review)
+      .emitted(departure("clean"))
       .expectMount(TrackSelectInput({}))
       .expect(choice)
       .toHaveText("Choose a chore");
@@ -280,13 +293,18 @@ it.effect("ignores a removed option but accepts an explicit clear", () =>
       .loaded("preparation", checklist(initial, []))
       .loaded("choices", choices(initial, [selected]))
       .send(Message.ChangedSlot({ key: selectedKey }))
+      .emitted(departure("changed"))
       .send(Message.ChangedSlot({ key: "removed" }))
       .send(Message.SubmittedLink())
+      .emitted(departure("saving"))
       .expectExact(linkSelected(initial))
       .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
       .waitExpired(ChangeEventPreparation)
+      .emitted(departure("clean"))
       .send(Message.ChangedSlot({ key: selectedKey }))
+      .emitted(departure("changed"))
       .send(Message.ChangedSlot({ key: "" }))
+      .emitted(departure("clean"))
       .send(Message.SubmittedLink())
       .expectNone();
   }),
@@ -301,14 +319,18 @@ it.effect("rejects a queued submission until the changed revision is reviewed", 
       .loaded("preparation", checklist(initial, []))
       .loaded("choices", choices(initial, [selected]))
       .send(Message.ChangedSlot({ key: selectedKey }))
+      .emitted(departure("changed"))
       .loaded("preparation", checklist(latest, []))
       .loaded("choices", choices(latest, [selected]))
       .send(Message.SubmittedLink())
       .expectNone()
       .send(Message.ClickedReviewLatest())
+      .emitted(departure("changed"))
       .send(Message.SubmittedLink())
+      .emitted(departure("saving"))
       .expectExact(linkSelected(latest))
       .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
-      .waitExpired(ChangeEventPreparation);
+      .waitExpired(ChangeEventPreparation)
+      .emitted(departure("clean"));
   }),
 );

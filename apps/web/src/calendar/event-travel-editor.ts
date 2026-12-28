@@ -1,3 +1,4 @@
+import { DepartureEvents, type DepartureChange } from "./departure-drafts.ts";
 import { readWaiting } from "#queries/retry-failed-read";
 import {
   GetDeparturePreparation,
@@ -24,6 +25,9 @@ import { Text } from "../components/ui/text.ts";
 import { CalendarApi, DeparturePreparationApi } from "../services/api.ts";
 import { eventReminderExceptionEditor } from "./event-reminder-exception-editor.ts";
 import "./event-travel-editor.css";
+
+const changed = (state: DepartureChange["state"]) =>
+  DepartureEvents.ChangedDeparture({ editor: "travel", state });
 
 const Draft = Schema.Struct({ text: Schema.String, base: EventTravel });
 
@@ -106,6 +110,15 @@ function readMinutes(text: string) {
   return /^\d+$/u.test(text.trim()) && isTravelMinutes(value) ? value : null;
 }
 
+function travelState(draft: typeof Draft.Type | null) {
+  if (draft === null) return "clean";
+  const saved = draft.base.travelMinutes;
+
+  return (draft.text === "" ? saved === null : saved !== null && readMinutes(draft.text) === saved)
+    ? "clean"
+    : "changed";
+}
+
 function sameVersion(left: typeof EventTravel.Type, right: typeof EventTravel.Type) {
   return left.version === right.version && left.eventVersion === right.eventVersion;
 }
@@ -125,6 +138,7 @@ export const EventTravelEditorNoDeps = Html.component({
     saved: Schema.Boolean,
   }),
   message: Message,
+  events: DepartureEvents,
   restore: false,
   queries: {
     travel: { query: GetEventTravel, args: ({ props }) => props.params },
@@ -156,7 +170,9 @@ export const EventTravelEditorNoDeps = Html.component({
 
       if (!sameVersion(base, travel.value)) return $.model;
 
-      return $.evolve({ draft: { text, base }, saved: false });
+      return $.evolve({ draft: { text, base }, saved: false }).emit(
+        changed(travelState({ text, base })),
+      );
     },
     SubmittedTravel: ($) => {
       const { draft, submitted, issue } = $.model;
@@ -179,10 +195,9 @@ export const EventTravelEditorNoDeps = Html.component({
 
       const payload = { ...draft.base, travelMinutes };
 
-      return $.evolve({ submitted: payload, saving: true }).run(
-        save($.props.params, payload),
-        focusMinutes,
-      );
+      return $.evolve({ submitted: payload, saving: true })
+        .emit(changed("saving"))
+        .run(save($.props.params, payload), focusMinutes);
     },
     ClearedTravel: ($) => {
       const { draft, submitted, issue } = $.model;
@@ -206,7 +221,9 @@ export const EventTravelEditorNoDeps = Html.component({
         submitted: payload,
         saving: true,
         saved: false,
-      }).run(save($.props.params, payload), focusMinutes);
+      })
+        .emit(changed("saving"))
+        .run(save($.props.params, payload), focusMinutes);
     },
     ClickedRetryLoad: ($) =>
       $.model.retrying
@@ -223,10 +240,9 @@ export const EventTravelEditorNoDeps = Html.component({
 
       return $.props.suspended || saving || submitted === null || issue !== "unconfirmed"
         ? $.model
-        : $.evolve({ saving: true, issue: null }).run(
-            save($.props.params, submitted),
-            focusMinutes,
-          );
+        : $.evolve({ saving: true, issue: null })
+            .emit(changed("saving"))
+            .run(save($.props.params, submitted), focusMinutes);
     },
     ClickedUseLatest: ($) => {
       const travel = $.queries.travel;
@@ -234,22 +250,27 @@ export const EventTravelEditorNoDeps = Html.component({
       if ($.props.suspended || $.model.saving || !AsyncResult.isSuccess(travel) || travel.waiting)
         return $.model;
 
-      const draft = $.model.draft;
+      const draft = $.model.draft === null ? null : { ...$.model.draft, base: travel.value };
 
       return $.evolve({
-        draft: draft === null ? null : { ...draft, base: travel.value },
+        draft,
         submitted: null,
         issue: null,
-      }).run(focusMinutes);
+      })
+        .emit(changed(travelState(draft)))
+        .run(focusMinutes);
     },
-    FinishedSave: ($, { issue }) =>
-      $.evolve({
-        draft: issue === null ? null : $.model.draft,
+    FinishedSave: ($, { issue }) => {
+      const draft = issue === null ? null : $.model.draft;
+
+      return $.evolve({
+        draft,
         submitted: issue === "unconfirmed" ? $.model.submitted : null,
         saving: false,
         issue,
         saved: issue === null,
-      }),
+      }).emit(changed(issue === "unconfirmed" ? issue : travelState(draft)));
+    },
   },
   view: (h, { draft, submitted, saving, issue, saved, retrying }) => {
     const result = h.queries.travel;
@@ -453,6 +474,7 @@ export function eventTravelEditor<M>(
   h: Html.H<M>,
   occurrence: Occurrence | undefined,
   suspended: boolean,
+  onChange: (change: DepartureChange) => M,
 ) {
   if (occurrence === undefined || !("startInstant" in occurrence)) return undefined;
 
@@ -467,6 +489,7 @@ export function eventTravelEditor<M>(
       EventTravelEditorNoDeps(h, {
         key: JSON.stringify([calendarId, uid]),
         props: { params: { calendarId, uid }, suspended },
+        onEmit: { ChangedDeparture: onChange },
       }),
       eventReminderExceptionEditor(h, occurrence, suspended),
     ],

@@ -1,3 +1,4 @@
+import { asked } from "../support/discard-question.ts";
 import { expect, type APIRequestContext } from "@playwright/test";
 import { Schema } from "effect";
 import { DateValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
@@ -96,6 +97,8 @@ test("protects a Calendar travel draft through conflicts and retries the same se
     overrides: [],
   });
 
+  const releaseSave = Promise.withResolvers<void>();
+  const saving = Promise.withResolvers<void>();
   const putBodies: Array<string | null> = [];
   await page.route(travelUrl, async (route) => {
     if (route.request().method() !== "PUT") {
@@ -106,7 +109,11 @@ test("protects a Calendar travel draft through conflicts and retries the same se
 
     putBodies.push(route.request().postData());
 
-    if (putBodies.length === 1) await setTravel(request, travelUrl, 20);
+    if (putBodies.length === 1) {
+      saving.resolve();
+      await releaseSave.promise;
+      await setTravel(request, travelUrl, 20);
+    }
 
     if (putBodies.length === 2 || putBodies.length === 4) {
       await expect(await route.fetch()).toBeOK();
@@ -131,6 +138,11 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   await expect(input).toHaveValue("1.5");
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await expect(save).toBeDisabled();
+  const { keep } = asked(page);
+  await page.keyboard.press("Escape");
+  await keep.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("1.5");
   await input.fill("");
   await expect(input).not.toHaveAttribute("aria-invalid", "true");
   await expect(save).toBeDisabled();
@@ -166,6 +178,17 @@ test("protects a Calendar travel draft through conflicts and retries the same se
 
   await expect(travel).toHaveAttribute("data-prevent-idle", "");
   await save.press("Enter");
+
+  try {
+    await saving.promise;
+    await page.keyboard.press("Escape");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveJSProperty("readOnly", true);
+    await expect(asked(page).question).toHaveCount(0);
+  } finally {
+    releaseSave.resolve();
+  }
+
   await expect(travel.getByRole("alert")).toContainText("changed");
   await expect(travel).toContainText("Saved travel time: 20 min");
   await expect(input).toHaveValue("0035");

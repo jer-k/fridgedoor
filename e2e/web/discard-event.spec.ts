@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Schema } from "effect";
-import { DateValue } from "../../packages/calendar/src/model-entry.ts";
+import { DateValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import {
   allocateAppEventUid,
   StoredEvent,
@@ -289,13 +289,36 @@ test.describe("on Android", () => {
   test("Back asks before losing an event's change, and Back again keeps editing", async ({
     page,
     browserName,
+    request,
     calendar,
   }) => {
     test.skip(browserName !== "chromium", "Android's Back reaches the page through CloseWatcher.");
 
     const back = await captureBack(page);
     const { question } = asked(page);
+    await seed(request, calendar.eventsUrl, {
+      event: {
+        uid: "lesson",
+        calendarId: calendar.id,
+        title: "School",
+        start: ZonedValue.make({ value: day + "T12:00:00", timeZone: "UTC" }),
+      },
+      overrides: [],
+    });
     await calendar.open();
+    await page.getByRole("button", { name: /School/u }).tap();
+    const minutes = page.getByRole("textbox", { name: "Travel minutes" });
+    await minutes.fill("17");
+    await back();
+    await expect(question).toBeVisible();
+    await back();
+    await expect(minutes).toBeFocused();
+    await expect(minutes).toHaveValue("17");
+    await minutes.fill("");
+    await back();
+    await expect(minutes).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+
     let sheet = await addEvent(page);
     await back();
     await expect(sheet).toHaveCount(0);

@@ -139,6 +139,7 @@ const Props = Schema.Struct({
   gridAvailable: Schema.Boolean,
   people: Schema.optional(
     Schema.Struct({
+      editorOpen: Schema.optional(Schema.Boolean),
       now: UtcDateTime,
       calendars: Schema.Array(StoredCalendar),
       requestedDate: Schema.optional(CalendarDate),
@@ -421,6 +422,7 @@ export const CalendarChoresNoDeps = Html.component({
           member: h.props.member,
           calendars: people.calendars,
           now: people.now,
+          editorOpen: people.editorOpen,
           chores: shown === undefined ? undefined : items,
         },
         onEmit: {
