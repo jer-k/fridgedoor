@@ -2251,8 +2251,8 @@ test.describe("Calendar Agenda route", () => {
     );
 
     expect(adaTop).toBe(everyoneTop);
-    expect(robinTop).toBe(maxTop);
-    expect(maxTop).toBeGreaterThan(adaTop!);
+    expect(maxTop).toBe(everyoneTop);
+    expect(robinTop).toBeGreaterThan(everyoneTop!);
 
     await expectNoPageOverflow(page);
 
