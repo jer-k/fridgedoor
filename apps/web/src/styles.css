@@ -795,7 +795,7 @@ body {
   font: inherit;
 }
 
-:is(.editor-field, .event-editor-field) select:not([multiple], [size]) {
+.editor-field select:not([multiple], [size]) {
   block-size: max(2em, var(--fd-orchard-target-size));
   padding-block: 0;
 }

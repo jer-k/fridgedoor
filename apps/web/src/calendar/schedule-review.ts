@@ -43,6 +43,8 @@ import {
   proposedSchedule,
   scheduleLabel,
   scheduleTarget,
+  unchangedDay,
+  unchangedTime,
 } from "./schedule-change.ts";
 import { SeriesEditScope, seriesEditorZone } from "./series-edit.ts";
 import "./schedule-review.css";
@@ -826,9 +828,9 @@ export const ScheduleReviewNoDeps = Review.make({
           ? "The save could not be confirmed. Close and check the latest schedule before making another change."
           : "The undo could not be confirmed. Close and check whether the original schedule was restored.";
 
-    const failure = uncertain
-      ? unconfirmed
-      : (model.issue ?? (problem === checking ? null : problem));
+    /** Nothing has gone wrong: the check is running, or nothing has been changed yet. */
+    const waiting = problem === checking || problem === unchangedTime || problem === unchangedDay;
+    const failure = uncertain ? unconfirmed : (model.issue ?? (waiting ? null : problem));
 
     const alert = Alert(h, {
       tone: "danger",
@@ -852,23 +854,22 @@ export const ScheduleReviewNoDeps = Review.make({
     const quiet = Text(h, {
       tone: "muted",
       element: h.p.attr("role", "status"),
-      children: [!busy && problem === checking && !model.issue ? checking : again],
+      children: [!busy && !model.issue && waiting ? problem : again],
     });
 
-    /**
-     * Holds room for the commonest message, so the fields and buttons stay put
-     * while the check runs and ends.
-     */
+    /** Room for a line of quiet text, so the fields and buttons stay put as the check ends. */
+    const reserved = [checking, unchangedTime].map((words) =>
+      h.div
+        .key(words)
+        .class("schedule-reserve")
+        .children(Text(h, { tone: "muted", children: [words] })),
+    );
+
     const messages = h.div
       .class("schedule-messages")
       .children(
-        (editing || undoVersion !== null) &&
-          h.div
-            .class("schedule-reserve")
-            .children(
-              Alert(h, { tone: "danger", live: false, message: "Choose a different time or day." }),
-            ),
-        h.div.children(alert, quiet),
+        ...(editing || undoVersion !== null ? reserved : []),
+        h.div.key("message").children(alert, quiet),
       );
 
     const retitled = h.p

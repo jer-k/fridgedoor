@@ -84,7 +84,9 @@ async function open(page: Page) {
     .getByRole("dialog", { name: title, exact: true })
     .getByRole("button", { name: "Move or resize" })
     .tap();
-  await expect(dialog.getByRole("alert")).toHaveText("Choose a different time or day.");
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "Choose a different time or day." }),
+  ).toBeVisible();
   await settledSheet(dialog);
 }
 
