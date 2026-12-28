@@ -2,15 +2,12 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Icon, type IconGlyph } from "./icon.ts";
 
-/** What an empty card, section or page says, and the one thing to do about it. */
 export type EmptyStateOptions<M, R> = {
-  /** A short line saying what is missing, such as "No chores tonight". */
   readonly title: string;
   /** Says what will show up here, or how to get it to. */
   readonly message?: string | undefined;
   /** Decorative: the title must make sense without it. */
   readonly icon?: IconGlyph | undefined;
-  /** One control, such as a `Button` that adds the first item. */
   readonly action?: View.Element<M, R> | undefined;
 };
 

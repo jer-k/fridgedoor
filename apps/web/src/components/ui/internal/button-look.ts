@@ -13,7 +13,6 @@ const variants = {
   danger: { rest: "bg-danger-surface text-danger", hover: "hover:bg-danger-surface-hover" },
 };
 
-/** How much a button stands out, from the page's main action to a destructive one. */
 export type ButtonVariant = keyof typeof variants;
 
 /**
@@ -71,7 +70,6 @@ export const ButtonLabel = <M>(
   );
 };
 
-/** Covers a button's contents while its work runs. */
 export const ButtonSpinner = <M>(h: Html.H<M>): View.Element<M> =>
   View.build(h.span.class("absolute inset-0 flex items-center justify-center"), [
     h.span

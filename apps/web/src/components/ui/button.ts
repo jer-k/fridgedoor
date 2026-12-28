@@ -14,7 +14,6 @@ import "./button.css";
 
 export type { ButtonVariant } from "./internal/button-look.ts";
 
-/** Every button variant, for showcases and controls. */
 export const buttonVariants: ReadonlyArray<ButtonVariant> = [
   "primary",
   "secondary",
@@ -40,12 +39,7 @@ export const pressWithId =
   (element: ButtonElement<M>) =>
     element.on("click", () => pressed(SecureRandom.uuidV4Unsafe()));
 
-/**
- * What a button shows and does. There is no way to add classes or styles:
- * choose a `variant`, and let density tokens size it.
- */
 export type ButtonOptions<M, R, Label extends string> = {
-  /** The visible text. */
   readonly label: Label;
   readonly variant?: ButtonVariant | undefined;
   readonly icon?: IconGlyph | undefined;
@@ -71,7 +65,6 @@ export type ButtonOptions<M, R, Label extends string> = {
        * size, name and focus, and sends no press.
        */
       readonly pending?: boolean | undefined;
-      /** State of the disclosure controlled by this button. */
       readonly expanded?: boolean | undefined;
       /** ID of the mounted disclosure or the panel a submit button takes you to. */
       readonly controls?: string | undefined;
@@ -101,11 +94,6 @@ export type ButtonOptions<M, R, Label extends string> = {
     ))
 );
 
-/**
- * The library's button: a native button with an Orchard look, built on the
- * kit's `Button`. It returns a finished element, so callers cannot chain
- * classes, styles or attributes onto it.
- */
 export const Button = <M, const Label extends string, R = never>(
   h: Html.H<M>,
   options: ButtonOptions<M, R, Label>,

@@ -8,11 +8,9 @@ import type { Html } from "effect/ui/html";
 export interface SectionOptions<M, C extends View.Children<M>, R = never> {
   /** The visible heading, which also names the landmark. */
   readonly title: string;
-  /** A short plain line under the title, such as "24 saved". */
   readonly detail?: string | undefined;
   /** The heading's rank in the page outline. Defaults to 2. */
   readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
-  /** One control for the whole section. */
   readonly action?: View.Content<M, R> | undefined;
   /** Cards or lists, stacked in one column. */
   readonly children: C;

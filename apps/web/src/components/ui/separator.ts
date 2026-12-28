@@ -2,10 +2,6 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Separator as KitSeparator } from "effect/ui/kit";
 
-/**
- * Which way a separator runs, and the optional words in the middle of a
- * horizontal one. A vertical separator takes no `label`.
- */
 export type SeparatorOptions =
   | {
       readonly orientation?: "horizontal" | undefined;

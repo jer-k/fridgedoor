@@ -4,10 +4,8 @@ import "./piece.css";
 /** The space between a layout piece's children: 4, 8, 12, 16 or 24px, larger on walls. */
 export type Gap = "xsmall" | "small" | "medium" | "large" | "xlarge";
 
-/** Every gap, smallest first, for showcases and controls. */
 export const gaps: ReadonlyArray<Gap> = ["xsmall", "small", "medium", "large", "xlarge"];
 
-/** The utility each gap draws. */
 export const gapClasses: Record<Gap, string> = {
   xsmall: "gap-1",
   small: "gap-2",

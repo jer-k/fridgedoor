@@ -41,10 +41,6 @@ export const SettleOnEnter = Mount.makeStream("SettleOnEnter", {}, (box: HTMLEle
   ),
 );
 
-/**
- * What a number box holds and reports. There is no way to add classes or
- * styles, and no way to draw one outside a `Field`.
- */
 export interface NumberInputOptions<M> {
   /** The value `Field` hands to `control`, which names and describes the input. */
   readonly field: FieldControl;

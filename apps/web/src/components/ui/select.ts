@@ -16,7 +16,6 @@ import {
 } from "./internal/popup-look.ts";
 import "./select.css";
 
-/** One choice in a select, such as "Every week". */
 export type SelectOption<Value extends string> = {
   /** Unique among the options. An empty string is a choice like any other. */
   readonly value: Value;
@@ -28,10 +27,6 @@ export type SelectOption<Value extends string> = {
   readonly disabled?: boolean | undefined;
 };
 
-/**
- * What a select shows and does. There is no way to add classes or styles, and
- * no multiple selection, search, groups, icons or `open` option.
- */
 export type SelectOptions<M, Value extends string> = {
   /** Focus the closed trigger with `HtmlCommand.focus`. */
   readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
@@ -43,7 +38,6 @@ export type SelectOptions<M, Value extends string> = {
    * keep a disabled option for it.
    */
   readonly value: NoInfer<Value> | null;
-  /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<SelectOption<Value>>;
   /** Maps a pick to a message. Not sent for the option already picked. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;

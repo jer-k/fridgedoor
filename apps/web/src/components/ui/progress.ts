@@ -3,10 +3,6 @@ import type { Html } from "effect/ui/html";
 import { Progress as KitProgress } from "effect/ui/kit";
 import "./progress.css";
 
-/**
- * What a progress bar shows. There is no way to add classes or styles, and
- * the value is always known.
- */
 export type ProgressOptions = {
   /** Tells this bar apart from its siblings. Use a stable name, never a list index. */
   readonly key: string;

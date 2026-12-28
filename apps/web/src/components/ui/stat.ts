@@ -3,11 +3,8 @@ import type { Html } from "effect/ui/html";
 
 /** What a stat shows. Every string is text the caller has already formatted. */
 export type StatOptions = {
-  /** The number worth reading, such as "12", "$12.50", "3 of 5" or "72°". */
   readonly value: string;
-  /** What the value counts, such as "Stars". */
   readonly label: string;
-  /** A short line under the value, such as "8 to go for movie night". */
   readonly detail?: string | undefined;
 };
 

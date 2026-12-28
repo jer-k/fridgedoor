@@ -26,7 +26,6 @@ const tones = {
 /** What kind of news an alert carries. Each tone has its own color, icon and spoken name. */
 export type AlertTone = keyof typeof tones;
 
-/** Every alert tone, for showcases and controls. */
 export const alertTones: ReadonlyArray<AlertTone> = ["info", "success", "warning", "danger"];
 
 /**

@@ -17,16 +17,13 @@ const tones = {
   loading: { icon: loaderCircle, name: "In progress", color: "text-muted" },
 } satisfies Record<string, { icon: IconGlyph; name: string; color: string }>;
 
-/** What happened: it worked, it failed, or it is still going. */
 export type ToastTone = keyof typeof tones;
 
-/** Every toast tone, for showcases and controls. */
 export const toastTones: ReadonlyArray<ToastTone> = ["success", "danger", "loading"];
 
 const toneOf = (type: string | undefined) =>
   type === "success" || type === "danger" || type === "loading" ? tones[type] : undefined;
 
-/** What one toast says. */
 export type ToastOptions = {
   /**
    * Names the toast. Posting the same `id` again replaces it, so build it from
@@ -71,7 +68,6 @@ export const showToast = (options: ToastOptions) => {
   };
 };
 
-/** The request that closes the toast `id`, such as a loading one that has nothing to say. */
 export const closeToast = (id: string) => ({ _tag: "RequestedClose" as const, id });
 
 /** What `$.send` names to post a toast. It is the kit's `ToastProvider`. */
@@ -286,7 +282,6 @@ const ToastOverflow = Html.component({
   view: () => View.text(""),
 });
 
-/** Where the toasts go. It takes the app and draws nothing else to configure. */
 export type ToastRegionOptions<M, R> = {
   readonly children: ReadonlyArray<View.Input<M, R>>;
 };

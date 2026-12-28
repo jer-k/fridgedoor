@@ -17,7 +17,6 @@ const pressable = [
   "group-first:before:-top-2 group-first:after:-top-2 group-last:before:-bottom-2 group-last:after:-bottom-2",
 ].join(" ");
 
-/** What a list holds and how assistive technology names it. */
 export type ListOptions<C> = {
   /** An accessible name, such as "Tonight's chores". */
   readonly label?: string | undefined;
@@ -41,12 +40,9 @@ export const List = <M, const C extends View.Children<M>>(
   return View.build(element, options.children);
 };
 
-/** What one row shows, and what pressing it does. */
 export type ListRowOptions<M, L, T> = {
-  /** Identifies the row among its siblings. */
   readonly key: string;
   readonly title: string;
-  /** A second line under the title, such as who and when. */
   readonly detail?: string | undefined;
   /** A checkbox, avatar or icon before the text. */
   readonly leading?: View.Content<M, L> | undefined;

@@ -55,7 +55,6 @@ export type DialogOptions<M, RC, RA, RT> = {
   readonly focusTitle?: boolean | undefined;
 } & (
   | {
-      /** Draws the button that opens the dialog. */
       readonly trigger: (part: DialogPart<M>) => View.Element<M, RT>;
       readonly onOpen: NoInfer<M>;
     }

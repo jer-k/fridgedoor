@@ -92,7 +92,6 @@ export type SheetOptions<M, RC, RA, RT> = {
   readonly focusTitle?: boolean | undefined;
 } & (
   | {
-      /** Draws the button that opens the sheet. */
       readonly trigger: (part: SheetPart<M>) => View.Element<M, RT>;
       readonly onOpen: NoInfer<M>;
     }

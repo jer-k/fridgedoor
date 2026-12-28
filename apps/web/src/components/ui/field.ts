@@ -60,7 +60,6 @@ export interface FieldPopupControl<M> extends FieldControl {
   ) => View.Element<M, R>;
 }
 
-/** What a field says about its control. */
 export interface FieldText {
   /** Tells fields under one parent apart. Use a stable name, never a list index. */
   readonly key: string;

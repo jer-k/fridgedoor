@@ -19,7 +19,6 @@ const tones = {
  */
 export type BadgeTone = keyof typeof tones;
 
-/** Every badge tone, for showcases and controls. */
 export const badgeTones: ReadonlyArray<BadgeTone> = ["neutral", "accent", "warning", "danger"];
 
 /**
@@ -27,7 +26,6 @@ export const badgeTones: ReadonlyArray<BadgeTone> = ["neutral", "accent", "warni
  * color and icon only support it. There is no way to add classes or styles.
  */
 export interface BadgeOptions {
-  /** The visible text, such as "Done", "Late" or "3 left". */
   readonly label: string;
   /** Defaults to `neutral`. */
   readonly tone?: BadgeTone | undefined;

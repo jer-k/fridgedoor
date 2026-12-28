@@ -14,7 +14,6 @@ export class IconGlyph {
     this.#paths = paths;
   }
 
-  /** The SVG path data, in drawing order. */
   get paths(): ReadonlyArray<string> {
     return this.#paths;
   }

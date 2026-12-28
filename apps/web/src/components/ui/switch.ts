@@ -4,14 +4,9 @@ import { Switch as KitSwitch } from "effect/ui/kit";
 import type { FieldControl } from "./field.ts";
 import "./switch.css";
 
-/**
- * What a switch shows and does. There is no label, size or style option:
- * `Field` names it, and density tokens size it.
- */
 export type SwitchOptions<M> = {
   /** What a `Field` of `kind: "switch"` hands to `control`. */
   readonly field: FieldControl;
-  /** Whether the setting is on. The caller owns it. */
   readonly checked: boolean;
   /**
    * Maps a press to a message with the value it asks for. The switch moves only

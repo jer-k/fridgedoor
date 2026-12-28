@@ -4,7 +4,6 @@ import { dress, gapClasses, type Gap } from "./internal/piece.ts";
 
 export { gaps, type Gap } from "./internal/piece.ts";
 
-/** What a stack holds. There is no way to add classes or styles. */
 export interface StackOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
   /** Drawn top to bottom, each as wide as the stack. */
   readonly children: C;

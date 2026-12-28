@@ -6,14 +6,9 @@ const group = "box-border flex min-w-0 max-w-full flex-wrap items-center gap-2";
 /** A group of a toolbar's controls, in reading order. A false, null or undefined entry is left out. */
 export type ToolbarEntries<M> = ReadonlyArray<View.Content<M, any> | false | null | undefined>;
 
-/**
- * What a toolbar holds. There is no way to add classes or styles: the page
- * decides the space around it.
- */
 export type ToolbarOptions<M, Start extends ToolbarEntries<M>, End extends ToolbarEntries<M>> = {
   /** Names the group of controls, such as "Calendar view". */
   readonly label: string;
-  /** The controls at the start. */
   readonly start: Start;
   /** The controls at the end, which move to their own line when both groups don't fit. */
   readonly end?: End | undefined;

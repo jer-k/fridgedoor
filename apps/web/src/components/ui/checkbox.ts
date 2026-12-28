@@ -20,9 +20,7 @@ const markClass = "fd-checkbox-mark flex";
 
 const tick = <M>(h: Html.H<M>) => Icon(h, { icon: check, size: 1 });
 
-/** What a checkbox shows and does. There is no way to add classes or styles. */
 export type CheckboxOptions<M> = {
-  /** Whether the box is ticked. The caller owns it. */
   readonly checked: boolean;
   /** Maps a press to a message. The box moves only when `checked` does. */
   readonly onToggle: (checked: boolean) => NoInfer<M>;
@@ -75,21 +73,16 @@ const shortLabel = 12;
 
 const choice = "m-0 box-border flex min-w-0 items-start gap-3 font-sans text-body font-semibold";
 
-/** One choice in a checkbox group. */
 export type CheckboxGroupOption = {
   readonly value: string;
-  /** The visible text, which also names the box. */
   readonly label: string;
   readonly disabled?: boolean | undefined;
 };
 
-/** What a checkbox group shows and does. There is no way to add classes or styles. */
 export type CheckboxGroupOptions<M> = {
   /** From a `Field` with `kind: "group"`, which names the set. */
   readonly field: FieldGroupControl;
-  /** The ticked values. The caller owns them. */
   readonly value: ReadonlyArray<string>;
-  /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<CheckboxGroupOption>;
   /** Maps a press to a message carrying the ticked values, in the order of `options`. */
   readonly onChange: (value: ReadonlyArray<string>) => NoInfer<M>;

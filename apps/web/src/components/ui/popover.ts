@@ -18,10 +18,6 @@ import "./popover.css";
  */
 export type PopoverPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
-/**
- * What a popover shows and does. There is no way to add classes or styles, and
- * no hover opening, arrow, modal mode, close button or footer.
- */
 export type PopoverOptions<M, RC, RT> = {
   /** Unique on the page and stable across renders, since lists draw many popovers. */
   readonly id: string;
@@ -34,7 +30,6 @@ export type PopoverOptions<M, RC, RT> = {
   readonly onOpen: NoInfer<M>;
   /** Sent for Escape, Tab out of it, an outside press and the trigger. */
   readonly onClose: NoInfer<M>;
-  /** Draws the button that opens the popover. */
   readonly trigger: (part: PopoverPart<M>) => View.Element<M, RT>;
   /** Shown at the top of the panel, and names it. */
   readonly title: string;

@@ -2,16 +2,12 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { dress } from "./internal/piece.ts";
 
-/** How large text is drawn. */
 export type TextSize = "body" | "caption";
 
-/** What color text is, by what it means. */
 export type TextTone = "ink" | "muted" | "accent" | "warning" | "danger";
 
-/** Every size, for showcases and controls. */
 export const textSizes: ReadonlyArray<TextSize> = ["body", "caption"];
 
-/** Every tone, for showcases and controls. */
 export const textTones: ReadonlyArray<TextTone> = ["ink", "muted", "accent", "warning", "danger"];
 
 const sizes: Record<TextSize, string> = {
@@ -27,9 +23,7 @@ const tones: Record<TextTone, string> = {
   danger: "text-danger",
 };
 
-/** What a piece of text says. There is no way to add classes or styles. */
 export interface TextOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
-  /** The words, with any inline elements among them. */
   readonly children: C;
   /** Use `caption` for second lines and hints. Defaults to `body`. */
   readonly size?: TextSize | undefined;

@@ -6,7 +6,6 @@ import { buttonClasses, ButtonLabel, type ButtonVariant } from "./internal/butto
 /** How much a link button stands out. There is no `danger`: a link destroys nothing. */
 export type LinkButtonVariant = Exclude<ButtonVariant, "danger">;
 
-/** Every link button variant, for showcases and controls. */
 export const linkButtonVariants: ReadonlyArray<LinkButtonVariant> = [
   "primary",
   "secondary",
@@ -18,7 +17,6 @@ export const linkButtonVariants: ReadonlyArray<LinkButtonVariant> = [
  * current state: don't draw a link that can't be followed.
  */
 export type LinkButtonOptions<M, Label extends string> = {
-  /** The visible text. */
   readonly label: Label;
   /** The destination. For a page of the app, pass `AppRoute.….href()`. */
   readonly href: string;

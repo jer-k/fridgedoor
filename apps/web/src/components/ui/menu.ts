@@ -16,7 +16,6 @@ import {
 /** Turns a `Button` into the menu's trigger, as in `Button(h, { label: "More", part })`. */
 export type MenuPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
-/** One thing the menu does, such as "Skip today". */
 export type MenuAction<M> = {
   /**
    * Unique among all of the menu's actions, in every group. It names one action:
@@ -37,7 +36,6 @@ export type MenuAction<M> = {
   readonly choices?: never;
 };
 
-/** Actions under a heading, such as "Move to…". */
 export type MenuGroup<M> = {
   /** Unique among the menu's groups. */
   readonly key: string;
@@ -50,7 +48,6 @@ export type MenuGroup<M> = {
   readonly choices?: never;
 };
 
-/** One of the values a `MenuChoices` offers, such as "By person". */
 export type MenuChoice<M> = {
   /** Unique among all of the menu's actions and choices. */
   readonly key: string;
@@ -69,7 +66,6 @@ export type MenuChoice<M> = {
 export type MenuChoices<M> = {
   /** Unique among the menu's groups. */
   readonly key: string;
-  /** Names the group, such as "View". */
   readonly title: string;
   /** Keeps `title` for assistive technology and draws no heading. */
   readonly titleHidden?: boolean | undefined;
@@ -91,7 +87,6 @@ export type MenuChoices<M> = {
 export type MenuOptions<M, RT> = {
   /** Unique on the page and stable across renders, since lists draw many menus. */
   readonly id: string;
-  /** Whether the menu shows. The caller owns it. */
   readonly open: boolean;
   readonly onOpen: NoInfer<M>;
   /**

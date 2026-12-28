@@ -5,7 +5,6 @@ import { Form, VirtualKeyboard, type Dialog as KitDialog } from "effect/ui/kit";
 import { watchReveal } from "./reveal-field.ts";
 import "./dialog-panel.css";
 
-/** What a kit `Dialog` or `AlertDialog` hands its view. */
 export type OverlayParts = Component.Headless.Parts<typeof KitDialog>;
 
 /** The look of anything that floats above the page. Add the corners it needs. */
@@ -67,7 +66,6 @@ export const TrackOverlayKeyboard = Mount.makeStream(
 const controls =
   "a[href],area[href],input,select,textarea,button,summary,iframe,audio[controls],video[controls],[contenteditable],[tabindex]";
 
-/** Whether Tab stops on the element. */
 const takesTab = (element: HTMLElement) =>
   (element.hasAttribute("tabindex")
     ? element.tabIndex >= 0
@@ -230,7 +228,6 @@ export const keepWhileClosing = <M>(h: Html.H<M>, id: string) => {
   };
 };
 
-/** Plain text with optional emphasis for names in a dialog message. */
 export type DialogDescription = string | ReadonlyArray<string | { readonly strong: string }>;
 
 const descriptionText = <M>(h: Html.H<M>, description: DialogDescription) =>
@@ -275,7 +272,6 @@ export const InitialDialogFocus = Mount.makeStream(
     ),
 );
 
-/** What a dialog panel shows. */
 export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
   readonly key?: string | undefined;

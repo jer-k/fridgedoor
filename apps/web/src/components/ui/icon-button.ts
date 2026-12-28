@@ -7,10 +7,6 @@ import { disabledPart } from "./internal/disabled-part.ts";
 
 export type { ButtonVariant } from "./internal/button-look.ts";
 
-/**
- * What an icon button shows and does. There is no way to add classes or
- * styles: choose a `variant`, and let density tokens size it.
- */
 export type IconButtonOptions<M, R> = {
   /** The accessible name, such as "Next week". It is never drawn. */
   readonly label: string;
@@ -37,7 +33,6 @@ export type IconButtonOptions<M, R> = {
        * its size, name and focus, and sends no press.
        */
       readonly pending?: boolean | undefined;
-      /** State of the disclosure controlled by this button. */
       readonly expanded?: boolean | undefined;
       /** ID of the controlled element while it is mounted. */
       readonly controls?: string | undefined;

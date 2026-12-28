@@ -4,28 +4,21 @@ import type { Html } from "effect/ui/html";
 import { Tabs as KitTabs } from "effect/ui/kit";
 import "./tabs.css";
 
-/** One section of a page: its value, its visible label and whether it can be chosen. */
 export interface TabItem<Value extends string> {
   readonly value: Value;
   readonly label: string;
   readonly disabled?: boolean | undefined;
 }
 
-/**
- * What a set of tabs shows and does. There is no way to add classes or styles,
- * and density tokens size it.
- */
 export interface TabsOptions<M, R, Value extends string, A = never> {
   /** Unique among its siblings, since each set keeps its own focus and ids. */
   readonly key: string;
   /** The accessible name of the tab list. */
   readonly label: string;
-  /** The selected tab. */
   readonly value: NoInfer<Value>;
   /** Sent when another tab is chosen. Store the value and pass it back as `value`. */
   readonly onSelect: (value: NoInfer<Value>) => M;
   readonly tabs: ReadonlyArray<TabItem<Value>>;
-  /** The content of the selected tab. */
   readonly panel: (value: NoInfer<Value>) => View.Input<M, R>;
   /**
    * One control beside the tabs, such as a Segmented control. It ends their row,

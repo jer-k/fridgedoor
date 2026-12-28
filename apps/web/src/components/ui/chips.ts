@@ -14,10 +14,8 @@ const chip =
 
 const pressable = "cursor-pointer motion-safe:active:scale-97";
 
-/** One pill that can be picked. */
 export type ChipOption<Value extends string> = {
   readonly value: Value;
-  /** The visible text, which also names the chip. */
   readonly label: string;
   /** Names the chip where `label` is too short to say it, such as "Mon" or an emoji. */
   readonly accessibleLabel?: string | undefined;
@@ -46,7 +44,6 @@ export type ChipOption<Value extends string> = {
     }
 );
 
-/** What names a set of chips: the `Field` around it, or a label of its own. */
 export type ChipsName =
   | {
       /** The control of a `Field` with `kind: "group"`, which names, describes and disables the set. */
@@ -62,27 +59,15 @@ export type ChipsName =
       readonly field?: never;
     };
 
-/**
- * What chips that pick one show and do. There is no way to add classes or
- * styles: each chip sizes itself to its label, and the set wraps.
- */
 export type ChipsOptions<M, Value extends string> = ChipsName & {
-  /** The picked option, or `null` when nobody has picked yet. The caller owns it. */
   readonly value: NoInfer<Value> | null;
-  /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<ChipOption<Value>>;
   /** Maps a pick to a message. The pick moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
 };
 
-/**
- * What chips that pick several show and do. There is no way to add classes or
- * styles: each chip sizes itself to its label, and the set wraps.
- */
 export type MultiChipsOptions<M, Value extends string> = ChipsName & {
-  /** The picked options, which may be none. The caller owns them. */
   readonly values: ReadonlyArray<NoInfer<Value>>;
-  /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<ChipOption<Value>>;
   /** Gets the whole new list, in the order of `options`. */
   readonly onChange: (values: ReadonlyArray<NoInfer<Value>>) => NoInfer<M> | undefined;
