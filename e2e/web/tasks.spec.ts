@@ -279,7 +279,7 @@ test.describe("task board read recovery", () => {
 
     const allowReads = await failTaskOccurrenceReads(page, api);
     await addHouseholdMember(request, emptyHousehold);
-    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    const retry = page.getByRole("button", { name: "Try again to refresh this page", exact: true });
     await expect(retry).toBeVisible();
     await expect(menu).toHaveCount(0);
 
@@ -1777,7 +1777,7 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths", asyn
   );
   await page.route("**/api/task-streaks?*", (route) => route.abort());
   await streaksTab.press("Enter");
-  const retry = household.getByRole("button", { name: "Retry streaks" });
+  const retry = household.getByRole("button", { name: "Try again to load chore streaks" });
   await expect(retry).toBeVisible();
   await failReadsUntilNextClick(page, "/api/task-streaks");
   await page.unroute("**/api/task-streaks?*");
@@ -1789,7 +1789,15 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths", asyn
   ).toBeOK();
   const panel = page.getByRole("group", { name: "Household streaks" });
   await expect(panel.getByText(member.name)).toBeVisible();
-  await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  const refresh = page.getByRole("button", { name: "Try again to refresh this page", exact: true });
+  await expect(refresh).toBeVisible();
+
+  if (wall) await page.setViewportSize({ width: 320, height: 740 });
+
+  expect(
+    await refresh.evaluate((button) => button.getBoundingClientRect().right),
+  ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  await refresh.press("Enter");
   await expect(household).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
   await expect(household.getByText("Not yet", { exact: true })).toHaveCount(2);

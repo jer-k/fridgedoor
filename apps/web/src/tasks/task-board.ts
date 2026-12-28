@@ -1643,7 +1643,11 @@ export const TaskBoardNoDeps = Board.make({
         requestedViewMissing ||
         boardReads.some((result) => presentRead(result).state === "error")
       ) {
-        const retry = Button(h, { label: "Retry", onPress: TaskBoardMessage.ClickedRetry() });
+        const retry = Button(h, {
+          label: "Try again",
+          accessibleLabel: "Try again to load the task board",
+          onPress: TaskBoardMessage.ClickedRetry(),
+        });
 
         return Alert(h, {
           tone: "warning",
@@ -2016,7 +2020,11 @@ export const TaskBoardNoDeps = Board.make({
           },
         });
 
-      const retry = Button(h, { label: "Retry", onPress: TaskBoardMessage.ClickedRetry() });
+      const retry = Button(h, {
+        label: "Try again",
+        accessibleLabel: "Try again to load household members",
+        onPress: TaskBoardMessage.ClickedRetry(),
+      });
 
       return Alert(h, {
         tone: "warning",

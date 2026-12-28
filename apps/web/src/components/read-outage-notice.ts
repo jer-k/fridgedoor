@@ -9,6 +9,8 @@ import type { AsyncResult } from "effect/reactivity";
 import { Html } from "effect/ui/html";
 import { KeepPanelFocus } from "./keep-panel-focus.ts";
 import { Button } from "./ui/button.ts";
+import { Row } from "./ui/row.ts";
+import { Text } from "./ui/text.ts";
 import "./read-outage-notice.css";
 
 export const ReadOutageReport = Schema.NullOr(
@@ -75,19 +77,29 @@ export function ReadOutageNotice<M>(
           KeepPanelFocus({ controls: shown ? ["retry"] : [], fallbackId: focusFallback }),
         );
 
-  return panel
-    .attr("data-visible", shown ? "" : undefined)
-    .children(
-      h.p
-        .attr("role", "status")
-        .children(
-          shown
+  return panel.attr("data-visible", shown ? "" : undefined).children(
+    Row(h, {
+      grow: "first",
+      gap: "small",
+      justify: "end",
+      children: [
+        Text(h, {
+          element: h.p.attr("role", "status"),
+          children: shown
             ? [
-                readOutageText(outage, now, timeZone),
+                readOutageText(outage, now, timeZone).replace(/\s+(?=(?:AM|PM)\b)/gu, "\u00a0"),
                 outage.writesBlocked && " Some actions need a fresh update.",
               ]
-            : null,
-        ),
-      shown && Button(h, { label: "Retry", variant: "quiet", onPress: retry }),
-    );
+            : [],
+        }),
+        shown &&
+          Button(h, {
+            label: "Try again",
+            accessibleLabel: "Try again to refresh this page",
+            variant: "quiet",
+            onPress: retry,
+          }),
+      ],
+    }),
+  );
 }

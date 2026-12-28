@@ -202,7 +202,8 @@ export const TaskStreaksNoDeps = Html.component({
     };
 
     const retryButton = Button(h, {
-      label: "Retry streaks",
+      label: "Try again",
+      accessibleLabel: "Try again to load chore streaks",
       pending: retrying,
       onPress: Message.ClickedRetry(),
     });

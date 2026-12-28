@@ -34,7 +34,7 @@ it.effect("keeps the error and retry focus through automatic attempts and a manu
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskStreaksNoDeps, TaskStreakCases.defaults.props);
-      const retry = HtmlLocator.role("button", { name: "Retry streaks" });
+      const retry = HtmlLocator.role("button", { name: "Try again to load chore streaks" });
       const heading = HtmlLocator.role("heading", { name: "Chore streak" });
       const error = Locator.text("Couldn’t load chore streaks.", { exact: true });
       const loading = Locator.text("Loading chore streaks…", { exact: true });

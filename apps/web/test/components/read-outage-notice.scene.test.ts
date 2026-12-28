@@ -25,7 +25,7 @@ it.effect("announces one dated notice and leaves the content visible after retry
       .toHaveText(
         "Couldn’t refresh. Last updated Dec 20, 2026, 5:42 PM. Some actions need a fresh update.",
       );
-    scene.click(HtmlLocator.role("button", { name: "Retry" }));
+    scene.click(HtmlLocator.role("button", { name: "Try again to refresh this page" }));
     scene.expect(status).toHaveText("");
     scene.expect(dinner).toExist();
   }),

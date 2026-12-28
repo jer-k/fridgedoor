@@ -1131,7 +1131,9 @@ test.describe("Meals planner", () => {
     await expect(search).toHaveValue("limes");
     await failReadsUntilNextClick(page, "/api/meals");
     failListRead = false;
-    await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+    await page
+      .getByRole("button", { name: "Try again to refresh this page", exact: true })
+      .press("Enter");
     await expect(outage).toHaveCount(0);
     await expectNoPageOverflow(page);
 
@@ -1789,7 +1791,11 @@ test.describe("Today dashboard", () => {
         holdReads = false;
 
         if (recovery === "Retry chores") {
-          const retry = page.getByRole("button", { name: "Retry", exact: true });
+          const retry = page.getByRole("button", {
+            name: "Try again to refresh this page",
+            exact: true,
+          });
+
           await expect(retry).toBeEnabled();
           await retry.press("Enter");
           await expect(check).toBeChecked();
