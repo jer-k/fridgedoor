@@ -149,13 +149,18 @@ const ActiveTarget = Renderer.ref<HTMLButtonElement>("CalendarTimeViewTarget");
 
 const DetailClose = Renderer.ref<HTMLButtonElement>("CalendarTimeViewDetailClose");
 
+const rightToLeftName =
+  /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Nko}\p{Script=Syriac}\p{Script=Thaana}]/u;
+
 /**
  * A row's detail is one plain string that follows the title's writing direction. Isolate the time
  * left to right, and the name in its own direction as `bdi` does, so a right-to-left title
- * neither reverses a time range nor reorders a name.
+ * neither reverses a time range nor reorders a name. The leading mark sets the line's own
+ * direction: words such as "Continues" read left to right, and a line of clock times takes the
+ * name's, whatever letters the locale writes AM and PM with.
  */
-const rowDetail = (timing: string, name: string) =>
-  `\u2066${timing}\u2069 \u00B7 \u2068${name}\u2069`;
+const rowDetail = (timing: string, name: string, clocksOnly: boolean) =>
+  `${clocksOnly && rightToLeftName.test(name) ? "\u200F" : "\u200E"}\u2066${timing}\u2069 \u00B7 \u2068${name}\u2069`;
 
 /** Write instants as the rest of Calendar does, with no line break inside a time. */
 function rowClock(locale: string, timeZone: string) {
@@ -636,7 +641,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
                       return ListRow(h, {
                         key: id,
                         title: item.event.title.trim() || "Untitled event",
-                        detail: rowDetail(timing, name),
+                        detail: rowDetail(
+                          timing,
+                          name,
+                          "startInstant" in item &&
+                            start.day === selection.day &&
+                            end.day === selection.day,
+                        ),
                         onPress: Message.SelectedListedEvent({ occurrence: id }),
                       });
                     }),
