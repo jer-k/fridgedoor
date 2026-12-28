@@ -10,6 +10,7 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { DiscardQuestion } from "#components/discard-question";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
@@ -41,6 +42,8 @@ const Attempt = Schema.Struct({ write: Write, retryId: Schema.NullOr(ListId) });
 const Message = UiSchema.TaggedEnum({
   OpenedTemplates: {},
   RequestedCloseTemplates: {},
+  ClickedKeepEditing: {},
+  ClickedDiscard: {},
   ClickedSaveAsTemplate: {},
   ClickedDeleteTemplate: {},
   ClickedBack: {},
@@ -59,6 +62,8 @@ const Message = UiSchema.TaggedEnum({
 });
 
 const Events = UiSchema.TaggedEnum({ CreatedList: { listId: ListId } });
+
+export { Message as ListTemplatesMessage };
 
 /**
  * What a panel says before it saves or deletes. It scrolls with the content,
@@ -167,6 +172,10 @@ const Model = Schema.Struct({
   retry: Schema.NullOr(Attempt),
   error: Schema.NullOr(Schema.String),
   notice: Schema.NullOr(Schema.String),
+  /** Whether the dialog is asking about a typed name before it closes. */
+  asking: Schema.Boolean,
+  /** Closed through that question, with the panel kept so it leaves with its content. */
+  discarded: Schema.Boolean,
 });
 
 function closedModel(): typeof Model.Type {
@@ -178,11 +187,27 @@ function closedModel(): typeof Model.Type {
     retry: null,
     error: null,
     notice: null,
+    asking: false,
+    discarded: false,
   };
 }
 
 function locked({ busy, retry }: typeof Model.Type) {
   return busy || retry !== null;
+}
+
+function isOpen({ panel, discarded }: typeof Model.Type) {
+  return !discarded && !Panel.guards.Closed(panel);
+}
+
+/** Whether closing would lose a name someone typed. A delete has none. */
+function hasDraft({ panel, listName }: typeof Model.Type) {
+  return Panel.match(panel, {
+    Closed: () => false,
+    Choosing: () => listName.trim() !== "",
+    Saving: ({ name }) => name.trim() !== "",
+    Confirming: () => false,
+  });
 }
 
 function selectedTemplate(
@@ -369,8 +394,29 @@ export const ListTemplatesDialogNoDeps = Html.component({
   init: closedModel,
   update: {
     OpenedTemplates: ($) =>
-      Panel.guards.Closed($.model.panel) ? $.evolve({ panel: Panel.Choosing() }) : $.model,
-    RequestedCloseTemplates: ($) => (locked($.model) ? $.model : $.set(closedModel())),
+      isOpen($.model) ? $.model : $.set({ ...closedModel(), panel: Panel.Choosing() }),
+    RequestedCloseTemplates: ($) => {
+      if ($.model.busy || $.model.discarded) return $.model;
+
+      if (hasDraft($.model)) return $.evolve({ asking: true });
+
+      return locked($.model) ? $.model : $.set(closedModel());
+    },
+    ClickedKeepEditing: ($) => {
+      const { panel, retry } = $.model;
+
+      const back =
+        retry !== null
+          ? HtmlCommand.focus(RetryButton, () => Component.noop)
+          : HtmlCommand.focus(
+              Panel.guards.Saving(panel) ? TemplateName : CopyName,
+              () => Component.noop,
+            );
+
+      return $.evolve({ asking: false }).run(back);
+    },
+    ClickedDiscard: ($) =>
+      $.model.asking ? $.evolve({ asking: false, discarded: true }) : $.model,
     ClickedSaveAsTemplate: ($) => {
       const { source } = $.props;
 
@@ -499,7 +545,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
   view: (h, model) => {
     const { panel, busy, retry, error, notice } = model;
     const { source } = h.props;
-    const open = !Panel.guards.Closed(panel);
+    const open = isOpen(model);
 
     const title = Panel.match(panel, {
       Closed: () => "List templates",
@@ -655,7 +701,15 @@ export const ListTemplatesDialogNoDeps = Html.component({
       onOpen: Message.OpenedTemplates(),
       onClose: Message.RequestedCloseTemplates(),
       onSubmit: Message.SubmittedTemplateForm(),
-      children: [content],
+      children: [
+        content,
+        DiscardQuestion(h, {
+          open: model.asking,
+          unconfirmed: retry !== null,
+          onKeep: Message.ClickedKeepEditing(),
+          onDiscard: Message.ClickedDiscard(),
+        }),
+      ],
       actions,
     });
 

@@ -45,6 +45,7 @@ const appSpecs = [
   "tasks-onboarding.spec.ts",
   "discard-changes.spec.ts",
   "discard-event.spec.ts",
+  "discard-templates.spec.ts",
   "check-off-flicker.spec.ts",
   "task-tabs-steady.spec.ts",
   "task-row-steady.spec.ts",
