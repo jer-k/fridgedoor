@@ -20,11 +20,6 @@
   background: var(--fd-orchard-surface);
 }
 
-.weekly-groceries-action {
-  display: grid;
-  min-inline-size: 0;
-}
-
 @media (height <= 32rem), (width <= 30rem) and (height <= 56rem) {
   :where([data-density="wall"], .app[data-wall]) .weekly-groceries-status:not([data-problem]) {
     position: static;

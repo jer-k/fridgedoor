@@ -1011,18 +1011,14 @@ export const WeeklyGroceriesNoDeps = Html.component({
      * Recovery and "Review selection" share a key, so focus stays on the button
      * when one takes the other's place.
      */
-    const footerButton = (key: string, button: View.Element<Message>) =>
-      h.div
-        .key(key)
-        .class("weekly-groceries-action")
-        .attr("data-weekly-action", "")
-        .children(button);
+    const action = (key: string) => h.div.key(key).attr("data-weekly-action", "");
+    const reviewAction = (key: string) => action(key).attr("data-review-action", "");
 
-    const reviewAction = (key: string, button: View.Element<Message>) =>
-      footerButton(key, button).attr("data-review-action", "");
+    const footerButton = (element: ReturnType<typeof action>, button: View.Element<Message>) =>
+      Stack(h, { element, children: [button] });
 
     const primary = () => {
-      if (recovering) return reviewAction("primary", recovery());
+      if (recovering) return footerButton(reviewAction("primary"), recovery());
 
       if (editing) {
         const review = Button(h, {
@@ -1034,7 +1030,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
           onPress: Message.ClickedReview(),
         });
 
-        return reviewAction("primary", review);
+        return footerButton(reviewAction("primary"), review);
       }
 
       if (confirming) {
@@ -1046,7 +1042,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
           onPress: Message.ClickedSend(),
         });
 
-        return reviewAction("send", add).onMount(GuardWeeklyPress({ busy: false }));
+        return footerButton(reviewAction("send").onMount(GuardWeeklyPress({ busy: false })), add);
       }
 
       return undefined;
@@ -1056,7 +1052,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       if (Phase.guards.Sent(phase)) {
         const done = Button(h, { key: "done", label: "Done", part: close });
 
-        return [footerButton("done", done).onMount(GuardWeeklyPress({ busy: false }))];
+        return [footerButton(action("done").onMount(GuardWeeklyPress({ busy: false })), done)];
       }
 
       if (Phase.guards.Sending(phase)) {
@@ -1070,8 +1066,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
         });
 
         return [
-          reviewAction(phase.retry ? "retry" : "send", sending).onMount(
-            GuardWeeklyPress({ busy: true }),
+          footerButton(
+            reviewAction(phase.retry ? "retry" : "send").onMount(GuardWeeklyPress({ busy: true })),
+            sending,
           ),
         ];
       }
@@ -1092,8 +1089,11 @@ export const WeeklyGroceriesNoDeps = Html.component({
         });
 
         return [
-          footerButton("close-unconfirmed", abandon).onMount(GuardWeeklyPress({ busy: false })),
-          reviewAction("retry", retry).onMount(GuardWeeklyPress({ busy: false })),
+          footerButton(
+            action("close-unconfirmed").onMount(GuardWeeklyPress({ busy: false })),
+            abandon,
+          ),
+          footerButton(reviewAction("retry").onMount(GuardWeeklyPress({ busy: false })), retry),
         ];
       }
 
@@ -1105,7 +1105,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       });
 
       const next = primary();
-      const closing = footerButton("close", dismiss);
+      const closing = footerButton(action("close"), dismiss);
 
       return next === undefined ? [closing] : [closing, next];
     };
