@@ -86,6 +86,8 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await templateName.press("Enter");
   const dialog = chooser(page);
   await expect(dialog.getByRole("status")).toHaveText(["Saved “Weekly shopping”."]);
+  const title = dialog.getByRole("heading", { name: "List templates" });
+  await expect(title).toBeFocused();
   const templates = dialog.getByRole("combobox", { name: "Template" });
 
   await expect(templates).toHaveText("Weekly shopping");
@@ -141,6 +143,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await expect(await request.get(`${templatesUrl}/${selected}`)).toBeOK();
   await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
   await expect(dialog.getByRole("status")).toHaveText(["Template removed."]);
+  await expect(title).toBeFocused();
   expect((await request.get(`${templatesUrl}/${selected}`)).status()).toBe(404);
   expect(readList(await (await request.get(listUrl)).json())).toEqual(before);
   expect(readList(await (await request.get(copyUrl)).json())).toEqual(copy);
@@ -381,6 +384,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   const reloaded = waitForCatalog(1);
   await remove.press("Enter");
   await expect(dialog.getByRole("alert")).toHaveText(/template changed/);
+  await expect(dialog.getByRole("heading", { name: "List templates" })).toBeFocused();
   expect(await (await reloaded).json()).toEqual([template]);
   await expect(await request.get(templateUrl)).toBeOK();
   await expect(confirm).toBeHidden();

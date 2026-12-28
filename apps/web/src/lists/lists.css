@@ -15,11 +15,6 @@
   font-size: clamp(1.625rem, 4vw, 1.75rem);
 }
 
-.lists-template-content:focus-visible {
-  outline: 3px solid var(--fd-orchard-accent);
-  outline-offset: -3px;
-}
-
 .lists-template-preview {
   max-block-size: 7em;
   margin-block: 0.25rem;

@@ -65,14 +65,10 @@ const Events = UiSchema.TaggedEnum({ CreatedList: { listId: ListId } });
 
 export { Message as ListTemplatesMessage };
 
-/**
- * What a panel says before it saves or deletes. It scrolls with the content,
- * which the library dialog's own `description` does not.
- */
+/** The explanation shared by the confirmation buttons. */
 const explanationId = "lists-template-explanation";
 
-/** Library dialog titles take no ref, so the content under the title takes its focus. */
-const TemplatePanel = Html.ref("TemplatePanel", "div");
+const TemplateTitle = Html.ref("TemplateTitle", "h2");
 
 const TemplateName = Html.ref("TemplateName", "input");
 
@@ -439,7 +435,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
       locked($.model)
         ? $.model
         : $.evolve({ panel: Panel.Choosing(), error: null, notice: null }).run(
-            HtmlCommand.focus(TemplatePanel, () => Component.noop),
+            HtmlCommand.focus(TemplateTitle, () => Component.noop),
           ),
     ChangedTemplate: ($, { id }) =>
       locked($.model) ? $.model : $.evolve({ selectedId: id, error: null, notice: null }),
@@ -502,7 +498,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
         panel: Panel.Choosing(),
         selectedId: id,
         notice: `Saved “${name}”.`,
-      }).run(HtmlCommand.focus(TemplatePanel, () => Component.noop)),
+      }).run(HtmlCommand.focus(TemplateTitle, () => Component.noop)),
     CreatedCopy: ($, { listId }) => $.set(closedModel()).emit(Events.CreatedList({ listId })),
     RemovedTemplate: ($) =>
       $.evolve({
@@ -510,7 +506,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
         panel: Panel.Choosing(),
         selectedId: null,
         notice: "Template removed.",
-      }).run(HtmlCommand.focus(TemplatePanel, () => Component.noop)),
+      }).run(HtmlCommand.focus(TemplateTitle, () => Component.noop)),
     RejectedWrite: ($, { missing }) => {
       const { panel } = $.model;
 
@@ -519,7 +515,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
           busy: false,
           panel: Panel.Choosing(),
           error: "The template changed. Review it again before deleting.",
-        }).run(HtmlCommand.focus(TemplatePanel, () => Component.noop));
+        }).run(HtmlCommand.focus(TemplateTitle, () => Component.noop));
       }
 
       const error = Panel.guards.Saving(panel)
@@ -617,19 +613,13 @@ export const ListTemplatesDialogNoDeps = Html.component({
       });
     };
 
-    const content = h.div
-      .ref(TemplatePanel)
-      .class("lists-template-content")
-      .attrs({ tabindex: "-1", role: "group", "aria-label": title })
-      .children(
-        Stack(h, {
-          children: [
-            failure,
-            notice && Text(h, { element: h.p.attr("role", "status"), children: [notice] }),
-            body(),
-          ],
-        }),
-      );
+    const content = Stack(h, {
+      children: [
+        failure,
+        notice && Text(h, { element: h.p.attr("role", "status"), children: [notice] }),
+        body(),
+      ],
+    });
 
     const actions = (close: DialogPart<typeof Message.Type>) => {
       if (busy) return [];
@@ -696,6 +686,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
     const dialog = Dialog(h, {
       open,
       title,
+      titleRef: TemplateTitle,
       keepOpenOnOutsidePress: true,
       trigger: (part) => Button(h, { label: "Templates", part }),
       onOpen: Message.OpenedTemplates(),

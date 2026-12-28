@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { DialogInteraction, DialogTrigger } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
@@ -14,6 +14,7 @@ import "./dialog.cases.css";
 /** Every dialog the showcase can open. */
 export const dialogKinds = [
   "short",
+  "titleRef",
   "description",
   "long",
   "readOnly",
@@ -32,7 +33,10 @@ const Kind = Schema.Literals(dialogKinds);
 
 type Kind = typeof Kind.Type;
 
+const Title = Html.ref("ExampleDialogTitle", "h2");
+
 const Message = UiSchema.TaggedEnum({
+  ClickedFocusTitle: {},
   OpenedDialog: { kind: Kind },
   PressedElsewhere: { method: DialogInteraction },
   ClosedDialog: {},
@@ -77,6 +81,7 @@ const init = (): Model => ({
 
 const names: Record<Kind, string> = {
   short: "Rename list",
+  titleRef: "Show list",
   description: "Add dinner",
   long: "Plan the party",
   readOnly: "Show event",
@@ -204,6 +209,17 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         onSubmit: submit,
         children: [field(h, state.values, "List name", "Groceries")],
         actions: cancelSave(h, "Save"),
+      });
+    case "titleRef":
+      return Dialog(h, {
+        ...opener,
+        title: "Shopping list",
+        titleRef: Title,
+        children: [
+          text(h, "Tea, coffee and milk"),
+          Button(h, { label: "Focus title", onPress: Message.ClickedFocusTitle() }),
+        ],
+        actions: (close) => [Button(h, { label: "Close", part: close })],
       });
     case "description":
       return Dialog(h, {
@@ -375,6 +391,7 @@ export const DialogExample = Html.component({
 }).make({
   init,
   update: {
+    ClickedFocusTitle: ($) => $.run(HtmlCommand.focus(Title, () => Component.noop)),
     OpenedDialog: ($, { kind }) =>
       $.evolve({ open: kind, refused: 0, tried: false, emptied: false, values: {} }),
     PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method, values: {} }),
@@ -412,7 +429,7 @@ export const DialogExample = Html.component({
               draw("required"),
               draw("requiredLast"),
             ),
-            ShowcaseRow(h, "Reading", draw("readOnly"), draw("longText")),
+            ShowcaseRow(h, "Reading", draw("readOnly"), draw("longText"), draw("titleRef")),
             ShowcaseRow(h, "Long text", draw("longLabels"), draw("longTitle")),
             ShowcaseRow(h, "Nested", draw("nested")),
             ShowcaseRow(h, "Trigger drawn elsewhere", draw("elsewhere")),
@@ -428,6 +445,7 @@ export const DialogExample = Html.component({
 /** Dialog props for the workbench, the story and tests. */
 export const dialogExamples = {
   short: { props: { kind: "short" } },
+  titleRef: { props: { kind: "titleRef" } },
   description: { props: { kind: "description" } },
   long: { props: { kind: "long" } },
   readOnly: { props: { kind: "readOnly" } },

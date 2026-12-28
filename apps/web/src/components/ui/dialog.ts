@@ -27,6 +27,8 @@ export type DialogOptions<M, RC, RA, RT> = {
   /** Whether the dialog shows. The caller owns it, and may refuse a close. */
   readonly open: boolean;
   readonly title: string;
+  /** Focus the heading after a step changes without changing initial focus or Tab order. */
+  readonly titleRef?: Parameters<Html.H<M>["h2"]["ref"]>[0] | undefined;
   /** Announced with the title, then scrolls with the body. Use { strong: name } for names. */
   readonly description?: DialogDescription | undefined;
   /** Sent for Escape, an outside press, Android back and close buttons. */
@@ -102,6 +104,7 @@ export const Dialog = <M, RC = never, RA = never, RT = never>(
         DialogPanel(h, parts, {
           key: id,
           title: shown.title,
+          titleRef: shown.titleRef,
           description: shown.description,
           focusTitle: parts.open && shown.focusTitle,
           onSubmit: shown.onSubmit,
