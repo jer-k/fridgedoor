@@ -1,3 +1,11 @@
+import { plus } from "#components/ui/icons/plus";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { IconButton } from "#components/ui/icon-button";
+import { Heading } from "#components/ui/heading";
+import { Grid } from "#components/ui/grid";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { readWaiting } from "#queries/retry-failed-read";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { SetupProgress } from "../household/setup-progress.ts";
@@ -137,7 +145,11 @@ function selectedOwner(value: string) {
 /** Inline Calendar Settings setup for a provisioned ICS feed. */
 export const IcsFeedSetupNoDeps = Html.component({
   name: "IcsFeedSetup",
-  props: Schema.Struct({ defaultTimeZone: Schema.NullOr(TimeZone) }),
+  props: Schema.Struct({
+    defaultTimeZone: Schema.NullOr(TimeZone),
+    headingLevel: Schema.optionalKey(Schema.Literals([3, 4])),
+    editingCalendar: Schema.optionalKey(Schema.Boolean),
+  }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
     busy: Schema.Boolean,
@@ -256,7 +268,7 @@ export const IcsFeedSetupNoDeps = Html.component({
     if (draft === null) {
       const guide = h.reads.setup !== undefined;
       const retry = guide && AsyncResult.isFailure(aliasesResult);
-      const container = h.div.class("calendar-ics-setup");
+      const empty = guide && !available && AsyncResult.isSuccess(aliasesResult);
 
       const retryAlert =
         retry &&
@@ -264,7 +276,8 @@ export const IcsFeedSetupNoDeps = Html.component({
           tone: "danger",
           live: true,
           message: "Couldn’t check for available ICS feeds.",
-          action: Button(h, {
+          action: IconButton(h, {
+            icon: refreshCw,
             label: "Retry feed choices",
             disabled: readWaiting(aliasesResult),
             onPress: Message.ClickedRefreshChoices(),
@@ -275,39 +288,42 @@ export const IcsFeedSetupNoDeps = Html.component({
         canOpen &&
         h.div.children(
           Button(h, {
-            label: "Add ICS subscription",
+            label: "ICS subscription",
+            accessibleLabel: "Add ICS subscription",
+            icon: plus,
             ref: AddSubscription,
             disabled: h.props.defaultTimeZone === null,
             onPress: Message.ClickedAddSubscription(),
           }),
         );
 
-      return (
-        guide
-          ? container
-              .attr("tabindex", "-1")
-              .attr("role", "group")
-              .attr("aria-label", "ICS feeds")
-              .onMount(KeepPanelFocus({ controls: retry ? ["retry"] : [] }))
-          : container
-      ).children(
-        guide &&
-          !available &&
-          AsyncResult.isSuccess(aliasesResult) &&
-          h.p
-            .class("settings-card-note")
-            .attr("role", "status")
-            .children("No ICS feeds are available."),
-        subscribed &&
-          h.p
-            .ref(Feedback)
-            .class("settings-card-note")
-            .attr("role", "status")
+      const container = guide
+        ? h.div
             .attr("tabindex", "-1")
-            .children("Subscription added."),
-        retryAlert,
-        addButton,
-      );
+            .attr("role", "group")
+            .attr("aria-label", "ICS feeds")
+            .onMount(KeepPanelFocus({ controls: retry ? ["retry"] : [] }))
+        : h.div;
+
+      return Stack(h, {
+        element: container.attr("hidden", empty || subscribed || retry || canOpen ? undefined : ""),
+        children: [
+          empty &&
+            Text(h, {
+              element: h.p.attr("role", "status"),
+              tone: "muted",
+              children: ["No ICS feeds are available."],
+            }),
+          subscribed &&
+            Text(h, {
+              element: h.p.ref(Feedback).attr("role", "status").attr("tabindex", "-1"),
+              tone: "muted",
+              children: ["Subscription added."],
+            }),
+          retryAlert,
+          addButton,
+        ],
+      });
     }
 
     const missingAlias = draft.aliasId !== null && !aliases.some(({ id }) => id === draft.aliasId);
@@ -327,7 +343,8 @@ export const IcsFeedSetupNoDeps = Html.component({
             ? "Choose No owner or refresh the household member choices."
             : null);
 
-    const refreshChoices = Button(h, {
+    const refreshChoices = IconButton(h, {
+      icon: refreshCw,
       key: "refresh",
       label: "Refresh choices",
       disabled: busy || readWaiting(aliasesResult) || readWaiting(membersResult),
@@ -343,7 +360,11 @@ export const IcsFeedSetupNoDeps = Html.component({
 
     const confirming =
       busy &&
-      h.p.class("settings-card-note").attr("role", "status").children("Confirming subscription…");
+      Text(h, {
+        element: h.p.attr("role", "status"),
+        tone: "muted",
+        children: ["Confirming subscription…"],
+      });
 
     if (!available) {
       const unavailableNotice = unconfirmed
@@ -358,13 +379,13 @@ export const IcsFeedSetupNoDeps = Html.component({
         message: busy ? undefined : unavailableNotice,
       });
 
-      return h.div
-        .class("calendar-ics-setup calendar-settings-form")
-        .children(
+      return Stack(h, {
+        children: [
           confirming,
           unavailableAlert,
-          h.div.class("calendar-settings-actions").children(refreshChoices, cancel),
-        );
+          Row(h, { justify: "end", gap: "small", children: [refreshChoices, cancel] }),
+        ],
+      });
     }
 
     const cannotSubmit =
@@ -456,30 +477,37 @@ export const IcsFeedSetupNoDeps = Html.component({
     const submit = Button(h, {
       key: "submit",
       label: unconfirmed ? "Retry subscription" : "Subscribe",
-      variant: "primary",
+      variant: h.props.editingCalendar ? "secondary" : "primary",
       type: "submit",
       pending: busy,
       disabled: cannotSubmit,
     });
 
-    return h.form
-      .class("calendar-settings-form calendar-ics-setup")
-      .attr("novalidate", "")
-      .attr("aria-labelledby", "ics-feed-setup-heading")
-      .on("submit", Message.SubmittedSubscription())
-      .children(
-        h.h3.attr("id", "ics-feed-setup-heading").children("Add ICS subscription"),
+    return Stack(h, {
+      element: h.form
+        .attr("novalidate", "")
+        .attr("aria-labelledby", "ics-feed-setup-heading")
+        .on("submit", Message.SubmittedSubscription()),
+      children: [
+        Heading(h, {
+          level: h.props.headingLevel ?? 3,
+          size: "subtitle",
+          id: "ics-feed-setup-heading",
+          children: ["Add ICS subscription"],
+        }),
         confirming,
         noticeAlert,
-        h.div
-          .class("calendar-ics-fields")
-          .children(
+        Grid(h, {
+          minColumn: "medium",
+          children: [
             h.div.ref(Feed).attr("tabindex", "-1").onMount(ForwardToSelect()).children(feedField),
             ownerField,
             zoneField,
-          ),
-        h.div.class("calendar-settings-actions").children(refreshShown, cancel, submit),
-      );
+          ],
+        }),
+        Row(h, { gap: "small", justify: "end", children: [refreshShown, cancel, submit] }),
+      ],
+    });
   },
 });
 

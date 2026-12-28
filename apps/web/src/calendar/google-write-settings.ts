@@ -1,3 +1,7 @@
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { guardConfirmationPress } from "#components/confirmation-press";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { ListCalendars } from "#queries/calendar";
@@ -111,49 +115,59 @@ export const GoogleWriteSettingsNoDeps = Html.component({
     const { enabled, remoteId } = h.props;
     const label = enabled ? "Turn off Google writes" : "Allow Google writes";
 
-    return h.div
-      .onMount(
+    return Stack(h, {
+      gap: "small",
+      element: h.div.onMount(
         KeepPanelFocus({ controls: confirm ? ["cancel"] : [], fallbackId: h.props.accessId }),
-      )
-      .children(
-        h.p(remoteId),
+      ),
+      children: [
+        Text(h, { tone: "muted", children: [remoteId] }),
         confirm &&
-          h.p(
-            enabled
-              ? "Stop household changes to this Google calendar? Events will still sync from Google."
-              : "Everyone with household access, including connected assistants, will be able to add, change and delete events on this Google calendar. Only enable this on a trusted network.",
-          ),
-        h.div.class("editor-actions").children(
-          confirm &&
-            Button(h, {
-              key: "cancel",
-              label: "Cancel",
-              disabled: pending,
-              onPress: Message.CancelledChange(),
-            }),
-          confirm
-            ? h.div
-                .key("confirmation")
-                .onMount(GuardGrant({}))
-                .children(
-                  Button(h, {
-                    id: h.props.accessId,
-                    accessibleLabel: `Confirm as admin · ${remoteId}`,
-                    label: "Confirm as admin",
-                    pending,
-                    onPress: Message.ConfirmedChange(),
-                  }),
-                )
-            : Button(h, {
-                key: "change",
-                id: h.props.accessId,
-                accessibleLabel: `${label} · ${remoteId}`,
-                label,
-                onPress: Message.RequestedChange(),
+          Text(h, {
+            children: [
+              enabled
+                ? "Stop household changes to this Google calendar? Events will still sync from Google."
+                : "Everyone with household access, including connected assistants, will be able to add, change and delete events on this Google calendar. Only enable this on a trusted network.",
+            ],
+          }),
+        Row(h, {
+          gap: "small",
+          justify: "end",
+          children: [
+            confirm &&
+              Button(h, {
+                key: "cancel",
+                label: "Cancel",
+                disabled: pending,
+                onPress: Message.CancelledChange(),
               }),
-        ),
-        h.p.attr("role", "status").children(message),
-      );
+            confirm
+              ? h.div
+                  .key("confirmation")
+                  .onMount(GuardGrant({}))
+                  .children(
+                    Button(h, {
+                      id: h.props.accessId,
+                      accessibleLabel: `Confirm as admin · ${remoteId}`,
+                      label: "Confirm as admin",
+                      pending,
+                      onPress: Message.ConfirmedChange(),
+                    }),
+                  )
+              : Button(h, {
+                  key: "change",
+                  id: h.props.accessId,
+                  accessibleLabel: `${label} · ${remoteId}`,
+                  label,
+                  onPress: Message.RequestedChange(),
+                }),
+          ],
+        }),
+        message
+          ? Text(h, { element: h.p.attr("role", "status"), children: [message] })
+          : HiddenText(h, { element: h.p.attr("role", "status"), children: [] }),
+      ],
+    });
   },
 });
 
