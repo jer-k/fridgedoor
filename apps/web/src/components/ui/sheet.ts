@@ -7,7 +7,6 @@ import {
   type ButtonElement,
   type DialogInteraction,
 } from "effect/ui/kit";
-import { buttonClasses } from "./internal/button-look.ts";
 import {
   isInstant,
   keepWhileClosing,
@@ -17,7 +16,7 @@ import {
   TrackOverlayKeyboard,
   TrackOverlayScroll,
 } from "./internal/dialog-panel.ts";
-import { Icon } from "./icon.ts";
+import { IconButton } from "./icon-button.ts";
 import { x } from "./icons/x.ts";
 import { watchSheet } from "./internal/sheet-gesture.ts";
 import "./sheet.css";
@@ -73,6 +72,8 @@ export type SheetOptions<M, RC, RA, RT> = {
   readonly description?: string | undefined;
   /** Sent for Escape, an outside press, Android back, a swipe and close buttons. */
   readonly onClose: NoInfer<M>;
+  /** Fades the header Close button and keeps it focusable but inactive during a save. */
+  readonly saving?: boolean | undefined;
   /** Sent when the form is submitted, with Enter or a submit button. */
   readonly onSubmit?: NoInfer<M> | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
@@ -144,12 +145,6 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
             "m-0 rounded-inner font-serif text-subtitle font-heading wrap-anywhere focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus",
           );
 
-          const close = drawer.close(
-            h.button.class(
-              `${buttonClasses({ disabled: false, pending: false })} min-w-target shrink-0 px-0`,
-            ),
-          );
-
           const content = [
             h.div
               .class(
@@ -174,10 +169,13 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
                       .attr("dir", "auto")
                       .children(description),
                 ),
-              close
-                .attr("type", "button")
-                .attr("aria-label", "Close")
-                .children(Icon(h, { icon: x })),
+              IconButton(h, {
+                label: "Close",
+                icon: x,
+                part: drawer.close,
+                disabled: shown.saving,
+                keepFocusWhenDisabled: true,
+              }),
             ),
             drawer
               .content(

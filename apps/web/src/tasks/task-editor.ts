@@ -767,6 +767,7 @@ export const TaskEditorNoDeps = Html.component({
       triggerId: h.props.triggerId,
       title: current === null ? "Add task" : "Edit task",
       focusTitle: false,
+      saving: busy,
       onClose: TaskEditorMessage.RequestedCloseDrawer(),
       onSubmit: TaskEditorMessage.SubmittedTask(),
       children: deleted

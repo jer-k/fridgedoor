@@ -176,6 +176,10 @@ items: [
 
 ## Closing a Dialog or Sheet
 
+Pass `saving: true` to `Sheet` while a write is in flight. The header Close
+button dims and keeps focus without sending a close request. The editor
+still decides how to handle Escape, Back, a swipe and its own actions.
+
 A `Dialog` or `Sheet` closes with what it showed last: title, description,
 content, buttons and height. A page can clear its draft in the same step as it
 closes. Two things still need the page's help:
