@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 test("truncates a long title while the host button keeps its full name and keyboard action", async ({

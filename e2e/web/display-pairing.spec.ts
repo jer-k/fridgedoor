@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../support/browser-test.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 import { settledAdmin } from "../support/settled-admin.ts";
 

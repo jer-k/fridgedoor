@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../support/browser-test.ts";
 import { tapSize } from "../../support/tap-size.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 

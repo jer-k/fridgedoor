@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 test("swatches share a Tab stop and arrows wrap even with a saved custom color", async ({

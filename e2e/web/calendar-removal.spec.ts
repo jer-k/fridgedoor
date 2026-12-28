@@ -6,7 +6,6 @@ import {
   StoredEvent,
   type Series,
 } from "../../packages/domain/src/calendar.ts";
-import { drawDialog } from "../support/draw-dialog.ts";
 import { test as base } from "../support/isolated-household.ts";
 import { pickOption } from "../support/pick-controls.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
@@ -42,17 +41,6 @@ const test = base.extend<{ calendar: { id: string; pageUrl: string; eventsUrl: s
 });
 
 test.use({ timezoneId: "UTC", locale: "en-US" });
-
-test.beforeAll(
-  "draw a dialog once in this browser, since WebKit pauses the first time",
-  async ({ browser }) => {
-    const page = await browser.newPage();
-    await page.goto("/calendar");
-    await page.getByRole("button", { name: "Jump to date" }).click();
-    await drawDialog(page.getByRole("dialog", { name: "Jump to date" }));
-    await page.close();
-  },
-);
 
 const date = (value: string) => DateValue.make({ value });
 

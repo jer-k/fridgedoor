@@ -1,4 +1,4 @@
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base } from "../support/browser-test.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 

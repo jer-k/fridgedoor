@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test.ts";
 import { workbenchURL } from "../../playwright.config.ts";
 
 const midnight = Date.parse("2026-12-02T00:00:00Z");

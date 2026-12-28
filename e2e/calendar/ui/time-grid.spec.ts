@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../support/browser-test.ts";
 import type { Locator } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
 import { loadWorkbenchTheme } from "../../support/workbench-theme.ts";

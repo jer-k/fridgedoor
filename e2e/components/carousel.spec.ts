@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test.ts";
 import type { Locator, Page } from "@playwright/test";
 import { workbenchURL } from "../../playwright.config.ts";
 import { drag, finishSettle, setReducedMotion } from "../support/browser-interactions.ts";

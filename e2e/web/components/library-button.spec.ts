@@ -1,6 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
-import { drawDialog } from "../../support/draw-dialog.ts";
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -117,12 +116,6 @@ test("opens nothing from a disabled kit trigger", async ({ page }) => {
 
 test("closes nothing from a disabled close button", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Closers" });
-
-  await test.step("draw the dialog once, since WebKit pauses the first time", async () => {
-    await open(page, "parts");
-    await page.getByRole("button", { name: "Closers" }).click();
-    await drawDialog(dialog);
-  });
 
   const log = await open(page, "parts");
 

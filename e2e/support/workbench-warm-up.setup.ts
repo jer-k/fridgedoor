@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./browser-test.ts";
 import { workbenchURL } from "../../playwright.config.ts";
 
 test("opens a workbench case", async ({ page }) => {
