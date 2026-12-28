@@ -3,6 +3,9 @@ import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { AppShell } from "./shell/app-shell.ts";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Button } from "#components/ui/button";
 import { PageHeader } from "#components/ui/page-header";
 import { CalendarPage } from "./pages/calendar.ts";
@@ -54,24 +57,32 @@ export const AppNoDeps = Html.component({
 
               const showFeedback = needsTimeZone && (timeZone === null || state.failed);
 
-              const retryButton = Button(h, { label: "Retry time zone", part: retry });
+              const retryButton = Button(h, {
+                label: "Try again",
+                accessibleLabel: "Try again to load the household time zone",
+                part: retry,
+              });
 
               const feedback = h.div
-                .class("household-time-zone-banner household-time-zone-feedback")
+                .class("household-time-zone-banner")
                 .attr("hidden", showFeedback ? undefined : "")
                 .children(
-                  showFeedback && [
-                    h.p
-                      .attr("role", "status")
-                      .children(
-                        state.failed
-                          ? timeZone === null
-                            ? "Couldn’t load the household time zone."
-                            : `Couldn’t refresh the household time zone. Showing dates in ${timeZone}.`
-                          : "Loading household time zone…",
-                      ),
-                    state.failed && h.div.class("household-time-zone-retry").children(retryButton),
-                  ],
+                  showFeedback &&
+                    Stack(h, {
+                      children: [
+                        Text(h, {
+                          element: h.p.attr("role", "status"),
+                          children: [
+                            state.failed
+                              ? timeZone === null
+                                ? "Couldn’t load the household time zone."
+                                : `Couldn’t refresh the household time zone. Showing dates in ${timeZone}.`
+                              : "Loading household time zone…",
+                          ],
+                        }),
+                        state.failed && Row(h, { children: [retryButton] }),
+                      ],
+                    }),
                 );
 
               const zoneReview =

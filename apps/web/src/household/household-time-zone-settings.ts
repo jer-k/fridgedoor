@@ -241,7 +241,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
           ? "Couldn’t load the household time zone."
           : "Couldn’t refresh the household time zone. Showing the last known setting.",
       action: IconButton(h, {
-        label: "Retry time zone",
+        label: "Try again to load the household time zone",
         icon: refreshCw,
         onPress: Message.RequestedRetry(),
       }),

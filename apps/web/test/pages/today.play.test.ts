@@ -676,7 +676,10 @@ it.effect(
       let setting: HouseholdTimeZone | null = null;
       const todayDate = Locator.className("today-overview-date");
       const dinner = HtmlLocator.role("link", { name: /Meal planner/ });
-      const retry = HtmlLocator.role("button", { name: "Retry time zone" });
+
+      const retry = HtmlLocator.role("button", {
+        name: "Try again to load the household time zone",
+      });
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
