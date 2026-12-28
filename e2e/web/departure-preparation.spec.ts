@@ -14,6 +14,7 @@ import { OnceSchedule, type TaskDetails } from "../../packages/domain/src/tasks.
 import { weatherAttribution, type HouseholdWeather } from "../../packages/domain/src/weather.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
+import { pickOption } from "../support/pick-controls.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
 
 const timeZone = "America/Los_Angeles";
@@ -196,22 +197,25 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const save = region.getByRole("button", { name: "Link chore" });
   await travel.fill("35");
   await expect(save).not.toHaveAttribute("aria-describedby");
-  await choice.selectOption({ label: "Pack swim bag · Jules" });
+  await pickOption(choice, "Pack swim bag · Jules");
   await expect(save).toHaveAccessibleDescription("Pack swim bag · Jules");
-  await choice.selectOption({ label: "Pack swim bag · Robin" });
+  await pickOption(choice, "Pack swim bag · Robin");
   await expect(save).toHaveAccessibleDescription("Pack swim bag · Robin");
-  expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  const chosen = await choice.inputValue();
+  const selectedBox = await choice.boundingBox();
+  expect(selectedBox?.height).toBeGreaterThanOrEqual(44);
+  expect(selectedBox?.width).toBe((await travel.boundingBox())?.width);
+  const chosen = "Pack swim bag · Robin";
   await save.press("Enter");
   await expect(region.getByRole("alert")).toContainText("changed");
-  await expect(choice).toHaveValue(chosen);
+  await expect(choice).toHaveText(chosen);
+  expect((await choice.boundingBox())?.width).toBe(selectedBox?.width);
   await expect(travel).toHaveValue("35");
   await expect(region.getByText(another.title, { exact: true })).toBeVisible();
   await expect(save).toBeDisabled();
   await expect(save).not.toHaveAttribute("aria-describedby");
 
   await region.getByRole("button", { name: "Review latest preparation" }).tap();
-  await expect(choice).toHaveValue(chosen);
+  await expect(choice).toHaveText(chosen);
   await expect(save).toHaveAccessibleDescription("Pack swim bag · Robin");
   await save.press("Enter");
   await expect(region.getByRole("alert")).toContainText("couldn’t be confirmed");
@@ -220,8 +224,8 @@ test("protects a preparation selection through a conflict and retries an uncerta
   await expect(region.getByText(task.title, { exact: true })).toBeVisible();
   expect(puts[2]).toBe(puts[1]);
 
-  await choice.selectOption({ label: "Chore 1 · Robin" });
-  const draft = await choice.inputValue();
+  await pickOption(choice, "Chore 1 · Robin");
+  const draft = "Chore 1 · Robin";
   const complete = region.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
   await expect(complete).toBeEnabled();
   await complete.focus();
@@ -231,11 +235,11 @@ test("protects a preparation selection through a conflict and retries an uncerta
   await expect(undo).toBeFocused();
   expect(await undo.boundingBox()).toEqual(beforeTick);
   await expect(travel).toHaveValue("35");
-  await expect(choice).toHaveValue(draft);
+  await expect(choice).toHaveText(draft);
   await undo.tap();
   await expect(complete).toBeEnabled();
   expect(await complete.boundingBox()).toEqual(beforeTick);
-  await expect(choice).toHaveValue(draft);
+  await expect(choice).toHaveText(draft);
 
   await region.getByRole("button", { name: "Unlink Pack swim bag · Robin" }).tap();
   await expect(region.getByText(task.title, { exact: true })).toHaveCount(0);

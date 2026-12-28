@@ -1,3 +1,4 @@
+import { TrackSelectInput } from "#components/ui/select";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarReadFailed } from "#queries/calendar";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -111,7 +112,9 @@ const afterUnlink = Effect.fnUntraced(function* (
 
   const scene = yield* HtmlScene.make(EventPreparationEditorNoDeps, props);
 
-  return scene.given(story.model, { preparation, choices: eligible });
+  return scene
+    .given(story.model, { preparation, choices: eligible })
+    .expectMount(TrackSelectInput({}));
 });
 
 const linkSelected = (base: typeof initial) =>
@@ -124,14 +127,16 @@ it.effect("keeps an eligible selection ready to link after a confirmed unlink", 
   Effect.gen(function* () {
     const scene = yield* afterUnlink(confirmed);
 
-    scene.expect(choice).toHaveValue(selectedKey);
+    scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toBeAbsent();
     scene.expect(link).toHaveAttribute("aria-disabled", false);
     scene
       .submit(link)
+      .expectMount(TrackSelectInput({}))
       .expectExact(linkSelected(confirmed))
       .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
-      .waitExpired(ChangeEventPreparation);
+      .waitExpired(ChangeEventPreparation)
+      .expectMount(TrackSelectInput({}));
   }),
 );
 
@@ -140,15 +145,21 @@ it.effect("requires review when the refetch sees a later checklist revision", ()
     const latest = { ...initial, version: "later-remote-change" };
     const scene = yield* afterUnlink(latest);
 
-    scene.expect(choice).toHaveValue(selectedKey);
+    scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toHaveText(/eligible chores changed/);
     scene.expect(link).toHaveAttribute("aria-disabled", "true");
-    scene.click(review).expect(choice).toHaveValue(selectedKey);
+    scene
+      .click(review)
+      .expectMount(TrackSelectInput({}))
+      .expect(choice)
+      .toHaveText("Pack bag · Robin");
     scene
       .submit(link)
+      .expectMount(TrackSelectInput({}))
       .expectExact(linkSelected(latest))
       .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
-      .waitExpired(ChangeEventPreparation);
+      .waitExpired(ChangeEventPreparation)
+      .expectMount(TrackSelectInput({}));
   }),
 );
 
@@ -157,7 +168,7 @@ it.effect("keeps the review requirement when the selection was stale before unli
     const beforeUnlink = { ...initial, version: "changed-before-unlink" };
     const scene = yield* afterUnlink(confirmed, [selected], beforeUnlink);
 
-    scene.expect(choice).toHaveValue(selectedKey);
+    scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toHaveText(/eligible chores changed/);
     scene.expect(link).toHaveAttribute("aria-disabled", "true");
   }),
@@ -168,10 +179,14 @@ it.effect("requires review when the selected chore changes during an unlink", ()
     const changed = { ...selected, target: { ...selected.target, taskVersion: "changed-bag" } };
     const scene = yield* afterUnlink(confirmed, [changed]);
 
-    scene.expect(choice).toHaveValue(selectedKey);
+    scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toHaveText(/eligible chores changed/);
     scene.expect(link).toHaveAttribute("aria-disabled", "true");
-    scene.click(review).expect(choice).toHaveValue("");
+    scene
+      .click(review)
+      .expectMount(TrackSelectInput({}))
+      .expect(choice)
+      .toHaveText("Choose a chore");
     scene.expect(alert).toBeAbsent();
   }),
 );
@@ -185,15 +200,15 @@ it.effect(
       const eligible = choices(confirmed, [selected]);
 
       scene.expect(summary).toHaveText("Pack bag · Robin");
-      scene.loaded("choices", eligible, { waiting: true });
+      scene.loaded("choices", eligible, { waiting: true }).expectMount(TrackSelectInput({}));
       scene.expect(summary).toHaveText("Pack bag · Robin");
       scene.expect(link).toHaveAttribute("aria-disabled", "true");
       scene.expect(link).toHaveAttribute("aria-describedby", false);
-      scene.loaded("choices", eligible);
+      scene.loaded("choices", eligible).expectMount(TrackSelectInput({}));
       scene.expect(link).toHaveAttribute("aria-disabled", false);
       scene.expect(summary).toHaveText("Pack bag · Robin");
 
-      scene.loaded("choices", choices(confirmed, []));
+      scene.loaded("choices", choices(confirmed, [])).expectMount(TrackSelectInput({}));
       scene.expect(summary).toBeAbsent();
       scene.expect(link).toHaveAttribute("aria-disabled", "true");
       scene.expect(link).toHaveAttribute("aria-describedby", false);
@@ -225,7 +240,8 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
       const retry = HtmlLocator.role("button", { name: "Retry preparation" });
 
       yield* play.expect(choice).toExist();
-      yield* play.change(choice, selectedKey);
+      yield* play.click(choice);
+      yield* play.click(HtmlLocator.role("option", { name: "Pack bag · Robin" }));
       yield* play.expect(link).toHaveAttribute("aria-disabled", false);
 
       failing = true;
@@ -242,7 +258,7 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
         yield* play.expect(alert).toHaveText("Couldn’t load departure preparation.");
         yield* play.expect(retry).toHaveAttribute("disabled", false);
         yield* play.expect(retry).toBeFocused();
-        yield* play.expect(choice).toHaveValue(selectedKey);
+        yield* play.expect(choice).toHaveText("Pack bag · Robin");
         yield* play.expect(link).toHaveAttribute("aria-disabled", "true");
         yield* TestClock.adjust("1 second");
         failing = next;
@@ -250,10 +266,30 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
 
       yield* TestClock.adjust("5 seconds");
       yield* play.expect(alert).toBeAbsent();
-      yield* play.expect(choice).toHaveValue(selectedKey);
+      yield* play.expect(choice).toHaveText("Pack bag · Robin");
       yield* play.expect(link).toHaveAttribute("aria-disabled", false);
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("ignores a removed option but accepts an explicit clear", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(EventPreparationEditorNoDeps, props);
+
+    story
+      .loaded("preparation", checklist(initial, []))
+      .loaded("choices", choices(initial, [selected]))
+      .send(Message.ChangedSlot({ key: selectedKey }))
+      .send(Message.ChangedSlot({ key: "removed" }))
+      .send(Message.SubmittedLink())
+      .expectExact(linkSelected(initial))
+      .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
+      .waitExpired(ChangeEventPreparation)
+      .send(Message.ChangedSlot({ key: selectedKey }))
+      .send(Message.ChangedSlot({ key: "" }))
+      .send(Message.SubmittedLink())
+      .expectNone();
+  }),
 );
 
 it.effect("rejects a queued submission until the changed revision is reviewed", () =>
