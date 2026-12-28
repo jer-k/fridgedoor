@@ -1,5 +1,7 @@
 import { type ZoneReview } from "#domain/zone-review";
 import { type PreparationMissing, PreparationItemsNoDeps } from "#components/preparation-items";
+import { Row } from "#components/ui/row";
+import { Text } from "#components/ui/text";
 import { recurrenceKey } from "@fridgedoor/calendar/model";
 import { Departure } from "@fridgedoor/domain/calendar";
 import { Member } from "@fridgedoor/domain/members";
@@ -114,51 +116,76 @@ export function TodayDeparture<M>(
     readonly onClosed: M;
   },
 ) {
+  const timing =
+    isUpcoming &&
+    now !== null &&
+    Row(h, {
+      gap: "xsmall",
+      align: "baseline",
+      children: [
+        Text(h, {
+          element: h.strong,
+          strong: true,
+          tone: "accent",
+          children: [
+            "Leave by ",
+            h.time
+              .class("today-departure-clock")
+              .attr("datetime", departure.departureInstant)
+              .children(departureTime(departure.departureInstant, locale, timeZone)),
+          ],
+        }),
+        Text(h, {
+          size: "caption",
+          tone: "muted",
+          numbers: true,
+          children: [departureDuration(departure.departureInstant, now, locale)],
+        }),
+      ],
+    });
+
   return h.div
     .key("leave-by")
     .class("today-departure")
     .attrs({ role: "group", "aria-label": isUpcoming ? "Next departure" : "Selected departure" })
     .children(
-      isUpcoming &&
-        now !== null &&
-        h.span
-          .class("today-departure-time")
-          .children(
-            h.strong.children(
-              "Leave by ",
-              h.time
-                .attr("datetime", departure.departureInstant)
-                .children(departureTime(departure.departureInstant, locale, timeZone)),
-            ),
-            h.span
-              .class("today-departure-duration")
-              .children(departureDuration(departure.departureInstant, now, locale)),
-          ),
-      h.bdi(departure.occurrence.event.title || "Untitled event"),
-      preparationFeedback,
-      displayedChecklist !== undefined &&
-        PreparationItemsNoDeps(h, {
-          key: JSON.stringify([
-            displayedChecklist.departure.calendarId,
-            displayedChecklist.departure.uid,
-            displayedChecklist.departure.recurrenceKey,
-          ]),
-          onEmit: {
-            Opened: () => onOpened,
-            Closed: () => onClosed,
-            RequestedUnlink: () => undefined,
-          },
-          props: {
-            checklist: checklist ?? null,
-            members,
-            taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
-            timeZone,
-            zoneReview,
-            canComplete: isUpcoming && checklist !== undefined,
-            waiting: preparationWaiting,
-            readOnly: preparationReadOnly,
-            missing: preparationMissing,
-          },
-        }),
+      Row(h, {
+        gap: "small",
+        children: [
+          timing,
+          Text(h, {
+            children: [
+              h.bdi
+                .class("today-summary-name")
+                .children(departure.occurrence.event.title || "Untitled event"),
+            ],
+          }),
+          preparationFeedback,
+          displayedChecklist !== undefined &&
+            PreparationItemsNoDeps(h, {
+              key: JSON.stringify([
+                displayedChecklist.departure.calendarId,
+                displayedChecklist.departure.uid,
+                displayedChecklist.departure.recurrenceKey,
+              ]),
+              onEmit: {
+                Opened: () => onOpened,
+                Closed: () => onClosed,
+                RequestedUnlink: () => undefined,
+              },
+              props: {
+                checklist: checklist ?? null,
+                members,
+                taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
+                timeZone,
+                zoneReview,
+                canComplete: isUpcoming && checklist !== undefined,
+                waiting: preparationWaiting,
+                readOnly: preparationReadOnly,
+                missing: preparationMissing,
+              },
+            }),
+        ],
+      }),
     );
 }
