@@ -338,7 +338,6 @@ body {
 }
 
 .task-panel {
-  font-family: var(--fd-orchard-font);
   font-size: var(--task-font);
   line-height: normal;
 }
@@ -454,34 +453,27 @@ body {
 
 [data-part="task-description"] {
   display: grid;
-  grid-area: 1 / 2;
+  grid-area: 1 / 2 / auto / -1;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
 }
 
-/*
- * A title runs under the menu from its second line on. The first line steps around it, so a long
- * title in a narrow card takes as few lines as it can.
- */
-[data-part="task-row"]:not([data-multi-slot]) > [data-part="task-description"] {
-  grid-column: 2 / -1;
+/* Leave the first line and the details clear of the menu. Later title lines get the full width. */
+@container task-card (inline-size >= 9em) {
+  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-title-text"]::before {
+    content: "";
+    float: inline-end;
+    inline-size: calc(var(--task-side) + 0.25rem);
+    block-size: 1lh;
+  }
+
+  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-detail"] {
+    padding-inline-end: calc(var(--task-side) + 0.25rem);
+  }
 }
 
 [data-part="task-title-text"] {
   display: flow-root;
-}
-
-[data-part="task-row"]:not([data-multi-slot]) [data-part="task-title-text"]::before {
-  content: "";
-  float: inline-end;
-  inline-size: calc(var(--task-side) + 0.25rem);
-  block-size: 1lh;
-}
-
-[data-part="task-row"]:not([data-multi-slot])
-  > [data-part="task-description"]
-  > [data-part="task-detail"] {
-  padding-inline-end: calc(var(--task-side) + 0.25rem);
 }
 
 /* Where a press-and-hold or a mouse drag picks a task up. */
@@ -498,15 +490,9 @@ body {
   margin-block-end: calc(var(--task-line-gap) - var(--task-space));
 }
 
-[data-multi-slot] > [data-part="task-description"] {
-  grid-column-end: -1;
-}
-
 /* Drawn over the title's press area, and lets a press through to it. */
 [data-part="task-description"] > [data-part="task-detail"] {
   pointer-events: none;
-  flex-wrap: nowrap;
-  min-inline-size: 0;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -555,16 +541,6 @@ body {
   [data-part="task-row"]:not([data-multi-slot]) [data-part="task-slot-menu"] {
     grid-row: 2;
   }
-
-  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-title-text"]::before {
-    content: none;
-  }
-
-  [data-part="task-row"]:not([data-multi-slot])
-    > [data-part="task-description"]
-    > [data-part="task-detail"] {
-    padding-inline-end: 0;
-  }
 }
 
 [data-part="task-icon"] {
@@ -587,7 +563,7 @@ body {
 
 [data-part="task-detail"] {
   display: flex;
-  flex-wrap: wrap;
+  min-inline-size: 0;
   gap: 0.35em;
   font-size: calc(var(--task-font) * 0.875);
   color: var(--fd-orchard-muted);
@@ -618,11 +594,11 @@ body {
   display: grid;
   place-items: center;
   block-size: var(--task-first-line);
+  inline-size: var(--fd-orchard-target-size);
 }
 
 [data-part="task-box"] {
   grid-area: 1 / 1;
-  inline-size: var(--fd-orchard-target-size);
   margin-inline-start: calc(-1 * var(--task-box-inset));
 }
 
@@ -631,26 +607,19 @@ body {
   position: relative;
   grid-area: 1 / 3;
   justify-self: start;
-  inline-size: var(--fd-orchard-target-size);
 }
 
 [data-multi-slot] [data-part="task-slot"] {
+  --task-first-line: var(--fd-orchard-target-size);
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
 }
 
-[data-multi-slot] [data-part="task-box"],
-[data-multi-slot] [data-part="task-slot-menu"] {
-  block-size: var(--fd-orchard-target-size);
-}
-
 [data-slot-detail] {
   grid-area: 1 / 2;
-  flex-wrap: nowrap;
   align-items: center;
-  min-inline-size: 0;
 }
 
 [data-part="task-toast"] {
@@ -674,7 +643,7 @@ body {
   }
 }
 
-[data-part="task-title"] {
+[data-task-board] [data-part="task-title"] {
   grid-area: 1 / 1;
   justify-self: start;
   min-inline-size: var(--task-target);
@@ -688,9 +657,6 @@ body {
   text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
-}
-
-[data-task-board] [data-part="task-title"] {
   font-weight: 700;
   line-height: 1.25;
 }
