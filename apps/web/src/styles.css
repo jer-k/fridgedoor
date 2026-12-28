@@ -813,24 +813,6 @@ body {
   margin-block-start: 1rem;
 }
 
-.editor-action-pair {
-  display: flex;
-  max-inline-size: 100%;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  align-items: stretch;
-  justify-content: flex-end;
-  margin-inline-start: auto;
-}
-
-.editor-action-pair :is(.editor-button, .calendar-action) {
-  box-sizing: border-box;
-  min-inline-size: var(--fd-orchard-target-size);
-  max-inline-size: 100%;
-  min-block-size: max(var(--task-target, 0px), var(--fd-orchard-target-size));
-  overflow-wrap: break-word;
-}
-
 .editor-button {
   min-inline-size: 44px;
   min-block-size: var(--task-target, 44px);
