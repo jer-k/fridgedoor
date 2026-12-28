@@ -24,6 +24,7 @@ export const sheetKinds = [
   "rename",
   "longTitle",
   "refuses",
+  "saving",
   "nested",
   "rtl",
   "elsewhere",
@@ -39,6 +40,7 @@ const Message = UiSchema.TaggedEnum({
   PressedElsewhere: { method: DialogInteraction },
   ClosedSheet: {},
   RefusedClose: {},
+  ToggledSaving: {},
   SubmittedSheet: {},
   StoppedTimers: {},
   OpenedRemoval: {},
@@ -57,6 +59,7 @@ const model = Schema.Struct({
   removal: Schema.Boolean,
   closed: Schema.Int,
   refused: Schema.Int,
+  saving: Schema.Boolean,
   submitted: Schema.Boolean,
   saved: Schema.Int,
   filters: Schema.Record(Schema.String, Schema.String),
@@ -71,6 +74,7 @@ const init = (): Model => ({
   removal: false,
   closed: 0,
   refused: 0,
+  saving: false,
   submitted: false,
   saved: 0,
   filters: {},
@@ -86,6 +90,7 @@ const names: Record<Kind, string> = {
   rename: "Rename list",
   longTitle: "See long title",
   refuses: "See running timers",
+  saving: "Try saving",
   nested: "See dinner plan",
   rtl: "See timers right to left",
   elsewhere: "See packing list",
@@ -315,6 +320,20 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
         children: [text(h, "Donaudampfschifffahrtsgesellschaftskapitänskajüte")],
         actions: done(h),
       });
+    case "saving":
+      return Sheet(h, {
+        ...opener,
+        title: "Edit task",
+        saving: state.saving,
+        onClose: state.saving ? Message.RefusedClose() : Message.ClosedSheet(),
+        children: [
+          text(h, "Water the plants"),
+          Button(h, {
+            label: state.saving ? "Finish saving" : "Start saving",
+            onPress: Message.ToggledSaving(),
+          }),
+        ],
+      });
     case "refuses":
       return Sheet(h, {
         ...opener,
@@ -424,6 +443,7 @@ export const LibrarySheetExample = Html.component({
     },
     PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method }),
     ClosedSheet: ($) => $.evolve({ open: null, closed: $.model.closed + 1 }),
+    ToggledSaving: ($) => $.evolve({ saving: !$.model.saving }),
     RefusedClose: ($) => $.evolve({ refused: $.model.refused + 1 }),
     StoppedTimers: ($) => $.evolve({ open: null }),
     OpenedRemoval: ($) => $.evolve({ removal: true }),
@@ -467,6 +487,7 @@ export const sheetExamples = {
   editor: { props: { kind: "editor" } },
   rename: { props: { kind: "rename" } },
   longTitle: { props: { kind: "longTitle" } },
+  saving: { props: { kind: "saving" } },
   refuses: { props: { kind: "refuses" } },
   nested: { props: { kind: "nested" } },
   rtl: { props: { kind: "rtl" } },

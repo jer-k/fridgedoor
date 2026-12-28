@@ -124,6 +124,30 @@ describe("Sheet in a document", () => {
     }),
   );
 
+  it.effect("keeps focus on Close without sending a request during a save", () =>
+    Effect.gen(function* () {
+      const page = yield* mount("saving");
+      yield* page.press(page.button("Try saving"));
+      const close = page.button("Close");
+      close.focus();
+      page.button("Start saving").click();
+      yield* settle;
+
+      expect(document.activeElement).toBe(close);
+      expect(close.disabled).toBe(false);
+      expect(close.getAttribute("aria-disabled")).toBe("true");
+      yield* page.press(close);
+      expect(page.output()).toBe("Closed: 0, refused: 0");
+
+      page.button("Finish saving").click();
+      yield* settle;
+      expect(document.activeElement).toBe(close);
+      expect(close.hasAttribute("aria-disabled")).toBe(false);
+      yield* page.press(close);
+      expect(page.output()).toBe("Closed: 1, refused: 0");
+    }),
+  );
+
   it.effect("stays open when the caller refuses to close", () =>
     Effect.gen(function* () {
       const page = yield* mount("refuses");
