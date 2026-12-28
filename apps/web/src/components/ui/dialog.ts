@@ -1,7 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Dialog as KitDialog, type ButtonElement, type DialogInteraction } from "effect/ui/kit";
-import { DialogPanel, keepWhileClosing } from "./internal/dialog-panel.ts";
+import { DialogPanel, keepWhileClosing, type DialogDescription } from "./internal/dialog-panel.ts";
 
 /**
  * Turns a `Button` into the dialog's opener or a way out of it, as in
@@ -22,7 +22,8 @@ export type DialogOptions<M, RC, RA, RT> = {
   /** Whether the dialog shows. The caller owns it, and may refuse a close. */
   readonly open: boolean;
   readonly title: string;
-  readonly description?: string | undefined;
+  /** Announced with the title, then scrolls with the body. Use { strong: name } for names. */
+  readonly description?: DialogDescription | undefined;
   /** Sent for Escape, an outside press, Android back and close buttons. */
   readonly onClose: NoInfer<M>;
   /** Sent when the form is submitted, with Enter or a submit button. */

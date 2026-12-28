@@ -34,7 +34,7 @@ it.effect("retries the same confirmed redemption after the price and balance cha
     yield* play.expect(Locator.text("Dec 14, 2026", { exact: false })).toExist();
     yield* play.expect(Locator.text("Archived reward", { exact: false })).toExist();
     yield* play.click(review);
-    yield* play.expect(HtmlLocator.role("dialog", { name: "Confirm redemption" })).toExist();
+    yield* play.expect(HtmlLocator.role("dialog", { name: "Redeem?" })).toExist();
     expect(redemptions).toHaveLength(0);
 
     yield* play.click(spend);
@@ -137,7 +137,7 @@ it.effect(
     state.loseResponse = true;
 
     return Effect.gen(function* () {
-      const dialog = HtmlLocator.role("dialog", { name: "Confirm redemption" });
+      const dialog = HtmlLocator.role("dialog", { name: "Redeem?" });
       const resume = button("Resume redemption");
 
       yield* Effect.addFinalizer(() =>

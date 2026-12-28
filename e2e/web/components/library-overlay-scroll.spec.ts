@@ -233,16 +233,24 @@ test("scrolls a very short dialog by its frame", async ({ page }) => {
   const overlay = await open(page, "DialogExample/longText", "Read house rules");
   const body = bodyOf(overlay);
   const frame = overlay.locator(".fd-dialog-frame");
+  const names = body.locator("strong");
 
+  await expect(overlay).toHaveAccessibleDescription("For Robin and Taylor.");
+  await expect(names).toHaveText(["Robin", "Taylor"]);
   await tabTo(page, body);
   await page.setViewportSize({ width: 844, height: 230 });
   await expect(body).not.toHaveAttribute("tabindex");
-  await expect(overlay.getByRole("heading", { name: "House rules" })).toBeFocused();
+  const title = overlay.getByRole("heading", { name: "House rules" });
 
+  await expect(title).toBeFocused();
+  await expect(names.first()).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("End");
   await fromEnd(frame).toBeLessThan(1);
+  await expect(names.first()).not.toBeInViewport();
+  await expect(title).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Home");
   await scrolled(frame).toBe(0);
+  await expect(names.first()).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("ArrowDown");
   await scrolled(frame).toBeGreaterThan(0);
 });

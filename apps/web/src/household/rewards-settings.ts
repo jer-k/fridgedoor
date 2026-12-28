@@ -1474,7 +1474,7 @@ function RedemptionDialog(h: RewardsH, model: Model, returnTo: string) {
   const sending = redemption !== null && Redemption.guards.Sending(redemption);
   const unconfirmed = redemption !== null && Redemption.guards.Unconfirmed(redemption);
   const reviewing = redemption !== null && Redemption.guards.Reviewing(redemption);
-  const title = confirmed ? "Reward redeemed" : "Confirm redemption";
+  const title = confirmed ? "Reward redeemed" : "Redeem?";
 
   const review =
     redemption === null || confirmed
@@ -1558,7 +1558,12 @@ function RedemptionDialog(h: RewardsH, model: Model, returnTo: string) {
     description:
       review === null
         ? undefined
-        : `${review.member.memberName} · ${review.reward.name} · ${starLabel(review.reward.starCost)}`,
+        : [
+            { strong: review.member.memberName },
+            " · ",
+            { strong: review.reward.name },
+            ` · ${starLabel(review.reward.starCost)}`,
+          ],
     keepOpenOnOutsidePress: true,
     focusTitle: true,
     triggerId: open ? returnTo : null,

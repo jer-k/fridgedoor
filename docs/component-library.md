@@ -174,6 +174,13 @@ items: [
 ];
 ```
 
+## Dialog descriptions
+
+Use `description` for the message read with the title. It scrolls with the
+content, so long names leave room for the controls. Pass a string or a list
+such as `["Move ", { strong: name }, " to Friday?"]`. Each name uses its own
+text direction. Keep links and controls in `children`.
+
 ## Closing a Dialog or Sheet
 
 Pass `saving: true` to `Sheet` while a write is in flight. The header Close
