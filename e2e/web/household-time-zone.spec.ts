@@ -132,6 +132,9 @@ test("reviews a live zone change, saves the retained choice and resets device fa
   request,
   emptyHousehold: origin,
 }) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(`${origin}/settings?density=wall`);
   const panel = page.getByRole("region", { name: "Household time zone" });
@@ -151,6 +154,7 @@ test("reviews a live zone change, saves the retained choice and resets device fa
     await route.continue();
   });
   await select.focus();
+  const refreshed = page.waitForResponse(url);
 
   try {
     await expect(
@@ -160,13 +164,15 @@ test("reviews a live zone change, saves the retained choice and resets device fa
     ).toBeOK();
     await started.promise;
     await expect(select).toBeFocused();
-    await pickTimeZone(select, "America/Argentina/La_Rioja");
+    await pickTimeZone(select, "America/Argentina/La_Rioja", { clockPaused: true });
     await expect(panel).toContainText("Selected: America/Argentina/La_Rioja");
-    await pickTimeZone(select, eastern);
+    await pickTimeZone(select, eastern, { clockPaused: true });
+    await expect(select).toHaveText(eastern);
   } finally {
     release.resolve();
   }
 
+  expect((await refreshed).ok()).toBe(true);
   await expect(save).toBeEnabled();
   await setZone(request, origin, "Asia/Tokyo", 0);
   await expect(panel.getByRole("alert").filter({ hasText: "changed" })).toBeVisible();
@@ -180,7 +186,7 @@ test("reviews a live zone change, saves the retained choice and resets device fa
   await expect(panel).toContainText("Current household time zone: America/New_York");
   await expect(select).toBeEnabled();
   await expect(save).toBeFocused();
-  await pickTimeZone(select, "Use device time zone");
+  await pickTimeZone(select, "Use device time zone", { clockPaused: true });
   await save.tap();
   await expect(panel).toContainText("Current time zone on this device: Pacific/Honolulu");
   expect(await (await request.get(`${origin}/api/household/time-zone`)).json()).toEqual({
