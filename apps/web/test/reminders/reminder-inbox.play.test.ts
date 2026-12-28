@@ -150,19 +150,21 @@ it.effect("preserves an exact retry through a pause and can recover with a read 
     expect(mounted.model()?.retry).toBeNull();
     mounted.send(ReminderInboxMessage.FinishedAction({ retry: null, notice: "dismissed" }));
     yield* settle;
-    expect(root.querySelector(".reminder-action-status")?.textContent).toBe("Reminder dismissed.");
-    expect(root.querySelector(".reminder-announcement")?.textContent).toContain("Time to leave");
+    expect(root.querySelector("[data-reminder-status]")?.textContent).toBe("Reminder dismissed.");
+    expect(root.querySelector("[data-reminder-announcement]")?.textContent).toContain(
+      "Time to leave",
+    );
     yield* TestClock.adjust("3 seconds");
     yield* settle;
-    expect(root.querySelector(".reminder-action-status")?.textContent).toBe("");
+    expect(root.querySelector("[data-reminder-status]")?.textContent).toBe("");
     mounted.send(ReminderInboxMessage.FinishedAction({ retry: null, notice: "stale" }));
     yield* settle;
     yield* TestClock.adjust("3 seconds");
     yield* settle;
-    expect(root.querySelector(".reminder-action-status")?.textContent).toContain("expired");
+    expect(root.querySelector("[data-reminder-status]")?.textContent).toContain("expired");
     yield* TestClock.adjust("7 seconds");
     yield* settle;
-    expect(root.querySelector(".reminder-action-status")?.textContent).toBe("");
+    expect(root.querySelector("[data-reminder-status]")?.textContent).toBe("");
     expect(
       root
         .querySelector<HTMLButtonElement>('button[aria-label="Dismiss Feed the cat"]')

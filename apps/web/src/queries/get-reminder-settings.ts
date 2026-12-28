@@ -1,6 +1,6 @@
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { ReminderSettings } from "@fridgedoor/domain/reminders";
-import { Effect, Schema } from "effect";
+import { type Duration, Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { RemindersApi } from "../services/api.ts";
 import { retryFailedRead } from "./retry-failed-read.ts";
@@ -10,9 +10,12 @@ export class ReminderReadFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ReminderReadFailed", {}) {}
 
-export const reminderRead = <A, E>(read: Effect.Effect<A, E>) =>
+export const reminderRead = <A, E>(
+  read: Effect.Effect<A, E>,
+  timeout: Duration.Input = "5 seconds",
+) =>
   read.pipe(
-    Effect.timeout("5 seconds"),
+    Effect.timeout(timeout),
     Effect.mapError(() => new ReminderReadFailed()),
   );
 

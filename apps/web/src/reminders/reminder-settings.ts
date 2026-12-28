@@ -21,6 +21,7 @@ import { HiddenText } from "#components/ui/hidden-text";
 import { NumberInput } from "#components/ui/number-input";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
+import { Switch } from "#components/ui/switch";
 import { Text } from "#components/ui/text";
 import { TimeInput } from "#components/ui/time-input";
 import "./reminders.css";
@@ -137,14 +138,13 @@ export function ReminderSwitch<M>(
   disabled: boolean,
   changed: (checked: boolean) => M,
 ) {
-  return h.label.class("reminder-toggle").children(
-    h.input
-      .attrs({ type: "checkbox", role: "switch" })
-      .checked(checked)
-      .disabled(disabled)
-      .on("change", ({ checked }) => changed(checked)),
-    h.span(label),
-  );
+  return Field(h, {
+    key: "quiet-hours-exception",
+    kind: "switch",
+    label,
+    disabled,
+    control: (field) => Switch(h, { field, checked, onToggle: changed }),
+  });
 }
 
 export const ReminderSettingsNoDeps = Html.component({

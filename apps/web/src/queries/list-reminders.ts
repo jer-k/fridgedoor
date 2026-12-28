@@ -18,7 +18,7 @@ export class ListReminders extends Query.Service<ListReminders>()("reminders/Lis
       RemindersApi,
       (api) =>
         ({ id, timeZone }) =>
-          reminderRead(api.reminders.list({ params: { id }, query: { timeZone } })),
+          reminderRead(api.reminders.list({ params: { id }, query: { timeZone } }), "2 seconds"),
     ),
   );
 }

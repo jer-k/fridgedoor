@@ -129,9 +129,9 @@ const browser = Effect.gen(function* () {
 
 const dismiss = 'button[aria-label="Dismiss Feed the cat"]';
 
-const otherAction = ".reminder-row:first-child .reminder-actions button:first-child";
+const otherAction = 'button[aria-label="Snooze 10 min for Feed the cat"]';
 
-const retry = ".reminder-feedback button:last-child";
+const retry = '[aria-label="Reminder recovery"] button:nth-of-type(2)';
 
 it.effect("conforms to an exact wire retry through a pending action, poll, pause and wake", () =>
   Effect.gen(function* () {
@@ -170,7 +170,7 @@ it.effect("conforms to an exact wire retry through a pending action, poll, pause
     yield* b.click(otherAction);
     expect(b.writes).toHaveLength(1);
     yield* Deferred.succeed(b.release, undefined);
-    yield* TestClock.adjust("5 seconds");
+    yield* TestClock.adjust("2 seconds");
     yield* settle;
     expect(b.root.querySelector(retry)?.textContent).toBe("Retry action");
     trace.push({ action: "Lost", state: { mode: "uncertain" } });
@@ -247,7 +247,7 @@ it.effect("drops the old display retry when AppShell changes ID in the same zone
     yield* settle;
     yield* b.click(dismiss);
     yield* Deferred.succeed(b.release, undefined);
-    yield* TestClock.adjust("5 seconds");
+    yield* TestClock.adjust("2 seconds");
     yield* settle;
     expect(b.root.querySelector(retry)?.textContent).toBe("Retry action");
     mounted.setProps({ id: other });

@@ -113,6 +113,23 @@ test("grows page text with the library's only on walls 1280px wide and up @fixed
   await timers.getByRole("button", { name: "Close" }).click();
   await expect(timers).toBeHidden();
 
+  const title = reminders.getByRole("heading", { name: "School play" });
+  const today = page.getByRole("heading", { level: 1 });
+
+  await expect(title).toBeVisible();
+  await expect(today).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const left = (text: Locator) =>
+          text.evaluate((element) => element.getBoundingClientRect().left);
+
+        return Math.abs((await left(title)) - (await left(today)));
+      },
+      { message: "The reminder must stay aligned when Today reaches its wall width limit" },
+    )
+    .toBeLessThan(1);
+
   await page.getByRole("button", { name: /^View all/u }).click();
   await wallSizes(page, [page.getByRole("dialog").getByText("Bins tonight."), 22, 28]);
 });
