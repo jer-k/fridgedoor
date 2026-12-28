@@ -1,8 +1,20 @@
-import { Button } from "#components/ui/button";
-import { readWaiting } from "#queries/retry-failed-read";
 import { DiscardQuestion } from "#components/discard-question";
 import { DragArea, DragAreaEvents, reorder } from "#components/drag-area";
+import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
+import { Dialog } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { chevronDown } from "#components/ui/icons/chevron-down";
+import { chevronUp } from "#components/ui/icons/chevron-up";
+import { gripVertical } from "#components/ui/icons/grip-vertical";
+import { Row } from "#components/ui/row";
+import { SegmentedControl } from "#components/ui/segmented-control";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { GetTodayLayout } from "#queries/get-today-layout";
+import { readWaiting } from "#queries/retry-failed-read";
 import {
   DisplayId,
   TodayLayout,
@@ -16,7 +28,6 @@ import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { DisplayClient, DisplayReadFailed } from "./display-preferences.ts";
 import "./today-layout-editor.css";
 
@@ -32,8 +43,6 @@ const labels: Readonly<Record<typeof TodayWidgetId.Type, string>> = {
   announcements: "Announcements",
   "rewards-progress": "Rewards progress",
 };
-
-const isSize = Schema.is(TodayWidgetSize);
 
 const isWidgetId = Schema.is(TodayWidgetId);
 
@@ -350,7 +359,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
 
     const movedIndex = moved === null ? -1 : (widgets?.findIndex(({ id }) => id === moved) ?? -1);
 
-    /** The row, "Discard and close" and "Save layout" already show an unsaved change. */
+    /** The row and the active Save button already show an unsaved change. */
     const quiet = !saving && !saved && draft !== null && draft.widgets !== null;
 
     const canSave =
@@ -373,74 +382,79 @@ export const TodayLayoutEditorNoDeps = Html.component({
         },
         view: (drag) =>
           drag.root(h.div).children(
-            h.ol
-              .class("today-layout-list")
-              .attrs({ "aria-label": "Widget order", role: "list" })
-              .children(
-                widgets.map(({ id, size, visible }, index) => {
-                  const label = labels[id];
+            Stack(h, {
+              element: h.ol.attrs({ role: "list", "aria-label": "Widget order" }),
+              gap: "small",
+              children: widgets.map(({ id, size, visible }, index) => {
+                const label = labels[id];
 
-                  const move = (step: -1 | 1, unavailable: boolean, text: string, arrow: string) =>
-                    h.button
-                      .class("editor-button today-layout-icon")
-                      .attrs({
-                        type: "button",
-                        "aria-label": `Move ${label} ${text}`,
-                        "aria-disabled": locked || unavailable ? "true" : undefined,
-                      })
-                      .on("click", () =>
-                        locked || unavailable ? undefined : Message.MovedWidget({ id, step }),
-                      )
-                      .children(arrow);
+                const move = (step: -1 | 1) =>
+                  IconButton(h, {
+                    icon: step < 0 ? chevronUp : chevronDown,
+                    label: `Move ${label} ${step < 0 ? "up" : "down"}`,
+                    keepFocusWhenDisabled: true,
+                    disabled: locked || widgets[index + step] === undefined,
+                    onPress: Message.MovedWidget({ id, step }),
+                  });
 
-                  return drag
-                    .zone(
-                      drag.item(h.li.key(id).class("today-layout-row"), id, { handle: true }),
-                      id,
-                      "vertical",
-                    )
-                    .children(
-                      h.div.class("today-layout-widget").children(
-                        drag
-                          .handle(h.button.class("editor-button today-layout-handle"), id)
-                          .attrs({ type: "button", "aria-label": `Drag ${label}` })
-                          .disabled(locked)
-                          .children(h.span.attr("aria-hidden", "true").children("⠿")),
-                        h.strong.children(label),
-                      ),
-                      h.div.class("today-layout-controls").children(
-                        h.div
-                          .class("today-layout-order")
-                          .children(
-                            move(-1, index === 0, "up", "↑"),
-                            move(1, index === widgets.length - 1, "down", "↓"),
-                          ),
-                        h.div.class("today-layout-options").children(
-                          h.label.class("today-layout-visible").children(
-                            h.input
-                              .attrs({ type: "checkbox", "aria-label": `Show ${label}` })
-                              .checked(visible)
-                              .disabled(locked)
-                              .on("change", Message.ToggledWidget({ id })),
-                            "Show",
-                          ),
-                          h.select
-                            .class("today-layout-width")
-                            .attr("aria-label", `${label} width`)
-                            .value(size)
-                            .disabled(locked)
-                            .on("change", ({ value }) =>
-                              isSize(value) ? Message.PickedSize({ id, size: value }) : undefined,
-                            )
-                            .children(
-                              h.option.attr("value", "standard").children("Standard"),
-                              h.option.attr("value", "wide").children("Wide"),
-                            ),
-                        ),
-                      ),
-                    );
-                }),
-              ),
+                return drag
+                  .zone(
+                    drag.item(h.li.key(id).class("today-layout-row"), id, { handle: true }),
+                    id,
+                    "vertical",
+                  )
+                  .children(
+                    Stack(h, {
+                      gap: "xsmall",
+                      children: [
+                        Field(h, {
+                          key: `show-${id}`,
+                          kind: "checkbox",
+                          label: `Show ${label}`,
+                          disabled: locked,
+                          control: (field) =>
+                            Checkbox(h, {
+                              field,
+                              key: id,
+                              checked: visible,
+                              onToggle: () => Message.ToggledWidget({ id }),
+                            }),
+                        }),
+                        Row(h, {
+                          justify: "between",
+                          gap: "small",
+                          children: [
+                            Row(h, {
+                              gap: "xsmall",
+                              children: [
+                                IconButton(h, {
+                                  icon: gripVertical,
+                                  label: `Drag ${label}`,
+                                  disabled: locked,
+                                  variant: "quiet",
+                                  part: (button) => drag.handle(button, id),
+                                }),
+                                move(-1),
+                                move(1),
+                              ],
+                            }),
+                            SegmentedControl(h, {
+                              key: `width-${id}`,
+                              label: `${label} width`,
+                              value: size,
+                              options: [
+                                { label: "Slim", value: "standard", disabled: locked },
+                                { label: "Wide", value: "wide", disabled: locked },
+                              ],
+                              onSelect: (size) => Message.PickedSize({ id, size }),
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                  );
+              }),
+            }),
             drag.via === "pointer" &&
               isWidgetId(drag.dragging) &&
               drag.preview(h.div.class("today-layout-preview")).children(labels[drag.dragging]),
@@ -449,156 +463,166 @@ export const TodayLayoutEditorNoDeps = Html.component({
           ),
       });
 
-    return Dialog(h, {
-      props: { open, disablePointerDismissal: true },
-      onEmit: {
-        RequestedOpen: () => Message.OpenedEditor(),
-        RequestedClose: () => Message.ClosedEditor(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        h.div.class("today-layout-control").children(
+    const status = saving
+      ? "Saving layout…"
+      : saved
+        ? "Layout saved for this display."
+        : draft?.widgets === null
+          ? "Default layout ready to save."
+          : draft
+            ? movedIndex >= 0 && moved !== null
+              ? `${labels[moved]} moved to position ${movedIndex + 1} of ${widgets?.length}. Unsaved changes.`
+              : "Unsaved changes"
+            : null;
+
+    const warning = saving
+      ? null
+      : resetRequired
+        ? draft?.widgets === null
+          ? "Save layout to replace the unreadable layout with defaults."
+          : "The saved layout couldn’t be read. Choose Restore defaults, then Save layout."
+        : conflict
+          ? differentDisplay
+            ? "This browser is using a different display ID. Your edits belong to the previous display."
+            : "The saved layout changed elsewhere."
+          : issue === "unconfirmed"
+            ? "Couldn’t confirm the save. Your edits are still here."
+            : null;
+
+    return h.div.class("today-layout-control").children(
+      Dialog(h, {
+        open,
+        title: "Today layout",
+        focusTitle: true,
+        keepOpenOnOutsidePress: true,
+        onOpen: Message.OpenedEditor(),
+        onClose: Message.ClosedEditor(),
+        trigger: (part) =>
           Button(h, {
             label: "Customize",
             accessibleLabel: "Customize Today",
             id: h.props.triggerId,
-            part: dialog.trigger,
+            part,
           }),
-          dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("editor-backdrop")),
-            dialog.viewport(h.div.class("editor-viewport today-layout-viewport")).children(
-              dialog.popup(h.div.class("editor-panel today-layout-editor")).children(
-                h.header
-                  .class("today-layout-header")
-                  .children(
-                    dialog
-                      .initialFocus(dialog.title(h.h2))
-                      .attr("tabindex", "-1")
-                      .children("Customize Today"),
-                    dialog
-                      .description(h.p)
-                      .children(
-                        "Drag or use arrows to reorder. Saving a custom layout switches Today to a grid. Wide spans two columns when space allows.",
-                      ),
-                  ),
-                h.div.class("today-layout-scroll").children(
-                  widgets === undefined &&
-                    readWaiting(result) &&
-                    h.p.attr("role", "status").children("Loading layout…"),
-                  AsyncResult.isFailure(result) &&
-                    h.div
-                      .class("today-layout-notice")
-                      .children(
-                        h.p.attr("role", "alert").children("Couldn’t load this display’s layout."),
-                        h.button
-                          .class("editor-button")
-                          .disabled(readWaiting(result))
-                          .on("click", Message.ClickedRetry())
-                          .children("Retry loading layout"),
-                      ),
-                  list,
-                  list &&
-                    h.div.class("today-layout-defaults").children(
-                      layout &&
-                        h.p
-                          .attrs({ "data-resting": draft === null ? "true" : "false" })
-                          .children(layout.customized ? "Custom layout" : "Default layout"),
-                      h.button
-                        .class("editor-button")
-                        .attrs({
-                          type: "button",
-                          "aria-disabled": !canReset || saving ? "true" : undefined,
-                        })
-                        .on("click", () =>
-                          canReset ? Message.ClickedRestoreDefaults() : undefined,
-                        )
-                        .children("Restore defaults"),
-                    ),
-                ),
-                h.div.class("today-layout-bottom").children(
-                  h.div.class("today-layout-messages").children(
-                    resetRequired &&
-                      !saving &&
-                      h.p
-                        .class("today-layout-notice")
-                        .attr("role", "alert")
-                        .children(
-                          draft?.widgets === null
-                            ? "Save layout to replace the unreadable layout with defaults."
-                            : "The saved layout couldn’t be read. Choose Restore defaults, then Save layout.",
-                        ),
-                    conflict &&
-                      !saving &&
-                      h.div
-                        .key(String(layout?.version ?? "conflict"))
-                        .class("today-layout-notice")
-                        .children(
-                          h.p
-                            .attr("role", "alert")
-                            .children(
-                              differentDisplay
-                                ? "This browser is using a different display ID. Your edits belong to the previous display."
-                                : "The saved layout changed elsewhere.",
-                            ),
-                          h.div.class("editor-choices").children(
-                            h.button
-                              .class("editor-button")
-                              .on("click", Message.ClickedUseSaved())
-                              .children("Use saved layout"),
-                            !differentDisplay &&
-                              layout !== null &&
-                              h.button
-                                .class("editor-button")
-                                .disabled(!ready)
-                                .on("click", Message.ClickedKeepDraft({ version: layout.version }))
-                                .children("Keep my edits"),
-                          ),
-                        ),
-                    !conflict &&
-                      issue === "unconfirmed" &&
-                      h.p
-                        .attr("role", "alert")
-                        .children("Couldn’t confirm the save. Your edits are still here."),
-                    h.p
-                      .class(quiet ? "today-layout-status sr-only" : "today-layout-status")
-                      .attr("role", "status")
-                      .children(
-                        saving
-                          ? "Saving layout…"
-                          : saved
-                            ? "Layout saved for this display."
-                            : draft?.widgets === null
-                              ? "Default layout ready to save."
-                              : draft
-                                ? movedIndex >= 0 && moved !== null
-                                  ? `${labels[moved]} moved to position ${movedIndex + 1} of ${widgets?.length}. Unsaved changes.`
-                                  : "Unsaved changes"
-                                : null,
-                      ),
-                  ),
-                  h.footer.class("today-layout-footer").children(
-                    h.button
-                      .class("editor-button")
-                      .attrs({ type: "button", "aria-disabled": saving ? "true" : undefined })
-                      .on("click", Message.DiscardedAndClosedEditor())
-                      .children(draft ? "Discard and close" : "Close"),
-                    h.button
-                      .class("editor-button editor-primary")
-                      .attrs({ type: "button", "aria-disabled": canSave ? undefined : "true" })
-                      .on("click", () => (canSave ? Message.ClickedSave() : undefined))
-                      .children("Save layout"),
-                  ),
-                ),
-                DiscardQuestion(h, {
-                  open: asking,
-                  onKeep: Message.ClickedKeepEditing(),
-                  onDiscard: Message.ClickedDiscard(),
+        children: [
+          h.div.class("today-layout-scroll").children(
+            Stack(h, {
+              children: [
+                Text(h, {
+                  tone: "muted",
+                  size: "caption",
+                  children: [
+                    "Saving switches Today to a grid. Drag or use arrows to reorder. Wide uses two columns when they fit.",
+                  ],
                 }),
-              ),
-            ),
+                widgets === undefined &&
+                  readWaiting(result) &&
+                  Text(h, { element: h.p.attr("role", "status"), children: ["Loading layout…"] }),
+                AsyncResult.isFailure(result) &&
+                  Stack(h, {
+                    children: [
+                      Text(h, {
+                        element: h.p.attr("role", "alert"),
+                        tone: "danger",
+                        children: ["Couldn’t load this display’s layout."],
+                      }),
+                      Button(h, {
+                        label: "Retry loading layout",
+                        disabled: readWaiting(result),
+                        onPress: Message.ClickedRetry(),
+                      }),
+                    ],
+                  }),
+                list,
+                list &&
+                  Row(h, {
+                    justify: "between",
+                    children: [
+                      layout &&
+                        Text(h, {
+                          tone: "muted",
+                          size: "caption",
+                          children: [layout.customized ? "Custom layout" : "Default layout"],
+                        }),
+                      Button(h, {
+                        label: "Restore defaults",
+                        disabled: !canReset || saving,
+                        onPress: Message.ClickedRestoreDefaults(),
+                      }),
+                    ],
+                  }),
+              ],
+            }),
           ),
-        ),
-    });
+          h.div
+            .class((warning !== null || (!quiet && status !== null)) && "today-layout-feedback")
+            .children(
+              Stack(h, {
+                gap: "small",
+                children: [
+                  warning &&
+                    Text(h, {
+                      element: h.p.attr("role", "alert"),
+                      tone: "danger",
+                      children: [warning],
+                    }),
+                  conflict &&
+                    !saving &&
+                    Row(h, {
+                      element: h.div.key(String(layout?.version ?? "conflict")),
+                      gap: "small",
+                      children: [
+                        Button(h, {
+                          label: "Use saved",
+                          accessibleLabel: "Use saved layout",
+                          onPress: Message.ClickedUseSaved(),
+                        }),
+                        !differentDisplay &&
+                          layout !== null &&
+                          Button(h, {
+                            label: "Keep my edits",
+                            disabled: !ready,
+                            onPress: Message.ClickedKeepDraft({ version: layout.version }),
+                          }),
+                      ],
+                    }),
+                  quiet || !status
+                    ? HiddenText(h, { element: h.p.attr("role", "status"), children: [status] })
+                    : Text(h, {
+                        element: h.p.attr("role", "status"),
+                        tone: "muted",
+                        size: "caption",
+                        children: [status],
+                      }),
+                ],
+              }),
+            ),
+          DiscardQuestion(h, {
+            open: asking,
+            onKeep: Message.ClickedKeepEditing(),
+            onDiscard: Message.ClickedDiscard(),
+            unconfirmed: issue === "unconfirmed",
+          }),
+        ],
+        actions: (close) => [
+          draft
+            ? Button(h, {
+                label: "Cancel",
+                disabled: saving,
+                onPress: Message.DiscardedAndClosedEditor(),
+              })
+            : Button(h, { label: "Close", part: close }),
+          Button(h, {
+            label: "Save",
+            accessibleLabel: "Save layout",
+            disabled: !canSave,
+            pending: saving,
+            variant: "primary",
+            onPress: Message.ClickedSave(),
+          }),
+        ],
+      }),
+    );
   },
 });
 

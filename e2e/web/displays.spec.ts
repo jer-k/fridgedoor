@@ -11,6 +11,7 @@ import { asked } from "../support/discard-question.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test as isolatedTest } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
+import { settledSheet } from "../support/settled-sheet.ts";
 import { customizeTodayButton } from "../support/today-layout.ts";
 
 function displaySettings(page: Page) {
@@ -360,7 +361,7 @@ isolatedTest(
 
     await page.goto(url);
     const open = customizeTodayButton(page);
-    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const dialog = page.getByRole("dialog", { name: "Today layout" });
     const save = dialog.getByRole("button", { name: "Save layout" });
     const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
     const rewards = page.getByRole("region", { name: "Rewards progress" });
@@ -369,6 +370,7 @@ isolatedTest(
     await expect(timers).toBeVisible();
     await expect(rewards).toHaveCount(0);
     await open.tap();
+    await settledSheet(dialog);
     const list = dialog.getByRole("list", { name: "Widget order" });
     const rows = list.getByRole("listitem");
     await expect(rows).toHaveCount(10);
@@ -380,14 +382,36 @@ isolatedTest(
     for (const target of [
       weather.getByRole("button", { name: "Drag Weather" }),
       weather.getByRole("button", { name: "Move Weather down" }),
-      weather.getByRole("combobox", { name: "Weather width" }),
-      weather.getByText("Show", { exact: true }),
+      weather.getByRole("radio", { name: "Slim" }),
+      weather.getByRole("radio", { name: "Wide" }),
       save,
     ]) {
       const rect = await target.boundingBox();
       expect(rect?.width).toBeGreaterThanOrEqual(56);
       expect(rect?.height).toBeGreaterThanOrEqual(56);
     }
+
+    const show = weather.getByText("Show Weather", { exact: true });
+
+    const hit = await show.evaluate((label) => {
+      if (!(label instanceof HTMLElement)) throw new Error("Expected the Weather label");
+
+      const { left, top, width, height } = label.getBoundingClientRect();
+
+      const at = (offset: number) =>
+        label.contains(document.elementFromPoint(left + width / 2, top + height / 2 + offset));
+
+      return {
+        width: label.offsetWidth,
+        height: label.offsetHeight,
+        top: at(-27.5),
+        bottom: at(27.5),
+      };
+    });
+
+    expect(hit.width).toBeGreaterThanOrEqual(56);
+    expect(hit.height).toBeGreaterThanOrEqual(56);
+    expect(hit.top && hit.bottom).toBe(true);
 
     if (browserName === "chromium") {
       const handle = dialog.getByRole("button", { name: "Drag Weather" });
@@ -428,7 +452,13 @@ isolatedTest(
     await moveChores.press("Enter");
     await expect(rows.nth(6)).toContainText("Chores");
     await expect(moveChores).toBeFocused();
-    await dialog.getByRole("combobox", { name: "Chores width" }).selectOption("wide");
+
+    const wide = dialog
+      .getByRole("radiogroup", { name: "Chores width" })
+      .getByRole("radio", { name: "Wide" });
+
+    await wide.tap();
+    await expect(wide).toBeChecked();
     await dialog.getByRole("checkbox", { name: "Show Kitchen timers" }).uncheck();
     await showRewards.check();
 
@@ -483,7 +513,8 @@ isolatedTest(
 
     await page.reload();
     await open.tap();
-    await expect(dialog.getByRole("combobox", { name: "Chores width" })).toHaveValue("wide");
+    await settledSheet(dialog);
+    await expect(wide).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "Show Kitchen timers" })).not.toBeChecked();
     await expect(showRewards).toBeChecked();
 
@@ -695,7 +726,7 @@ isolatedTest(
     await page.goto(`${emptyHousehold}/today`);
     const open = customizeTodayButton(page);
     await open.tap();
-    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const dialog = page.getByRole("dialog", { name: "Today layout" });
     const save = dialog.getByRole("button", { name: "Save layout" });
     const restore = dialog.getByRole("button", { name: "Restore defaults" });
     const announcements = dialog.getByRole("checkbox", { name: "Show Announcements" });
@@ -748,12 +779,13 @@ isolatedTest(
 
     await page.goto(`${emptyHousehold}/today`);
     const open = customizeTodayButton(page);
-    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const dialog = page.getByRole("dialog", { name: "Today layout" });
     const tonight = dialog.getByRole("checkbox", { name: "Show Tonight’s dinner" });
     const chores = dialog.getByRole("checkbox", { name: "Show Chores" });
 
     await open.tap();
-    const label = dialog.getByText("Announcements", { exact: true });
+    await settledSheet(dialog);
+    const label = dialog.getByText("Show Announcements", { exact: true });
     const arrow = dialog.getByRole("button", { name: "Move Announcements up" });
 
     for (const width of [609, 320]) {
@@ -781,7 +813,7 @@ isolatedTest(
 
     const restore = dialog.getByRole("button", { name: "Restore defaults" });
     const close = dialog.getByRole("button", { name: "Close", exact: true });
-    const discard = dialog.getByRole("button", { name: "Discard and close" });
+    const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
     const save = dialog.getByRole("button", { name: "Save layout" });
 
     for (const width of [385, 400]) {
@@ -793,10 +825,10 @@ isolatedTest(
     const status = dialog.getByRole("status").filter({ hasText: "Unsaved changes" });
     expect((await status.boundingBox())?.height).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 320, height: 568 });
-    const footer = dialog.locator("footer");
-    await expect(footer.getByRole("button")).toHaveText(["Discard and close", "Save layout"]);
+    const footer = save.locator("..");
+    await expect(footer.getByRole("button")).toHaveText(["Cancel", "Save"]);
     await expect(footer.getByRole("button", { name: "Restore defaults" })).toHaveCount(0);
-    expect((await discard.boundingBox())?.y).toBe((await save.boundingBox())?.y);
+    expect((await cancel.boundingBox())?.y).toBe((await save.boundingBox())?.y);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await restore.scrollIntoViewIfNeeded();
@@ -837,7 +869,7 @@ isolatedTest(
 
       if (bounds === null) throw new Error("Expected the layout dialog");
 
-      for (const action of [useSaved, keep, discard, save]) {
+      for (const action of [useSaved, keep, cancel, save]) {
         await expect(action).toBeInViewport({ ratio: 1 });
         const rect = await action.boundingBox();
 
@@ -848,6 +880,19 @@ isolatedTest(
 
       await expect(dialog.getByRole("list", { name: "Widget order" })).toBeInViewport();
     }
+
+    await test.step("A layout conflict must not cover the next focused widget", async () => {
+      const showTimers = dialog.getByRole("checkbox", { name: "Show Kitchen timers" });
+      await showTimers.evaluate((node) => node.scrollIntoView({ block: "end" }));
+      await showTimers.focus();
+      await expect(showTimers).toBeFocused();
+
+      const box = await showTimers.boundingBox();
+      const notice = await dialog.getByRole("alert").boundingBox();
+
+      if (!box || !notice) throw new Error("Expected the widget and conflict message");
+      expect(box.y + box.height).toBeLessThan(notice.y);
+    });
 
     await useSaved.tap();
     await expect(chores).not.toBeChecked();
@@ -918,7 +963,7 @@ isolatedTest(
 
     const open = customizeTodayButton(page);
     await open.tap();
-    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const dialog = page.getByRole("dialog", { name: "Today layout" });
     const showAnnouncements = dialog.getByRole("checkbox", { name: "Show Announcements" });
     await expect(showAnnouncements).not.toBeChecked();
     await showAnnouncements.check();

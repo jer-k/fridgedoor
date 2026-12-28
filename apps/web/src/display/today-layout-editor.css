@@ -1,86 +1,7 @@
-.today-layout-viewport {
-  padding: clamp(0.5rem, 2vi, 1.5rem);
-}
-
-.editor-panel.today-layout-editor {
-  display: flex;
-  flex-direction: column;
-  inline-size: min(100%, 42rem);
-  block-size: min(100%, calc(28rem + 12 * var(--fd-orchard-target-size)));
-  overflow: auto;
-  padding: 0;
-}
-
-.today-layout-header,
-.today-layout-scroll,
-.today-layout-bottom {
-  padding-inline: clamp(0.75rem, 3vi, 1.5rem);
-}
-
-.today-layout-header {
-  padding-block: clamp(0.65rem, 2vi, 1.25rem);
-  border-block-end: 1px solid var(--fd-orchard-line);
-  background: var(--fd-orchard-tint);
-}
-
-.today-layout-header h2 {
-  margin: 0;
-  font: 610 clamp(1.5rem, 4vi, 2.125rem) / 1.1 var(--fd-orchard-heading-font);
-  letter-spacing: var(--fd-orchard-heading-spacing);
-}
-
-.today-layout-header p {
-  max-inline-size: 54ch;
-  margin-block-end: 0;
-  color: var(--fd-orchard-muted);
-  font-size: 0.9375rem;
-}
-
-.today-layout-scroll {
-  flex: 1;
-  min-block-size: 7rem;
-  overflow: auto;
-  padding-block: 0.625rem;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-
-.today-layout-list {
-  container: widgets / inline-size;
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .today-layout-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.375rem 0.625rem;
-  padding: 0.375rem;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: 0.75rem;
-  background: var(--fd-orchard-canvas);
-  scroll-margin: 0.625rem;
-}
-
-.today-layout-widget,
-.today-layout-controls,
-.today-layout-options {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem 0.625rem;
-}
-
-.today-layout-controls {
-  flex-wrap: wrap;
-}
-
-.today-layout-options {
-  flex: 1 0 auto;
-  justify-content: space-between;
+  padding-block-end: calc(2 * var(--fd-ui-spacing));
+  border-block-end: 1px solid var(--fd-orchard-line);
+  scroll-margin-block: 0.625rem;
 }
 
 .today-layout-row[data-dragging] {
@@ -95,179 +16,26 @@
   box-shadow: inset 0 -3px var(--fd-orchard-accent);
 }
 
-.today-layout-order,
-.today-layout-visible,
-.today-layout-footer {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.today-layout-scroll {
+  overflow-y: auto;
+  margin: -6px;
+  padding: 6px;
+  scroll-padding-block: 6px;
 }
 
-.today-layout-editor .editor-button,
-.today-layout-visible {
-  min-inline-size: var(--fd-orchard-target-size);
-  min-block-size: var(--fd-orchard-target-size);
-}
-
-.today-layout-editor :is(.today-layout-handle, .today-layout-icon) {
-  padding-inline: 0;
-}
-
-.today-layout-handle {
-  font-size: 1.25rem;
-  color: var(--fd-orchard-accent);
-  cursor: grab;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-[data-dragging] .today-layout-handle {
-  cursor: grabbing;
-}
-
-.today-layout-visible {
-  padding-inline: 0.25rem;
-  cursor: pointer;
-}
-
-.today-layout-visible input {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  accent-color: var(--fd-orchard-accent);
-}
-
-.today-layout-width {
-  block-size: max(2em, var(--fd-orchard-target-size));
-  padding-inline: 0.375rem;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: 0.6rem;
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font: inherit;
-}
-
-.today-layout-defaults {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.75rem;
-  margin-block-start: 0.625rem;
-  overflow-anchor: none;
-}
-
-.today-layout-editor .today-layout-defaults p {
-  margin: 0;
-  color: var(--fd-orchard-muted);
-  font-size: 0.9375rem;
-}
-
-.today-layout-defaults p[data-resting="false"] {
-  visibility: hidden;
-}
-
-.today-layout-defaults button {
-  margin-inline-start: auto;
-}
-
-.today-layout-bottom {
-  position: sticky;
-  inset-block-end: 0;
-  display: flex;
+.today-layout-feedback {
   flex: none;
-  flex-direction: column;
-  box-sizing: border-box;
-  max-block-size: 100%;
-  padding-block: 0.75rem;
-  overflow-anchor: none;
-  border-block-start: 1px solid var(--fd-orchard-line);
-  background: var(--fd-orchard-surface);
+  max-block-size: 60%;
+  overflow-y: auto;
+  margin: -6px;
+  padding: 6px;
 }
 
-.today-layout-messages {
-  min-block-size: 0;
-  overflow: auto;
-}
-
-.today-layout-footer {
-  container: today-layout-footer / inline-size;
-  flex: none;
-  align-items: stretch;
-  justify-content: end;
-  gap: 0.5rem;
-}
-
-.today-layout-footer .editor-button {
-  overflow-wrap: normal;
-}
-
-.today-layout-editor:has(.today-layout-messages > :not(.sr-only, :empty)),
-.today-layout-editor:has(.today-layout-messages > :not(.sr-only, :empty)) .today-layout-scroll {
-  overflow-anchor: none;
-}
-
-.today-layout-editor .today-layout-messages > * {
-  margin-block: 0 0.5rem;
-}
-
-.today-layout-editor .today-layout-messages > :is(.sr-only, :empty) {
-  margin-block: 0;
-}
-
-.today-layout-status {
-  color: var(--fd-orchard-muted);
-  font-size: 0.9375rem;
-}
-
-.today-layout-notice,
 .today-layout-preview {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--fd-orchard-control-border);
-  border-radius: 0.6rem;
+  border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-tint);
   color: var(--fd-orchard-ink);
-}
-
-.today-layout-preview {
   box-shadow: var(--fd-orchard-panel-shadow);
-}
-
-.today-layout-editor button[aria-disabled="true"] {
-  color: var(--fd-orchard-muted);
-  cursor: default;
-}
-
-@container widgets (max-width: 34rem) {
-  .today-layout-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 22rem) {
-  .today-layout-footer .editor-button {
-    padding-inline: 0.375rem;
-  }
-}
-
-@container today-layout-footer (max-width: 12rem) {
-  .today-layout-footer .editor-button {
-    padding-inline: 0.25rem;
-  }
-}
-
-@media (max-height: 30rem) {
-  .editor-panel.today-layout-editor {
-    display: block;
-    overflow: auto;
-    scroll-padding-block-end: 7rem;
-  }
-
-  .today-layout-scroll {
-    overflow: visible;
-    scrollbar-gutter: auto;
-  }
-
-  .today-layout-header,
-  .today-layout-bottom {
-    padding-block: 0.35rem;
-  }
 }

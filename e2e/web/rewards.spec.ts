@@ -184,7 +184,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await page.clock.resume();
   await page.goto(`${origin}/today`);
   await button("Customize Today").press("Enter");
-  const editor = page.getByRole("dialog", { name: "Customize Today" });
+  const editor = page.getByRole("dialog", { name: "Today layout" });
   await editor.getByRole("checkbox", { name: "Show Rewards progress" }).check();
   const saveLayout = editor.getByRole("button", { name: "Save layout" });
   await expect(saveLayout).toBeEnabled();
