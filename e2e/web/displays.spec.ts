@@ -859,7 +859,7 @@ isolatedTest(
       route.fulfill({ status: 503, json: new DatabaseUnavailable() }),
     );
     await page.reload();
-    const retryCalendar = page.getByRole("button", { name: "Try again", exact: true });
+    const retryCalendar = page.getByRole("button", { name: "Retry calendar", exact: true });
     await expect(retryCalendar).toBeVisible();
     await retryCalendar.focus();
     await failReadsUntilNextClick(page, "/api/calendars");

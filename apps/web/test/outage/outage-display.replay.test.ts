@@ -96,7 +96,7 @@ it.effect(
         const trace: Observation[] = [{ state: { requested: 1, shown: [1, 0], notice: 0 } }];
 
         failed = true;
-        yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
+        yield* play.click(HtmlLocator.role("button", { name: "Retry calendar" }));
         expect(dinnerReads, TestHost.formatTimeline(play.root.log())).toBe(2);
         yield* play.expect(dinner).toExist();
         yield* play.expect(error).toExist();

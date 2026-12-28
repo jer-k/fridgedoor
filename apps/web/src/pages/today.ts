@@ -1,3 +1,8 @@
+import { Card } from "#components/ui/card";
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { Row } from "#components/ui/row";
+import { Text } from "#components/ui/text";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview } from "#domain/zone-review";
 import { GetTodayLayout } from "#queries/get-today-layout";
@@ -160,6 +165,33 @@ export const TodayPageNoDeps = Html.component({
     const kitchenTimers = h.children.kitchenTimers();
     const announcements = h.children.announcements();
 
+    const layoutFeedback =
+      (loading || failed) &&
+      Card(h, {
+        children: [
+          Row(h, {
+            grow: "first",
+            gap: "small",
+            children: [
+              Text(h, {
+                element: h.p.attr("role", "status"),
+                tone: "muted",
+                children: [
+                  loading ? "Loading Today layout…" : "Couldn’t load this display’s layout.",
+                ],
+              }),
+              failed &&
+                IconButton(h, {
+                  label: "Retry layout",
+                  icon: refreshCw,
+                  disabled: readWaiting(result),
+                  onPress: Message.ReceivedLayoutChange(),
+                }),
+            ],
+          }),
+        ],
+      });
+
     return TodayDashboard(h, {
       slots: {
         kitchenTimers,
@@ -176,19 +208,7 @@ export const TodayPageNoDeps = Html.component({
             focusAfterAnnouncements: announcementsHidden ? announcementsDialogId : undefined,
           },
         }),
-        layoutFeedback: loading
-          ? h.p.class("today-feedback").attr("role", "status").children("Loading Today layout…")
-          : failed &&
-            h.div
-              .class("today-feedback")
-              .children(
-                h.p.attr("role", "status").children("Couldn’t load this display’s layout."),
-                h.button
-                  .class("today-action")
-                  .disabled(readWaiting(result))
-                  .on("click", Message.ReceivedLayoutChange())
-                  .children("Retry layout"),
-              ),
+        layoutFeedback,
       },
       props: {
         timeZone: h.props.timeZone,

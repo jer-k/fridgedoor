@@ -14,6 +14,7 @@ import { ChoreProgressCard } from "#components/chore-progress-card";
 import { DashboardGrid } from "#components/dashboard-grid";
 import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
+import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
 import { HiddenText } from "#components/ui/hidden-text";
@@ -21,6 +22,7 @@ import { Icon } from "#components/ui/icon";
 import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { x } from "#components/ui/icons/x";
 import { Row } from "#components/ui/row";
 import { Text } from "#components/ui/text";
 import { Stack } from "#components/ui/stack";
@@ -841,24 +843,27 @@ export const TodayDashboardNoDeps = Html.component({
     const choreTimeZoneBlocked =
       zoneReviewBlocked(rejectedChoreTimeZone, h.props) || !AsyncResult.isSuccess(chores);
 
+    const choreMessage = (key: string, message: string, action: View.Input<typeof Message.Type>) =>
+      Row(h, {
+        element: h.div.key(key),
+        grow: "first",
+        gap: "small",
+        children: [Text(h, { element: h.p.attr("role", "alert"), children: [message] }), action],
+      });
+
     const choreTimeZoneError =
       rejectedChoreTimeZone !== null &&
-      h.div.class("today-chore-message").children(
-        h.p
-          .attr("role", "alert")
-          .children(
-            "The household time zone changed. Review today’s refreshed chores before trying again.",
-          ),
-        h.button
-          .class("today-action")
-          .disabled(readWaiting(chores))
-          .on(
-            "click",
-            choreTimeZoneBlocked
-              ? Message.RequestedChoreTimeZoneRefresh()
-              : Message.DismissedChoreTimeZoneError(),
-          )
-          .children(choreTimeZoneBlocked ? "Refresh time zone" : "Dismiss"),
+      choreMessage(
+        "chore-zone-error",
+        "The household time zone changed. Review today’s refreshed chores before trying again.",
+        IconButton(h, {
+          icon: choreTimeZoneBlocked ? refreshCw : x,
+          label: choreTimeZoneBlocked ? "Refresh time zone" : "Dismiss time zone alert",
+          disabled: readWaiting(chores),
+          onPress: choreTimeZoneBlocked
+            ? Message.RequestedChoreTimeZoneRefresh()
+            : Message.DismissedChoreTimeZoneError(),
+        }),
       );
 
     const choreRows = shownReadValue(chores)?.map((occurrence) => ({
@@ -870,49 +875,42 @@ export const TodayDashboardNoDeps = Html.component({
 
     const choreLoadError =
       presentRead(chores).state === "error" || overdue
-        ? h.div
-            .key("chore-load-error")
-            .class("today-chore-message")
-            .children(
-              h.p
-                .attr("role", "alert")
-                .children(
-                  overdue
-                    ? "Chore saved. The list hasn’t refreshed yet."
-                    : "Couldn’t load today’s chores.",
-                ),
-              h.button
-                .class("today-action")
-                .disabled(readWaiting(chores) && !overdue)
-                .on("click", Message.ClickedChoresRetry())
-                .children("Retry chores"),
-            )
+        ? choreMessage(
+            "chore-load-error",
+            overdue
+              ? "Chore saved. The list hasn’t refreshed yet."
+              : "Couldn’t load today’s chores.",
+            IconButton(h, {
+              icon: refreshCw,
+              label: "Retry chores",
+              disabled: readWaiting(chores) && !overdue,
+              onPress: Message.ClickedChoresRetry(),
+            }),
+          )
         : null;
 
     const choreWriteError =
       choreError === null || range === null
         ? null
-        : h.div
-            .key("chore-write-error")
-            .class("today-chore-message")
-            .children(
-              h.p.attr("role", "alert").children(choreWriteErrors[choreError.reason]),
-              h.button
-                .class("today-action")
-                .on("click", Message.DismissedChoreError())
-                .children("Dismiss"),
-            );
+        : choreMessage(
+            "chore-write-error",
+            choreWriteErrors[choreError.reason],
+            IconButton(h, {
+              icon: x,
+              label: "Dismiss chore alert",
+              onPress: Message.DismissedChoreError(),
+            }),
+          );
+
+    const status = (message: string) =>
+      Text(h, { element: h.p.attr("role", "status"), tone: "muted", children: [message] });
 
     const choresCard =
       choreRows === undefined || range === null
-        ? h.section
-            .class("today-feedback")
-            .attr("aria-label", "Chores")
-            .children(
-              h.h2.children("Chores"),
-              choreLoadError ?? h.p.attr("role", "status").children("Loading today’s chores…"),
-              choreWriteError,
-            )
+        ? Card(h, {
+            title: "Chores",
+            children: [choreLoadError ?? status("Loading today’s chores…"), choreWriteError],
+          })
         : ChoreProgressCard(h, {
             occurrences: choreRows,
             wall,
@@ -1119,20 +1117,38 @@ export const TodayDashboardNoDeps = Html.component({
           roster !== undefined &&
           !hasMember(roster, memberId))
       ) {
-        const feedback = h.div.class("today-feedback").children(
-          h.p.attr("role", "alert").children("Couldn’t load household members."),
-          h.button
-            .class("today-action")
-            .disabled(retryingMembers)
-            .on("click", Message.ClickedMembersRetry())
-            .children("Retry members"),
-          retryingMembers && h.p.attr("role", "status").children("Retrying members…"),
+        const showEveryone =
           memberId !== null &&
-            h.button
-              .class("today-action")
-              .on("click", Message.PickedMember({ memberId: null }))
-              .children("Show everyone"),
-        );
+          Button(h, {
+            label: "Show everyone",
+            onPress: Message.PickedMember({ memberId: null }),
+          });
+
+        const feedback = Card(h, {
+          children: [
+            Row(h, {
+              grow: "first",
+              gap: "small",
+              children: [
+                Text(h, {
+                  element: h.p.attr("role", "alert"),
+                  children: ["Couldn’t load household members."],
+                }),
+                IconButton(h, {
+                  label: "Retry members",
+                  icon: refreshCw,
+                  pending: retryingMembers,
+                  onPress: Message.ClickedMembersRetry(),
+                }),
+              ],
+            }),
+            HiddenText(h, {
+              element: h.p.attr("role", "status"),
+              children: [retryingMembers ? "Retrying members…" : ""],
+            }),
+            showEveryone,
+          ],
+        });
 
         return {
           feedback,
@@ -1143,27 +1159,18 @@ export const TodayDashboardNoDeps = Html.component({
 
       if (presentRead(occurrences).state === "error" || presentRead(calendars).state === "error") {
         return {
-          feedback: h.div
-            .class("today-feedback")
-            .children(
-              h.p.attr("role", "alert").children("Couldn’t load today’s calendar."),
-              h.button
-                .class("today-action")
-                .on("click", Message.ClickedRetry())
-                .children("Try again"),
-            ),
+          feedback: failedSection(
+            "Couldn’t load today’s calendar.",
+            "Retry calendar",
+            Message.ClickedRetry(),
+          ),
         };
       }
 
       const data = todayCalendar(now, h.props, h.queries);
 
       if (data === null) {
-        return {
-          loading: h.p
-            .class("today-feedback")
-            .attr("role", "status")
-            .children("Loading today’s calendar…"),
-        };
+        return { loading: Card(h, { children: [status("Loading today’s calendar…")] }) };
       }
 
       const { all, hero, rosterById, calendarsById } = data;
@@ -1251,42 +1258,41 @@ export const TodayDashboardNoDeps = Html.component({
           ? h.div.class("today-hero").children(eventCard, OrchardIllustration(h))
           : eventCard;
 
-      const agenda = h.section
-        .class("today-agenda")
-        .attr("aria-labelledby", "today-agenda-heading")
-        .children(
-          h.h2
-            .attr("id", "today-agenda-heading")
-            .children(wall ? "Remaining today" : "On the calendar"),
-          Agenda(h, {
-            headingLevel: 3,
-            props: {
-              occurrences: data.agenda,
-              calendars: data.calendars,
-              members: data.members,
-              range: data.range.dates,
-              now: data.now,
-              zone: timeZone,
-              locale,
-              labels: { empty },
-              ...(daySelected && { selectedDay: day }),
-              ...(agendaSelected && { selectedOccurrence: selection }),
-            },
-            onEmit: {
-              PressedDay: Message.PressedAgendaDay,
-              PressedOccurrence: Message.PressedEvent,
-            },
-            detailTriggerId,
-            detailsPopup: { id: popupId, triggerId },
-            renderOwner: (member) =>
-              h.span
-                .class("today-agenda-member")
-                .children(
-                  MemberAvatar(h, { member, size: "compact", decorative: true }),
-                  h.bdi.children(member.name.trim()),
-                ),
-          }),
-        );
+      const agenda = Card(h, {
+        title: wall ? "Remaining today" : "On the calendar",
+        children: [
+          h.div.class("today-agenda").children(
+            Agenda(h, {
+              headingLevel: 3,
+              props: {
+                occurrences: data.agenda,
+                calendars: data.calendars,
+                members: data.members,
+                range: data.range.dates,
+                now: data.now,
+                zone: timeZone,
+                locale,
+                labels: { empty },
+                ...(daySelected && { selectedDay: day }),
+                ...(agendaSelected && { selectedOccurrence: selection }),
+              },
+              onEmit: {
+                PressedDay: Message.PressedAgendaDay,
+                PressedOccurrence: Message.PressedEvent,
+              },
+              detailTriggerId,
+              detailsPopup: { id: popupId, triggerId },
+              renderOwner: (member) =>
+                h.span
+                  .class("today-agenda-member")
+                  .children(
+                    MemberAvatar(h, { member, size: "compact", decorative: true }),
+                    h.bdi.children(member.name.trim()),
+                  ),
+            }),
+          ),
+        ],
+      });
 
       return {
         upNext,
@@ -1376,6 +1382,21 @@ export const TodayDashboardNoDeps = Html.component({
       return visible && content ? [{ id, span: size === "wide" ? 2 : 1, content }] : [];
     });
 
+    const emptyWidgets =
+      widgets !== undefined &&
+      Card(h, {
+        children: [
+          Text(h, {
+            tone: "muted",
+            children: [
+              widgets.some(({ visible }) => visible)
+                ? "No enabled widgets have content right now."
+                : "No widgets to show. Use Customize Today to show widgets again.",
+            ],
+          }),
+        ],
+      });
+
     return h.section
       .class("today-dashboard")
       .attrs({
@@ -1440,17 +1461,9 @@ export const TodayDashboardNoDeps = Html.component({
                           h,
                           visibleWidgets,
                         ),
-                        h.p
-                          .class("today-feedback")
-                          .children("No enabled widgets have content right now."),
+                        h.div.class("today-empty").children(emptyWidgets),
                       )
-                  : h.p
-                      .class("today-feedback")
-                      .children(
-                        widgets?.some(({ visible }) => visible)
-                          ? "No enabled widgets have content right now."
-                          : "No widgets to show. Use Customize Today to show widgets again.",
-                      ),
+                  : emptyWidgets,
               ]),
         !announcementsInGrid && announcements,
         schedule.details,
