@@ -137,6 +137,7 @@ test.describe("Shared lists", () => {
       ).status(),
     ).toBe(204);
     await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
+    await expect(switcher.getByRole("tab")).toHaveCount(0);
   });
 
   test("adds a batch once and checks and undoes items across a phone and a wall display @fixed-app", async ({

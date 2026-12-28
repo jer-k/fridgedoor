@@ -1,4 +1,4 @@
-import { ListId, ListName } from "@fridgedoor/domain/lists";
+import { ListId, ListName, type SharedList } from "@fridgedoor/domain/lists";
 import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
@@ -26,6 +26,7 @@ import "../lists/lists.css";
 
 const Message = UiSchema.TaggedEnum({
   ChangedConnectivity: { online: Schema.Boolean },
+  ChangedHolding: { holding: Schema.Boolean },
   LoadedLists: { ids: Schema.Array(ListId) },
   ReceivedChange: {},
   LostConnection: {},
@@ -52,6 +53,31 @@ const NewListDraft = Schema.Struct({
 });
 
 const isListName = Schema.is(ListName);
+
+/** The list the page shows: the address's, or else the first one that loaded. */
+const openListId = (
+  route: { readonly search: { readonly list?: typeof ListId.Type | undefined } },
+  initialListId: typeof ListId.Type | null,
+) => route.search.list ?? initialListId;
+
+/**
+ * The lists with a tab, in the server's order, by id. The open list has one
+ * even while the lists lack it, as long as its name is known: its panel then
+ * stays in one tabpanel, so a field someone is typing in never moves.
+ */
+const tabbedLists = (
+  lists: ReadonlyArray<SharedList>,
+  open: SharedList | undefined,
+  fresh: boolean,
+) => {
+  if (open === undefined) return lists;
+
+  if (lists.some(({ id }) => id === open.id)) {
+    return fresh ? lists.map((list) => (list.id === open.id ? open : list)) : lists;
+  }
+
+  return [...lists, open].toSorted((a, b) => (a.id < b.id ? -1 : 1));
+};
 
 class RefreshLists extends Command.Service<RefreshLists>()("lists/RefreshLists", {
   invalidates: () => [ListSharedLists, GetSharedList, GetGroupedList, ListTemplates],
@@ -102,6 +128,7 @@ export const ListsPageNoDeps = Html.component({
     disconnected: Schema.Boolean,
     initialListId: Schema.NullOr(ListId),
     draft: Schema.NullOr(NewListDraft),
+    holding: Schema.Boolean,
   }),
   restore: false,
   message: Message,
@@ -114,10 +141,19 @@ export const ListsPageNoDeps = Html.component({
           ? Message.LoadedLists({ ids: result.value.map(({ id }) => id) })
           : undefined,
     },
+    openList: {
+      query: GetSharedList,
+      args: ({ props, model }) => {
+        const listId = openListId(props.route, model.initialListId);
+
+        return listId === null ? undefined : { listId };
+      },
+      dropPrevious: true,
+    },
   },
   children: ($) => {
     const { search } = $.props.route;
-    const selected = search.list ?? $.model.initialListId;
+    const selected = openListId($.props.route, $.model.initialListId);
     const result = $.queries.lists;
 
     return {
@@ -133,11 +169,18 @@ export const ListsPageNoDeps = Html.component({
                 ? result.value.map(({ id }) => id)
                 : null,
           },
+          onEmit: { ChangedHolding: ({ holding }) => Message.ChangedHolding({ holding }) },
         }),
     };
   },
 }).make({
-  init: () => ({ online: true, disconnected: false, initialListId: null, draft: null }),
+  init: () => ({
+    online: true,
+    disconnected: false,
+    initialListId: null,
+    draft: null,
+    holding: false,
+  }),
   subscriptions: ({ model }) => [
     HtmlSubscription.onConnectivity((online) => Message.ChangedConnectivity({ online })),
     model.online &&
@@ -153,6 +196,7 @@ export const ListsPageNoDeps = Html.component({
   update: {
     ChangedConnectivity: ($, { online }) =>
       online === $.model.online ? $.model : $.evolve({ online, disconnected: true }),
+    ChangedHolding: ($, { holding }) => $.evolve({ holding }),
     LoadedLists: ($, { ids }) =>
       ids[0] && ($.model.initialListId === null || !ids.includes($.model.initialListId))
         ? $.evolve({ initialListId: ids[0] })
@@ -216,10 +260,9 @@ export const ListsPageNoDeps = Html.component({
         : $.evolve({ draft: { ...$.model.draft, retryId, busy: false, error: reason } }),
   },
   head: () => [Head.title("Lists · fridgedoor")],
-  view: (h, { online, disconnected, initialListId, draft }) => {
-    const { search } = h.props.route;
+  view: (h, { online, disconnected, initialListId, draft, holding }) => {
     const lists = AsyncResult.getOrElse(h.queries.lists, () => []);
-    const selected = search.list ?? initialListId;
+    const selected = openListId(h.props.route, initialListId);
     const locked = draft !== null && (draft.busy || draft.retryId !== null);
 
     const page = h.section
@@ -307,8 +350,22 @@ export const ListsPageNoDeps = Html.component({
       actions: [draft === null ? newListButton : null, templatesAction],
     });
 
-    const [first] = lists;
-    const listed = lists.some(({ id }) => id === selected);
+    const { openList } = h.queries;
+
+    /** The last list was deleted elsewhere and nothing typed for it is left to show. */
+    const emptied =
+      h.props.route.search.list === undefined &&
+      !holding &&
+      AsyncResult.isSuccess(h.queries.lists) &&
+      lists.length === 0 &&
+      Option.exists(AsyncResult.error(openList), (error) => error.missing);
+
+    const open = emptied ? undefined : Option.getOrUndefined(AsyncResult.value(openList));
+
+    const tabs = tabbedLists(lists, open, AsyncResult.isSuccess(openList) && !openList.waiting);
+
+    const [first] = tabs;
+    const tabbed = tabs.some(({ id }) => id === selected);
 
     const switcher =
       first === undefined
@@ -318,7 +375,7 @@ export const ListsPageNoDeps = Html.component({
             label: "Household lists",
             value: selected ?? first.id,
             onSelect: (listId) => Message.SelectedList({ listId }),
-            tabs: lists.map(({ id, name }) => ({ value: id, label: name })),
+            tabs: tabs.map(({ id, name }) => ({ value: id, label: name })),
             panel: () => h.children.panel(),
           });
 
@@ -335,7 +392,7 @@ export const ListsPageNoDeps = Html.component({
             })
           : null,
         newListForm(),
-        AsyncResult.isInitial(h.queries.lists)
+        AsyncResult.isInitial(h.queries.lists) && switcher === null
           ? Text(h, { element: h.p.attr("role", "status"), children: ["Loading lists…"] })
           : null,
         AsyncResult.isFailure(h.queries.lists) ? listsFailure : null,
@@ -344,7 +401,7 @@ export const ListsPageNoDeps = Html.component({
           ? Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
             ? EmptyLists(h)
             : null
-          : listed
+          : tabbed
             ? null
             : h.children.panel(),
       ],
@@ -358,6 +415,7 @@ export const ListsPage = ListsPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       ListSharedLists.layer,
+      GetSharedList.layer,
       RefreshLists.layer,
       CreateList.layer,
       HouseholdConnection.layer,

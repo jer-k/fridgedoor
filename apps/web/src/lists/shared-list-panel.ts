@@ -6,10 +6,10 @@ import {
   ListName,
   SharedList,
 } from "@fridgedoor/domain/lists";
-import { Effect, Layer, Option, Predicate, Schema } from "effect";
+import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -43,6 +43,7 @@ export function EmptyLists<M>(h: Html.H<M>, nested = false) {
 const ItemSlot = Schema.Struct({ listId: ListId, itemId: ListId });
 
 const Message = UiSchema.TaggedEnum({
+  ChangedHolding: { holding: Schema.Boolean },
   ClickedRefresh: {},
   ClickedRename: { list: SharedList },
   UpdatedName: { name: Schema.String },
@@ -60,7 +61,9 @@ const Message = UiSchema.TaggedEnum({
   SettledItem: { ...ItemSlot.fields, error: Schema.NullOr(Schema.String) },
 });
 
-export { Message as SharedListPanelMessage };
+const Events = UiSchema.TaggedEnum({ ChangedHolding: { holding: Schema.Boolean } });
+
+export { Events as SharedListPanelEvent, Message as SharedListPanelMessage };
 
 const isListName = Schema.is(ListName);
 
@@ -264,6 +267,11 @@ export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem"
   );
 }
 
+/** Whether leaving the panel would lose sight of a draft or an item still being saved. */
+function isHolding(drafts: ReadonlyArray<typeof ListDraft.Type>, pending: ReadonlyArray<unknown>) {
+  return pending.length > 0 || drafts.some(hasDraft);
+}
+
 export const SharedListPanelNoDeps = Html.component({
   name: "SharedListPanel",
   props: Schema.Struct({
@@ -274,6 +282,7 @@ export const SharedListPanelNoDeps = Html.component({
   model: Schema.Struct({ drafts: Schema.Array(ListDraft), pending: Schema.Array(ItemSlot) }),
   restore: false,
   message: Message,
+  events: Events,
   queries: {
     list: {
       query: GetSharedList,
@@ -283,7 +292,13 @@ export const SharedListPanelNoDeps = Html.component({
   },
 }).make({
   init: () => ({ drafts: [], pending: [] }),
+  subscriptions: ({ model }) => [
+    Subscription.make("holding", [isHolding(model.drafts, model.pending)] as const, ([holding]) =>
+      Stream.succeed(Message.ChangedHolding({ holding })),
+    ),
+  ],
   update: {
+    ChangedHolding: ($, { holding }) => $.emit(Events.ChangedHolding({ holding })),
     ClickedRefresh: ($) => $.run(RefreshList.make({ listId: $.props.listId })),
     ClickedRename: ($, { list }) => {
       const { drafts } = $.model;
@@ -741,7 +756,7 @@ export const SharedListPanelNoDeps = Html.component({
     return h.section
       .attrs({
         "aria-label": "Selected list",
-        "data-prevent-idle": pending.length > 0 || drafts.some(hasDraft) ? "" : undefined,
+        "data-prevent-idle": isHolding(drafts, pending) ? "" : undefined,
       })
       .children(card);
   },
