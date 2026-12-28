@@ -18,7 +18,7 @@ export class GetEventTravel extends Query.Service<GetEventTravel>()("calendar/Ge
       CalendarApi,
       (api) => (params) =>
         api.events.getTravel({ params }).pipe(
-          Effect.timeout("6 seconds"),
+          Effect.timeout("4 seconds"),
           Effect.mapError(
             (error) =>
               new CalendarReadFailed({
