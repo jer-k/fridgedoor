@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { ListItem, ListTemplate, SharedListDetail } from "../../packages/domain/src/lists.ts";
 import { asked } from "../support/discard-question.ts";
 import { test } from "../support/isolated-household.ts";
+import { pressOption } from "../support/pick-controls.ts";
 
 const source = { id: "groceries", name: "Groceries" };
 
@@ -28,7 +29,7 @@ function saveDialog(page: Page) {
 
 async function choose(page: Page, name: string, nth = 0) {
   await chooser(page).getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name, exact: true }).nth(nth).click();
+  await pressOption(page.getByRole("option", { name, exact: true }).nth(nth));
   await expect(page.getByRole("listbox")).toBeHidden();
 }
 

@@ -4,7 +4,7 @@ import { workbenchURL } from "../../../playwright.config.ts";
 test("a closing dialog keeps its height, and nothing in it can be used", async ({ page }) => {
   await page.goto(`${workbenchURL}DialogExample/emptying?bare`);
   await page.addStyleTag({
-    content: ":root { --transition-duration-dialog-exit: 4000ms !important; }",
+    content: "[role=dialog][data-ending-style] { transition-duration: 4000ms !important; }",
   });
   await page.getByRole("button", { name: "Delete list" }).click();
 

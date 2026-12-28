@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { settledSheet } from "../../support/settled-sheet.ts";
 
 const sizes = [
   { size: "a phone", viewport: { width: 390, height: 844 }, density: "standard", way: "Done" },
@@ -59,7 +60,7 @@ for (const { size, viewport, density, way } of sizes) {
       await expect(trigger).not.toHaveAttribute("aria-disabled");
       await expect(trigger).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(dialog).toBeVisible();
+      await settledSheet(dialog);
       await dialog.getByRole("button", { name: "Done" }).click();
       await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
@@ -95,6 +96,7 @@ for (const { size, viewport, density, way } of sizes) {
       const { trigger, dialog } = await open(page, density);
 
       await trigger.tap();
+      await settledSheet(dialog);
       await dialog.getByRole("button", { name: "Turn off list options" }).click();
 
       if (way === "Done") await dialog.getByRole("button", { name: "Done" }).click();
