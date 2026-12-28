@@ -1741,6 +1741,7 @@ export const LocalEventEditorNoDeps = Html.component({
     return Sheet(h, {
       id: h.id("event-editor"),
       open: editorOpen,
+      saving,
       focusTitle: false,
       title: editing ? "Edit event" : "Add event",
       triggerId:
