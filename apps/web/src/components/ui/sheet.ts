@@ -10,6 +10,7 @@ import {
 import { buttonClasses } from "./internal/button-look.ts";
 import {
   isInstant,
+  keepWhileClosing,
   overlayBackdrop,
   overlaySurface,
   overlayTiming,
@@ -110,7 +111,8 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,
   options: SheetOptions<M, RC, RA, RT>,
 ): View.Node<M, RC | RA | RT> => {
-  const { actions, description, id, onClose, onOpen, onSubmit, trigger } = options;
+  const { id, onClose, onOpen, trigger } = options;
+  const keep = keepWhileClosing(h, `sheet:${id ?? ""}`);
 
   return SheetFrame(h, {
     key: id,
@@ -133,6 +135,9 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
           Snapped: () => undefined,
         },
         view: (drawer) => {
+          const onPage = drawer.portal(h.div) !== undefined;
+          const shown = keep(options, options.open, onPage, drawer.nestedDialogs > 0);
+          const { actions, description, onSubmit } = shown;
           const instant = isInstant(drawer) ? "" : undefined;
 
           const heading = h.h2.class(
@@ -157,12 +162,12 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
                 .children(
                   drawer
                     .title(
-                      options.focusTitle === false
+                      shown.focusTitle === false
                         ? heading
                         : drawer.initialFocus(heading.attr("tabindex", "-1")),
                     )
                     .attr("dir", "auto")
-                    .children(options.title),
+                    .children(shown.title),
                   description !== undefined &&
                     drawer
                       .description(h.p.class("m-0 text-muted wrap-anywhere"))
@@ -182,7 +187,7 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
                   )
                   .onMount(TrackOverlayScroll()),
               )
-              .children(...options.children),
+              .children(...shown.children),
             actions !== undefined &&
               h.div
                 .class(

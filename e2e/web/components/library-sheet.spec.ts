@@ -284,3 +284,21 @@ test.describe("on a tablet", () => {
     await uncovered(sheet.getByRole("button", { name: "Save" }));
   });
 });
+
+test('"Discard" returns focus while the sheet is still closing', async ({ page }) => {
+  await open(page, "asking", "Add task");
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).focus();
+  await page.evaluate(() => {
+    document.addEventListener("focusin", ({ target }) => {
+      if (!(target instanceof HTMLElement) || target.textContent?.trim() !== "Add task") return;
+
+      document.body.dataset["returned"] =
+        document.querySelector("[role=dialog]") === null ? "after it closed" : "while closing";
+    });
+  });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add task" })).toBeFocused();
+  await expect(page.locator("body")).toHaveAttribute("data-returned", "while closing");
+});

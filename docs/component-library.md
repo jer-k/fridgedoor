@@ -174,6 +174,22 @@ items: [
 ];
 ```
 
+## Closing a Dialog or Sheet
+
+A `Dialog` or `Sheet` closes with what it showed last: title, description,
+content, buttons and height. A page can clear its draft in the same step as it
+closes. Two things still need the page's help:
+
+- The page has to keep drawing the overlay with `open: false`. One that stops
+  drawing it takes it off the screen at once.
+- An overlay closed while a dialog is open over it closes with what the page
+  draws now. This is how "Discard" closes an editor and its question together,
+  and a page that wants the editor's content to stay has to keep it. An editor
+  closed after its question has gone keeps its content like any other.
+
+`ConfirmDialog` keeps nothing. A component that draws two of these at once
+gives each an `id`, or the second keeps nothing either.
+
 ## Color picker
 
 Use `ColorPicker(h, { key, value, onSelect })` for a member or calendar

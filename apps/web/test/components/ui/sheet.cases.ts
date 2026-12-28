@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 import { DialogInteraction, DialogTrigger } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { ConfirmDialog } from "../../../src/components/ui/confirm-dialog.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
 import { Input } from "../../../src/components/ui/input.ts";
@@ -26,6 +27,7 @@ export const sheetKinds = [
   "nested",
   "rtl",
   "elsewhere",
+  "asking",
 ] as const;
 
 const Kind = Schema.Literals(sheetKinds);
@@ -42,6 +44,9 @@ const Message = UiSchema.TaggedEnum({
   OpenedRemoval: {},
   ClosedRemoval: {},
   EditedFilter: { name: Schema.String, value: Schema.String },
+  AskedToDiscard: {},
+  KeptEditing: {},
+  DiscardedDraft: {},
 });
 
 type Message = typeof Message.Type;
@@ -55,6 +60,7 @@ const model = Schema.Struct({
   submitted: Schema.Boolean,
   saved: Schema.Int,
   filters: Schema.Record(Schema.String, Schema.String),
+  asking: Schema.Boolean,
 });
 
 type Model = typeof model.Type;
@@ -68,6 +74,7 @@ const init = (): Model => ({
   submitted: false,
   saved: 0,
   filters: {},
+  asking: false,
 });
 
 const names: Record<Kind, string> = {
@@ -82,6 +89,7 @@ const names: Record<Kind, string> = {
   nested: "See dinner plan",
   rtl: "See timers right to left",
   elsewhere: "See packing list",
+  asking: "Add task",
 };
 
 type Close = SheetPart<Message>;
@@ -372,6 +380,24 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
           children: packing.slice(0, 4).map((item) => text(h, item)),
         }),
       );
+    case "asking":
+      return Sheet(h, {
+        ...opener,
+        onClose: Message.AskedToDiscard(),
+        title: "Add task",
+        children: [
+          required(h, state, "name", "Title", ""),
+          ConfirmDialog(h, {
+            id: "sheet-asking",
+            open: state.asking,
+            title: "Discard your changes?",
+            message: "You’ll lose what you changed.",
+            cancelLabel: "Keep editing",
+            confirm: { label: "Discard", onPress: Message.DiscardedDraft() },
+            onCancel: Message.KeptEditing(),
+          }),
+        ],
+      });
   }
 };
 
@@ -402,6 +428,9 @@ export const LibrarySheetExample = Html.component({
     StoppedTimers: ($) => $.evolve({ open: null }),
     OpenedRemoval: ($) => $.evolve({ removal: true }),
     ClosedRemoval: ($) => $.evolve({ removal: false }),
+    AskedToDiscard: ($) => $.evolve({ asking: true }),
+    KeptEditing: ($) => $.evolve({ asking: false }),
+    DiscardedDraft: ($) => $.evolve({ asking: false, open: null }),
     EditedFilter: ($, { name, value }) =>
       $.evolve({ filters: { ...$.model.filters, [name]: value } }),
   },
@@ -442,6 +471,7 @@ export const sheetExamples = {
   nested: { props: { kind: "nested" } },
   rtl: { props: { kind: "rtl" } },
   elsewhere: { props: { kind: "elsewhere" } },
+  asking: { props: { kind: "asking" } },
 } as const;
 
 /** Sheet states as cases. */
