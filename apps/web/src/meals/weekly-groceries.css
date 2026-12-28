@@ -1,112 +1,13 @@
-.weekly-groceries,
-.weekly-groceries-section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-  gap: var(--fd-orchard-gap);
-}
-
-.weekly-groceries {
-  font-size: var(--fd-orchard-text-size);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
 .weekly-groceries:focus-visible {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
-}
-
-.weekly-groceries p,
-.weekly-groceries h3,
-.weekly-groceries h4 {
-  margin: 0;
-  font-size: 1em;
-}
-
-.weekly-groceries-list-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: var(--fd-orchard-target-size);
-  min-block-size: var(--fd-orchard-target-size);
-}
-
-.weekly-groceries :is(ol, ul) {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.weekly-groceries-plan ol {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 6em)), 1fr));
-  gap: 0.375rem;
-}
-
-.weekly-groceries-plan li {
-  display: grid;
-  align-content: start;
-  gap: 0.125rem;
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-canvas);
-}
-
-.weekly-groceries-plan time,
-.weekly-groceries small {
-  color: var(--fd-orchard-muted);
-  font-size: 0.875em;
-}
-
-.weekly-groceries-bulk,
-.weekly-groceries-back,
-.weekly-groceries-line-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-.weekly-groceries-line-actions {
-  column-gap: 1.5em;
-}
-
-.weekly-groceries-groups {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
-}
-
-.weekly-groceries-group {
-  overflow: clip;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-}
-
-.weekly-groceries-group-title,
-.weekly-groceries-group li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.125rem 0.75rem;
-  padding: 0.45rem 0.65rem;
-}
-
-.weekly-groceries-group-title {
-  background: var(--fd-orchard-tint);
 }
 
 .weekly-groceries-text {
   white-space: pre-wrap;
 }
 
-.weekly-groceries-group li {
-  border-block-start: 1px solid var(--fd-orchard-line);
-}
-
-.weekly-groceries-group li[data-pantry] {
+.weekly-groceries-source[data-pantry] {
   background: var(--fd-orchard-accent-surface);
 }
 
@@ -124,14 +25,8 @@
   min-inline-size: 0;
 }
 
-@media (height <= 32rem) {
+@media (height <= 32rem), (width <= 30rem) and (height <= 56rem) {
   :where([data-density="wall"], .app[data-wall]) .weekly-groceries-status:not([data-problem]) {
     position: static;
-  }
-}
-
-@media (width >= 1280px) {
-  :where([data-density="wall"], .app[data-wall]) .weekly-groceries {
-    font-size: var(--fd-ui-text-body);
   }
 }
