@@ -1431,18 +1431,19 @@ it.effect("keeps a selected preparation chore for review after a peer changes th
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: oldZone });
       const chore = HtmlLocator.role("combobox", { name: "Personal chore" });
-      const key = JSON.stringify(["bag", "once", null, "ada", "1", "1"]);
+      const label = "Pack bag · Ada";
 
       yield* play.click(button(/Basketball practice/u));
-      yield* play.change(chore, key);
+      yield* play.click(chore);
+      yield* play.click(HtmlLocator.role("option", { name: label }));
       yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", false);
       play.root.setProps({ route, timeZone: newZone });
       yield* play.expect(Locator.text("Updating event details…")).toExist();
       yield* Deferred.succeed(refreshed, [practice]);
-      yield* play.expect(chore).toHaveValue(key);
+      yield* play.expect(chore).toHaveText(label);
       yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", "true");
       yield* play.click(button("Review latest preparation"));
-      yield* play.expect(chore).toHaveValue(key);
+      yield* play.expect(chore).toHaveText(label);
       yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", false);
     }).pipe(
       Effect.provide(

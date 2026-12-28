@@ -150,4 +150,8 @@ to these paths and update the models and replays before refreshing the hash.
 
 A rejected Preview snapshot removal exits before calendar cleanup. No departure link, chore or version changes.
 
-**Covered fingerprint:** `sha256:947ae938b23b65660e70dca2f39b075510d92799e49aa882268f5005ab168b5f`
+The preparation chooser uses the reviewed slot and member versions. The editor
+replay distinguishes an option removed during refresh from an explicit clear.
+An uncertain retry still sends the same change against the same revisions.
+
+**Covered fingerprint:** `sha256:eebe85d9f168f0ada9f4e8c30f69b701db5f83f8e0fe7e02158ba66a09e89209`
