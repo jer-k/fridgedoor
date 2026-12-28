@@ -59,6 +59,26 @@ const mount = (name: keyof typeof selectExamples) =>
   });
 
 describe("Select keys", () => {
+  it.effect("focuses only the referenced trigger and restores it after Escape", () =>
+    Effect.gen(function* () {
+      const select = yield* mount("pair");
+      const second = select.root.querySelectorAll("[role='combobox']")[1];
+      const action = select.root.querySelector<HTMLButtonElement>("button:not([role])");
+
+      assert.isDefined(second);
+      assert.isNotNull(action);
+      action.click();
+      yield* settle;
+      expect(document.activeElement).toBe(second);
+      expect(select.options()).toHaveLength(0);
+      yield* select.key("Enter");
+      expect(select.focused()).toBe("Every week");
+      yield* select.key("Escape");
+      expect(document.activeElement).toBe(second);
+      expect(select.status()).toBe("Chosen: weekly. Picks: 0");
+    }),
+  );
+
   for (const opener of ["Enter", " ", "ArrowDown", "ArrowUp"]) {
     it.effect(`opens on "${opener}" at the picked option`, () =>
       Effect.gen(function* () {

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import { UiSchema, type View } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, UiSchema, type View } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
@@ -8,6 +8,7 @@ import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
 import { Select } from "../../../src/components/ui/select.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
+import { Stack } from "../../../src/components/ui/stack.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
 const option = Schema.Struct({
@@ -31,7 +32,10 @@ const exampleProps = Schema.Struct({
   layout: Schema.optional(Schema.Literals(["pair", "dialog", "sheet", "low", "edges"])),
 });
 
+const second = Html.ref("SecondSelect", "button");
+
 const Message = UiSchema.TaggedEnum({
+  ClickedFocusSecond: {},
   PickedChoice: { set: Schema.String, choice: Schema.String },
   Opened: { name: Schema.String },
   Closed: {},
@@ -59,6 +63,7 @@ const draw = (
     control: (field) =>
       Select(h, {
         field,
+        ref: set === "second" ? second : undefined,
         value,
         placeholder: text.placeholder,
         options: text.options,
@@ -124,6 +129,7 @@ export const SelectExample = Html.component({
       $.evolve({ picked: { ...$.model.picked, [set]: choice }, asked: $.model.asked + 1 }),
     Opened: ($, { name }) => $.evolve({ open: name }),
     Closed: ($) => $.evolve({ open: null }),
+    ClickedFocusSecond: ($) => $.run(HtmlCommand.focus(second, () => Component.noop)),
     ToggledOptions: ($) => $.evolve({ dropped: !$.model.dropped }),
   },
   view: (h, { picked, asked, open, dropped }) => {
@@ -178,12 +184,30 @@ export const SelectExample = Html.component({
         .children(one("example"));
     };
 
+    const result = h.output(`Chosen: ${value ?? "nothing"}. Picks: ${asked}`);
+
     return h.div
       .class("fd-showcase")
       .style({ padding: "1rem" })
       .attr("dir", h.props.rtl === true ? "rtl" : "ltr")
       .on("keydown", ({ key }) => (key === "F2" ? Message.ToggledOptions() : undefined))
-      .children(body(), h.output(`Chosen: ${value ?? "nothing"}. Picks: ${asked}`));
+      .children(
+        layout === "pair"
+          ? Stack(h, {
+              children: [
+                body(),
+                h.div.children(
+                  Button(h, {
+                    label: "Focus second select",
+                    disabled: text.disabled,
+                    onPress: Message.ClickedFocusSecond(),
+                  }),
+                ),
+                result,
+              ],
+            })
+          : [body(), result],
+      );
   },
 });
 
@@ -276,6 +300,7 @@ export const SelectShowcase = Html.component({
     PickedChoice: ($, { set, choice }) => $.evolve({ picks: { ...$.model.picks, [set]: choice } }),
     Opened: ($, { name }) => $.evolve({ open: name }),
     Closed: ($) => $.evolve({ open: null }),
+    ClickedFocusSecond: ($) => $.model,
     ToggledOptions: ($) => $.model,
   },
   view: (h, { picks, open }) => {
