@@ -3,23 +3,12 @@
   overflow-wrap: anywhere;
 }
 
-.settings-page[data-density="wall"] .editor-panel {
-  font-size: var(--fd-orchard-text-size);
-}
-
-.settings-page[data-density="wall"] :is(.editor-button, .editor-field :is(input, select)) {
-  min-block-size: var(--fd-orchard-target-size);
-}
-
-.settings-page[data-density="wall"] .editor-button {
-  min-inline-size: var(--fd-orchard-target-size);
-}
-
 .settings-header {
   margin-block: 1.25rem;
 }
 
 .settings-card-heading {
+  scroll-margin-block: 1rem;
   margin: 0;
   min-inline-size: 0;
   border-radius: var(--fd-orchard-control-radius);

@@ -68,7 +68,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedShowHouseholdSettings: {},
 });
 
-const AdministrationHeading = Html.ref("SettingsAdministrationHeading", "h2");
+const AdministrationHeading = Html.ref("SettingsAdministrationHeading", "h3");
 
 /**
  * What the household cards can do with the reads so far: draw at their final
@@ -257,16 +257,17 @@ export const SettingsPageNoDeps = Html.component({
         ],
       });
 
-    const administrationHeading = h.h2
+    const administrationHeading = h.h3
       .class("settings-card-heading")
       .ref(AdministrationHeading)
       .attr("tabindex", "-1")
-      .children("Administration");
+      .attr("aria-label", "Administration")
+      .children("Admin");
 
     const accessNotes = describesAccess && [
       mode === "protected" && note("Sign in to edit the household name, members and time zone."),
       (mode === "protected" || mode === "demo") &&
-        note("Open household administration for guided setup. You can return at any time."),
+        note("Open Admin for guided setup. You can return at any time."),
       mode === "misconfigured" &&
         note("Check the server’s administrator configuration to enable household changes."),
       mode === "demo" &&
