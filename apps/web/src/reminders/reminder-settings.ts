@@ -399,8 +399,8 @@ export const ReminderSettingsNoDeps = Html.component({
     });
 
     const retryButton = Button(h, {
-      label: "Retry",
-      accessibleLabel: "Retry loading reminders",
+      label: "Try again",
+      accessibleLabel: "Try again to load reminders",
       pending: result.waiting,
       onPress: Message.ClickedRetry(),
     });

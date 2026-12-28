@@ -89,7 +89,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await expect(settings.choice("Plum")).toBeChecked();
     await expect(settings.alert).toHaveText("Couldn’t load the saved appearance.");
     await expect(settings.choice("Plum")).toBeDisabled();
-    const retry = settings.panel.getByRole("button", { name: "Retry loading appearance" });
+    const retry = settings.panel.getByRole("button", { name: "Try again to load appearance" });
     await expect(retry).toBeEnabled();
     await retry.evaluate((button) => {
       button.addEventListener(

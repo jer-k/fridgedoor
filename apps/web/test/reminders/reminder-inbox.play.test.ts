@@ -273,8 +273,8 @@ it.effect("keeps settings retry focused and ignores another activation while loa
     const retry = root.querySelector<HTMLButtonElement>("button");
 
     assert.isNotNull(retry);
-    expect(retry.getAttribute("aria-label")).toBe("Retry loading reminders");
-    expect(retry.textContent).toBe("Retry");
+    expect(retry.getAttribute("aria-label")).toBe("Try again to load reminders");
+    expect(retry.textContent).toBe("Try again");
     retry.focus();
     retry.click();
     yield* settle;

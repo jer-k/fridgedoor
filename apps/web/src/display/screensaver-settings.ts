@@ -370,8 +370,8 @@ export const ScreensaverSettingsNoDeps = Html.component({
     });
 
     const retryButton = Button(h, {
-      label: "Retry",
-      accessibleLabel: "Retry loading screensaver",
+      label: "Try again",
+      accessibleLabel: "Try again to load the screensaver settings",
       disabled: readWaiting(result),
       onPress: Message.RequestedRefresh(),
     });
