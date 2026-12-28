@@ -1,35 +1,41 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Card } from "./ui/card.ts";
+import { plus } from "./ui/icons/plus.ts";
 import { LinkButton } from "./ui/link-button.ts";
-import "./first-run.css";
+import { Row } from "./ui/row.ts";
+import { Text } from "./ui/text.ts";
 
 export const FirstRunNoDeps = Html.component({
   name: "FirstRun",
-  props: Schema.Struct({ settingsHref: Schema.String }),
+  props: Schema.Struct({
+    settingsHref: Schema.String,
+    alongsideTasks: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({}),
   message: Schema.Never,
 }).make({
   init: () => ({}),
   update: {},
   view: (h) => {
-    const heading = h.h2.children("Set up your household");
-
-    const note = h.p.children(
-      "Add the people who share your home so everyone can see what’s theirs to do.",
-    );
-
     const link = LinkButton(h, {
-      label: "Add household members",
-      variant: "primary",
+      label: "Add",
+      accessibleLabel: "Add household members",
+      icon: plus,
+      variant: h.props.alongsideTasks ? "secondary" : "primary",
       href: h.props.settingsHref,
     });
 
-    const card = Card(h, {
-      children: [heading, note, h.div.class("first-run-actions").children(link)],
+    return Card(h, {
+      title: "Who lives here?",
+      children: [
+        Text(h, {
+          tone: "muted",
+          children: ["Add the people in your home so everyone can see their tasks."],
+        }),
+        Row(h, { children: [link] }),
+      ],
     });
-
-    return h.div.class("first-run").children(card);
   },
 });
 

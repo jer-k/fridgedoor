@@ -2118,7 +2118,7 @@ export const TaskBoardNoDeps = Board.make({
       h.props.settingsHref !== undefined &&
         memberList.length === 0 &&
         AsyncResult.isSuccess(members)
-        ? FirstRun(h, { props: { settingsHref: h.props.settingsHref } })
+        ? FirstRun(h, { props: { settingsHref: h.props.settingsHref, alongsideTasks: true } })
         : null,
       taskEditor,
       viewEditor,

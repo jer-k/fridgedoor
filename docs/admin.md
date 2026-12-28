@@ -10,7 +10,7 @@ A member identifies someone on the board and has no login credentials.
 
 ## Guided setup
 
-On a new board, **Tasks → Add household members** takes you to Settings.
+On a new board, **Tasks → Who lives here? → Add** takes you to Settings.
 On an installation with administration enabled, open **Household
 administration → Guided setup**. Opening Tasks or Settings does not
 request a sign-in. On a private installation, use a personal device.
