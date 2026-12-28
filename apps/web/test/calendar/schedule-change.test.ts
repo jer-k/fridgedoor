@@ -219,6 +219,35 @@ it.each(["2026-03-08", "2026-11-01"])("rejects a skipped or repeated board time 
   expect(scheduleLabel(selection.occurrence, ny, "en-US", target)).toBeNull();
 });
 
+it.each([
+  [
+    "keeps the seconds an event has",
+    "2026-03-02T16:30:15",
+    "PT1H",
+    "en-US",
+    "Mar 2, 2026 · 4:30:15\u00a0PM – 5:30:15\u00a0PM",
+  ],
+  [
+    "gives both offsets when the clocks change inside the range",
+    "2026-03-08T01:30:00",
+    "PT2H",
+    "en-US",
+    "Mar 8, 2026 · 1:30\u00a0AM UTC-05:00 – 4:30\u00a0AM UTC-04:00",
+  ],
+  [
+    "keeps a 24-hour locale on 24 hours",
+    "2026-03-02T16:30:00",
+    "PT1H",
+    "en-GB",
+    "2 Mar 2026 · 16:30 – 17:30",
+  ],
+] as const)("%s in the schedule label", (_name, start, duration, locale, label) => {
+  const event = { ...master, start: timed(start), duration };
+  const { selection } = selected(event, event.start);
+
+  expect(scheduleLabel(selection.occurrence, ny, locale)).toBe(label);
+});
+
 it("rejects a move whose revised master would land in a clock gap", () => {
   const { selection, stored } = selected(master, timed("2026-03-15T02:30:00"));
   const target = { ...selection.target, day: "2026-03-22" };
@@ -345,7 +374,7 @@ it("moves an untitled point event without inventing a duration", () => {
   const { value } = Result.getOrThrow(proposedSchedule(selection, stored, target, "this"));
 
   expect(value).toEqual({ ...event, start: timed("2026-03-08T05:00:00") });
-  expect(scheduleLabel(selection.occurrence, "UTC", "en-US", target)).toMatch(/ · 09:00$/u);
+  expect(scheduleLabel(selection.occurrence, "UTC", "en-US", target)).toMatch(/ · 9:00\u00a0AM$/u);
 
   const resized = Result.getOrThrow(
     proposedSchedule(selection, stored, { ...target, resize: true }, "this"),

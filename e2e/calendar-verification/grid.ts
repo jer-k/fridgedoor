@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { GoogleUpdate } from "../../packages/domain/src/calendar.ts";
 import { isDeepStrictEqual } from "node:util";
 import type { AgendaInput } from "./run.ts";
+import { timeBox } from "../support/pick-controls.ts";
 
 interface GridInput {
   readonly http: AgendaInput["http"];
@@ -119,13 +120,17 @@ export async function dragSchedule(input: GridInput, engine: BrowserType = chrom
       await page.mouse.move(x, y + bounds.height / (input.resize ? 2 : 3), { steps: 8 });
       await page.mouse.up();
 
-      const clock = await dialog
-        .getByLabel(input.resize ? "New end time" : "New start time")
-        .inputValue();
+      const clock = await timeBox(
+        dialog,
+        input.resize ? "New end time" : "New start time",
+      ).innerText();
 
       const wanted = input.resize ? input.expected.event.end : input.expected.event.start;
 
-      if (clock !== wanted.value.slice(11, 16) || Number(attempts) !== 0)
+      const [hour, minute] = wanted.value.slice(11, 16).split(":").map(Number);
+      const shown = `${(hour ?? 0) % 12 || 12}:${String(minute).padStart(2, "0")} ${(hour ?? 0) < 12 ? "AM" : "PM"}`;
+
+      if (clock.replace(/\s+/gu, " ").trim() !== shown || Number(attempts) !== 0)
         throw new Error("Unexpected proposal");
     };
 

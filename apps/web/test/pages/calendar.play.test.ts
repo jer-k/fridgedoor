@@ -1583,3 +1583,102 @@ it.effect.each(["day", "week", "agenda"] as const)(
       );
     }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
 );
+
+it.effect.each(["before", "after"] as const)(
+  "keeps a picked time and typed day when the checklist read fails %s the pick",
+  (order) =>
+    Effect.gen(function* () {
+      const occurrence = eventOn("Swimming", date, "family");
+      const stored = { value: { event: occurrence.event, overrides: [] }, version: "1" };
+      const reading = yield* Deferred.make<never, CalendarReadFailed>();
+      const saved: Array<{ readonly day: string; readonly clock: string }> = [];
+      let reachable = false;
+      const route = AppRoute.Calendar({ search: { ...search, calendarView: "day" } });
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+        const review = HtmlLocator.role("dialog", { name: "Move event" });
+        const day = Locator.inside(review, HtmlLocator.role("textbox", { name: "New start date" }));
+        const time = Locator.inside(review, button(/^New start time /u));
+        const save = Locator.inside(review, button("Save change"));
+        const unread = Locator.text("Couldn’t check the event and checklist.");
+        const fail = Deferred.fail(reading, new CalendarReadFailed());
+
+        const choose = (column: string, name: string) =>
+          play.click(
+            Locator.inside(
+              HtmlLocator.role("radiogroup", { name: column }),
+              HtmlLocator.role("radio", { name }),
+            ),
+          );
+
+        yield* play.click(button(/^(?!Resize ).*Swimming/u));
+        yield* play.click(button("Move or resize"));
+        yield* play.expect(Locator.text("Checking the event and checklist…")).toExist();
+
+        if (order === "before") {
+          yield* fail;
+          yield* play.expect(unread).toExist();
+        }
+
+        yield* play.click(time);
+        yield* choose("Hour", "11");
+        yield* choose("Minute", "30");
+        yield* play.click(button("Done"));
+        yield* play.type(day, "12/13/2026");
+
+        if (order === "after") yield* fail;
+
+        yield* play.expect(unread).toExist();
+        yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+        reachable = true;
+        yield* play.click(button("Retry review"));
+        yield* play.expect(unread).toBeAbsent();
+        yield* play.expect(time).toHaveText(/^11:30\s+AM$/u);
+        yield* play.expect(day).toHaveValue("12/13/2026");
+        yield* play.expect(Locator.text("Dec 13, 2026")).toExist();
+        yield* play.expect(Locator.text("11:30\u00a0AM – 12:30\u00a0PM")).toExist();
+        yield* play.expect(save).toHaveAttribute("aria-disabled", false);
+        yield* play.click(save);
+        yield* play.expect(HtmlLocator.role("dialog", { name: "Schedule saved" })).toExist();
+        expect(saved).toMatchObject([{ day: "2026-12-13", clock: "11:30" }]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
+            RefreshCalendar.layer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(calendars)),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(() => Effect.succeed([occurrence])),
+            GetStoredEvent.toLayer(() => Effect.succeed(stored)),
+            GetDeparturePreparation.toLayer(() =>
+              reachable
+                ? Effect.succeed(PreparationUnavailable.make({ reason: "noTravel" }))
+                : Deferred.await(reading),
+            ),
+            SaveScheduleChange.toLayer(({ target }) =>
+              Effect.sync(() => {
+                saved.push(target);
+
+                return [{ ...stored, version: "2" }];
+              }),
+            ),
+            unusedChores,
+            ListPreparationChoices.toLayer(() => Effect.die("Unexpected preparation choices read")),
+            ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+            SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
+            RefreshEventPreparation.layer,
+            GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+            GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+            SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
+            RefreshEventTravel.layer,
+            SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
+            SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
+            SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
+            RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+);

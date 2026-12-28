@@ -1,4 +1,15 @@
 import { guardConfirmationPress } from "#components/confirmation-press";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
+import { DateDraft, DateInput, checkDate, emptyDateDraft } from "#components/ui/date-input";
+import { Dialog } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
+import { Select } from "#components/ui/select";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
+import { TimeInput } from "#components/ui/time-input";
 import { DiscardQuestion } from "#components/discard-question";
 import {
   CalendarReadFailed,
@@ -22,9 +33,8 @@ import {
 } from "@fridgedoor/domain/calendar";
 import { Queue, Effect, Layer, Option, Result, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Mount, Command, Component, Subscription, UiSchema, View } from "effect/ui";
+import { Mount, Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { CalendarApi } from "../services/api.ts";
 import { LoadSeriesValidator } from "./load-series-validator.ts";
 import {
@@ -33,6 +43,8 @@ import {
   proposedSchedule,
   scheduleLabel,
   scheduleTarget,
+  unchangedDay,
+  unchangedTime,
 } from "./schedule-change.ts";
 import { SeriesEditScope, seriesEditorZone } from "./series-edit.ts";
 import "./schedule-review.css";
@@ -208,6 +220,8 @@ const Props = Schema.Struct({
 const Model = Schema.Struct({
   snapshot: Schema.NullOr(Snapshot),
   target: ScheduleTarget,
+  date: DateDraft,
+  retitled: Schema.Boolean,
   scope: SeriesEditScope,
   busy: Schema.Boolean,
   ignored: Schema.Boolean,
@@ -221,6 +235,8 @@ const Model = Schema.Struct({
 const Message = UiSchema.TaggedEnum({
   LoadedReview: Snapshot.fields,
   ChangedTarget: ScheduleTarget.fields,
+  ChangedDay: { day: Schema.String },
+  EditedDate: { input: DateDraft },
   ChangedScope: { scope: SeriesEditScope },
   AcknowledgedLinkLoss: { checked: Schema.Boolean },
   ClickedSave: {},
@@ -237,7 +253,7 @@ const Message = UiSchema.TaggedEnum({
 const GuardSchedulePress = Mount.makeStream(
   "GuardSchedulePress",
   { args: { undo: Schema.Boolean } },
-  (button: HTMLButtonElement, { undo }) =>
+  (button: HTMLElement, { undo }) =>
     Stream.callback<typeof Message.Type>((queue) =>
       Effect.callback<never>((_, signal) => {
         guardConfirmationPress(
@@ -257,6 +273,10 @@ export { Events as ScheduleReviewEvents, Message as ScheduleReviewMessage };
 const sameEvent = Schema.toEquivalence(Event);
 
 const isReadFailure = Schema.is(CalendarReadFailed);
+
+const checking = "Checking the event and checklist…";
+
+const unread = "Couldn’t check the event and checklist.";
 
 const withoutZeroSeconds = (clock: string) => clock.replace(/^(\d\d:\d\d):00$/u, "$1");
 
@@ -346,6 +366,20 @@ function settled({ stored, preparation, checked }: Reads) {
   };
 }
 
+const dateEntry = (model: typeof Model.Type, locale: string) => ({
+  draft: model.date,
+  value: model.target.day,
+  locale,
+  required: true,
+});
+
+/** The target with a day that is typed but not yet committed. */
+function entered(model: typeof Model.Type, locale: string) {
+  const { value } = checkDate(dateEntry(model, locale));
+
+  return value ? { ...model.target, day: value } : model.target;
+}
+
 function status(model: typeof Model.Type, props: typeof Props.Type, queries: Reads) {
   const { snapshot, phase, undoVersion, issue } = model;
   const { selection } = props;
@@ -355,9 +389,9 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
 
   if (issue === stale || issue === unknown) return issue;
 
-  if (props.calendarState === "failed") return "Couldn’t check the event and checklist.";
+  if (props.calendarState === "failed") return unread;
 
-  if (props.calendarState === "checking") return "Checking the event and checklist…";
+  if (props.calendarState === "checking") return checking;
 
   if (!props.current)
     return "The household time zone or calendar changed. Close this review and check the latest schedule.";
@@ -382,9 +416,9 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
       AsyncResult.isFailure(preparation) ||
       AsyncResult.isFailure(checked)
     )
-      return "Couldn’t check the event and checklist.";
+      return unread;
 
-    return "Checking the event and checklist…";
+    return checking;
   }
 
   if (selection.calendar.source === "google" && latest.checklist !== null)
@@ -407,7 +441,16 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
   )
     return stale;
 
-  const proposal = proposedSchedule(selection, snapshot.stored, model.target, model.scope);
+  const { value: day } = checkDate(dateEntry(model, props.locale));
+
+  if (day === undefined) return null;
+
+  const proposal = proposedSchedule(
+    selection,
+    snapshot.stored,
+    entered(model, props.locale),
+    model.scope,
+  );
 
   return Result.isFailure(proposal) ? proposal.failure : null;
 }
@@ -423,9 +466,11 @@ function discardable(model: typeof Model.Type, props: typeof Props.Type, queries
 
   if (phase !== "editing" || busy || issue === unknown) return false;
 
+  const date = checkDate(dateEntry(model, props.locale));
+
   const changed =
     target.resize !== opened.resize ||
-    target.day !== opened.day ||
+    (date.value === undefined ? date.changed : date.value !== opened.day) ||
     withoutZeroSeconds(target.clock) !== withoutZeroSeconds(opened.clock) ||
     scope !== "this" ||
     acknowledged;
@@ -439,6 +484,16 @@ function discardable(model: typeof Model.Type, props: typeof Props.Type, queries
   );
 }
 
+function titleOf({ phase, issue, target }: typeof Model.Type) {
+  if (issue === unknown) return phase === "editing" ? "Save unconfirmed" : "Undo unconfirmed";
+
+  if (phase === "saved") return "Schedule saved";
+
+  if (phase === "restored") return "Original schedule restored";
+
+  return target.resize ? "Resize event" : "Move event";
+}
+
 /** What the page is told: whether anything was saved, or may have been. */
 const closed = ({ phase, issue }: typeof Model.Type) =>
   Events.Closed({ changed: phase !== "editing" || issue === unknown });
@@ -448,6 +503,8 @@ export const ScheduleReviewNoDeps = Review.make({
     snapshot: null,
     ignored: false,
     target: props.selection.target,
+    date: emptyDateDraft,
+    retitled: false,
     scope: "this" as const,
     busy: false,
     issue: null,
@@ -466,10 +523,41 @@ export const ScheduleReviewNoDeps = Review.make({
   update: {
     LoadedReview: ($, { stored, checklist, links }) =>
       $.model.snapshot ? $.model : $.evolve({ snapshot: { stored, checklist, links } }),
-    ChangedTarget: ($, { day, clock, resize }) =>
+    ChangedTarget: ($, { day, clock, resize }) => {
+      const { busy, issue, target, date, retitled } = $.model;
+
+      if (busy || issue === unknown || issue === stale) return $.model;
+
+      const turned = resize !== target.resize;
+
+      return $.evolve({
+        target: { day, clock, resize },
+        date: turned || day !== target.day ? emptyDateDraft : date,
+        retitled: retitled || turned,
+        issue: null,
+        acknowledged: false,
+      });
+    },
+    ChangedDay: ($, { day }) =>
       $.model.busy || $.model.issue === unknown || $.model.issue === stale
         ? $.model
-        : $.evolve({ target: { day, clock, resize }, issue: null, acknowledged: false }),
+        : $.evolve({
+            target: { ...$.model.target, day },
+            date: emptyDateDraft,
+            issue: null,
+            acknowledged: false,
+          }),
+    EditedDate: ($, { input }) => {
+      const { busy, issue, date, acknowledged } = $.model;
+
+      if (busy || issue === unknown || issue === stale) return $.model;
+
+      return $.evolve({
+        date: input,
+        issue: null,
+        acknowledged: acknowledged && input.text === date.text,
+      });
+    },
     ChangedScope: ($, { scope }) =>
       $.model.busy || $.model.issue === unknown || $.model.issue === stale
         ? $.model
@@ -488,7 +576,7 @@ export const ScheduleReviewNoDeps = Review.make({
     ClickedRetry: ($) => $.emit(Events.RequestedRetry()),
     IgnoredPress: ($) => ($.model.busy ? $.model : $.evolve({ ignored: true })),
     ClickedSave: ($) => {
-      const { snapshot, phase, busy, scope, target, acknowledged, undoVersion } = $.model;
+      const { snapshot, phase, busy, scope, date, acknowledged, undoVersion } = $.model;
 
       if (
         !snapshot ||
@@ -499,7 +587,19 @@ export const ScheduleReviewNoDeps = Review.make({
       )
         return $.model;
 
-      return $.evolve({ busy: true, issue: null, ignored: false }).run(
+      const { value: day } = checkDate(dateEntry($.model, $.props.locale));
+
+      if (day === undefined) return $.evolve({ date: { ...date, attempted: true } });
+
+      const target = entered($.model, $.props.locale);
+
+      return $.evolve({
+        target,
+        date: emptyDateDraft,
+        busy: true,
+        issue: null,
+        ignored: false,
+      }).run(
         SaveScheduleChange.make({
           selection: $.props.selection,
           snapshot,
@@ -520,6 +620,7 @@ export const ScheduleReviewNoDeps = Review.make({
 
       return $.evolve({
         busy: false,
+        retitled: true,
         phase: phase === "saved" ? "restored" : "saved",
         undoVersion:
           phase === "editing" &&
@@ -531,211 +632,304 @@ export const ScheduleReviewNoDeps = Review.make({
             : null,
       });
     },
-    FailedWrite: ($, { issue }) => $.evolve({ busy: false, issue }),
+    FailedWrite: ($, { issue }) =>
+      $.evolve({ busy: false, issue, retitled: $.model.retitled || issue === unknown }),
   },
   view: (h, model) => {
     const { selection, triggerId, dialogId, locale } = h.props;
-    const { target, phase, busy, snapshot, scope, undoVersion } = model;
+    const { phase, busy, snapshot, scope, undoVersion, acknowledged } = model;
     const { occurrence, zone } = selection;
     const editing = phase === "editing";
+    const uncertain = model.issue === unknown;
+    const writing = editing && !uncertain;
+    const frozen = busy || uncertain || model.issue === stale;
     const problem = status(model, h.props, h.queries);
-    const disabled = busy || problem !== null || (!!snapshot?.links.length && !model.acknowledged);
-
+    const links = snapshot?.links ?? [];
+    const disabled = problem !== null || (links.length > 0 && !acknowledged);
     const timed = "startInstant" in occurrence;
+    const target = model.target;
+    const title = titleOf(model);
 
     const repeated =
       selection.calendar.source === "local" &&
       snapshot !== null &&
       isEditableSeries(snapshot.stored);
 
-    const current = scheduleLabel(occurrence, zone, locale);
-    const proposed = scheduleLabel(occurrence, zone, locale, target);
+    /** Wraps between the date and the times, so that both ends of a range stay together. */
+    const unbroken = (label: string | null) =>
+      label
+        ?.split(" · ")
+        .flatMap((part, index) => [
+          index > 0 && " · ",
+          h.span.key(String(index)).class("schedule-range").children(part),
+        ]) ?? [];
 
-    const targetChange = (field: "clock" | "day", value: string) =>
-      Message.ChangedTarget({ ...target, [field]: value });
+    const original = scheduleLabel(occurrence, zone, locale);
+    const day = dateEntry(model, locale);
+    const date = checkDate(day);
 
-    const uncertain = model.issue === unknown;
+    const proposed =
+      date.value === undefined
+        ? null
+        : scheduleLabel(occurrence, zone, locale, entered(model, locale));
 
-    const title = uncertain
-      ? editing
-        ? "Save unconfirmed"
-        : "Undo unconfirmed"
-      : editing
-        ? target.resize
-          ? "Resize event"
-          : "Move event"
-        : phase === "saved"
-          ? "Schedule saved"
-          : "Original schedule restored";
+    const summary = Stack(h, {
+      gap: "small",
+      children: [
+        Text(h, {
+          strong: true,
+          element: h.p.attr("dir", "auto"),
+          children: [occurrence.event.title?.trim() || "Untitled event"],
+        }),
+        Text(h, {
+          numbers: true,
+          children: [
+            (phase === "restored" ? "Restored" : "Original") + " · ",
+            ...unbroken(original),
+          ],
+        }),
+      ],
+    });
 
-    const frozen = busy || model.issue === unknown || model.issue === stale;
+    const change =
+      writing &&
+      timed &&
+      Field(h, {
+        key: "change",
+        label: "Change",
+        kind: "popup",
+        disabled: frozen,
+        control: (field) =>
+          Select(h, {
+            field,
+            value: target.resize ? "resize" : "move",
+            options: [
+              { value: "move", label: "Move start and end" },
+              { value: "resize", label: "Resize from end" },
+            ],
+            onSelect: (value) =>
+              Message.ChangedTarget(scheduleTarget(occurrence, zone, value === "resize")),
+          }),
+      });
+
+    const when =
+      writing &&
+      Grid(h, {
+        minColumn: "medium",
+        children: [
+          Field(h, {
+            key: "day",
+            label: target.resize ? "New end date" : "New start date",
+            error: date.error,
+            kind: "popup",
+            disabled: frozen,
+            control: (field) =>
+              DateInput(h, {
+                field,
+                ...day,
+                today: Temporal.Now.plainDateISO(zone).toString(),
+                onDraft: (input) => Message.EditedDate({ input }),
+                onChange: (value) => Message.ChangedDay({ day: value ?? "" }),
+              }),
+          }),
+          timed &&
+            Field(h, {
+              key: "time",
+              label: target.resize ? "New end time" : "New start time",
+              kind: "popup",
+              disabled: frozen,
+              control: (field) =>
+                TimeInput(h, {
+                  field,
+                  required: true,
+                  locale,
+                  value: target.clock,
+                  onChange: (clock) =>
+                    Message.ChangedTarget({ ...target, clock: clock ?? target.clock }),
+                }),
+            }),
+        ],
+      });
+
+    const proposal =
+      phase !== "restored" &&
+      proposed !== null &&
+      proposed !== original &&
+      Text(h, {
+        numbers: true,
+        children: [
+          h.strong.children(editing ? "Proposed · " : uncertain ? "Before undo · " : "Saved · "),
+          ...unbroken(proposed),
+        ],
+      });
+
+    const zoneNote = timed && Text(h, { tone: "muted", children: ["Times in " + zone] });
+
+    const destination =
+      selection.calendar.source === "google" &&
+      Text(h, {
+        children: [
+          "Google Calendar · " +
+            selection.calendar.value.name +
+            (selection.calendar.google ? " · " + selection.calendar.google.calendarId : "") +
+            (snapshot?.stored.value.event.rrule ? " · This event only" : ""),
+        ],
+      });
+
+    const scopePicker =
+      writing &&
+      repeated &&
+      Field(h, {
+        key: "scope",
+        label: "Apply changes to",
+        kind: "popup",
+        disabled: frozen,
+        control: (field) =>
+          Select(h, {
+            field,
+            value: scope,
+            options: [
+              { value: "this", label: "This event" },
+              { value: "following", label: "This and following" },
+              { value: "all", label: "All events" },
+            ],
+            onSelect: (value) =>
+              isScope(value) ? Message.ChangedScope({ scope: value }) : undefined,
+          }),
+      });
+
+    const splitting =
+      writing &&
+      repeated &&
+      scope === "following" &&
+      Text(h, { children: ["Splitting a series cannot be undone here."] });
+
+    const loss =
+      writing &&
+      links.length > 0 &&
+      Field(h, {
+        key: "links",
+        label: "Remove these preparation links and keep the chores. This can’t be undone.",
+        hint: links.join(", "),
+        kind: "checkbox",
+        disabled: frozen,
+        control: (field) =>
+          Checkbox(h, {
+            field,
+            checked: acknowledged,
+            onToggle: (checked) => Message.AcknowledgedLinkLoss({ checked }),
+          }),
+      });
+
+    const unconfirmed =
+      selection.calendar.source === "google"
+        ? "Close and check Google Calendar before making another change. This schedule may be out of date until the next sync."
+        : editing
+          ? "The save could not be confirmed. Close and check the latest schedule before making another change."
+          : "The undo could not be confirmed. Close and check whether the original schedule was restored.";
+
+    /** Nothing has gone wrong: the check is running, or nothing has been changed yet. */
+    const waiting = problem === checking || problem === unchangedTime || problem === unchangedDay;
+    const failure = uncertain ? unconfirmed : (model.issue ?? (waiting ? null : problem));
+
+    const alert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: busy ? undefined : (failure ?? undefined),
+      action:
+        !busy && problem === unread
+          ? Button(h, { label: "Retry review", onPress: Message.ClickedRetry() })
+          : undefined,
+    });
+
+    const again =
+      model.ignored && !busy && !problem
+        ? editing
+          ? links.length > 0 && !acknowledged
+            ? "Confirm removal of the preparation links before saving."
+            : "Review the time, then press Save change again."
+          : "To restore the original schedule, press Undo again."
+        : "";
+
+    const quiet = Text(h, {
+      tone: "muted",
+      element: h.p.attr("role", "status"),
+      children: [!busy && !model.issue && waiting ? problem : again],
+    });
+
+    /** Room for a line of quiet text, so the fields and buttons stay put as the check ends. */
+    const reserved = [checking, unchangedTime].map((words) =>
+      h.div
+        .key(words)
+        .class("schedule-reserve")
+        .children(Text(h, { tone: "muted", children: [words] })),
+    );
+
+    const messages = h.div
+      .class("schedule-messages")
+      .children(
+        ...(editing || undoVersion !== null ? reserved : []),
+        h.div.key("message").children(alert, quiet),
+      );
+
+    const retitled = h.p
+      .class("sr-only")
+      .attr("role", "status")
+      .children(model.retitled ? title : "");
+
+    const discard = DiscardQuestion(h, {
+      open: model.asking && discardable(model, h.props, h.queries),
+      onKeep: Message.ClickedKeepEditing(),
+      onDiscard: Message.ClickedDiscard(),
+    });
+
+    const cancel = Button(h, {
+      key: "cancel",
+      label: uncertain ? "Close" : editing ? "Cancel" : "Done",
+      disabled: busy,
+      onPress: Message.ClickedClose(),
+    });
+
+    const submit =
+      !uncertain &&
+      (editing || undoVersion !== null) &&
+      h.div
+        .key(phase)
+        .class("schedule-submit")
+        .onMount(GuardSchedulePress({ undo: !editing }))
+        .children(
+          Button(h, {
+            label: editing ? "Save change" : "Undo",
+            variant: "primary",
+            disabled,
+            pending: busy,
+            onPress: Message.ClickedSave(),
+          }),
+        );
 
     return Dialog(h, {
-      props: { open: true, id: dialogId, triggerId, disablePointerDismissal: true },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: () => Message.RequestedClose(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        dialog.portal(h.div)?.children(
-          dialog.backdrop(h.div.class("calendar-backdrop")),
-          dialog.viewport(h.div.class("calendar-viewport")).children(
-            dialog.popup(h.div.class("calendar-details schedule-review")).children(
-              dialog.title(h.h2.attr("aria-live", "polite")).children(title),
-              h.strong
-                .attr("dir", "auto")
-                .children(occurrence.event.title?.trim() || "Untitled event"),
-              h.p.children((phase === "restored" ? "Restored" : "Original") + " · " + current),
-              editing &&
-                !uncertain &&
-                timed &&
-                h.label.class("event-editor-field").children(
-                  "Change",
-                  h.select
-                    .disabled(frozen)
-                    .value(target.resize ? "resize" : "move")
-                    .on("change", ({ value }) =>
-                      Message.ChangedTarget(scheduleTarget(occurrence, zone, value === "resize")),
-                    )
-                    .children(
-                      h.option.attr("value", "move").children("Move start and end"),
-                      h.option.attr("value", "resize").children("Resize from end"),
-                    ),
-                ),
-              editing &&
-                !uncertain &&
-                h.div.class("schedule-fields").children(
-                  h.label.class("event-editor-field").children(
-                    target.resize ? "New end date" : "New start date",
-                    h.input
-                      .attr("type", "date")
-                      .disabled(frozen)
-                      .value(target.day)
-                      .on("input", ({ value }) => targetChange("day", value)),
-                  ),
-                  timed &&
-                    h.label.class("event-editor-field").children(
-                      target.resize ? "New end time" : "New start time",
-                      h.input
-                        .attrs({ type: "time", step: "1" })
-                        .disabled(frozen)
-                        .value(target.clock)
-                        .on("input", ({ value }) => targetChange("clock", value)),
-                    ),
-                ),
-              phase !== "restored" &&
-                proposed !== null &&
-                proposed !== current &&
-                h.p
-                  .class("schedule-proposal")
-                  .children(
-                    h.strong.children(
-                      editing ? "Proposed · " : uncertain ? "Before undo · " : "Saved · ",
-                    ),
-                    proposed,
-                  ),
-              timed && h.p.children("Times in " + zone),
-              selection.calendar.source === "google" &&
-                h.p
-                  .class("schedule-destination")
-                  .children(
-                    "Google Calendar · ",
-                    selection.calendar.value.name,
-                    selection.calendar.google && " · " + selection.calendar.google.calendarId,
-                    snapshot?.stored.value.event.rrule ? " · This event only" : "",
-                  ),
-              editing &&
-                !uncertain &&
-                repeated &&
-                h.label.class("event-editor-field").children(
-                  "Apply changes to",
-                  h.select
-                    .disabled(frozen)
-                    .value(scope)
-                    .on("change", ({ value }) =>
-                      isScope(value) ? Message.ChangedScope({ scope: value }) : undefined,
-                    )
-                    .children(
-                      h.option.attr("value", "this").children("This event"),
-                      h.option.attr("value", "following").children("This and following"),
-                      h.option.attr("value", "all").children("All events"),
-                    ),
-                ),
-              editing &&
-                !uncertain &&
-                repeated &&
-                scope === "following" &&
-                h.p.children("Splitting a series cannot be undone here."),
-              editing &&
-                !uncertain &&
-                snapshot &&
-                snapshot.links.length > 0 &&
-                h.label.class("schedule-loss").children(
-                  h.input
-                    .attr("type", "checkbox")
-                    .checked(model.acknowledged)
-                    .disabled(frozen)
-                    .on("change", ({ checked }) => Message.AcknowledgedLinkLoss({ checked })),
-                  h.span.children(
-                    "Remove these preparation links and keep the chores. This can’t be undone. ",
-                    snapshot.links.join(", "),
-                  ),
-                ),
-              !busy &&
-                (model.issue ?? problem) &&
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    uncertain
-                      ? selection.calendar.source === "google"
-                        ? "Close and check Google Calendar before making another change. This schedule may be out of date until the next sync."
-                        : editing
-                          ? "The save could not be confirmed. Close and check the latest schedule before making another change."
-                          : "The undo could not be confirmed. Close and check whether the original schedule was restored."
-                      : (model.issue ?? problem),
-                  ),
-              problem === "Couldn’t check the event and checklist." &&
-                h.button
-                  .class("calendar-action")
-                  .on("click", Message.ClickedRetry())
-                  .children("Retry review"),
-              model.ignored &&
-                !busy &&
-                !problem &&
-                h.p
-                  .attr("role", "status")
-                  .children(
-                    editing
-                      ? snapshot?.links.length && !model.acknowledged
-                        ? "Confirm removal of the preparation links before saving."
-                        : "Review the time, then press Save change again."
-                      : "To restore the original schedule, press Undo again.",
-                  ),
-              h.div.class("schedule-actions").children(
-                dialog
-                  .initialFocus(h.button.key("cancel").class("calendar-action"))
-                  .attr("aria-disabled", busy ? "true" : "false")
-                  .on("click", Message.ClickedClose())
-                  .children(uncertain ? "Close" : editing ? "Cancel" : "Done"),
-                !uncertain &&
-                  (editing || undoVersion !== null) &&
-                  h.button
-                    .key(phase)
-                    .class("calendar-action schedule-submit")
-                    .attr("aria-disabled", disabled ? "true" : "false")
-                    .onMount(GuardSchedulePress({ undo: !editing }))
-                    .on("click", Message.ClickedSave())
-                    .children(busy ? "Saving…" : editing ? "Save change" : "Undo"),
-              ),
-              DiscardQuestion(h, {
-                open: model.asking && discardable(model, h.props, h.queries),
-                onKeep: Message.ClickedKeepEditing(),
-                onDiscard: Message.ClickedDiscard(),
-              }),
-            ),
-          ),
-        ) ?? View.text(""),
+      id: dialogId,
+      triggerId,
+      open: true,
+      title,
+      focusTitle: true,
+      keepOpenOnOutsidePress: true,
+      onClose: Message.RequestedClose(),
+      children: [
+        summary,
+        change,
+        when,
+        proposal,
+        zoneNote,
+        destination,
+        scopePicker,
+        splitting,
+        loss,
+        messages,
+        retitled,
+        discard,
+      ],
+      actions: () => [cancel, submit],
     });
   },
 });

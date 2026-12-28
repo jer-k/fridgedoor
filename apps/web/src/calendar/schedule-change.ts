@@ -46,6 +46,12 @@ const sameEvent = Schema.toEquivalence(Event);
 
 const isDateValue = Predicate.isTagged("Date");
 
+/** Why a timed event still at its own time has nothing to save. */
+export const unchangedTime = "Choose a different time or day.";
+
+/** Why an all-day event still on its own day has nothing to save. */
+export const unchangedDay = "Choose a different day.";
+
 export function canReschedule(
   calendar: typeof StoredCalendar.Type | undefined,
   occurrence: Occurrence,
@@ -189,8 +195,7 @@ function timedInterval(occurrence: TimedOccurrence, target: Target, zone: string
   const start = target.resize ? before : at;
   const end = target.resize ? at : start.add(before.until(after));
 
-  if (at.equals(target.resize ? after : before))
-    return Result.fail("Choose a different time or day.");
+  if (at.equals(target.resize ? after : before)) return Result.fail(unchangedTime);
 
   if (target.resize && Temporal.Instant.compare(end, start) <= 0)
     return Result.fail("Choose an end after the start.");
@@ -337,7 +342,7 @@ function allDayProposal(
 
   const delta = Temporal.PlainDate.from(occurrence.start.value).until(target.day);
 
-  if (delta.days === 0) return Result.fail("Choose a different day.");
+  if (delta.days === 0) return Result.fail(unchangedDay);
 
   const shift = (day: string) => Temporal.PlainDate.from(day).add(delta).toString();
   const start = shift(base.start.value);
@@ -469,7 +474,10 @@ export function proposedSchedule(
   return Result.succeed({ value, draft, zone });
 }
 
-/** The full displayed interval, with the inclusive final day for date-only spans. */
+/**
+ * The full displayed interval, with the inclusive final day for date-only spans.
+ * Times read as on the grid's cards, plus any seconds, and never break inside.
+ */
 export function scheduleLabel(
   occurrence: Occurrence,
   zone: string,
@@ -513,7 +521,10 @@ export function scheduleLabel(
   const offset = a.offset === b.offset;
 
   const showTime = (time: Temporal.ZonedDateTime) =>
-    clockOf(time.toPlainDateTime()) + (offset ? "" : " UTC" + time.offset);
+    time
+      .toPlainTime()
+      .toLocaleString(locale, { timeStyle: time.second === 0 ? "short" : "medium" })
+      .replaceAll(/\s/gu, "\u00a0") + (offset ? "" : " UTC" + time.offset);
 
   if (first.equals(last)) return date(a.toPlainDate()) + " · " + showTime(a);
 

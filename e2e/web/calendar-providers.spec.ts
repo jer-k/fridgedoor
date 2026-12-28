@@ -26,7 +26,7 @@ import {
 } from "../../apps/server/test/calendar-harness/scenario.ts";
 import { test, type Harness } from "../support/calendar-harness.ts";
 import { asked } from "../support/discard-question.ts";
-import { pickOption } from "../support/pick-controls.ts";
+import { pickOption, pickTime, timeBox } from "../support/pick-controls.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
 
 const Occurrences = Schema.Array(Occurrence);
@@ -531,16 +531,16 @@ test.describe("Google writes", () => {
     const edit = async (time: string) => {
       await page.getByRole("button", { name: /, Open studio$/u }).press("Enter");
       await page.getByRole("button", { name: "Move or resize", exact: true }).press("Enter");
-      await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+      await pickOption(page.getByRole("combobox", { name: "Change" }), "Resize from end");
       const review = page.getByRole("dialog", { name: "Resize event" });
-      await review.getByLabel("New end time").fill(time);
+      await pickTime(timeBox(review, "New end time"), time);
       const save = review.getByRole("button", { name: "Save change" });
       await expect(save).toBeEnabled();
 
       return save;
     };
 
-    const save = await edit("18:15");
+    const save = await edit("6:15 PM");
     const gate = Promise.withResolvers<void>();
     const held = Promise.withResolvers<void>();
     await page.route(
@@ -557,7 +557,9 @@ test.describe("Google writes", () => {
       await save.press("Enter");
       await held.promise;
       await page.clock.fastForward(11000);
-      await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      const saving = page.getByRole("button", { name: "Save change" });
+      await expect(saving).toHaveAttribute("aria-busy", "true");
+      await expect(saving).toBeDisabled();
     } finally {
       gate.resolve();
     }
@@ -568,7 +570,7 @@ test.describe("Google writes", () => {
     await expect(
       page.getByRole("heading", { name: "Calendar", level: 1, exact: true }),
     ).toBeFocused();
-    const again = await edit("18:30");
+    const again = await edit("6:30 PM");
     await calendarHarness.apply("fail-token");
     await again.press("Enter");
     await expect(page.getByRole("alert")).toContainText("Couldn’t publish to Google");
@@ -818,12 +820,12 @@ test.describe("Google writes", () => {
       const change = async () => {
         await page.getByRole("button", { name: /, Open studio$/u }).press("Enter");
         await page.getByRole("button", { name: "Move or resize", exact: true }).press("Enter");
-        await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+        await pickOption(page.getByRole("combobox", { name: "Change" }), "Resize from end");
         const review = page.getByRole("dialog", { name: "Resize event" });
         await expect(review).toContainText("Google Calendar · Test schedule · " + remoteGoogleId);
 
         if (repeating) await expect(review).toContainText("This event only");
-        await review.getByLabel("New end time").fill("15:07");
+        await pickTime(timeBox(review, "New end time"), "3:10 PM");
 
         return review;
       };
@@ -846,12 +848,12 @@ test.describe("Google writes", () => {
         expect(saved.value.overrides).toMatchObject([
           {
             recurrenceId: { value: day + "T13:30:00" },
-            patch: { end: { value: day + "T15:07:00" } },
+            patch: { end: { value: day + "T15:10:00" } },
           },
         ]);
         expect((await calendarHarness.inventory()).committed).toBe(2);
       } else {
-        expect(saved.value.event.end?.value).toBe(day + "T15:07:00");
+        expect(saved.value.event.end?.value).toBe(day + "T15:10:00");
         await expect(undo).toBeEnabled();
         await undo.press("Enter");
         await expect(
