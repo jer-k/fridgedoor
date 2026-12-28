@@ -3,9 +3,7 @@ import { MemberDetails } from "@fridgedoor/domain/members";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { RadioGroup } from "effect/ui/kit";
-import { MemberAvatar } from "./member-avatar.ts";
-import "./member-picker.css";
+import { Chips } from "./ui/chips.ts";
 
 /** The household roster in display order and the caller's current filter. */
 export const MemberPickerProps = Schema.Struct({
@@ -25,7 +23,7 @@ export const MemberPickerEvents = UiSchema.TaggedEnum({
 /** The empty string is reserved for Everyone because household IDs are nonempty. */
 const everyone = "";
 
-/** The Orchard person filter with a caller-owned single selection. */
+/** The person filter with a caller-owned single selection. */
 export const MemberPickerNoDeps = Html.component({
   name: "MemberPicker",
   props: MemberPickerProps,
@@ -38,34 +36,23 @@ export const MemberPickerNoDeps = Html.component({
   view: (h) => {
     const { members, value, label } = h.props;
 
-    return RadioGroup(h, {
-      props: {
-        value: value ?? everyone,
-        items: [{ value: everyone }, ...members.map(({ id }) => ({ value: id }))],
-      },
-      onEmit: {
-        Picked: ({ value }) =>
-          MemberPickerEvents.PickedMember({ memberId: value === everyone ? null : value }),
-      },
-      view: (group) =>
-        group
-          .root(h.div.class("fd-member-picker").attr("aria-label", label ?? "Filter by person"))
-          .children(
-            group
-              .radio({ element: h.button.class("fd-member-picker-option"), value: everyone })
-              .children("Everyone"),
-            members.map((member) =>
-              group
-                .radio({ element: h.button.class("fd-member-picker-option"), value: member.id })
-                .children(
-                  MemberAvatar(h, { member, size: "compact", decorative: true }),
-                  h.span.attr("dir", "auto").children(member.name.trim() || "Household member"),
-                ),
-            ),
-          ),
+    return Chips(h, {
+      key: "people",
+      label: label ?? "Filter by person",
+      value: value ?? everyone,
+      options: [
+        { value: everyone, label: "Everyone" },
+        ...members.map((member) => ({
+          value: member.id,
+          label: member.name.trim() || "Household member",
+          dot: member.colour,
+        })),
+      ],
+      onSelect: (picked) =>
+        MemberPickerEvents.PickedMember({ memberId: picked === everyone ? null : picked }),
     });
   },
 });
 
-/** Render a named group of Everyone and member pills using the inherited Orchard theme and density. */
+/** Render a named group of Everyone and member chips, one of them picked. */
 export const MemberPicker = MemberPickerNoDeps;

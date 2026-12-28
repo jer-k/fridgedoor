@@ -20,7 +20,10 @@ it.layer(TestHost.layer())("MemberPicker", (it) => {
       yield* play.expect(HtmlLocator.role("radiogroup", { name: props.label })).toExist();
       yield* play.expect(everyone).toHaveAttribute("aria-checked", "true");
       yield* play.expect(ari).toHaveAttribute("tabindex", "-1");
-      yield* play.expect(Locator.inside(ari, Locator.attr("aria-hidden", "true"))).toHaveText("AS");
+      const dot = Locator.attr("class", "fd-ui-chip-dot");
+
+      yield* play.expect(Locator.inside(ari, dot)).toHaveStyle({ "--fd-ui-chip-dot": "#b77d50" });
+      yield* play.expect(Locator.inside(everyone, dot)).toBeAbsent();
 
       yield* play.keydown(everyone, "ArrowRight");
       yield* play.expect(ari).toBeFocused();
