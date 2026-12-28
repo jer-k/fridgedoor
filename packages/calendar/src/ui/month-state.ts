@@ -79,10 +79,8 @@ export const MonthGridMessage = UiSchema.TaggedEnum({
   SyncedMonth: {},
 });
 
-/** Ref family for date buttons. */
 export const MonthDayRef = Renderer.ref("MonthDay");
 
-/** Determine whether a key belongs to the date grid. */
 export const isMonthNavigationKey = Schema.is(NavigationKey);
 
 /** Whole week rows, with an explicit weekday overriding locale defaults. */
@@ -139,7 +137,6 @@ function dateAfter(props: MonthGridProps, day: string, move: typeof NavigationKe
 const focusDay = (day: string) =>
   HtmlCommand.Focus.make({ ref: MonthDayRef.at(day) }).pipe(Command.asNoop);
 
-/** Shared headless definition for the grid and interaction tests. */
 export const MonthGridDef = Html.component({
   name: "MonthGrid",
   props: MonthGridProps,
@@ -149,7 +146,6 @@ export const MonthGridDef = Html.component({
   restore: false,
 });
 
-/** The MonthGrid `init` and `update` handlers that monthGridBehavior provides. */
 export type MonthGridBehavior = {
   readonly init: () => typeof MonthGridModel.Type;
   readonly update: {

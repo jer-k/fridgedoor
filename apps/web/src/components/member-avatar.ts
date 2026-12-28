@@ -1,7 +1,6 @@
 import type { MemberDetails } from "@fridgedoor/domain/members";
 import type { Html } from "effect/ui/html";
 
-/** The member's name and colour, plus optional sizing and accessibility settings. */
 export interface MemberAvatarOptions {
   readonly member: MemberDetails;
   /** Defaults to the surrounding Orchard density. */

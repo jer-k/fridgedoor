@@ -114,7 +114,6 @@ export function effectParameters(parameters: Parameters): EffectParameters {
   return effect ?? {};
 }
 
-/** The name of the arg that selects a preset. */
 export const presetArg = "preset";
 
 /**

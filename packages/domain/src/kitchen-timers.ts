@@ -30,7 +30,6 @@ const positiveMillis = Schema.Int.check(Schema.isGreaterThan(0));
 /** Starts a named timer immediately using the server clock. */
 export const StartKitchenTimer = Schema.Struct({ id: KitchenTimerId, name, durationMs });
 
-/** Decoded input for starting a kitchen timer. */
 export type StartKitchenTimer = typeof StartKitchenTimer.Type;
 
 const timerFields = { ...StartKitchenTimer.fields, version };
@@ -57,7 +56,6 @@ export const KitchenTimer = Schema.Union([
   }),
 ]);
 
-/** Decoded visible timer returned by the kitchen timers API. */
 export type KitchenTimer = typeof KitchenTimer.Type;
 
 /** A timer and the Unix time in milliseconds used to compute its effective state. */

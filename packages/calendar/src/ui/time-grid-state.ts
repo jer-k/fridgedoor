@@ -147,7 +147,6 @@ interface HorizontalFrame extends HorizontalBox {
   readonly scrollWidth: number;
 }
 
-/** Ref for the nested scrolling element. */
 export const TimeGridScrollerRef = Renderer.ref<ScrollBox>("TimeGridScroller");
 
 /** Ref for the axis element spanning exactly 1440 wall-clock minutes. */
@@ -156,7 +155,6 @@ export const TimeGridAxisRef = Renderer.ref<MeasuredBox>("TimeGridAxis");
 /** Ref for the frame when the consumer opts into horizontal scrolling. */
 export const TimeGridFrameRef = Renderer.ref<HorizontalFrame>("TimeGridFrame");
 
-/** Ref family for the columns inside the scrolling frame. */
 export const TimeGridColumnRef = Renderer.ref<HorizontalBox>("TimeGridColumn");
 
 /** Ref family for buttons participating in roving focus. */
@@ -231,7 +229,6 @@ export const ScrollTimeGrid = Command.make(
     ),
 );
 
-/** Check whether a key is used for grid navigation. */
 export const isNavigationKey = Schema.is(NavigationKey);
 
 function dates(props: TimeGridProps) {
@@ -304,7 +301,6 @@ export function changeSource(
   };
 }
 
-/** Identify a slot within the grid. */
 export function slotKey(day: string, minutes: number) {
   return JSON.stringify([day, minutes]);
 }
@@ -564,7 +560,6 @@ function visibleClock(key: string, days: ReadonlyArray<string>, zone: string) {
   );
 }
 
-/** Shared definition for the TimeGrid parts and interaction tests. */
 export const TimeGridDef = Html.component({
   name: "TimeGrid",
   props: TimeGridProps,

@@ -1,7 +1,6 @@
 import type { Html } from "effect/ui/html";
 import "./event-chip.css";
 
-/** Display text for one event on a date chosen by the caller. */
 export interface EventChipOptions {
   readonly title: string;
   /** A time label formatted by the caller for the display locale and time zone. */

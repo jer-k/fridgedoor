@@ -50,7 +50,6 @@ const colourValue = (colour: string) =>
     ? colour.trim()
     : undefined;
 
-/** Identify a People schedule button by its date and calendar-scoped occurrence. */
 export const peopleDetailTriggerId = <M>(h: Html.H<M>, event: PeopleEvent) =>
   h.id("people-event-details", JSON.stringify([event.day, event.calendarId, event.occurrenceId]));
 

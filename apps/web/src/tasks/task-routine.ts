@@ -86,7 +86,6 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   SettledRoutine: {},
 });
 
-/** What the routine tells the board around it. */
 export const TaskRoutineEvents = UiSchema.TaggedEnum({
   ChangedPending: { pending: Schema.Boolean, saved: Schema.Boolean },
   SupersededTabRequest: {},

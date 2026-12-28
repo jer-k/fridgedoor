@@ -16,7 +16,6 @@ export const CalDavAccount = Schema.Struct({
   updatedAt: Schema.String,
 });
 
-/** Decoded CalDAV account as exposed by the API. */
 export type CalDavAccount = typeof CalDavAccount.Type;
 
 /** Connection settings. iCloud takes the preset URL and generic accounts supply their endpoint. */

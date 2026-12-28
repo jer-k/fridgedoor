@@ -92,7 +92,6 @@ export const MonthViewProps = Schema.Struct({
   showChores: Schema.optionalKey(Schema.Boolean),
 });
 
-/** A controlled month change, or a request to show a date in Agenda. */
 export const MonthViewEvents = UiSchema.TaggedEnum({
   RequestedMonthDate: { date: CalendarDate },
   RequestedDateAgenda: { date: CalendarDate },

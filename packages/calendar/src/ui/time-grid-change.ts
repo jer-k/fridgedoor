@@ -42,7 +42,6 @@ export const TimeGridChangeSource = Schema.Struct({
   allDay: Schema.Boolean,
 });
 
-/** The change and the source snapshot to which it applies. */
 export const TimeGridChangeDraft = Schema.Struct({
   ...TimeGridChangeRequest.fields,
   revision: Schema.String,

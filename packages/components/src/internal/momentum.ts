@@ -4,7 +4,6 @@ export interface Bounds {
   readonly max: number;
 }
 
-/** Limit a logical position to one axis. */
 export function clampPosition(position: number, { min, max }: Bounds) {
   return Math.max(min, Math.min(max, position));
 }

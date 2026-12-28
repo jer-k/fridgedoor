@@ -99,7 +99,6 @@ const CarouselModel = Schema.Struct({
 
 const Step = Schema.Literals([-1, 1]);
 
-/** Facts reported by the viewport mount and rendered controls. */
 export const CarouselMessage = UiSchema.TaggedEnum({
   MeasuredSlides: Geometry.fields,
   ChangedVisibility: { visible: Schema.Array(Index) },
@@ -115,10 +114,8 @@ export const CarouselMessage = UiSchema.TaggedEnum({
   PressedRotation: {},
 });
 
-/** A fact consumed by the Carousel update. */
 export type CarouselMessage = typeof CarouselMessage.Type;
 
-/** Definition shared by the headless component and its update stories. */
 export const CarouselDef = Html.component({
   name: "Carousel",
   props: CarouselProps,

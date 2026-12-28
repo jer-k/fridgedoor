@@ -20,7 +20,6 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { AdminGate } from "./admin.ts";
 import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
 
-/** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
 export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav"]);
 
 /** Decoded source identifier persisted with household calendar metadata. */
@@ -29,7 +28,6 @@ export type CalendarSource = typeof CalendarSource.Type;
 /** A Google calendar, identified by its calendar list ID, read through a connected Google account. */
 export const GoogleLink = Schema.Struct({ accountId: Id, calendarId: Id });
 
-/** Decoded link from a fridgedoor calendar to a Google calendar. */
 export type GoogleLink = typeof GoogleLink.Type;
 
 /** A discovered CalDAV calendar and the account to use to read it. */
@@ -97,7 +95,6 @@ const appEventUidPrefix = "fridgedoor-";
 
 const isUuidV4 = Schema.is(Schema.String.check(Schema.isUUID(4)));
 
-/** Allocate a UID in the app's local event namespace. */
 export function allocateAppEventUid(): string {
   return `${appEventUidPrefix}${SecureRandom.uuidV4Unsafe()}`;
 }
@@ -216,7 +213,6 @@ export const EventReminderException = Schema.Struct({
   eventVersion: Version,
 });
 
-/** Longest supported travel duration in elapsed minutes. */
 export const maxTravelMinutes = 1_440;
 
 /** Whole elapsed minutes before a timed event's actual start. */
@@ -277,7 +273,6 @@ export class ReadOnlyCalendar extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ReadOnlyCalendar", { id: Id }) {}
 
-/** Calendar errors for event and ICS upload mutations. */
 export const CalendarMutationErrors = [
   ...CalendarErrors,
   ReadOnlyCalendar.pipe(HttpApiSchema.status(403)),
@@ -322,7 +317,6 @@ export const GoogleAppointment = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
 });
 
-/** Decoded fields of an outbound Google appointment. */
 export type GoogleAppointment = typeof GoogleAppointment.Type;
 
 /** The reviewed destination revision and one UUID retained through uncertain retries. */
@@ -429,7 +423,6 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   }),
 ) {}
 
-/** Series management, household travel and occurrence expansion. */
 export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
     params: calendarParams,

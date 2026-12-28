@@ -17,7 +17,6 @@ export const DisplayLaunch = Schema.Literals(["today", "calendar", "tasks"]);
 /** Initial layout at the home URL. Explicit links carry their own density. */
 export const DisplayDensity = Schema.Literals(["standard", "wall"]);
 
-/** Preferences owned by a single installation. */
 export const DisplayDetails = Schema.Struct({
   launch: DisplayLaunch,
   density: DisplayDensity,

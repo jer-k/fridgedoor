@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { DatabaseUnavailable } from "./shared.ts";
 
-/** Database identifiers returned by the health endpoint for SQLite and Postgres. */
 export const DatabaseDialect = Schema.Literals(["sqlite", "pg"]);
 
 /** Decoded database identifier used by status displays. */

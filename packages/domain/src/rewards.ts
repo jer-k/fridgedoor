@@ -38,7 +38,6 @@ export const RewardBalance = Schema.Struct({
   version: Version,
 });
 
-/** Decoded member balance, including its review version. */
 export type RewardBalance = typeof RewardBalance.Type;
 
 /** Progress toward the member's selected reward at its current price. */
@@ -47,7 +46,6 @@ export const RewardGoal = Schema.Struct({
   starsToGo: starCount,
 });
 
-/** A current member's balance and optional goal. */
 export const MemberRewards = Schema.Struct({
   memberId: Id,
   memberName: Schema.String,
@@ -66,7 +64,6 @@ export const RewardGoalWrite = Schema.Struct({
   reward: Schema.NullOr(Schema.Struct({ id: Id, version: Version })),
 });
 
-/** Decoded guarded goal selection. */
 export type RewardGoalWrite = typeof RewardGoalWrite.Type;
 
 /** Confirmation of the exact reward and balance reviewed for a member. */
@@ -79,7 +76,6 @@ export const RewardRedemption = Schema.Struct({
   confirmed: Schema.Literal(true),
 });
 
-/** Decoded confirmed redemption request. */
 export type RewardRedemption = typeof RewardRedemption.Type;
 
 /** Durable receipt with purchase-time snapshots and the balance immediately after spending. */
@@ -95,7 +91,6 @@ export const RewardReceipt = Schema.Struct({
   balance: RewardBalance,
 });
 
-/** Decoded durable receipt. */
 export type RewardReceipt = typeof RewardReceipt.Type;
 
 /** The reviewed member balance or reward has changed or is no longer available. */

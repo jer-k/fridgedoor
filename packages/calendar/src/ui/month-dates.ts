@@ -19,7 +19,6 @@ export const DisplayMonth = Schema.String.check(
   }),
 );
 
-/** Clamp a Gregorian date to the supported range. */
 export function clampDisplayDay(day: string): string {
   if (day < firstDisplayDay) return firstDisplayDay;
 
@@ -42,7 +41,6 @@ export function weekendOf(locale: string): ReadonlySet<number> {
   return new Set(info?.weekend.map((day) => day % 7) ?? [0, 6]);
 }
 
-/** Get the ISO week number containing a Gregorian date. */
 export function isoWeek(day: string): number {
   const weekday = new Date(day).getUTCDay() || 7;
   const thursday = addDays(day, 4 - weekday);

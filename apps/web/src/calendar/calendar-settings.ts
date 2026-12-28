@@ -84,7 +84,6 @@ const saveMessages = {
   unconfirmed: "Couldn’t confirm the save. Your changes are still here. Try again when connected.",
 } satisfies Record<typeof CalendarSaveIssue.Type, string>;
 
-/** Calendar Settings interactions and the safe outcomes of a calendar write. */
 export const CalendarSettingsMessage = UiSchema.TaggedEnum({
   ClickedAddCalendar: { id: Id },
   ClickedChangeOwner: { id: Id },
@@ -109,7 +108,6 @@ const Message = CalendarSettingsMessage;
 
 const calendarQueries = () => [ListCalendars, ListEventOccurrences, ListMembers];
 
-/** Refetches calendar metadata, filtered occurrences and the household owner choices. */
 export class RefreshCalendars extends Command.Service<RefreshCalendars>()(
   "calendar/RefreshCalendars",
   { args: {}, invalidates: calendarQueries },
@@ -913,7 +911,6 @@ export const CalendarSettingsNoDeps = Html.component({
   },
 });
 
-/** Calendar panel and its live queries and commands for Settings. */
 export const CalendarSettings = CalendarSettingsNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(

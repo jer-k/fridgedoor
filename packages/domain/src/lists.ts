@@ -28,13 +28,10 @@ const precondition = { version };
 /** Shared list metadata. The revision tracks changes to the list's name. */
 export const SharedList = Schema.Struct({ id: ListId, name: ListName, version });
 
-/** Decoded shared list metadata. */
 export type SharedList = typeof SharedList.Type;
 
-/** Client-supplied identity and text for one new list item. */
 export const NewListItem = Schema.Struct({ id: ListId, text: ListItemText });
 
-/** Decoded input for adding an item. */
 export type NewListItem = typeof NewListItem.Type;
 
 const itemDetails = { text: ListItemText, checked: Schema.Boolean };
@@ -42,7 +39,6 @@ const itemDetails = { text: ListItemText, checked: Schema.Boolean };
 /** A list item with its check state and independent revision. */
 export const ListItem = Schema.Struct({ id: ListId, ...itemDetails, version });
 
-/** Decoded item returned by list reads and item writes. */
 export type ListItem = typeof ListItem.Type;
 
 /** List detail, with unchecked items first and creation order within each group. */
@@ -54,7 +50,6 @@ export const SharedListDetail = Schema.Struct({
 /** A manually named aisle in one list, with its own revision for rename and removal. */
 export const ListAisle = Schema.Struct({ id: ListId, name: ListName, version });
 
-/** Decoded aisle metadata. */
 export type ListAisle = typeof ListAisle.Type;
 
 /** An item's independent placement revision and its aisle, if assigned. */
@@ -63,13 +58,10 @@ export const ListItemAssignment = Schema.Struct({
   assignmentVersion: version,
 });
 
-/** Decoded aisle placement. */
 export type ListItemAssignment = typeof ListItemAssignment.Type;
 
-/** A flat list item with the additional fields required to edit its aisle placement. */
 export const GroupedListItem = Schema.Struct({ ...ListItem.fields, ...ListItemAssignment.fields });
 
-/** Decoded item in the grouped list. */
 export type GroupedListItem = typeof GroupedListItem.Type;
 
 /** Store view with ordered aisles and unassigned items, each with unchecked items first. */
@@ -82,7 +74,6 @@ export const GroupedSharedList = Schema.Struct({
   unassigned: Schema.Array(GroupedListItem),
 });
 
-/** Decoded store view for one shared list. */
 export type GroupedSharedList = typeof GroupedSharedList.Type;
 
 /** The exact new aisle order and its catalog revision. */
@@ -108,7 +99,6 @@ export const AddListItems = Schema.Struct({
   skipActiveDuplicates: Schema.optionalKey(Schema.Boolean),
 });
 
-/** Decoded atomic batch request. */
 export type AddListItems = typeof AddListItems.Type;
 
 /** Submitted IDs grouped by outcome, in their original order within each group. */
@@ -120,7 +110,6 @@ export const AddListItemsResult = Schema.Struct({
 /** Metadata for an immutable list template. */
 export const ListTemplate = Schema.Struct(SharedList.fields);
 
-/** Decoded metadata for an immutable list template. */
 export type ListTemplate = typeof ListTemplate.Type;
 
 /** A template and its captured item text in creation order, including repeated lines. */

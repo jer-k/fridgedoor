@@ -15,13 +15,11 @@ export const MonthGridProps = Schema.Struct({
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
 });
 
-/** Decoded inputs to the household month grid. */
 export type MonthGridProps = typeof MonthGridProps.Type;
 
 /** Date, occurrence and overflow presses, plus keyboard requests for a different month. */
 export const MonthGridEvents = CalendarMonthGridEvents;
 
-/** Decoded events emitted to the parent. */
 export type MonthGridEvents = typeof MonthGridEvents.Type;
 
 export { calendarOccurrenceId } from "@fridgedoor/calendar/ui/month";
@@ -252,5 +250,4 @@ export const MonthGridNoDeps = Html.component({
   view: (h) => renderMonthGrid(h, { props: h.props, onEmit: (event) => event }),
 });
 
-/** Orchard-styled calendar month grid. */
 export const MonthGrid = MonthGridNoDeps;

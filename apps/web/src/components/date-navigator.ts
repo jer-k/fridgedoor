@@ -8,7 +8,6 @@ import { chevronLeft } from "#components/ui/icons/chevron-left";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { Row } from "#components/ui/row";
 
-/** The caller's localized labels, navigation boundaries and messages. */
 export interface DateNavigatorOptions<M, Action> {
   /** The formatted day or range to display and announce. */
   readonly label: string;
@@ -30,7 +29,6 @@ export interface DateNavigatorOptions<M, Action> {
   readonly onPrevious: M;
   readonly onNext: M;
   readonly onToday: M;
-  /** An additional action alongside the day controls. */
   readonly action?: Action | undefined;
 }
 

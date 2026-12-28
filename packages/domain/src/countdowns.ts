@@ -21,22 +21,18 @@ const version = Schema.String.check(Schema.isUUID());
 
 const details = { name, date: DateString };
 
-/** Client-assigned ID, display name and one Gregorian calendar date. */
 export const NewCountdown = Schema.Struct({ id: CountdownId, ...details });
 
-/** Decoded input for creating a countdown. */
 export type NewCountdown = typeof NewCountdown.Type;
 
 /** Full replacement of a countdown's name and date, guarded by its last-read version. */
 export const CountdownWrite = Schema.Struct({ ...details, version });
 
-/** Decoded input for editing a countdown. */
 export type CountdownWrite = typeof CountdownWrite.Type;
 
 /** Shared countdown with an opaque version that changes when its name or date changes. */
 export const Countdown = Schema.Struct({ ...NewCountdown.fields, version });
 
-/** Decoded countdown returned by reads and writes. */
 export type Countdown = typeof Countdown.Type;
 
 const params = { countdownId: CountdownId };

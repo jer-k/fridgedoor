@@ -13,12 +13,10 @@ import type { Html } from "effect/ui/html";
 import { DialogTrigger, type DialogTriggerElement } from "effect/ui/kit";
 import "./agenda.css";
 
-/** The calendar display and ownership fields used by Agenda, as returned by the API. */
 type AgendaCalendar = Pick<typeof StoredCalendar.Type, "ownerId"> & {
   readonly value: Pick<typeof StoredCalendar.Type.value, "id" | "name" | "colour">;
 };
 
-/** A calendar owner supplied by the household member list. */
 type AgendaOwner = Pick<typeof Member.Type, "id" | "name" | "colour">;
 
 /** Expanded occurrences, display context, and parent-controlled selection. The date range is half-open. */
@@ -37,7 +35,6 @@ export interface AgendaProps extends Omit<CalendarAgendaProps, "occurrences" | "
 /** A day press or an occurrence press with calendar ID, occurrence ID, and displayed date. */
 export { AgendaEvents };
 
-/** Derive the details trigger ID from the Agenda button's date and occurrence identity. */
 export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
   return Predicate.isTagged(event, "PressedDay")
     ? h.id("agenda-day-details", event.day)
@@ -47,7 +44,6 @@ export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
       );
 }
 
-/** Render an Agenda and forward its day and occurrence presses to the parent. */
 export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> & {
   /** Use ruled schedule rows for the Calendar page. */
   readonly timetable?: boolean;

@@ -20,10 +20,8 @@ import {
   Version,
 } from "./shared.ts";
 
-/** Named times of day used by routines and task views. */
 export const PartOfDay = Schema.Literals(["morning", "afternoon", "evening"]);
 
-/** A named time of day on a task occurrence. */
 export type PartOfDay = typeof PartOfDay.Type;
 
 /** Exclusive end of each part in local hours measured from the day's midnight. */
@@ -51,7 +49,6 @@ export const AfterCompletionSchedule = Schema.TaggedStruct("AfterCompletion", {
   everyDays: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })),
 });
 
-/** One-off, calendar-recurring or completion-relative task schedule. */
 export const TaskSchedule = Schema.Union([
   OnceSchedule,
   RepeatingSchedule,
@@ -80,13 +77,11 @@ export const TaskDetails = Schema.Struct({
   position: Schema.Int,
 });
 
-/** Decoded task details for creating or updating a task. */
 export type TaskDetails = typeof TaskDetails.Type;
 
 /** Stored task and opaque revision token. */
 export const Task = Schema.Struct({ id: Id, ...TaskDetails.fields, version: Version });
 
-/** Decoded task with identity and revision. */
 export type Task = typeof Task.Type;
 
 /**
@@ -109,10 +104,8 @@ export const TaskOrder = Schema.Array(TaskOrderEntry).check(
   }),
 );
 
-/** A decoded board drop. */
 export type TaskOrder = typeof TaskOrder.Type;
 
-/** Computed status for an individual or shared completion slot. */
 export const TaskSlotStatus = Schema.Literals(["pending", "done", "skipped", "late", "missed"]);
 
 /** Completion slot and its recorded actor and timestamp, when finished. */
@@ -149,7 +142,6 @@ export const VersionedTaskOccurrence = Schema.Struct({
   slots: Schema.Array(versionedTaskSlot),
 });
 
-/** Decoded occurrence with the observed task and canonical slot revisions. */
 export type VersionedTaskOccurrence = typeof VersionedTaskOccurrence.Type;
 
 /**
@@ -168,13 +160,11 @@ export const TaskRoutineQuery = Schema.Struct({
   timeZone: TimeZone,
 });
 
-/** An occurrence and the selected member's personal slot. */
 export const TaskRoutineStep = Schema.Struct({
   occurrence: TaskOccurrence.mapFields(Struct.omit(["assignees", "completion", "slots"])),
   slot: TaskSlot.mapFields((fields) => ({ ...fields, memberId: Id })),
 });
 
-/** A decoded step of a member's routine. */
 export type TaskRoutineStep = typeof TaskRoutineStep.Type;
 
 /** Ordered steps, the first two actionable steps, and the member's progress on the given day. */
@@ -186,7 +176,6 @@ export const TaskRoutine = Schema.Struct({
   progress: Schema.Struct({ finished: Schema.Natural, total: Schema.Natural }),
 });
 
-/** A decoded personal routine for a single day. */
 export type TaskRoutine = typeof TaskRoutine.Type;
 
 /** Personal routine step with the same task and slot revisions as the task-occurrences API. */
@@ -195,7 +184,6 @@ export const VersionedTaskRoutineStep = Schema.Struct({
   slot: versionedTaskSlot.mapFields((fields) => ({ ...fields, memberId: Id })),
 });
 
-/** Decoded routine step with the observed revisions for conditional completion writes. */
 export type VersionedTaskRoutineStep = typeof VersionedTaskRoutineStep.Type;
 
 /** A routine snapshot with revisions on every step, including current and next. */
@@ -206,7 +194,6 @@ export const VersionedTaskRoutine = Schema.Struct({
   next: Schema.NullOr(VersionedTaskRoutineStep),
 });
 
-/** Decoded personal routine with observed task and personal slot revisions. */
 export type VersionedTaskRoutine = typeof VersionedTaskRoutine.Type;
 
 /** Identity of a completion. The optional member identifies a personal slot or credits a shared completion. */
@@ -217,7 +204,6 @@ export const TaskCompletionTarget = Schema.Struct({
   memberId: Schema.optionalKey(Schema.NullOr(Id)),
 });
 
-/** Decoded completion target used by writes and undo. */
 export type TaskCompletionTarget = typeof TaskCompletionTarget.Type;
 
 /** Observed task, slot, and actor revisions and the retry identity of one logical write. */
@@ -228,19 +214,15 @@ export const TaskCompletionGuard = Schema.Struct({
   operationId: Schema.String.check(Schema.isUUID(4)),
 });
 
-/** Decoded precondition shared by conditional complete, skip, and undo requests. */
 export type TaskCompletionGuard = typeof TaskCompletionGuard.Type;
 
-/** A write to mark an occurrence slot done or skipped. */
 export const TaskCompletion = Schema.Struct({
   ...TaskCompletionTarget.fields,
   status: Schema.Literals(["done", "skipped"]),
 });
 
-/** Decoded completion write. */
 export type TaskCompletion = typeof TaskCompletion.Type;
 
-/** Editable settings for a saved task board view. */
 export const TaskViewDetails = Schema.Struct({
   name: title,
   groupBy: Schema.Literals(["member", "partOfDay", "due", "none"]),
@@ -258,13 +240,11 @@ export const TaskViewDetails = Schema.Struct({
   position: Schema.Int,
 });
 
-/** Decoded settings for creating or updating a saved task board view. */
 export type TaskViewDetails = typeof TaskViewDetails.Type;
 
 /** Saved task board view and opaque revision token. */
 export const TaskView = Schema.Struct({ id: Id, ...TaskViewDetails.fields, version: Version });
 
-/** Decoded saved task board view with identity and revision. */
 export type TaskView = typeof TaskView.Type;
 
 /** HTTP 400 for invalid task occurrence ranges, keys, or completion targets. */
@@ -279,7 +259,6 @@ export class UnknownTaskMember extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("UnknownTaskMember", { memberId: Id }) {}
 
-/** API errors for task and saved view reads and writes. */
 export const TaskErrors = [
   NotFound.pipe(HttpApiSchema.status(404)),
   Conflict.pipe(HttpApiSchema.status(409)),
@@ -319,7 +298,6 @@ export const TaskStreaksQuery = Schema.Struct({
   memberId: Schema.optionalKey(Id),
 });
 
-/** Decoded task streak filters. */
 export type TaskStreaksQuery = typeof TaskStreaksQuery.Type;
 
 /** The lengths of one member's current and best runs of qualifying days. */
@@ -330,7 +308,6 @@ export const TaskStreak = Schema.Struct({
   todayQualified: Schema.Boolean,
 });
 
-/** Decoded personal streak. */
 export type TaskStreak = typeof TaskStreak.Type;
 
 /** Personal streaks and the local date used to calculate the current runs. */
@@ -339,10 +316,8 @@ export const TaskStreaks = Schema.Struct({
   streaks: Schema.Array(TaskStreak),
 });
 
-/** Decoded task streak snapshot. */
 export type TaskStreaks = typeof TaskStreaks.Type;
 
-/** Task definitions, expanded occurrences, and completion writes. */
 export class TasksGroup extends HttpApiGroup.make("tasks").add(
   HttpApiEndpoint.get("list", "/api/tasks", { success: Schema.Array(Task) }),
   HttpApiEndpoint.get("get", "/api/tasks/:taskId", {

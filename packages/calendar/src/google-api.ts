@@ -68,7 +68,6 @@ const fromAuthError = (error: GoogleAuthError) =>
 
 const rateLimitReasons = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
 
-/** Map a non-success Calendar API status to a typed failure. */
 export function googleStatusError(response: GoogleResponse): GoogleCalendarError {
   const { status, retryAfterSeconds } = response;
   const reasons = googleErrorReasons(response.body);

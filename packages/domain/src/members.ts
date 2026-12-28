@@ -9,7 +9,6 @@ export const MemberDetails = Schema.Struct({
   colour: Schema.String,
 });
 
-/** Decoded member details for creating or updating a household member. */
 export type MemberDetails = typeof MemberDetails.Type;
 
 /** Household member response with identity, display details and current revision token. */

@@ -11,7 +11,6 @@ import { Text } from "./ui/text.ts";
 
 type Details<M, R = never> = { readonly title: string; readonly content: View.Input<M, R> };
 
-/** Show the selected occurrence in the display's locale and time zone. */
 export function eventDetails<M>(
   h: Html.H<M>,
   occurrence: Occurrence,
@@ -35,7 +34,6 @@ export function eventDetails<M>(
   };
 }
 
-/** Summarize the visible occurrences for the selected day. */
 export function dayDetails<M, R = never>(
   h: Html.H<M>,
   dateLabel: string,
@@ -59,7 +57,6 @@ export function calendarDetailsId<M>(h: Html.H<M>) {
   return h.id("calendar-details");
 }
 
-/** What surrounds the details, and how focus finds its way into and out of them. */
 export interface CalendarDetailsOptions<M, Content, RE = never> {
   /** The `id` of the control the details are open for, which gets focus back. */
   readonly triggerId?: string | undefined;
@@ -75,7 +72,6 @@ export interface CalendarDetailsOptions<M, Content, RE = never> {
   readonly keepOpenOnOutsidePress?: boolean | undefined;
 }
 
-/** An event or day summary in a dialog. */
 export function CalendarDetails<
   M,
   RD = never,

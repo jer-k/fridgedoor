@@ -19,7 +19,6 @@ export const TaskRecognitionWrite = Schema.Struct({
   starred: Schema.Boolean,
 });
 
-/** Decoded request for setting or removing a star. */
 export type TaskRecognitionWrite = typeof TaskRecognitionWrite.Type;
 
 /** A reviewable completion. A non-null star timestamp represents one credited star. */
@@ -30,7 +29,6 @@ export const TaskRecognition = Schema.Struct({
   starredAt: Schema.NullOr(Schema.String),
 });
 
-/** Decoded review state of a done personal slot. */
 export type TaskRecognition = typeof TaskRecognition.Type;
 
 /** Optional filters for reading reviewable completions and credited stars. */
@@ -39,7 +37,6 @@ export const TaskRecognitionQuery = Schema.Struct({
   memberId: Schema.optionalKey(Id),
 });
 
-/** Decoded filters for reading task recognition. */
 export type TaskRecognitionQuery = typeof TaskRecognitionQuery.Type;
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));

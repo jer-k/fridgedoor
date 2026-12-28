@@ -56,7 +56,6 @@ export type LightboxEvents = typeof LightboxEvents.Type;
 /** Discrete zoom shortcuts that the mount can apply without storing pan in the model. */
 export const ZoomAction = Schema.Literals(["in", "out", "reset"]);
 
-/** Facts reported by the composed Dialog, Carousel, controls and gesture mount. */
 export const LightboxMessage = UiSchema.TaggedEnum({
   PressedTrigger: { id: Schema.NullOr(Schema.String) },
   DismissedDialog: { reason: DialogDismissReason },
@@ -70,7 +69,6 @@ export const LightboxMessage = UiSchema.TaggedEnum({
   ClosedDialog: {},
 });
 
-/** A fact processed by the Lightbox update. */
 export type LightboxMessage = typeof LightboxMessage.Type;
 
 const Model = Schema.Struct({
@@ -83,7 +81,6 @@ const Model = Schema.Struct({
   exitReady: Schema.Boolean,
 });
 
-/** Headless definition shared by the Lightbox view and update stories. */
 export const LightboxDef = Html.component({
   name: "Lightbox",
   props: LightboxProps,

@@ -143,7 +143,6 @@ const conflict = Conflict.pipe(HttpApiSchema.status(409));
 
 const strict = { onExcessProperty: "error", reportInput: false } as const;
 
-/** Read, configure and act on in-app reminders for a display. */
 export class RemindersGroup extends HttpApiGroup.make("reminders").add(
   HttpApiEndpoint.get("getSettings", `${path}/settings`, {
     params,

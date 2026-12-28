@@ -41,7 +41,6 @@ export const MiniMonthMessage = UiSchema.TaggedEnum({
   RequestedMonth: { month: DisplayMonth },
 });
 
-/** Shared headless definition for the navigator and interaction tests. */
 export const MiniMonthDef = Html.component({
   name: "MiniMonth",
   props: MiniMonthProps,
@@ -51,7 +50,6 @@ export const MiniMonthDef = Html.component({
   restore: false,
 });
 
-/** The MiniMonth `init` and `update` handlers that miniMonthBehavior provides. */
 export type MiniMonthBehavior = {
   readonly init: () => object;
   readonly update: {

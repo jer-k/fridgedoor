@@ -16,7 +16,6 @@ export interface GoogleResponse {
   readonly retryAfterSeconds: number | undefined;
 }
 
-/** Failures that occur before a Google response can be read. */
 export type GoogleTransportFailure =
   | "network"
   | "timeout"
@@ -125,7 +124,6 @@ const ErrorBody = Schema.Struct({
 
 const decodeErrorBody = Schema.decodeUnknownResult(ErrorBody);
 
-/** Read the OAuth error code or the Calendar API error reasons from a failed response. */
 export function googleErrorReasons(body: Schema.Json): ReadonlyArray<string> {
   const decoded = decodeErrorBody(body);
 

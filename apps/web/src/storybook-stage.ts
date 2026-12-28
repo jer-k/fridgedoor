@@ -1,6 +1,5 @@
 const baseWorker = "fridgedoor-storybook";
 
-/** Select the deployed Storybook Worker or a named Preview for a stack stage. */
 export function storybookStage(stage: string) {
   if (stage === "main") {
     return { name: baseWorker, workersDev: { enabled: true, previewsEnabled: true } };

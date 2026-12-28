@@ -24,7 +24,6 @@ export interface CalDavCalendar {
   readonly ctag: string | null;
 }
 
-/** DAV XML namespace declarations used in request bodies. */
 export const namespaces = `xmlns:d="${dav}" xmlns:c="${caldav}" xmlns:a="${apple}" xmlns:s="${calendarServer}"`;
 
 const syncProperties = "<d:supported-report-set/><d:sync-token/><s:getctag/>";

@@ -866,7 +866,6 @@ export const TodayAnnouncementsNoDeps = Html.component({
   },
 });
 
-/** Query and commands over the provided announcements API. */
 export const todayAnnouncementsDataLayer = Layer.mergeAll(
   ListAnnouncements.layer,
   RefreshAnnouncements.layer,

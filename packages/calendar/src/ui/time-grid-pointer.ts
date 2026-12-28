@@ -9,7 +9,6 @@ import {
   TimeGridChangeSource,
 } from "./time-grid-change.ts";
 
-/** Browser interaction updates streamed into the time grid. */
 export const TimeGridPointerResult = UiSchema.TaggedEnum({
   Previewed: { draft: Schema.NullOr(TimeGridChangeDraft) },
   Dropped: { draft: Schema.NullOr(TimeGridChangeDraft) },

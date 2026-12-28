@@ -60,7 +60,6 @@ function clockTicks(interval: number) {
   );
 }
 
-/** The FlipClock component definition shared by the view and its behavior. */
 export const FlipClockDef = Html.component({
   name: "FlipClock",
   props: FlipClockProps,

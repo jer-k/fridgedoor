@@ -10,7 +10,6 @@ export const HouseholdTimeZone = Schema.Struct({
   version: Schema.Natural.check(Schema.isLessThanOrEqualTo(2_147_483_647)),
 });
 
-/** The saved household time-zone setting. */
 export type HouseholdTimeZone = typeof HouseholdTimeZone.Type;
 
 /** HTTP 409 when a new board write supplies a different zone from the current household setting. */

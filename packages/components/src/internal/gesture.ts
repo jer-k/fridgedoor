@@ -33,7 +33,6 @@ export function axisSign(orientation: "horizontal" | "vertical", direction: "ltr
   return orientation === "horizontal" && direction === "rtl" ? -1 : 1;
 }
 
-/** Return a neighboring index if it can be requested. */
 export function neighbor(limits: Limits, step: number): number | null {
   const index = limits.index + step;
 

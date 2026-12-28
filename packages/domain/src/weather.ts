@@ -91,7 +91,6 @@ export class WeatherResponsePolicy extends HttpApiMiddleware.Service<WeatherResp
 
 const databaseUnavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
-/** Household weather settings and the current weather read. */
 export class WeatherGroup extends HttpApiGroup.make("weather")
   .add(
     HttpApiEndpoint.get("getSettings", "/api/weather/settings", {

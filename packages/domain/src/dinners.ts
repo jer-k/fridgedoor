@@ -41,7 +41,6 @@ export const MealDetails = Schema.Struct({
   portions: Schema.optionalKey(Schema.NullOr(portions)),
 });
 
-/** Decoded details for a meal create or update. */
 export type MealDetails = typeof MealDetails.Type;
 
 /** Versioned reusable meal with optional recipe details and ordered, unparsed ingredient lines. */
@@ -55,7 +54,6 @@ export const Meal = Schema.Struct({
   version,
 });
 
-/** Decoded meal as returned by the library and by dinners referencing it. */
 export type Meal = typeof Meal.Type;
 
 const textDinner = Schema.Struct({ kind: Schema.Literal("text"), text: name });
@@ -70,7 +68,6 @@ export const DinnerWrite = Schema.Struct({
   dinner: Schema.NullOr(Schema.Union([textDinner, mealReference])),
 });
 
-/** Decoded write for a single date. */
 export type DinnerWrite = typeof DinnerWrite.Type;
 
 /** A date slot and its own revision. Meal references resolve to the current meal on each read. */
@@ -118,7 +115,6 @@ export const WeekGroceriesReviewRequest = Schema.Struct({
   }),
 });
 
-/** Decoded inputs to the weekly groceries review. */
 export type WeekGroceriesReviewRequest = typeof WeekGroceriesReviewRequest.Type;
 
 const groceriesDay = Schema.Struct({
@@ -166,7 +162,6 @@ export const WeekGroceriesReview = Schema.Struct({
   ingredients: Schema.Array(ingredientGroup),
 });
 
-/** Decoded weekly groceries review and its opaque revision. */
 export type WeekGroceriesReview = typeof WeekGroceriesReview.Type;
 
 /** Explicit commit of individual ingredient lines against a reviewed plan and destination. */
@@ -179,7 +174,6 @@ export const WeekGroceriesCommit = Schema.Struct({
   }),
 });
 
-/** Decoded weekly groceries commit, including its replay key. */
 export type WeekGroceriesCommit = typeof WeekGroceriesCommit.Type;
 
 /** Durable result mapping the selected ingredient lines to their new list items. */
@@ -188,7 +182,6 @@ export const WeekGroceriesReceipt = Schema.Struct({
   added: Schema.Array(Schema.Struct({ ingredientId: groceryId, itemId: ListId })),
 });
 
-/** Decoded weekly groceries commit receipt. */
 export type WeekGroceriesReceipt = typeof WeekGroceriesReceipt.Type;
 
 /** HTTP 400 for a week outside the date range or an invalid pantry or selection ID. */

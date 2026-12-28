@@ -36,7 +36,6 @@ export const NamedDisplay = Schema.Struct({
   preferences: DisplayPreferences,
 });
 
-/** A single display association and its current preferences. */
 export type NamedDisplay = typeof NamedDisplay.Type;
 
 /** Only the requesting browser receives its short-lived code. */

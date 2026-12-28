@@ -8,7 +8,6 @@ import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
 import "./event-card.css";
 
-/** The selected calendar occurrence and its display settings. */
 export interface EventCardOptions {
   readonly occurrence: Occurrence;
   /** A valid display time zone. All-day dates keep their original calendar days. */

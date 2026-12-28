@@ -70,7 +70,6 @@ export const AllowanceCandidate = Schema.Struct({
   source: earningSource,
 });
 
-/** A decoded review candidate. */
 export type AllowanceCandidate = typeof AllowanceCandidate.Type;
 
 /** A posted earning, offline payment record, or correction. Positive amounts increase the amount owed. */
@@ -85,7 +84,6 @@ export const AllowanceEntry = Schema.Struct({
   decline: Schema.optionalKey(Schema.Struct({ reason, earningEntryId: Id })),
 });
 
-/** A decoded immutable ledger entry. */
 export type AllowanceEntry = typeof AllowanceEntry.Type;
 
 /** A member's current balance and most recently saved weekly rate. */
@@ -119,7 +117,6 @@ export const AllowanceChore = Schema.Struct({
   version: Version,
 });
 
-/** A decoded chore bonus setting. */
 export type AllowanceChore = typeof AllowanceChore.Type;
 
 const rateWrite = Schema.Struct({ amountMinor: rate, version: Version });
@@ -160,7 +157,6 @@ export const AllowanceReceipt = Schema.Struct({
   balanceMinor: Schema.Int,
 });
 
-/** A decoded posting receipt. */
 export type AllowanceReceipt = typeof AllowanceReceipt.Type;
 
 const conflict = Conflict.pipe(HttpApiSchema.status(409));

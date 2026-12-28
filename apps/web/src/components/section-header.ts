@@ -6,13 +6,11 @@ import { Row } from "./ui/row.ts";
 import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
 
-/** Content for an Orchard dashboard or list section heading. */
 export interface SectionHeaderOptions<Msg, ActionRequirements = never> {
   readonly title: string;
   readonly level: 1 | 2 | 3 | 4 | 5 | 6;
   /** Set this when the containing section uses `aria-labelledby`. */
   readonly headingId?: string;
-  /** Localized supporting text or a formatted count such as “0 chores”. */
   readonly secondary?: string;
   readonly action?: View.Element<Msg, ActionRequirements> | undefined;
 }

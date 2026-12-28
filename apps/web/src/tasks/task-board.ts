@@ -111,7 +111,6 @@ const SlotAction = Schema.Struct({
   slotMemberId: Schema.NullOr(Schema.String),
 });
 
-/** "Move up" or "Move down" on one row. */
 const Step = Schema.Struct({
   viewId: Schema.String,
   sectionId: Schema.String,

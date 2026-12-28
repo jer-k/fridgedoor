@@ -60,10 +60,8 @@ export const PagerModel = Schema.Struct({
   jumped: Schema.Boolean,
 });
 
-/** Interaction state of a Pager. */
 export type PagerModel = typeof PagerModel.Type;
 
-/** Facts reported by the Pager controls and viewport mount. */
 export const PagerMessage = UiSchema.TaggedEnum({
   PressedControl: {
     step: Schema.Literals([-1, 1]),
@@ -83,10 +81,8 @@ export const PagerMessage = UiSchema.TaggedEnum({
   },
 });
 
-/** A fact handled by the Pager. */
 export type PagerMessage = typeof PagerMessage.Type;
 
-/** Fields passed to the viewport mount on each render. */
 export const TrackPagerArgs = {
   index: Index,
   min: PagerProps.fields.min,
@@ -100,7 +96,6 @@ export const TrackPagerArgs = {
   revision: Schema.Int,
 };
 
-/** Shared definition for the headless Pager and its update Stories. */
 export const PagerDef = Html.component({
   name: "Pager",
   props: PagerProps,

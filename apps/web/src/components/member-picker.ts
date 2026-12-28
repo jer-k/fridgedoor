@@ -23,7 +23,6 @@ export const MemberPickerEvents = UiSchema.TaggedEnum({
 /** The empty string is reserved for Everyone because household IDs are nonempty. */
 const everyone = "";
 
-/** The person filter with a caller-owned single selection. */
 export const MemberPickerNoDeps = Html.component({
   name: "MemberPicker",
   props: MemberPickerProps,
@@ -54,5 +53,4 @@ export const MemberPickerNoDeps = Html.component({
   },
 });
 
-/** Render a named group of Everyone and member chips, one of them picked. */
 export const MemberPicker = MemberPickerNoDeps;

@@ -46,10 +46,8 @@ const sameEvent = Schema.toEquivalence(Event);
 
 const isDateValue = Predicate.isTagged("Date");
 
-/** Why a timed event still at its own time has nothing to save. */
 export const unchangedTime = "Choose a different time or day.";
 
-/** Why an all-day event still on its own day has nothing to save. */
 export const unchangedDay = "Choose a different day.";
 
 export function canReschedule(

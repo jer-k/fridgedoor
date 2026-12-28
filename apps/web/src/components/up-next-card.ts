@@ -52,7 +52,6 @@ function durationLabel(elapsed: number, locale: string | undefined) {
   ]);
 }
 
-/** Render today's selected timed event as a standalone panel under the page heading. */
 export function UpNextCard<M>(
   h: Html.H<M>,
   { occurrence, now, timeZone, locale, owner, illustrated, action }: UpNextCardOptions<M>,

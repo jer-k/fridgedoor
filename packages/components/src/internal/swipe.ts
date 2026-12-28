@@ -19,7 +19,6 @@ interface WheelGesture extends Movement {
   readonly kind: "wheel";
 }
 
-/** Current pointer candidate or active wheel gesture. */
 export type Gesture = PointerGesture | WheelGesture;
 
 const slop = 8;

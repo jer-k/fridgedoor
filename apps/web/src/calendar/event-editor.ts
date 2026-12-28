@@ -644,7 +644,6 @@ const EditorModel = Schema.Struct({
       failure: Schema.NullOr(EditorFailure),
     }),
   ),
-  /** Whether the editor is asking about the changes before it closes. */
   asking: Schema.Boolean,
 });
 

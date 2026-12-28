@@ -17,7 +17,6 @@ export const GoogleAccount = Schema.Struct({
   updatedAt: Schema.String,
 });
 
-/** Decoded connected Google account. */
 export type GoogleAccount = typeof GoogleAccount.Type;
 
 /** A refresh token from the loopback helper. The token is redacted in memory and logs. */
@@ -36,12 +35,10 @@ export const GoogleCalendarEntry = Schema.Struct({
   secondary: Schema.Boolean,
 });
 
-/** Options for starting the web redirect flow. */
 export const StartGoogleAuthorization = Schema.Struct({
   loginHint: Schema.optionalKey(Schema.String),
 });
 
-/** The Google consent page to open in the browser. */
 export const GoogleAuthorization = Schema.Struct({ authorizationUrl: Schema.String });
 
 /** The query Google sends to the web flow's redirect URI. */

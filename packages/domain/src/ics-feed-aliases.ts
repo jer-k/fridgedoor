@@ -27,7 +27,6 @@ export const IcsFeedAliasSubscription = Schema.Struct({
   timeZone: Schema.optionalKey(TimeZone),
 });
 
-/** Decoded alias subscription creation input. */
 export type IcsFeedAliasSubscription = typeof IcsFeedAliasSubscription.Type;
 
 /** Browse provisioned private ICS aliases and create their subscriptions using stable alias IDs. */

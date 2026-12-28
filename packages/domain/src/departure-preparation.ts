@@ -65,7 +65,6 @@ export const PreparationChecklist = Schema.Struct({
   }),
 });
 
-/** Why an existing event cannot have a preparation checklist. */
 export const PreparationUnavailableReason = Schema.Literals([
   "cancelled",
   "recurring",
@@ -75,7 +74,6 @@ export const PreparationUnavailableReason = Schema.Literals([
   "noTravel",
 ]);
 
-/** An existing event outside the supported preparation scope. */
 export const PreparationUnavailable = Schema.TaggedStruct("Unavailable", {
   reason: PreparationUnavailableReason,
 });
@@ -91,7 +89,6 @@ export const PreparationAvailable = Schema.TaggedStruct("Available", {
   ...PreparationChecklist.fields,
 });
 
-/** Event details with its preparation scope. */
 export const DeparturePreparation = Schema.Union([PreparationUnavailable, PreparationAvailable]);
 
 /** The available slots and current link mutation preconditions for a supported event. */
@@ -145,7 +142,6 @@ export const PreparationCompletion = Schema.Struct({
   operationId: Schema.String.check(Schema.isUUID(4)),
 });
 
-/** The resulting slot state and its current link ID. */
 export const PreparationCompletionChanged = Schema.Struct({
   ...PreparationSlotState.fields,
   linkId: Id,

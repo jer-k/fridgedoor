@@ -129,7 +129,6 @@ const visibility = [
 const TaskViewEditorProps = Schema.Struct({
   /** Set to false to close the editor. Keep it mounted, so it closes with its content. */
   open: Schema.optionalKey(Schema.Boolean),
-  /** The control to focus after closing. */
   triggerId: Schema.optional(Schema.String),
   view: Schema.Union([TaskView, Schema.Null, EditorItemStatus]),
   members: Schema.Array(Member),
@@ -149,7 +148,6 @@ const TaskViewEditorModel = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   /** The draft as the editor opened, to tell whether anything changed. */
   opened: Schema.String,
-  /** Whether the editor is asking about the changes before it closes. */
   asking: Schema.Boolean,
 });
 

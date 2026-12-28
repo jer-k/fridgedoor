@@ -2,16 +2,12 @@ import { Effect } from "effect";
 import { SaxesParser } from "saxes";
 import { CalDavError } from "./caldav-http.ts";
 
-/** Expanded XML names used by CalDAV discovery and reports. */
 export const dav = "DAV:";
 
-/** Namespace of calendar collection and resource properties. */
 export const caldav = "urn:ietf:params:xml:ns:caldav";
 
-/** Namespace used by the CalendarServer collection change tag. */
 export const calendarServer = "http://calendarserver.org/ns/";
 
-/** Namespace used for Apple calendar colours. */
 export const apple = "http://apple.com/ns/ical/";
 
 interface XmlNode {
@@ -85,11 +81,9 @@ export const child = (node: XmlNode | undefined, uri: string, local: string) =>
 export const value = (node: XmlNode | undefined, uri: string, local: string) =>
   child(node, uri, local)?.text.trim() || undefined;
 
-/** Read the status code from a DAV response or property block. */
 export const status = (node: XmlNode) =>
   Number(/^HTTP\/\S+\s+(\d{3})(?:\s|$)/.exec(value(node, dav, "status") ?? "")?.[1]);
 
-/** Whether a DAV response or property status indicates success. */
 export const successfulStatus = (code: number) => code >= 200 && code < 300;
 
 /** Read a property from a successful DAV property block. */
@@ -113,6 +107,5 @@ export const multistatus = (text: string) =>
     ),
   );
 
-/** Escape values interpolated into request XML. */
 export const escapeXml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
