@@ -66,6 +66,24 @@ test("posts once after a lost reply, keeps a live edit draft, and confirms remov
     text.trimStart(),
   );
 
+  await test.step("Pinned announcements must fit and line up with Tonight at 320px with enlarged text", async () => {
+    const viewport = page.viewportSize();
+
+    if (!viewport) throw new Error("Expected a viewport");
+    await page.setViewportSize({ width: 320, height: 740 });
+    const enlarged = await page.addStyleTag({ content: ":root { font-size: 24px !important; }" });
+    const heading = card.getByRole("heading", { name: "Announcements" });
+    const tonight = page.getByRole("heading", { name: "Tonight", exact: true });
+
+    await expect(tonight).toBeVisible();
+    expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    expect((await heading.boundingBox())?.x).toBe((await tonight.boundingBox())?.x);
+    await enlarged.evaluate((node) => {
+      node.parentNode?.removeChild(node);
+    });
+    await page.setViewportSize(viewport);
+  });
+
   await card.getByRole("button", { name: "View all (1)" }).tap();
   await list.getByRole("button", { name: /^Edit / }).tap();
   const editor = page.getByRole("dialog", { name: "Edit announcement" });

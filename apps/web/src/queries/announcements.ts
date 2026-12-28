@@ -23,7 +23,7 @@ export class ListAnnouncements extends Query.Service<ListAnnouncements>()(
         () =>
           announcements.list().pipe(
             Effect.retry({ times: 1, schedule: Schedule.spaced("500 millis") }),
-            Effect.timeout("6 seconds"),
+            Effect.timeout("4 seconds"),
             Effect.mapError((error) =>
               readFailureKind(error).unreachable === true
                 ? { unreachable: true as const }
