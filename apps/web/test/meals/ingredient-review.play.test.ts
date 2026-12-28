@@ -299,7 +299,7 @@ it.effect("offers a retry on read failure and links to Lists when there are no d
       const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal });
       yield* play.expect(alert).toHaveText("Couldn’t load lists.");
       state.lists = [];
-      yield* play.click(button("Retry loading"));
+      yield* play.click(button("Try again to load lists"));
       yield* play
         .expect(HtmlLocator.role("link", { name: "Open Lists" }))
         .toHaveAttribute("href", "/lists");

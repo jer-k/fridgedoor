@@ -182,7 +182,11 @@ function ReloadableRead<A, E>(
     return Text(h, { element: h.p.attr("role", "status"), children: [`Loading ${noun}…`] });
   }
 
-  const retry = Button(h, { label: "Retry", onPress: Message.ClickedReloadMeals() });
+  const retry = Button(h, {
+    label: "Try again",
+    accessibleLabel: `Try again to load the ${noun}`,
+    onPress: Message.ClickedReloadMeals(),
+  });
 
   return Alert(h, {
     tone: "danger",
@@ -811,8 +815,8 @@ export const MealsPageNoDeps = Html.component({
       const retry =
         state === "retained" &&
         Button(h, {
-          label: "Retry",
-          accessibleLabel: "Retry loading recipe",
+          label: "Try again",
+          accessibleLabel: "Try again to load the recipe",
           pending: readWaiting(meals),
           onPress: Message.ClickedReloadMeals(),
         });

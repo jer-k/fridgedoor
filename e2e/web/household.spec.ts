@@ -396,7 +396,7 @@ test.describe("Meals planner", () => {
 
       await failReadsUntilNextClick(page, "/api/dinners");
       await page.unroute(weeks);
-      await plan.getByRole("button", { name: "Retry" }).press("Enter");
+      await plan.getByRole("button", { name: "Try again to load the dinner plan" }).press("Enter");
       await expect(plan.getByRole("listitem")).toHaveCount(7);
       await expect(plan).toBeFocused();
       await expect(search).toHaveValue(filter);
@@ -952,7 +952,7 @@ test.describe("Meals planner", () => {
     await failed;
     await expect(main.getByText("Roast slowly.")).toBeVisible();
     await expect(main.getByText("2 onions")).toBeVisible();
-    const retry = main.getByRole("button", { name: "Retry loading recipe" });
+    const retry = main.getByRole("button", { name: "Try again to load the recipe" });
     await expect(retry).toBeEnabled();
     offline = false;
     await retry.press("Enter");

@@ -222,7 +222,7 @@ test("keeps live recovery within reach partway down a short 320px review", async
   const destination = review.getByRole("combobox", { name: "Destination list" });
   const submit = review.getByRole("button", { name: "Review selection" });
   const reason = review.getByRole("alert");
-  const retry = review.getByRole("button", { name: "Retry loading" });
+  const retry = review.getByRole("button", { name: "Try again to load weekly groceries" });
   const latest = review.getByRole("button", { name: "Load latest review" });
   const choose = review.getByRole("button", { name: "Choose another list" });
   const addLime = lineBox(review, "Add", /^2 limes, .*December 14.*Line 1$/);
@@ -375,7 +375,7 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   const review = dialog(page);
   const close = review.getByRole("button", { name: "Close", exact: true });
   const selection = review.getByRole("button", { name: "Review selection" });
-  const retry = review.getByRole("button", { name: "Retry review" });
+  const retry = review.getByRole("button", { name: "Try again to review the selection" });
   const add = lineBox(review, "Add", /^2 limes, .*December 14.*Line 1$/);
 
   const pantry = lineBox(review, "In pantry", /^2 limes, .*December 14.*Line 2$/);
@@ -497,7 +497,7 @@ test("rechecks a fresh press after the confirmation footer recovers or re-enable
 
   await page.route(reviewUrl, (route) => route.fulfill({ status: 503 }), { times: 1 });
   await peerChange("another");
-  const reload = review.getByRole("button", { name: "Retry loading" });
+  const reload = review.getByRole("button", { name: "Try again to load weekly groceries" });
   await expect(reload).toBeFocused();
 
   const point = await reload.evaluate((button) => {

@@ -980,7 +980,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
       if (problem === "prepare" && !readRecovery) {
         return Button(h, {
           key: "primary",
-          label: "Retry review",
+          label: "Try again",
+          accessibleLabel: "Try again to review the selection",
           variant: "primary",
           disabled: !ready || choices.selectedIds.length === 0,
           onPress: Message.ClickedReview(),
@@ -990,7 +991,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
       return readRecovery
         ? Button(h, {
             key: "primary",
-            label: "Retry loading",
+            label: "Try again",
+            accessibleLabel: "Try again to load weekly groceries",
             variant: "primary",
             disabled: !online || readWaiting(h.queries.week) || readWaiting(h.queries.lists),
             onPress: Message.ClickedReload(),
@@ -1023,8 +1025,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
       if (editing) {
         const review = Button(h, {
           key: "primary",
-          label: preparing && phase.retry ? "Retry" : "Review",
-          accessibleLabel: preparing && phase.retry ? "Retry review" : "Review selection",
+          label: preparing && phase.retry ? "Try again" : "Review",
+          accessibleLabel:
+            preparing && phase.retry ? "Try again to review the selection" : "Review selection",
           variant: "primary",
           disabled: preparing || choices.selectedIds.length === 0 || !ready,
           onPress: Message.ClickedReview(),
