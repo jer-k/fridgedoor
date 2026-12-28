@@ -66,12 +66,13 @@ test("the built Orchard palette follows the system and explicit themes", async (
 test("the built Orchard card uses the bundled display and body fonts", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/__workbench/UpNextCardExample/upcoming?bare");
-  const card = page.getByRole("article");
-  const title = card.getByRole("heading", { name: "Morning at the garden" });
+  const article = page.getByRole("article");
+  const card = article.locator("..");
+  const title = article.getByRole("heading", { name: "Morning at the garden" });
 
   await expect(title).toBeVisible();
   await expect(title).toHaveCSS("font-family", /^"?Fraunces"?/);
-  await expect(card).toHaveCSS("font-family", /^"?Figtree"?/);
+  await expect(article).toHaveCSS("font-family", /^"?Figtree"?/);
   await expect(card).toHaveCSS("background-color", "rgb(255, 254, 250)");
 
   const loaded = await page.evaluate(async () => {

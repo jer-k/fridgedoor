@@ -1,15 +1,24 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { MemberDetails } from "@fridgedoor/domain/members";
 import { DateTime } from "effect";
+import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { MemberAvatar } from "./member-avatar.ts";
+import { Card } from "./ui/card.ts";
+import { HiddenText } from "./ui/hidden-text.ts";
+import { Row } from "./ui/row.ts";
+import { Stack } from "./ui/stack.ts";
+import { Text } from "./ui/text.ts";
 import "./up-next-card.css";
 
 /** An expanded occurrence with resolved UTC start and end instants. */
 export type UpNextOccurrence = Extract<Occurrence, { readonly startInstant: string }>;
 
 /** The parent selects the occurrence and supplies the display's clock and time zone. */
-export interface UpNextCardOptions {
+export interface UpNextCardOptions<M> {
+  /** The default wall pairs the event with an illustration on the page background. */
+  readonly illustrated?: boolean;
+  readonly action?: View.Element<M>;
   readonly occurrence: UpNextOccurrence;
   /** Current instant in epoch milliseconds. */
   readonly now: number;
@@ -46,7 +55,7 @@ function durationLabel(elapsed: number, locale: string | undefined) {
 /** Render today's selected timed event as a standalone panel under the page heading. */
 export function UpNextCard<M>(
   h: Html.H<M>,
-  { occurrence, now, timeZone, locale, owner }: UpNextCardOptions,
+  { occurrence, now, timeZone, locale, owner, illustrated, action }: UpNextCardOptions<M>,
 ) {
   const { event, startInstant, endInstant } = occurrence;
   const current = DateTime.makeZonedUnsafe(now, { timeZone });
@@ -85,9 +94,7 @@ export function UpNextCard<M>(
     const roundedWait = Math.ceil(untilStart / minute) * minute;
 
     status = "Up next";
-    timing = h.span.children(
-      untilStart < minute ? "In under a minute" : `In ${durationLabel(roundedWait, locale)}`,
-    );
+    timing = untilStart < minute ? "In under a minute" : `In ${durationLabel(roundedWait, locale)}`;
   } else if (ongoing) {
     status = "Happening now";
     timing = h.span.children(
@@ -101,42 +108,68 @@ export function UpNextCard<M>(
   const location = event.location?.trim();
   const ownerName = owner?.name.trim();
 
-  return h.article.class("fd-up-next-card").children(
-    h.header.children(
-      h.p.class("fd-up-next-card-status").children(h.strong.children(status), " ", timing),
-      h.h2
-        .class("fd-up-next-card-title")
-        .attr("dir", "auto")
-        .children(event.title.trim() || "Untitled event"),
-    ),
-    h.div
-      .class("fd-up-next-card-meta")
-      .children(
-        h.p
-          .class("fd-up-next-card-details")
-          .children(
-            h.time
-              .class("fd-up-next-card-start")
-              .attr("datetime", startInstant)
-              .children(clockLabel(start)),
-            " ",
-            duration > 0 &&
-              h.span.children(
-                h.span.class("fd-up-next-card-label").children("Duration "),
-                durationLabel(duration, locale),
-              ),
-            " ",
-            location && h.bdi.children(location),
-          ),
-        owner &&
-          ownerName &&
-          h.p
-            .class("fd-up-next-card-owner")
-            .children(
-              MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
-              h.span.class("fd-up-next-card-label").children("Calendar owner: "),
-              h.bdi.children(ownerName),
-            ),
-      ),
+  const summary = Row(h, {
+    element: h.p,
+    align: "baseline",
+    gap: "small",
+    children: [
+      Text(h, { element: h.strong, strong: true, tone: "accent", children: [status] }),
+      timing && Text(h, { element: h.span, tone: "accent", numbers: true, children: [timing] }),
+    ],
+  });
+
+  const details = Row(h, {
+    align: "baseline",
+    gap: "small",
+    children: [
+      Text(h, {
+        element: h.time.attr("datetime", startInstant),
+        numbers: true,
+        strong: true,
+        children: [clockLabel(start)],
+      }),
+      duration > 0 &&
+        Text(h, {
+          element: h.span,
+          children: [
+            HiddenText(h, { element: h.span, children: ["Duration "] }),
+            durationLabel(duration, locale),
+          ],
+        }),
+      location && Text(h, { element: h.bdi, children: [location] }),
+    ],
+  });
+
+  const content = h.article.class("fd-up-next-card").children(
+    Stack(h, {
+      gap: "xsmall",
+      children: [
+        action
+          ? Row(h, { grow: "first", justify: "end", gap: "xsmall", children: [summary, action] })
+          : summary,
+        h.h2
+          .class("fd-up-next-card-title")
+          .attr("dir", "auto")
+          .children(event.title.trim() || "Untitled event"),
+        Row(h, {
+          gap: "small",
+          children: [
+            details,
+            owner &&
+              ownerName &&
+              Row(h, {
+                gap: "xsmall",
+                children: [
+                  MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+                  HiddenText(h, { element: h.span, children: ["Calendar owner: "] }),
+                  Text(h, { element: h.bdi, tone: "muted", children: [ownerName] }),
+                ],
+              }),
+          ],
+        }),
+      ],
+    }),
   );
+
+  return illustrated ? content : Card(h, { children: [content] });
 }
