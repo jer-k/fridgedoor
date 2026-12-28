@@ -46,7 +46,7 @@ function launcher(page: Page) {
 }
 
 function reviewDialog(page: Page) {
-  return page.getByRole("dialog", { name: "Add ingredients", exact: true });
+  return page.getByRole("dialog", { name: "Add to list", exact: true });
 }
 
 /** A repeated wording has one box for each line, told apart by what is read after its name. */
@@ -291,6 +291,8 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   await destination.press("Enter");
   await page.getByRole("option", { name: groceries.name, exact: true }).press("Enter");
   await expect(destination).toBeFocused();
+  const choices = dialog.getByRole("group", { name: "Ingredients to add" });
+  await expect(choices.getByRole("checkbox")).toHaveCount(ingredients.length);
   await expect(ingredient(dialog, "3 limes")).toBeDisabled();
   await expect(ingredient(dialog, "3 limes")).toHaveAccessibleDescription("Already on the list");
   await expect(ingredient(dialog, "4 limes", 1)).toBeDisabled();
