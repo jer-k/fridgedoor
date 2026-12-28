@@ -33,6 +33,8 @@ export type SelectOption<Value extends string> = {
  * no multiple selection, search, groups, icons or `open` option.
  */
 export type SelectOptions<M, Value extends string> = {
+  /** Focus the closed trigger with `HtmlCommand.focus`. */
+  readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
   /** The control of a `Field` with `kind: "popup"`, which names the select. */
   readonly field: FieldPopupControl<M>;
   /**
@@ -185,7 +187,10 @@ export const Select = <M, const Value extends string>(
       field.labelled(select.label, () => {
         const text = picked?.label ?? (value === null ? placeholder : "No longer available");
 
-        const box = select.trigger(field.part(h.button.class(trigger))).children(
+        const button = h.button.class(trigger);
+        const target = options.ref === undefined ? button : button.ref(options.ref);
+
+        const box = select.trigger(field.part(target)).children(
           h.span
             .class("block min-w-0 truncate")
             .class(picked === undefined && "text-muted")

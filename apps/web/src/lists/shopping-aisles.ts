@@ -10,7 +10,7 @@ import {
 import { Effect, Layer, Match, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -96,25 +96,7 @@ const ManageButton = Html.ref("ManageAisles", "button");
 
 const NameInput = Html.ref("AisleName", "input");
 
-/** The library `Select` takes no ref, so the element around its field takes focus for it. */
-const Destination = Html.ref("AisleDestination", "div");
-
-/** Passes focus on to the select, whether it arrived before or after this Mount. */
-const ForwardToSelect = Mount.make("ForwardToAisleSelect", { args: {} }, (node: HTMLElement) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const forward = () => {
-        if (node.ownerDocument.activeElement === node) node.querySelector("button")?.focus();
-      };
-
-      node.addEventListener("focusin", forward);
-      forward();
-
-      return forward;
-    }),
-    (forward) => Effect.sync(() => node.removeEventListener("focusin", forward)),
-  ).pipe(Effect.as(Component.noop)),
-);
+const Destination = Html.ref("AisleDestination", "button");
 
 const CancelButton = Html.ref("CancelAisleEditor", "button");
 
@@ -393,6 +375,7 @@ function editorForm(
       control: (field) =>
         Select(h, {
           field,
+          ref: Destination,
           value: move.aisleId ?? "",
           options: [
             { value: "", label: "Unassigned" },
@@ -432,12 +415,7 @@ function editorForm(
     children: [
       context && Text(h, { children: [context] }),
       name,
-      destination &&
-        h.div
-          .ref(Destination)
-          .attr("tabindex", "-1")
-          .onMount(ForwardToSelect())
-          .children(destination),
+      destination,
       failure,
       HiddenText(h, {
         element: h.p.attr("role", "status"),

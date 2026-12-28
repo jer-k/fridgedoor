@@ -124,6 +124,11 @@ the inputs with `group.group(...)` and give each inner Field its own
 label and `memberOf: group`. Each input keeps its label and any local
 description, inherits the disabled state and references the shared hint.
 
+Pass a button `ref` to `Select` when an editor needs to focus its trigger
+with `HtmlCommand.focus`. The trigger keeps its own keyboard and popup
+behavior. In the Select story, choose the pair layout and focus the second
+select to try it.
+
 ## Typed dates
 
 Give each `DateInput` its own `DateDraft` alongside the committed ISO date.
