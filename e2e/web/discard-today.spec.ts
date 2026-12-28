@@ -31,7 +31,7 @@ function announcements(page: Page) {
 }
 
 function layout(page: Page) {
-  const editor = page.getByRole("dialog", { name: "Customize Today" });
+  const editor = page.getByRole("dialog", { name: "Today layout" });
 
   return {
     editor,
@@ -39,7 +39,7 @@ function layout(page: Page) {
     agenda: editor.getByRole("checkbox", { name: "Show Agenda" }),
     save: editor.getByRole("button", { name: "Save layout" }),
     close: editor.getByRole("button", { name: "Close", exact: true }),
-    discardAndClose: editor.getByRole("button", { name: "Discard and close" }),
+    cancel: editor.getByRole("button", { name: "Cancel", exact: true }),
   };
 }
 
@@ -172,7 +172,7 @@ test("Customize Today keeps your place when you keep editing @phone @tablet @lan
   browserName,
   emptyHousehold,
 }, testInfo) => {
-  const { editor, open, agenda, save, close, discardAndClose } = layout(page);
+  const { editor, open, agenda, save, close, cancel } = layout(page);
   const { question, keep, discard } = asked(page);
   await openToday(page, emptyHousehold, testInfo.project.name);
 
@@ -184,6 +184,7 @@ test("Customize Today keeps your place when you keep editing @phone @tablet @lan
 
   await open.tap();
   await expect(close).toBeVisible();
+  await settledSheet(editor);
   await axe(page);
   await agenda.uncheck();
 
@@ -224,7 +225,7 @@ test("Customize Today keeps your place when you keep editing @phone @tablet @lan
   await open.tap();
   await expect(save).toBeDisabled();
   await agenda.uncheck();
-  await discardAndClose.tap();
+  await cancel.tap();
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);
 });

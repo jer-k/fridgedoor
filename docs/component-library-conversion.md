@@ -10,8 +10,6 @@ leaves unset, so these rules still need removing. The ones that matter first:
 
 - `.app :is(a, button, input):focus-visible` draws an accent outline at
   -3px. The library's focus ring beats it, so only raw controls keep it.
-- `.editor-panel` rules for buttons, legends, headings, paragraphs and
-  focus, and `.editor-field` inputs and selects.
 - `.app-nav[data-density="wall"] + .app-main` sizes every control.
 - The Carousel, Pager and Lightbox themes style any `button` inside their
   root, for `:disabled` and, in Pager, focus.
@@ -28,11 +26,10 @@ rules select by element, so they can reach library elements:
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
 - `display/appearance-settings.css`: `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
-- `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor .today-layout-defaults p`, `.today-layout-defaults p[data-resting="false"]`, `.today-layout-defaults button`, `.today-layout-unreadable span`
 - `lists/lists.css`: `.lists-page h2`
 - `meals/recipes.css`: `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`
 - `reminders/reminders.css`: `.reminder-toggle input`
-- `styles.css`: `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`, `.editor-panel :is(button, legend)`, `.editor-panel h2`, `.editor-panel legend`, `.editor-panel p`, `.editor-field input`, `.editor-field select`, `.editor-field select:not([multiple], [size])`, `.editor-panel :is(button, input, select):focus-visible`
+- `styles.css`: `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`
 - `packages/components/src/carousel/default.css`: `:where([data-carousel-root]) :where(button:disabled)`
 - `packages/components/src/dashboard-grid/base.css`: `:where([data-dashboard-grid] button[data-dashboard-resize])`
 - `packages/components/src/dashboard-grid/default.css`: `:where([data-dashboard-grid] button[data-dashboard-resize])`, `:where([data-dashboard-grid] button[data-dashboard-resize]):focus-visible`, `:where([data-dashboard-grid] button[data-dashboard-resize][aria-disabled="true"])`
