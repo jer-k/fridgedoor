@@ -39,3 +39,21 @@ it.effect("keeps a zero count out of the heading name and dispatches the caller'
       .toHaveText("Water the herbs");
   }),
 );
+
+it.effect("keeps the page heading ID, count and disclosure together at level one", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(SectionHeaderExample, {
+      ...sectionHeaderFixtures.chores,
+      level: 1,
+    });
+
+    scene
+      .expect(HtmlLocator.role("heading", { name: "Chores", level: 1 }))
+      .toHaveAttributes({ id: "chore-section-title" })
+      .expect(Locator.tag("p"))
+      .toHaveText("0 chores remaining")
+      .click(HtmlLocator.role("button", { name: "Completed chores" }))
+      .expect(HtmlLocator.role("listitem"))
+      .toHaveText("Water the herbs");
+  }),
+);

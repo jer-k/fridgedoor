@@ -2,6 +2,9 @@ import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { SectionHeader } from "../../src/components/section-header.ts";
+import { Button } from "../../src/components/ui/button.ts";
+import { chevronDown } from "../../src/components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../../src/components/ui/icons/chevron-up.ts";
 
 const props = Schema.Struct({
   title: Schema.String,
@@ -36,15 +39,13 @@ export const SectionHeaderExample = Html.component({
           ...heading,
           headingId: "chore-section-title",
           action: showAction
-            ? h.button
-                .class("editor-button")
-                .attrs({
-                  type: "button",
-                  "aria-controls": "completed-chores",
-                  "aria-expanded": expanded ? "true" : "false",
-                })
-                .on("click", "ToggledCompletedChores")
-                .children(direction === "rtl" ? "المهام المكتملة" : "Completed chores")
+            ? Button(h, {
+                label: direction === "rtl" ? "المهام المكتملة" : "Completed chores",
+                icon: expanded ? chevronUp : chevronDown,
+                expanded,
+                controls: "completed-chores",
+                onPress: "ToggledCompletedChores",
+              })
             : undefined,
         }),
         showAction

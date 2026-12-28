@@ -33,7 +33,10 @@ test("supports wall density and native keyboard activation", async ({ page }) =>
 
   const card = page.getByRole("region", { name: "Later today" });
   const action = card.getByRole("button", { name: "More plans" });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(card).toHaveCSS("font-size", "22px");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(card).toHaveCSS("font-size", "28px");
   await expect(action).toHaveCSS("min-height", "56px");
   await expect(action).toHaveCSS("min-width", "56px");
 
