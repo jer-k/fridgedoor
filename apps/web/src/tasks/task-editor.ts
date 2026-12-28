@@ -12,6 +12,8 @@ import { Input } from "#components/ui/input";
 import { NumberInput } from "#components/ui/number-input";
 import { Select } from "#components/ui/select";
 import { Sheet } from "#components/ui/sheet";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { TimeInput } from "#components/ui/time-input";
 import { TimeZone, Weekday } from "@fridgedoor/calendar/model";
 import { Member } from "@fridgedoor/domain/members";
@@ -237,16 +239,14 @@ function ScheduleFields(
       onPress: TaskEditorMessage.ClickedChangeSchedule(),
     });
 
-    return h.fieldset
-      .key("custom-schedule")
-      .class("task-editor-group")
-      .children(
-        h.legend("Schedule"),
-        h.p
-          .class("task-editor-note")
-          .children(`Custom schedule${summary === undefined ? "" : ` · ${summary}`}`),
+    return Stack(h, {
+      element: h.fieldset.key("custom-schedule"),
+      children: [
+        Text(h, { element: h.legend, strong: true, children: ["Schedule"] }),
+        Text(h, { children: [`Custom schedule${summary === undefined ? "" : ` · ${summary}`}`] }),
         h.div.children(replace),
-      );
+      ],
+    });
   }
 
   const afterCompletion = preset === "afterCompletion";
@@ -351,11 +351,10 @@ function ScheduleFields(
       onChange: (parts) => TaskEditorMessage.PickedPartsOfDay({ parts }),
     });
 
-  return h.fieldset
-    .key("schedule")
-    .class("task-editor-group")
-    .children(
-      h.legend("Schedule"),
+  return Stack(h, {
+    element: h.fieldset.key("schedule"),
+    children: [
+      Text(h, { element: h.legend, strong: true, children: ["Schedule"] }),
       repeatField,
       dateField,
       weekdaysField,
@@ -363,7 +362,8 @@ function ScheduleFields(
       timingField,
       timeField,
       partChips,
-    );
+    ],
+  });
 }
 
 const TaskEditorProps = Schema.Struct({
