@@ -557,7 +557,9 @@ test.describe("Google writes", () => {
       await save.press("Enter");
       await held.promise;
       await page.clock.fastForward(11000);
-      await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      const saving = page.getByRole("button", { name: "Save change" });
+      await expect(saving).toHaveAttribute("aria-busy", "true");
+      await expect(saving).toBeDisabled();
     } finally {
       gate.resolve();
     }
@@ -568,7 +570,7 @@ test.describe("Google writes", () => {
     await expect(
       page.getByRole("heading", { name: "Calendar", level: 1, exact: true }),
     ).toBeFocused();
-    const again = await edit("18:30");
+    const again = await edit("6:30 PM");
     await calendarHarness.apply("fail-token");
     await again.press("Enter");
     await expect(page.getByRole("alert")).toContainText("Couldn’t publish to Google");

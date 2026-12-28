@@ -1,3 +1,6 @@
+.schedule-range {
+  display: inline-block;
+}
 .schedule-messages {
   display: grid;
 }

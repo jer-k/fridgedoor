@@ -130,7 +130,8 @@ export async function dragSchedule(input: GridInput, engine: BrowserType = chrom
       const [hour, minute] = wanted.value.slice(11, 16).split(":").map(Number);
       const shown = `${(hour ?? 0) % 12 || 12}:${String(minute).padStart(2, "0")} ${(hour ?? 0) < 12 ? "AM" : "PM"}`;
 
-      if (clock.trim() !== shown || Number(attempts) !== 0) throw new Error("Unexpected proposal");
+      if (clock.replace(/\s+/gu, " ").trim() !== shown || Number(attempts) !== 0)
+        throw new Error("Unexpected proposal");
     };
 
     await propose();

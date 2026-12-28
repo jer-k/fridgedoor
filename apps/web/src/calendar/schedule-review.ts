@@ -653,17 +653,23 @@ export const ScheduleReviewNoDeps = Review.make({
       snapshot !== null &&
       isEditableSeries(snapshot.stored);
 
-    /** Keeps both ends of a range on one line. */
-    const together = (label: string | null) => label?.replace(" – ", "\u00a0–\u00a0") ?? null;
+    /** Wraps between the date and the times, so that both ends of a range stay together. */
+    const unbroken = (label: string | null) =>
+      label
+        ?.split(" · ")
+        .flatMap((part, index) => [
+          index > 0 && " · ",
+          h.span.key(String(index)).class("schedule-range").children(part),
+        ]) ?? [];
 
-    const original = together(scheduleLabel(occurrence, zone, locale));
+    const original = scheduleLabel(occurrence, zone, locale);
     const day = dateEntry(model, locale);
     const date = checkDate(day);
 
     const proposed =
       date.value === undefined
         ? null
-        : together(scheduleLabel(occurrence, zone, locale, entered(model, locale)));
+        : scheduleLabel(occurrence, zone, locale, entered(model, locale));
 
     const summary = Stack(h, {
       gap: "small",
@@ -675,7 +681,10 @@ export const ScheduleReviewNoDeps = Review.make({
         }),
         Text(h, {
           numbers: true,
-          children: [(phase === "restored" ? "Restored" : "Original") + " · " + original],
+          children: [
+            (phase === "restored" ? "Restored" : "Original") + " · ",
+            ...unbroken(original),
+          ],
         }),
       ],
     });
@@ -748,7 +757,7 @@ export const ScheduleReviewNoDeps = Review.make({
         numbers: true,
         children: [
           h.strong.children(editing ? "Proposed · " : uncertain ? "Before undo · " : "Saved · "),
-          proposed,
+          ...unbroken(proposed),
         ],
       });
 
