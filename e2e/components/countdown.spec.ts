@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test.ts";
 import { workbenchURL } from "../../playwright.config.ts";
 
 test("a deadline updates the timer silently and announces completion", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 /** All three panels use native scrolling. Exercise each key and both directions across the set. */

@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 const fontSize = (locator: Locator) =>

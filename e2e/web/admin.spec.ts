@@ -1,5 +1,5 @@
 import { AdminRequired } from "../../packages/domain/src/admin.ts";
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base } from "../support/browser-test.ts";
 import { pickTimeZone } from "../support/pick-time-zone.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";

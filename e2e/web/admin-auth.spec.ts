@@ -1,4 +1,4 @@
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base } from "../support/browser-test.ts";
 import { pickTimeZone } from "../support/pick-time-zone.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 

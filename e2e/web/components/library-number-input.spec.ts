@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 test("stepper buttons are named for their field, and Tab passes them by", async ({ page }) => {

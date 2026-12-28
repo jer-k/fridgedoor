@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../support/browser-test.ts";
 import { contrast } from "../support/contrast.ts";
 
 function appearance(page: Page) {

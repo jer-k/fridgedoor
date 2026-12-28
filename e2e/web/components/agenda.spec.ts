@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 test("aligns event titles and keeps touch targets usable on a narrow phone", async ({ page }) => {

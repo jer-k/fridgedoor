@@ -1,4 +1,4 @@
-import { test as base, type Page } from "@playwright/test";
+import { test as base, type Page } from "./browser-test.ts";
 import { Effect, Schema } from "effect";
 import { spawn } from "node:child_process";
 import { once } from "node:events";

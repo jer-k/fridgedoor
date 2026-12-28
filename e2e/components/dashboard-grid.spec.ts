@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test.ts";
 import { workbenchURL } from "../../playwright.config.ts";
 
 test("fits a changing container and lays out widgets in reading order", async ({ page }) => {

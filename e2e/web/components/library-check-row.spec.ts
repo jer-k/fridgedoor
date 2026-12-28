@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 const open = (page: Page, name: string) => page.goto(`${workbenchURL}CheckRowExample/${name}?bare`);

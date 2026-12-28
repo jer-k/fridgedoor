@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test.ts";
 
 test("loads the app and reports a healthy database", async ({ page }) => {
   const database = process.env["TEST_DATABASE_URL"] === undefined ? "sqlite" : "pg";

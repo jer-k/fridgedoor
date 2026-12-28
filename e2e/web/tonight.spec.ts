@@ -1,4 +1,4 @@
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base } from "../support/browser-test.ts";
 import { Schema } from "effect";
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { DinnerDay, Meal } from "../../packages/domain/src/dinners.ts";

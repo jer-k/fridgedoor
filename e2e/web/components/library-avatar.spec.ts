@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 /** The wall's text at 1280px wide and at 1920px. */
