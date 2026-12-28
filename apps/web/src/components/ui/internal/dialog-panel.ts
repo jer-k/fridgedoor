@@ -242,6 +242,39 @@ const descriptionText = <M>(h: Html.H<M>, description: DialogDescription) =>
           : h.strong.class("font-semibold text-ink").attr("dir", "auto").children(part.strong),
       );
 
+/**
+ * A widget move can call showModal again on an already open dialog. Once
+ * someone focuses another control, the browser must not use the opening
+ * target again. Waiting for the opening animation loses fast input.
+ */
+export const InitialDialogFocus = Mount.makeStream(
+  "InitialDialogFocus",
+  { args: {} },
+  (node: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const popup = node.closest('[role="dialog"]');
+          const listening = new AbortController();
+
+          popup?.addEventListener(
+            "focusin",
+            ({ target }) => {
+              if (target === node || target === popup) return;
+
+              node.removeAttribute("autofocus");
+              listening.abort();
+            },
+            { signal: listening.signal },
+          );
+
+          return listening;
+        }),
+        (listening) => Effect.sync(() => listening.abort()),
+      ),
+    ),
+);
+
 /** What a dialog panel shows. */
 export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
@@ -286,7 +319,7 @@ export const DialogPanel = <M, RC = never, RA = never>(
         parts
           .title(
             options.focusTitle === true
-              ? parts.initialFocus(heading.attr("tabindex", "-1"))
+              ? parts.initialFocus(heading.attr("tabindex", "-1").onMount(InitialDialogFocus()))
               : heading,
           )
           .children(title),
