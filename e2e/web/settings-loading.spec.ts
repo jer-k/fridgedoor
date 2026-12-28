@@ -164,7 +164,10 @@ test("keeps Review stars still when administrator access answers after the 2 sec
   await page.getByRole("button", { name: "Close" }).tap();
 
   await showHousehold(page).tap();
-  await expect(page.getByRole("heading", { name: "Administration" })).toBeFocused();
+  const shared = page.getByRole("region", { name: "Shared", exact: true });
+  const heading = shared.getByRole("heading", { name: "Administration", level: 3 });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveText("Admin");
   await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
   await expect(showHousehold(page)).toHaveCount(0);
