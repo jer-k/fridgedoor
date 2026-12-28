@@ -362,7 +362,9 @@ export const SettingsPageNoDeps = Html.component({
                     timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
                   },
                 }),
-                CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
+                CalendarSettings(h, {
+                  props: { headingLevel: 3, live: true, timeZone: h.props.timeZone },
+                }),
                 CountdownSettings(h, {
                   props: {
                     locale,

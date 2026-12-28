@@ -819,6 +819,15 @@ for (const width of cardWidths) {
     await expect(add).toBeEnabled();
     await expect(region.locator("time").first()).toBeVisible();
     await waitForFrames(page, 2);
+
+    if (width === 1920) {
+      await expect(region.getByText("School timetable", { exact: true })).toHaveCSS(
+        "font-size",
+        "16px",
+      );
+      await expect(region.getByText(longOwner.name).first()).toHaveCSS("font-size", "16px");
+    }
+
     expect(await height()).toBe(loadingHeight);
   });
 }

@@ -43,9 +43,15 @@ it.effect(
     server.members = [ada];
 
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(CalendarSettings, { live: false, timeZone: "UTC" });
+      const play = yield* HtmlPlay.make(CalendarSettings, {
+        live: false,
+        timeZone: "UTC",
+        headingLevel: 3,
+      });
 
+      yield* play.expect(HtmlLocator.role("heading", { name: "Calendars", level: 3 })).toExist();
       yield* play.click(button("Add calendar"));
+      yield* play.expect(HtmlLocator.role("heading", { name: "Add calendar", level: 4 })).toExist();
       yield* play.expect(zone).toHaveText("UTC");
       yield* play.expect(owner).toHaveText("No owner");
       yield* play.click(button("Create calendar"));

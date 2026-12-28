@@ -1,3 +1,9 @@
+import { Separator } from "#components/ui/separator";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Heading } from "#components/ui/heading";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { ColorPicker } from "#components/ui/color-picker";
 import { IconButton } from "#components/ui/icon-button";
 import { plus } from "#components/ui/icons/plus";
@@ -11,14 +17,13 @@ import { Calendar, TimeZone } from "@fridgedoor/calendar/model";
 import { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id, Version } from "@fridgedoor/domain/shared";
 import { type Member } from "@fridgedoor/domain/members";
-import { Effect, Layer, Predicate, Schema, Stream } from "effect";
-import { SecureRandom } from "effect/crypto";
+import { Effect, Layer, Predicate, Schema, type Scope, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Badge, type BadgeOptions } from "#components/ui/badge";
-import { Button } from "#components/ui/button";
+import { Button, pressWithId } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
@@ -236,8 +241,13 @@ function syncStatus(sync: typeof StoredCalendar.Type.sync, refreshFailed: boolea
 
   if (sync.lastSyncAt === null) return { label: "Waiting for first sync" };
 
-  return { label: "Synced" };
+  return { label: "Synced", tone: "accent" };
 }
+
+type CalendarRow = View.Element<
+  typeof Message.Type,
+  Component.Requirements<typeof GoogleWriteSettings> | Scope.Scope
+>;
 
 type CalendarList = AsyncResult.AsyncResult<
   ReadonlyArray<typeof StoredCalendar.Type>,
@@ -277,7 +287,11 @@ function ownerName(ownerId: string | null, members: ReadonlyArray<typeof Member.
 /** Calendar management with explicit review before applying an owner draft to a newer revision. */
 export const CalendarSettingsNoDeps = Html.component({
   name: "CalendarSettings",
-  props: Schema.Struct({ live: Schema.Boolean, timeZone: Schema.NullOr(TimeZone) }),
+  props: Schema.Struct({
+    live: Schema.Boolean,
+    timeZone: Schema.NullOr(TimeZone),
+    headingLevel: Schema.optionalKey(Schema.Literal(3)),
+  }),
   model: Schema.Struct({
     live: Schema.Boolean,
     draft: Schema.NullOr(Draft),
@@ -547,36 +561,35 @@ export const CalendarSettingsNoDeps = Html.component({
       icon: plus,
       ref: AddCalendar,
       disabled: draft !== null || h.props.timeZone === null,
-      part: (element) =>
-        element.on("click", () => Message.ClickedAddCalendar({ id: SecureRandom.uuidV4Unsafe() })),
+      part: pressWithId((id) => Message.ClickedAddCalendar({ id })),
     });
 
     const saved = draft === null ? feedback : null;
 
-    const savedStatus = h.p
-      .key("saved")
-      .class(saved === null ? "settings-card-status" : "settings-card-note")
-      .attr("role", "status")
-      .children(saved);
+    const status = (key: string, message: string | null) => {
+      const element = h.p.key(key).attr("role", "status");
+
+      return message
+        ? Text(h, { element, tone: "muted", children: [message] })
+        : HiddenText(h, { element, children: [] });
+    };
+
+    const savedStatus = status("saved", saved);
 
     const missingRefresh =
       refresh !== null &&
       findCalendar(calendars, refresh.id)?.source !== "ics" &&
-      h.p
-        .key("missing-refresh")
-        .class("settings-card-note")
-        .attr("role", "status")
-        .children(refreshMessages[refresh.outcome]);
+      status("missing-refresh", refreshMessages[refresh.outcome]);
 
-    const list = AsyncResult.match(calendars, {
-      onInitial: () =>
-        h.p.class("settings-card-note").attr("role", "status").children("Loading calendars…"),
+    const list: CalendarRow | false = AsyncResult.match(calendars, {
+      onInitial: () => status("loading", "Loading calendars…"),
       onFailure: () => false as const,
       onSuccess: ({ value }) =>
         value.length === 0
-          ? h.p.class("settings-card-note").children("Your household has no calendars yet.")
-          : h.ul.class("calendar-settings-list").children(
-              value.map((calendar) => {
+          ? Text(h, { tone: "muted", children: ["Your household has no calendars yet."] })
+          : Stack(h, {
+              element: h.ul,
+              children: value.map((calendar, index) => {
                 const { id, name, timeZone } = calendar.value;
                 const label = name || "Untitled calendar";
                 const accessId = h.id("google-access-" + id);
@@ -598,28 +611,30 @@ export const CalendarSettingsNoDeps = Html.component({
 
                 const badges =
                   calendar.source !== "local" &&
-                  h.div.class("calendar-settings-status").children(
-                    Badge(h, { label: sources[calendar.source] }),
-                    Badge(h, {
-                      label: calendar.googleWrites
-                        ? "Google writes on"
-                        : isIcs
-                          ? "Read-only events"
-                          : "Read only",
-                    }),
-                    Badge(h, syncStatus(calendar.sync, refreshFailed)),
-                    isIcs &&
-                      calendar.sync?.enabled === false &&
-                      (calendar.sync.lastError !== null || refreshFailed) &&
-                      Badge(h, syncWarning),
-                  );
+                  Row(h, {
+                    gap: "small",
+                    children: [
+                      Badge(h, { label: sources[calendar.source] }),
+                      Badge(h, {
+                        label: calendar.googleWrites
+                          ? "Google writes on"
+                          : isIcs
+                            ? "Read-only events"
+                            : "Read only",
+                      }),
+                      Badge(h, syncStatus(calendar.sync, refreshFailed)),
+                      isIcs &&
+                        calendar.sync?.enabled === false &&
+                        (calendar.sync.lastError !== null || refreshFailed) &&
+                        Badge(h, syncWarning),
+                    ],
+                  });
 
                 const access =
                   calendar.google &&
                   calendar.googleLinkId &&
                   calendar.googleAccountUpdatedAt &&
                   h.div
-                    .class("calendar-settings-google")
                     .onMount(
                       KeepPanelFocus({
                         controls: [calendar.googleLinkId],
@@ -640,51 +655,56 @@ export const CalendarSettingsNoDeps = Html.component({
                       }),
                     );
 
-                const synced = h.p.class("calendar-settings-meta");
-
                 const lastSync =
                   isIcs &&
                   Number.isFinite(lastSynced) &&
-                  (h.props.timeZone === null
-                    ? synced
-                        .class("calendar-settings-reserve")
-                        .attr("aria-hidden", "true")
-                        .children("Last successful sync ", syncDateFormat.format(lastSynced))
-                    : synced.children(
-                        "Last successful sync ",
-                        h.time
-                          .attr("datetime", new Date(lastSynced).toISOString())
-                          .children(syncDateFormat.format(lastSynced)),
-                      ));
+                  Text(h, {
+                    tone: "muted",
+                    children: [
+                      "Last successful sync ",
+                      h.props.timeZone === null
+                        ? syncDateFormat.format(lastSynced)
+                        : h.time
+                            .attr("datetime", new Date(lastSynced).toISOString())
+                            .children(syncDateFormat.format(lastSynced)),
+                    ],
+                  });
 
                 const actions =
                   canChangeOwner(calendar) &&
-                  h.div.class("calendar-settings-actions").children(
-                    isIcs &&
+                  Row(h, {
+                    gap: "small",
+                    justify: "end",
+                    children: [
+                      isIcs &&
+                        IconButton(h, {
+                          label: `Refresh now for ${label}`,
+                          icon: refreshCw,
+                          pending: refreshing && refresh?.id === id,
+                          disabled: refreshing && refresh?.id !== id,
+                          keepFocusWhenDisabled: true,
+                          onPress: Message.ClickedRefreshSubscription({ id }),
+                        }),
                       IconButton(h, {
-                        label: `Refresh now for ${label}`,
-                        icon: refreshCw,
-                        pending: refreshing && refresh?.id === id,
-                        disabled: refreshing && refresh?.id !== id,
+                        label: `Change owner for ${label}`,
+                        icon: pencil,
+                        ref: changeOwnerButton(id),
+                        disabled: draft !== null,
                         keepFocusWhenDisabled: true,
-                        onPress: Message.ClickedRefreshSubscription({ id }),
+                        onPress: Message.ClickedChangeOwner({ id }),
                       }),
-                    IconButton(h, {
-                      label: `Change owner for ${label}`,
-                      icon: pencil,
-                      ref: changeOwnerButton(id),
-                      disabled: draft !== null,
-                      keepFocusWhenDisabled: true,
-                      onPress: Message.ClickedChangeOwner({ id }),
-                    }),
-                  );
+                    ],
+                  });
 
-                return h.li
-                  .key(id)
-                  .class("calendar-settings-row")
-                  .children(
-                    h.div.class("calendar-settings-details").children(
-                      h.div.class("calendar-settings-name").children(
+                return Stack(h, {
+                  element: h.li.key(id),
+                  gap: "small",
+                  children: [
+                    index > 0 && Separator(h),
+                    Row(h, {
+                      gap: "small",
+                      grow: "last",
+                      children: [
                         h.span
                           .class("member-colour")
                           .attr("aria-hidden", "true")
@@ -695,24 +715,27 @@ export const CalendarSettingsNoDeps = Html.component({
                               ? calendar.value.colour
                               : "var(--fd-orchard-accent)",
                           }),
-                        h.strong(label),
-                      ),
-                      h.p
-                        .class("calendar-settings-meta")
-                        .children(`${timeZone} · ${ownerName(calendar.ownerId, members)}`),
-                      badges,
-                      access,
-                      lastSync,
-                      isIcs &&
-                        h.p
-                          .class("calendar-settings-meta calendar-settings-refresh-status")
-                          .attr("role", "status")
-                          .children(refreshFeedback),
-                    ),
+                        Text(h, { strong: true, children: [label] }),
+                      ],
+                    }),
+                    Text(h, {
+                      tone: "muted",
+                      children: [`${timeZone} · ${ownerName(calendar.ownerId, members)}`],
+                    }),
+                    badges,
+                    access,
+                    lastSync && h.props.timeZone === null
+                      ? h.div
+                          .class("calendar-settings-reserve")
+                          .attr("aria-hidden", "true")
+                          .children(lastSync)
+                      : lastSync,
+                    isIcs && status("refresh", refreshFeedback),
                     actions,
-                  );
+                  ],
+                });
               }),
-            ),
+            }),
     });
 
     const loadAlert = Alert(h, {
@@ -726,7 +749,8 @@ export const CalendarSettingsNoDeps = Html.component({
         failedMembers ||
         (issue === "changed" && !newer && !unavailable)) &&
       h.div.key("reload").children(
-        Button(h, {
+        IconButton(h, {
+          icon: refreshCw,
           label: "Refresh calendars and owners",
           disabled: busy || readWaiting(calendars) || readWaiting(membersResult),
           onPress: Message.ClickedRefreshCalendars(),
@@ -742,17 +766,16 @@ export const CalendarSettingsNoDeps = Html.component({
 
       if (newer && !alreadyAssigned) {
         remedy = Button(h, {
-          label: "Keep my selection on this version",
+          label: "Keep my selection",
+          accessibleLabel: "Keep my selection on this version",
           disabled: readWaiting(calendars),
           onPress: Message.ReviewedCalendarVersion({ version: current.version }),
         });
       } else if (issue === "created") {
-        remedy = Button(h, {
+        remedy = IconButton(h, {
           label: "Start another calendar",
-          part: (element) =>
-            element.on("click", () =>
-              Message.ClickedStartAnotherCalendar({ id: SecureRandom.uuidV4Unsafe() }),
-            ),
+          icon: plus,
+          part: pressWithId((id) => Message.ClickedStartAnotherCalendar({ id })),
         });
       }
 
@@ -825,24 +848,29 @@ export const CalendarSettingsNoDeps = Html.component({
       });
 
       const submitButton = Button(h, {
-        label: editing ? "Save owner" : "Create calendar",
+        label: editing ? "Save" : "Create",
+        accessibleLabel: editing ? "Save owner" : "Create calendar",
         variant: "primary",
         type: "submit",
         pending: busy,
         disabled: unableToSave,
       });
 
-      return h.form
-        .key("calendar-editor")
-        .class("calendar-settings-form")
-        .attr("novalidate", "")
-        .on("submit", Message.SubmittedCalendar())
-        .children(
-          h.h3(
-            editing
-              ? `Change owner for ${current?.value.name || draft.name || "Untitled calendar"}`
-              : "Add calendar",
-          ),
+      return Stack(h, {
+        element: h.form
+          .key("calendar-editor")
+          .attr("novalidate", "")
+          .on("submit", Message.SubmittedCalendar()),
+        children: [
+          Heading(h, {
+            level: h.props.headingLevel === 3 ? 4 : 3,
+            size: "subtitle",
+            children: [
+              editing
+                ? `Change owner for ${current?.value.name || draft.name || "Untitled calendar"}`
+                : "Add calendar",
+            ],
+          }),
           formAlert,
           !busy && remedy !== undefined && h.div.key("remedy").children(remedy),
           createFields,
@@ -852,11 +880,7 @@ export const CalendarSettingsNoDeps = Html.component({
             .attr("tabindex", "-1")
             .onMount(ForwardToSelect())
             .children(ownerField),
-          loadingMembers &&
-            h.p
-              .class("settings-card-note")
-              .attr("role", "status")
-              .children("Loading household members…"),
+          loadingMembers && status("members", "Loading household members…"),
           Alert(h, {
             tone: "danger",
             live: true,
@@ -864,22 +888,28 @@ export const CalendarSettingsNoDeps = Html.component({
               ? "Couldn’t load household members. Refresh the list or choose No owner."
               : undefined,
           }),
-          busy && h.p.class("settings-card-status").attr("role", "status").children("Saving…"),
-          h.div.class("calendar-settings-actions").children(cancelButton, submitButton),
-        );
+          busy && HiddenText(h, { element: h.p.attr("role", "status"), children: ["Saving…"] }),
+          Row(h, { justify: "end", gap: "small", children: [cancelButton, submitButton] }),
+        ],
+      });
     };
 
     const form = editorForm();
 
-    const subscriptions = IcsFeedSetup(h, { props: { defaultTimeZone: h.props.timeZone } });
+    const subscriptions = IcsFeedSetup(h, {
+      props: {
+        defaultTimeZone: h.props.timeZone,
+        headingLevel: h.props.headingLevel === 3 ? 4 : 3,
+        editingCalendar: draft !== null,
+      },
+    });
 
-    return h.div.class("settings-card calendar-settings").children(
-      Card(h, {
-        title: "Calendars",
-        action: addButton,
-        children: [savedStatus, missingRefresh, list, loadAlert, reloadButton, form, subscriptions],
-      }),
-    );
+    return Card(h, {
+      title: "Calendars",
+      headingLevel: h.props.headingLevel,
+      action: addButton,
+      children: [savedStatus, missingRefresh, list, loadAlert, reloadButton, form, subscriptions],
+    });
   },
 });
 
