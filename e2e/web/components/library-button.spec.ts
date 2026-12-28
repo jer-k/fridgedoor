@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { drawDialog } from "../../support/draw-dialog.ts";
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -120,15 +121,7 @@ test("closes nothing from a disabled close button", async ({ page }) => {
   await test.step("draw the dialog once, since WebKit pauses the first time", async () => {
     await open(page, "parts");
     await page.getByRole("button", { name: "Closers" }).click();
-    await dialog.evaluate(async (popup) => {
-      const frame = () => new Promise(requestAnimationFrame);
-
-      await frame();
-      await frame();
-      await Promise.allSettled(popup.getAnimations().map(({ finished }) => finished));
-      await frame();
-      await frame();
-    });
+    await drawDialog(dialog);
   });
 
   const log = await open(page, "parts");
