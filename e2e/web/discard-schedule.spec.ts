@@ -97,13 +97,13 @@ async function axe(page: Page, only?: string) {
   expect(results.violations).toEqual([]);
 }
 
-test("asks before Escape loses a new time, and Cancel never asks @phone @tablet @landscape", async ({
+test("asks before Escape loses a new time @phone @tablet @landscape", async ({
   page,
   request,
   browserName,
   schedule,
 }) => {
-  const { dialog, event, change, date, time, cancel } = review(page);
+  const { dialog, event, change, date, time } = review(page);
   const { question, keep, discard } = asked(page);
   await page.goto(schedule.pageUrl);
 
@@ -158,6 +158,21 @@ test("asks before Escape loses a new time, and Cancel never asks @phone @tablet 
 
   await open(page);
   await expect(time).toHaveText("9:00 AM");
+  expect(await (await request.get(schedule.eventUrl)).json()).toMatchObject({
+    version: schedule.original.version,
+  });
+});
+
+test("Cancel closes without asking after a new time @phone @tablet @landscape", async ({
+  page,
+  request,
+  schedule,
+}) => {
+  const { dialog, event, time, cancel } = review(page);
+  const { question } = asked(page);
+  await page.goto(schedule.pageUrl);
+
+  await open(page);
   await pickTime(time, "11:30 AM");
   await cancel.tap();
   await expect(dialog).toHaveCount(0);
