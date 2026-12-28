@@ -14,9 +14,15 @@ import { ChoreProgressCard } from "#components/chore-progress-card";
 import { DashboardGrid } from "#components/dashboard-grid";
 import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
+import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Icon } from "#components/ui/icon";
 import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { Row } from "#components/ui/row";
+import { Text } from "#components/ui/text";
 import { Stack } from "#components/ui/stack";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
@@ -48,7 +54,7 @@ import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
 } from "../components/calendar-clock.ts";
-import { NextCountdown } from "../countdowns/next-countdown.ts";
+import { nextCountdown } from "../countdowns/next-countdown.ts";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
 import { dinnerTitle } from "../meals/meal-draft.ts";
 import { AppRoute } from "../routes.ts";
@@ -75,6 +81,32 @@ import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts"
 import { TodayDeparture, preparationForDeparture } from "./today-departure.ts";
 import orchardLandscape from "./orchard-landscape.svg?url";
 import "./today.css";
+
+function SummaryText<M>(h: Html.H<M>, title: "Tonight" | "Countdown", name: string) {
+  return Stack(h, {
+    gap: "xsmall",
+    children: [
+      Text(h, {
+        element: h.h2,
+        tone: "muted",
+        size: "caption",
+        strong: true,
+        children: [title],
+      }),
+      Text(h, {
+        element: title === "Tonight" ? h.p.attr("aria-live", "polite") : h.p,
+        strong: true,
+        children: [h.bdi.class("today-summary-name").children(name)],
+      }),
+    ],
+  });
+}
+
+function SummaryCard<M>(h: Html.H<M>, summary: View.Input<M>, trailing: View.Input<M>) {
+  return Card(h, {
+    children: [Row(h, { grow: "first", gap: "small", children: [summary, trailing] })],
+  });
+}
 
 const OrchardIllustration = <M>(h: Html.H<M>) =>
   h.img.class("today-orchard").attrs({
@@ -919,16 +951,24 @@ export const TodayDashboardNoDeps = Html.component({
     const knownDinner = shownReadValue(dinner);
 
     const retrySection = (label: string, retry: typeof Message.Type) =>
-      h.button.class("today-action").attr("type", "button").on("click", retry).children(label);
+      IconButton(h, { icon: refreshCw, label, onPress: retry });
 
     const failedSection = (label: string, action: string, retry: typeof Message.Type) =>
-      h.div
-        .class("today-feedback")
-        .children(h.p.attr("role", "alert").children(label), retrySection(action, retry));
+      SummaryCard(
+        h,
+        Text(h, { element: h.p.attr("role", "alert"), children: [label] }),
+        retrySection(action, retry),
+      );
 
     const recipe = knownDinner?.dinner?.kind === "meal" ? knownDinner.dinner.meal.id : undefined;
 
-    const dinnerLink =
+    const dinnerName = knownDinner
+      ? dinnerTitle(knownDinner.dinner)
+      : AsyncResult.isFailure(dinner)
+        ? "Couldn’t load dinner"
+        : "Loading dinner…";
+
+    const dinnerLink = (content: View.Content<typeof Message.Type>) =>
       now !== null &&
       day !== null &&
       h.a
@@ -939,28 +979,23 @@ export const TodayDashboardNoDeps = Html.component({
           AppRoute.Meals.href({ search: { date: day, view: taskViewId, density, recipe } }),
         )
         .children(
-          h.div.children(
-            h.h2("Tonight"),
-            h.span
-              .class("today-tonight-dinner")
-              .attrs({ "aria-live": "polite", dir: "auto" })
-              .children(
-                knownDinner
-                  ? dinnerTitle(knownDinner.dinner)
-                  : AsyncResult.isFailure(dinner)
-                    ? "Couldn’t load dinner"
-                    : "Loading dinner…",
-              ),
-          ),
-          h.span
-            .class("today-tonight-link")
-            .children(recipe === undefined ? "Meal planner" : "View recipe"),
+          content,
+          HiddenText(h, { children: [recipe === undefined ? "Meal planner" : "View recipe"] }),
         );
+
+    const summary = SummaryText(h, "Tonight", dinnerName);
 
     const tonight =
       presentRead(dinner).state === "error"
-        ? h.div(dinnerLink, retrySection("Retry dinner", Message.ClickedDinnerRetry()))
-        : dinnerLink;
+        ? SummaryCard(
+            h,
+            dinnerLink(summary),
+            retrySection("Retry dinner", Message.ClickedDinnerRetry()),
+          )
+        : dinnerLink(SummaryCard(h, summary, Icon(h, { icon: chevronRight })));
+
+    const next =
+      range && nextCountdown(shownReadValue(h.queries.countdowns) ?? [], range.dates.from, locale);
 
     const countdown =
       range !== null &&
@@ -970,7 +1005,25 @@ export const TodayDashboardNoDeps = Html.component({
             "Retry countdowns",
             Message.ClickedCountdownRetry(),
           )
-        : NextCountdown(h, shownReadValue(h.queries.countdowns) ?? [], range.dates.from, locale));
+        : next &&
+          h.section
+            .key("countdown")
+            .class("today-countdown")
+            .attr("aria-label", "Countdown")
+            .children(
+              SummaryCard(
+                h,
+                SummaryText(h, "Countdown", next.name),
+                Text(h, {
+                  element: h.time.attr("datetime", next.date),
+                  tone: "accent",
+                  size: "caption",
+                  numbers: true,
+                  strong: true,
+                  children: [next.remaining],
+                }),
+              ),
+            ));
 
     const checklists = shownReadValue(preparation) ?? [];
 
@@ -1047,10 +1100,14 @@ export const TodayDashboardNoDeps = Html.component({
           : null;
 
     const withTonight = (agenda: View.Content<typeof Message.Type>) =>
-      h.div
-        .key("today-agenda-stack")
-        .class("today-agenda-stack")
-        .children(departureCard, tonight, countdown, agenda);
+      Stack(h, {
+        element: h.div.key("today-agenda-stack"),
+        children: [
+          departureCard,
+          tonight ? Grid(h, { minColumn: "medium", children: [tonight, countdown] }) : countdown,
+          agenda,
+        ],
+      });
 
     const choresWidget = h.div.key("today-chores").class("today-chores").children(choresCard);
 
