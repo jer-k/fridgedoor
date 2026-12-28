@@ -125,7 +125,7 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   const input = travel.getByRole("textbox", { name: "Travel minutes" });
   const save = travel.getByRole("button", { name: "Save travel time" });
   await expect(travel).toContainText("Applies to all occurrences of this event for the household.");
-  await expect(details.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await expect(details.getByRole("heading", { name: title, exact: true })).toBeFocused();
   await expect(input).toHaveAttribute("inputmode", "numeric");
   await input.fill("1.5");
   await expect(input).toHaveValue("1.5");

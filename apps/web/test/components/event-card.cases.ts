@@ -26,7 +26,7 @@ export const EventCardExample = Html.component({
     return h.div
       .attrs({ dir: direction, "data-density": density })
       .style({ maxInlineSize: "42rem" })
-      .children(EventCard(h, { ...options, headingId: "example-event-title" }));
+      .children(EventCard(h, options));
   },
 });
 

@@ -141,7 +141,9 @@ test("opens People at 320px wall density and 820px with touch and keyboard @phon
 
   await rehearsal.press("Enter");
   const rehearsalDetails = page.getByRole("dialog", { name: ownedTitle, exact: true });
-  await expect(rehearsalDetails.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await expect(
+    rehearsalDetails.getByRole("heading", { name: ownedTitle, exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(rehearsalDetails).toHaveCount(0);
   await expect(rehearsal).toBeFocused();

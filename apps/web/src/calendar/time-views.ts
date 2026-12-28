@@ -12,6 +12,8 @@ import {
   dayDetails,
   eventDetails,
 } from "#components/calendar-details";
+import { List, ListRow } from "#components/ui/list-row";
+import { Row } from "#components/ui/row";
 import { CalendarPager } from "#components/calendar-pager";
 import {
   TimeGrid,
@@ -144,6 +146,14 @@ const Events = UiSchema.TaggedEnum({
 const ActiveTarget = Renderer.ref<HTMLButtonElement>("CalendarTimeViewTarget");
 
 const DetailClose = Renderer.ref<HTMLButtonElement>("CalendarTimeViewDetailClose");
+
+/**
+ * A row's detail is one plain string that follows the title's writing direction. Isolate the time
+ * left to right, and the name in its own direction as `bdi` does, so a right-to-left title
+ * neither reverses a time range nor reorders a name.
+ */
+const rowDetail = (timing: string, name: string) =>
+  `\u2066${timing}\u2069 \u00B7 \u2068${name}\u2069`;
 
 const targetKey = (day: string, minutes?: number) =>
   JSON.stringify(minutes === undefined ? [day] : [day, minutes]);
@@ -591,8 +601,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
               dayItems,
               dayItems.length === 0
                 ? undefined
-                : h.ul(
-                    dayItems.map((item) => {
+                : List(h, {
+                    children: dayItems.map((item) => {
                       const id = calendarOccurrenceId(item);
 
                       const owner = calendarsById.get(item.event.calendarId)?.ownerId;
@@ -612,22 +622,14 @@ export const CalendarTimeViewsNoDeps = Html.component({
                             (end.day === selection.day ? end.clock : "continues")
                           : "All day";
 
-                      return h.li.key(id).children(
-                        h.button
-                          .class("calendar-action")
-                          .attr("type", "button")
-                          .on("click", Message.SelectedListedEvent({ occurrence: id }))
-                          .children(
-                            h.strong
-                              .attr("dir", "auto")
-                              .children(item.event.title.trim() || "Untitled event"),
-                            h.span
-                              .class("schedule-owner")
-                              .children(timing + " · ", h.bdi.children(name)),
-                          ),
-                      );
+                      return ListRow(h, {
+                        key: id,
+                        title: item.event.title.trim() || "Untitled event",
+                        detail: rowDetail(timing, name),
+                        onPress: Message.SelectedListedEvent({ occurrence: id }),
+                      });
                     }),
-                  ),
+                  }),
             ))
           : null;
 
@@ -779,43 +781,42 @@ export const CalendarTimeViewsNoDeps = Html.component({
                 : h.p.attr("role", "status").children("Loading events…"),
             )
         : null,
-      CalendarDetails(
-        h,
-        details,
-        Message.ClosedDetails(),
-        openerId,
-        DetailClose,
-        [
+      CalendarDetails(h, details, Message.ClosedDetails(), {
+        triggerId: openerId,
+        closeRef: DetailClose,
+        content: [
           event && pending && occurrenceDetailsStatus(h, activeResult, Message.ClickedRetry()),
-          !pending &&
-            event &&
-            (calendar?.source === "local" || calendar?.googleWrites) &&
-            openerId !== undefined &&
-            EditLocalEventAction(h, {
-              props: { occurrence: event, calendar, timeZone, triggerId: openerId },
-              onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
-            }),
           !pending &&
             event &&
             canReschedule(calendar, event) &&
             selection &&
-            h.button
-              .class("calendar-action")
-              .attrs({ type: "button", "aria-haspopup": "dialog" })
-              .on(
-                "click",
-                Message.RequestedReview({
-                  occurrence: calendarOccurrenceId(event),
-                  trigger: triggerId(activeDay, selection.trigger),
-                  resize: false,
+            Row(h, {
+              children: [
+                Button(h, {
+                  label: "startInstant" in event ? "Move or resize" : "Move event",
+                  opensDialog: true,
+                  onPress: Message.RequestedReview({
+                    occurrence: calendarOccurrenceId(event),
+                    trigger: triggerId(activeDay, selection.trigger),
+                    resize: false,
+                  }),
                 }),
-              )
-              .children("startInstant" in event ? "Move or resize" : "Move event"),
+              ],
+            }),
           travel,
           preparation,
         ],
-        travel !== undefined,
-      ),
+        edit:
+          !pending &&
+          event &&
+          (calendar?.source === "local" || calendar?.googleWrites) &&
+          openerId !== undefined &&
+          EditLocalEventAction(h, {
+            props: { occurrence: event, calendar, timeZone, triggerId: openerId },
+            onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
+          }),
+        keepOpenOnOutsidePress: travel !== undefined,
+      }),
     );
   },
 });

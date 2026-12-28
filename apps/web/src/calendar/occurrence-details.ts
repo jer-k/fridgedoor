@@ -3,6 +3,9 @@ import type { Occurrence } from "@fridgedoor/calendar/model";
 import { AsyncResult } from "effect/reactivity";
 import type { Html } from "effect/ui/html";
 import { calendarDayRange, occurrencesOnDay } from "#domain/day-range";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Text } from "#components/ui/text";
 
 type OccurrenceRead = AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown> | undefined;
 
@@ -31,18 +34,20 @@ export function occurrenceDay(
     : days.find(appearsOn);
 }
 
+function failedRead<M>(h: Html.H<M>, message: string, label: string, retry: M) {
+  return Alert(h, {
+    tone: "danger",
+    live: true,
+    message,
+    action: Button(h, { label, onPress: retry }),
+  });
+}
+
 /** Explain why the saved occurrence is read-only while its replacement is unavailable. */
 export function occurrenceDetailsStatus<M>(h: Html.H<M>, result: OccurrenceRead, retry: M) {
   return result && AsyncResult.isFailure(result)
-    ? h.div(
-        h.p.attr("role", "alert").children("Couldn’t refresh this event."),
-        h.button
-          .class("calendar-action")
-          .attr("type", "button")
-          .on("click", retry)
-          .children("Retry event details"),
-      )
-    : h.p.attr("role", "status").children("Updating event details…");
+    ? failedRead(h, "Couldn’t refresh this event.", "Retry event details", retry)
+    : Text(h, { element: h.p.attr("role", "status"), children: ["Updating event details…"] });
 }
 
 /** A day summary needs its own recovery action while the calendar behind it is inert. */
@@ -58,14 +63,7 @@ export function scheduleStatus<M>(
     title: `Schedule for ${dateLabel}`,
     content:
       result && AsyncResult.isFailure(result)
-        ? h.div(
-            h.p.attr("role", "alert").children("Couldn’t refresh this schedule."),
-            h.button
-              .class("calendar-action")
-              .attr("type", "button")
-              .on("click", retry)
-              .children("Retry schedule"),
-          )
-        : h.p.attr("role", "status").children("Updating schedule…"),
+        ? failedRead(h, "Couldn’t refresh this schedule.", "Retry schedule", retry)
+        : Text(h, { element: h.p.attr("role", "status"), children: ["Updating schedule…"] }),
   };
 }

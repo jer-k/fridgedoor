@@ -15,8 +15,8 @@ it.effect("shows the occurrence in the display zone and renders imported details
     const scene = yield* HtmlScene.make(EventCardExample, fromCase(EventCardCases.timed).args);
 
     scene
-      .expect(HtmlLocator.role("heading", { name: "Library volunteer night", level: 2 }))
-      .toHaveAttribute("id", "example-event-title")
+      .expect(HtmlLocator.role("heading"))
+      .toBeAbsent()
       .expect(time("2026-06-12"))
       .toHaveText("Jun 12, 2026")
       .expect(time("2026-06-13T00:30:00Z"))
@@ -27,8 +27,8 @@ it.effect("shows the occurrence in the display zone and renders imported details
       .toExist()
       .expect(Locator.text("Celia Vale", { exact: true }))
       .toHaveCount(1)
-      .expect(Locator.text("CV", { exact: true }))
-      .toHaveAttribute("aria-hidden", "true")
+      .expect(Locator.inside(Locator.attr("aria-hidden", "true"), Locator.text("CV")))
+      .toExist()
       .expect(
         Locator.text('Bring the signed form.\n<img src="https://example.invalid/notice.png">'),
       )
@@ -111,13 +111,11 @@ it.effect("shows a zero-length event once and skips blank details", () =>
     const instant = time("2026-11-01T09:30:00Z");
 
     scene
-      .expect(HtmlLocator.role("heading", { name: "Untitled event", level: 2 }))
-      .toExist()
       .expect(instant)
       .toHaveCount(1)
       .expect(instant)
       .toHaveText(/1:30\s*AM\s+GMT-8/u)
       .expect(Locator.inside(article, Locator.tag("p")))
-      .toHaveCount(1);
+      .toHaveCount(2);
   }),
 );

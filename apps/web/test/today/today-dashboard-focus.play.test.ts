@@ -75,13 +75,14 @@ it.effect("returns focus to the current trigger when the selected event changes 
 
     const dialog = () => HtmlLocator.getByRole(container, "dialog", { name: "Library visit" });
     const close = () => HtmlLocator.getByRole(dialog(), "button", { name: "Close" });
+    const title = () => HtmlLocator.getByRole(dialog(), "heading", { name: "Library visit" });
 
     yield* Effect.promise(() =>
       expect.poll(() => row().getAttribute("aria-expanded")).toBe("false"),
     );
     const originalRowId = row().id;
     row().click();
-    yield* Effect.promise(() => expect.poll(() => document.activeElement === close()).toBe(true));
+    yield* Effect.promise(() => expect.poll(() => document.activeElement === title()).toBe(true));
     const popupId = dialog().id;
     expect(row().getAttribute("aria-controls")).toBe(popupId);
 
@@ -96,7 +97,7 @@ it.effect("returns focus to the current trigger when the selected event changes 
     yield* Effect.promise(() => expect.poll(() => document.activeElement).toBe(hero()));
 
     hero().click();
-    yield* Effect.promise(() => expect.poll(() => document.activeElement === close()).toBe(true));
+    yield* Effect.promise(() => expect.poll(() => document.activeElement === title()).toBe(true));
     events = [first, library];
     yield* Queue.offer(changes, "changed");
     yield* Effect.promise(() =>

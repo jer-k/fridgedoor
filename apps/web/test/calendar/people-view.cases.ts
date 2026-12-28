@@ -153,7 +153,7 @@ const PeopleScheduleExample = Html.component({
         selection &&
           eventDetails(h, selection, locale, timeZone, { calendarName: calendar?.value.name }),
         Message.ClosedDetails(),
-        triggerId,
+        { triggerId },
       ),
     );
   },

@@ -33,7 +33,7 @@ import {
 import { Id, Version } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { DiscardQuestion } from "#components/discard-question";
 import { Alert } from "#components/ui/alert";
@@ -214,17 +214,22 @@ export const EditLocalEventActionNoDeps = Html.component({
     const { stored, checked } = h.queries;
 
     if (AsyncResult.isFailure(checked)) {
-      return h.span
-        .attr("role", "status")
-        .children("Couldn’t load repeat editing. Reload Calendar to try again.");
+      return Text(h, {
+        size: "caption",
+        element: h.span.attr("role", "status"),
+        children: ["Couldn’t load repeat editing. Reload Calendar to try again."],
+      });
     }
 
-    if (editTarget(h.props, stored, checked) === undefined) return h.span();
+    const reading = readWaiting(stored) || readWaiting(checked);
+
+    if (!reading && editTarget(h.props, stored, checked) === undefined) return View.text("");
 
     return Button(h, {
       label: "Edit event",
+      variant: "primary",
       opensDialog: true,
-      disabled: readWaiting(stored) || readWaiting(checked),
+      disabled: reading,
       onPress: EditActionMessage.PressedEdit(),
     });
   },

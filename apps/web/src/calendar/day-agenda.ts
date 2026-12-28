@@ -334,27 +334,24 @@ export const DayAgenda = Html.component({
               detailTriggerId,
               detailsPopup: { id: calendarDetailsId(h), triggerId },
             }),
-      CalendarDetails(
-        h,
-        details,
-        AgendaMessage.ClosedDetails(),
+      CalendarDetails(h, details, AgendaMessage.ClosedDetails(), {
         triggerId,
-        undefined,
-        [
+        content: [
           occurrence && pending && occurrenceDetailsStatus(h, result, AgendaMessage.ClickedRetry()),
-          !pending &&
-            occurrence &&
-            (calendar?.source === "local" || calendar?.googleWrites) &&
-            triggerId !== undefined &&
-            EditLocalEventAction(h, {
-              props: { occurrence, calendar, timeZone, triggerId },
-              onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
-            }),
           travel,
           preparation,
         ],
-        travel !== undefined,
-      ),
+        edit:
+          !pending &&
+          occurrence &&
+          (calendar?.source === "local" || calendar?.googleWrites) &&
+          triggerId !== undefined &&
+          EditLocalEventAction(h, {
+            props: { occurrence, calendar, timeZone, triggerId },
+            onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
+          }),
+        keepOpenOnOutsidePress: travel !== undefined,
+      }),
     );
   },
 });

@@ -179,10 +179,10 @@ it.effect("returns event details focus to the opener, its new group, or the day 
           .toHaveLength(1),
       );
       const dialog = HtmlLocator.getByRole(document, "dialog", { name: "Practice" });
-      const close = HtmlLocator.getByRole(dialog, "button", { name: "Close" });
-      yield* Effect.promise(() => expect.poll(() => document.activeElement === close).toBe(true));
+      const title = HtmlLocator.getByRole(dialog, "heading", { name: "Practice" });
+      yield* Effect.promise(() => expect.poll(() => document.activeElement === title).toBe(true));
 
-      return { opener, close };
+      return { opener, close: HtmlLocator.getByRole(dialog, "button", { name: "Close" }) };
     });
 
     const ordinary = yield* open;
