@@ -371,7 +371,14 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   ])
     await expect(item).toBeInViewport({ ratio: 1 });
 
+  const expectDepartureAligned = async () => {
+    const heading = dinner.getByRole("heading", { name: "Tonight" });
+    expect((await leave.boundingBox())?.x).toBe((await heading.boundingBox())!.x);
+  };
+
+  await expectDepartureAligned();
   await page.setViewportSize({ width: 320, height: 700 });
+  await expectDepartureAligned();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
