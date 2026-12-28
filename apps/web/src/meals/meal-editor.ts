@@ -8,7 +8,10 @@ import { Button } from "#components/ui/button";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Heading } from "#components/ui/heading";
+import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Select } from "#components/ui/select";
 import {
   MealsMessage as Message,
@@ -126,7 +129,10 @@ function DinnerConflict(h: Html.H<Message>, current: CurrentValue<DinnerDay>) {
     if (!("value" in current)) {
       return current.unavailable
         ? Reload(h, "Reload current version")
-        : h.p.attr("role", "status").children("Loading the current version…");
+        : Text(h, {
+            element: h.p.attr("role", "status"),
+            children: ["Loading the current version…"],
+          });
     }
 
     const keep = Button(h, {
@@ -136,9 +142,9 @@ function DinnerConflict(h: Html.H<Message>, current: CurrentValue<DinnerDay>) {
     });
 
     return [
-      h.p.class("meals-note").children(h.strong("Current version")),
-      h.p.class("meals-note").children(dinnerTitle(current.value.dinner)),
-      h.div.class("meals-review-actions").children(keep),
+      Text(h, { strong: true, children: ["Current version"] }),
+      Text(h, { children: [dinnerTitle(current.value.dinner)] }),
+      Row(h, { children: [keep] }),
     ];
   };
 
@@ -147,7 +153,7 @@ function DinnerConflict(h: Html.H<Message>, current: CurrentValue<DinnerDay>) {
     .class("meals-review")
     .ref(DinnerConflictPanel)
     .attrs({ role: "group", tabindex: "-1", "aria-label": message })
-    .children(alert, review());
+    .children(Stack(h, { gap: "small", children: [alert, review()] }));
 }
 
 function RecipeConflict(
@@ -167,7 +173,7 @@ function RecipeConflict(
 
   const choose = (version: string) => {
     if (creating && !retried) {
-      return h.div.class("meals-review-actions").children(SaveCopy(h));
+      return Row(h, { children: [SaveCopy(h)] });
     }
 
     const keep = Button(h, {
@@ -182,27 +188,33 @@ function RecipeConflict(
       onPress: Message.ReviewedRecipeChange({ version, keepEdits: false }),
     });
 
-    return h.div
-      .class("meals-review")
-      .children(
-        h.p.children(
-          creating
-            ? "Keep my changes applies only the edits you made after the first save attempt to the current recipe. Use current recipe discards your draft."
-            : "Keep your changes to bring in the latest values for fields you haven’t edited. Use the current recipe to discard your edits.",
-        ),
-        h.div.class("meals-review-actions").children(keep, replace),
-      );
+    return Stack(h, {
+      gap: "small",
+      children: [
+        Text(h, {
+          children: [
+            creating
+              ? "Keep my changes applies only the edits you made after the first save attempt to the current recipe. Use current recipe discards your draft."
+              : "Keep your changes to bring in the latest values for fields you haven’t edited. Use the current recipe to discard your edits.",
+          ],
+        }),
+        Row(h, { gap: "small", children: [keep, replace] }),
+      ],
+    });
   };
 
   const review = () => {
     if (!("value" in current)) {
       return current.unavailable
         ? Reload(h, "Reload current recipe")
-        : h.p.attr("role", "status").children("Loading the current recipe…");
+        : Text(h, {
+            element: h.p.attr("role", "status"),
+            children: ["Loading the current recipe…"],
+          });
     }
 
     return [
-      h.h3(current.value.name),
+      Heading(h, { level: 3, size: "subtitle", children: [current.value.name] }),
       h.details
         .class("recipe-conflict-details")
         .children(h.summary("View current recipe"), RecipeContent(h, current.value, locale)),
@@ -212,7 +224,7 @@ function RecipeConflict(
 
   return h.div
     .key("recipe-conflict")
-    .class("meals-review recipe-conflict")
+    .class("meals-review")
     .onMount(
       KeepRecipeFocusVisible({ revision: "value" in current ? current.value.version : null }),
     )
@@ -223,7 +235,7 @@ function RecipeConflict(
       tabindex: "-1",
       "aria-label": message,
     })
-    .children(alert, review());
+    .children(Stack(h, { gap: "small", children: [alert, review()] }));
 }
 
 function WriteFailure(h: Html.H<Message>, status: "unconfirmed" | "missing", dinner: boolean) {
@@ -306,10 +318,9 @@ export function MealEditor(
     const clear =
       dinner &&
       draft.hasDinner &&
-      h.div
-        .key("clear")
-        .class("meals-clear")
-        .children(
+      Row(h, {
+        element: h.div.key("clear"),
+        children: [
           Button(h, {
             label: "Clear dinner",
             variant: "danger",
@@ -317,7 +328,8 @@ export function MealEditor(
             pending: clearing,
             onPress: Message.ClickedClearDinner(),
           }),
-        );
+        ],
+      });
 
     return [
       !dinner &&
@@ -346,7 +358,7 @@ export function MealEditor(
           ? DinnerFields(h, draft, meals, invalid, locked)
           : RecipeFields(h, draft.recipe, invalid, locked),
       }),
-      busy && h.p.key("saving").class("meals-note").attr("role", "status").children("Saving…"),
+      busy && Text(h, { element: h.p.key("saving").attr("role", "status"), children: ["Saving…"] }),
       (status === "unconfirmed" || status === "missing") && WriteFailure(h, status, dinner),
       dinner && status === "conflict" && DinnerConflict(h, currentDinner),
       clear,
@@ -357,7 +369,7 @@ export function MealEditor(
     .ref(MealPanel)
     .class("meals-dialog")
     .attrs({ tabindex: "-1", role: "group", "aria-label": title })
-    .children(content());
+    .children(Stack(h, { children: content() }));
 
   const actions = (close: DialogPart<Message>) => {
     if (draft === null) return [Button(h, { key: "close", label: "Close", part: close })];

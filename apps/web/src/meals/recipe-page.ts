@@ -1,6 +1,4 @@
 import { Button } from "#components/ui/button";
-import { Card } from "#components/ui/card";
-import { Grid } from "#components/ui/grid";
 import { PageHeader } from "#components/ui/page-header";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
@@ -10,7 +8,7 @@ import { Effect, Option, Schema, Stream } from "effect";
 import { Component, Mount, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
-import { mealEditorId, recipeEditorTriggerId } from "./recipe-library.ts";
+import { mealEditorId, recipeEditorTriggerId, RecipeSections } from "./recipe-library.ts";
 
 const Anchor = Schema.Struct({
   id: Schema.String,
@@ -228,40 +226,7 @@ const Directions = Html.component({
             element: h.p.attr("role", "status"),
             children: ["Recipe updated."],
           }),
-        Grid(h, {
-          minColumn: "wide",
-          children: [
-            Card(h, {
-              title: "Ingredients",
-              children: [
-                meal.ingredients.length === 0
-                  ? Text(h, { tone: "muted", children: ["No ingredients saved."] })
-                  : Stack(h, {
-                      element: h.ul.attr("role", "list"),
-                      children: meal.ingredients.map((line) =>
-                        Text(h, { element: h.li, children: [line] }),
-                      ),
-                    }),
-              ],
-            }),
-            Card(h, {
-              title: "Cooking steps",
-              children: [
-                meal.instructions?.length
-                  ? Stack(h, {
-                      element: h.ol.attr("role", "list"),
-                      children: meal.instructions.map((step, index) =>
-                        Text(h, {
-                          element: h.li,
-                          children: [h.strong(`${index + 1}. `), h.span(step)],
-                        }),
-                      ),
-                    })
-                  : Text(h, { tone: "muted", children: ["No cooking steps saved."] }),
-              ],
-            }),
-          ],
-        }),
+        RecipeSections(h, meal, 2),
       ],
     });
   },

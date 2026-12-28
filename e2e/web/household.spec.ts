@@ -1176,6 +1176,12 @@ test.describe("Meals planner", () => {
     await expect(review).toBeInViewport();
     await page.keyboard.press("Enter");
     await expect(conflict).toBeFocused();
+    await conflict.getByText("View current recipe", { exact: true }).press("Enter");
+    await expect(conflict.getByRole("heading", { level: 4, name: "Ingredients" })).toBeVisible();
+    await expect(conflict.getByText("2 limes", { exact: true })).toHaveCount(2);
+    await expect(conflict.getByRole("heading", { level: 4, name: "Cooking steps" })).toBeVisible();
+    await expect(conflict.getByRole("listitem").last()).toHaveText("12. Prepare batch 12.");
+    await expectNoPageOverflow(page);
     expect(writes).toBe(0);
     await current.press("Enter");
     await expect(save).not.toHaveAttribute("aria-controls");
