@@ -30,15 +30,15 @@ clock or photo screensaver for the usual idle interval. See [Reminders](reminder
 
 In **Settings → Appearance**, choose System, Light or Dark, then choose
 Orchard, Cider, Plum or Slate. The palette cards preview the selected color
-scheme. **Save appearance** applies both choices to this browser profile and
+scheme. **Save** applies both choices to this browser profile and
 other open tabs of the same installation. System follows each device’s
 current setting. A fresh display uses System and Orchard. If the server is
 unavailable, the app uses the most recently confirmed appearance for that
 display when available.
 
 If someone updates the same display while you edit, Settings shows the saved
-choices beside your draft. Choose **Use saved appearance** to discard the
-draft, or **Keep my choices** to review and save it against the new revision.
+choices beside your draft. Choose **Use saved** to discard the
+draft, or **Keep** to review and save it against the new revision.
 
 ## Customize Today
 

@@ -1,43 +1,19 @@
-.appearance-form,
-.appearance-form fieldset {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-  gap: 0.75rem;
-}
-
-.appearance-form {
-  gap: 1rem;
-}
-
-.appearance-form fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.appearance-form legend {
-  margin-block-end: calc(var(--fd-ui-spacing) * 1.5);
-  padding: 0;
-  color: var(--fd-orchard-ink);
-  font-size: var(--fd-ui-text-body);
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.appearance-form fieldset:disabled legend {
-  color: var(--fd-orchard-muted);
-}
-
 .appearance-palettes {
+  container: palettes / inline-size;
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-@media (min-width: 50rem) {
-  .appearance-palettes {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+@container palettes (width < 30rem) {
+  .appearance-choice {
+    grid-column: span 2;
+  }
+}
+
+@container palettes (width < 14rem) {
+  .appearance-choice {
+    grid-column: span 4;
   }
 }
 
@@ -50,9 +26,6 @@
   color: var(--fd-orchard-ink);
   font: inherit;
   cursor: pointer;
-}
-
-.appearance-choice {
   position: relative;
   display: grid;
   place-items: center;
@@ -146,12 +119,6 @@
   background: var(--fd-orchard-accent);
   color: var(--fd-orchard-on-accent);
   font-size: 0.75rem;
-}
-
-.appearance-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 @media (forced-colors: active) {

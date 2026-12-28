@@ -16,6 +16,10 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Chips } from "#components/ui/chips";
 import { Field } from "#components/ui/field";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { DisplayAppearanceClient } from "./display-appearance.ts";
 import "./appearance-settings.css";
 
@@ -253,7 +257,8 @@ export const AppearanceSettingsNoDeps = Html.component({
       conflict &&
       Button(h, {
         key: "use-saved",
-        label: "Use saved appearance",
+        label: "Use saved",
+        accessibleLabel: "Use saved appearance",
         disabled: !current,
         onPress: AppearanceMessage.ClickedUseSaved(),
       });
@@ -262,7 +267,8 @@ export const AppearanceSettingsNoDeps = Html.component({
       conflict &&
       Button(h, {
         key: "keep",
-        label: "Keep my choices",
+        label: "Keep",
+        accessibleLabel: "Keep my choices",
         disabled: !current,
         onPress: AppearanceMessage.ClickedKeepChoices({ version: saved.version }),
       });
@@ -271,27 +277,26 @@ export const AppearanceSettingsNoDeps = Html.component({
 
     const saveButton = Button(h, {
       key: "save",
-      label: "Save appearance",
-      variant: "primary",
+      label: "Save",
+      accessibleLabel: "Save appearance",
       type: "submit",
       ref: SaveButton,
       pending: busy,
       disabled: !current || pending === null || conflict,
     });
 
-    const discardButton =
-      !conflict &&
-      pending !== null &&
-      !busy &&
-      Button(h, {
-        key: "discard",
-        label: "Discard changes",
-        onPress: AppearanceMessage.ClickedUseSaved(),
-      });
+    const discardButton = Button(h, {
+      key: "discard",
+      label: "Discard",
+      accessibleLabel: "Discard changes",
+      disabled: pending === null || busy || conflict,
+      onPress: AppearanceMessage.ClickedUseSaved(),
+    });
 
     const retryButton = Button(h, {
       key: "retry",
-      label: "Retry loading appearance",
+      label: "Retry",
+      accessibleLabel: "Retry loading appearance",
       pending: readWaiting(result),
       onPress: AppearanceMessage.ClickedRetry(),
     });
@@ -303,21 +308,20 @@ export const AppearanceSettingsNoDeps = Html.component({
       action: h.props.unavailable ? undefined : retryButton,
     });
 
-    const form = h.form
-      .class("appearance-form")
-      .on("submit", AppearanceMessage.SubmittedAppearance(), { preventDefault: true })
-      .children(
-        h.div
-          .on("keyup", ({ key }) =>
-            key === "Enter" ? AppearanceMessage.SubmittedAppearance() : undefined,
-          )
-          .children(schemeField),
-        h.fieldset.disabled(!editable).children(
-          h.legend("Palette"),
-          h.div.class("appearance-palettes").children(
-            DisplayPalette.literals.map((palette) =>
-              h.label.class("appearance-choice appearance-palette").children(
-                h.input
+    const paletteField = Field(h, {
+      key: "palette",
+      kind: "group",
+      label: "Palette",
+      disabled: !editable,
+      control: (field) =>
+        field.group(h.div.attr("role", "radiogroup").class("appearance-palettes")).children(
+          DisplayPalette.literals.map((palette) =>
+            h.label
+              .key(palette)
+              .class("appearance-choice")
+              .children(
+                field
+                  .part(h.input)
                   .attrs({ type: "radio", name: h.id("palette"), value: palette })
                   .checked(choices.palette === palette)
                   .on("change", AppearanceMessage.SelectedPalette({ palette })),
@@ -341,36 +345,65 @@ export const AppearanceSettingsNoDeps = Html.component({
                   ),
                 h.span(paletteNames[palette]),
               ),
-            ),
           ),
         ),
-        saveAlert,
-        conflict && h.div.class("appearance-actions").children(useSavedButton, keepButton),
-        h.div.key("actions").class("appearance-actions").children(saveButton, discardButton),
-      );
+    });
 
-    return h.div.class("settings-card").children(
-      Card(h, {
-        title: "Appearance",
-        children: [
-          h.p
-            .class("settings-card-note")
-            .children(
-              "Choose how fridgedoor looks on this display. System follows this device’s light or dark setting.",
-            ),
-          form,
-          busy &&
-            h.p.class("settings-card-note").attr("role", "status").children("Saving appearance…"),
-          AsyncResult.isInitial(result) &&
-            !h.props.unavailable &&
-            h.p
-              .class("settings-card-status")
-              .attr("role", "status")
-              .children("Loading appearance…"),
-          loadAlert,
-        ],
+    const form = Stack(h, {
+      element: h.form.on("submit", AppearanceMessage.SubmittedAppearance(), {
+        preventDefault: true,
       }),
-    );
+      gap: "large",
+      children: [
+        h.div
+          .on("keyup", ({ key }) =>
+            key === "Enter" ? AppearanceMessage.SubmittedAppearance() : undefined,
+          )
+          .children(schemeField),
+        paletteField,
+        saveAlert,
+        conflict &&
+          Row(h, {
+            element: h.div.key("conflict"),
+            gap: "small",
+            justify: "end",
+            children: [useSavedButton, keepButton],
+          }),
+        Row(h, {
+          element: h.div.key("actions"),
+          gap: "small",
+          justify: "end",
+          children: [!conflict && discardButton, saveButton],
+        }),
+      ],
+    });
+
+    return Card(h, {
+      title: "Appearance",
+      headingLevel: 3,
+      children: [
+        Text(h, {
+          tone: "muted",
+          children: [
+            "Choose how fridgedoor looks on this display. System follows this device’s light or dark setting.",
+          ],
+        }),
+        form,
+        busy &&
+          Text(h, {
+            element: h.p.attr("role", "status"),
+            tone: "muted",
+            children: ["Saving appearance…"],
+          }),
+        HiddenText(h, {
+          element: h.p.attr("role", "status"),
+          children: [
+            AsyncResult.isInitial(result) && !h.props.unavailable && "Loading appearance…",
+          ],
+        }),
+        loadAlert,
+      ],
+    });
   },
 });
 
