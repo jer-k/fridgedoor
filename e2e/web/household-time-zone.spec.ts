@@ -219,7 +219,7 @@ test("does not fetch a device-local day while the initial zone read is unavailab
 
   try {
     await page.goto(`${origin}/tasks`);
-    const retry = page.getByRole("button", { name: "Retry time zone" });
+    const retry = page.getByRole("button", { name: "Try again to load the household time zone" });
     await expect(retry).toBeEnabled();
     expect(reads).toEqual([]);
     await failReadsUntilNextClick(page, "/api/household/time-zone");

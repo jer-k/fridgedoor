@@ -16,7 +16,7 @@ export class GetAdminAccess extends Query.Service<GetAdminAccess>()("admin/GetAd
       ({ admin }) =>
         () =>
           admin.access().pipe(
-            Effect.timeout("6 seconds"),
+            Effect.timeout("5 seconds"),
             Effect.mapError(() => "unavailable" as const),
           ),
     ),

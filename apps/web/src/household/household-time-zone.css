@@ -1,25 +1,7 @@
-.household-time-zone-feedback {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
 .household-time-zone-reserve {
   visibility: hidden;
 }
 
 .household-time-zone-banner {
   margin-block-end: 1rem;
-}
-
-.household-time-zone-banner[hidden] {
-  display: none;
-}
-
-.household-time-zone-feedback > p {
-  margin: 0;
-}
-
-.household-time-zone-retry {
-  justify-self: start;
 }

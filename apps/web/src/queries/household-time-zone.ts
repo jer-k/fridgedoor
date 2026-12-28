@@ -19,7 +19,7 @@ export class GetHouseholdTimeZone extends Query.Service<GetHouseholdTimeZone>()(
       ({ householdTimeZone }) =>
         () =>
           householdTimeZone.get().pipe(
-            Effect.timeout("6 seconds"),
+            Effect.timeout("5 seconds"),
             Effect.mapError(() => "unavailable" as const),
           ),
     ),

@@ -128,6 +128,7 @@ it.effect(
     const api = fixture("demo", [
       Response.json({ name: null, version: 0 }),
       Response.json(new Conflict({ id: "household" }), { status: 409 }),
+      "timeout",
       Response.json({ name: "Other", version: 1 }),
       Response.json({ name: "Other", version: 1 }),
       Response.json({ name: "Home", version: 2 }),
@@ -147,6 +148,9 @@ it.effect(
       yield* play.expect(Locator.text("changed on another device")).toExist();
       yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.click(refresh);
+      yield* TestClock.adjust("5 seconds");
+      yield* play.expect(Locator.text("Couldn’t load household administration")).toExist();
+      yield* play.click(button("Try again to load administrator access"));
       yield* play.click(refresh);
       yield* play.expect(Locator.text("Current name: Other")).toExist();
       yield* play.expect(name).toHaveValue("  Home ");
@@ -323,7 +327,7 @@ it.effect("conforms through a canceled prompt, timed-out save, retry and peer re
     yield* play.type(name, "B");
     observe("Edit", ["B"]);
     yield* play.click(save);
-    yield* TestClock.adjust("6 seconds");
+    yield* TestClock.adjust("5 seconds");
     yield* play.expect(Locator.text("Couldn’t confirm the save")).toExist();
     observe("Submit", ["failed"]);
     yield* play.click(save);

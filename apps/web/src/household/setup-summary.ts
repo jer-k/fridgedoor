@@ -110,7 +110,7 @@ export const SetupSummaryNoDeps = Html.component({
     const retry = IconButton(h, {
       icon: refreshCw,
       key: "retry",
-      label: "Retry lists",
+      label: "Try again to load members and calendars",
       onPress: Message.RequestedRefresh(),
     });
 

@@ -13,7 +13,7 @@ const zone = HtmlLocator.role("combobox", { name: "Time zone" });
 
 const save = HtmlLocator.role("button", { name: "Save time zone" });
 
-const retry = HtmlLocator.role("button", { name: "Retry time zone" });
+const retry = HtmlLocator.role("button", { name: "Try again to load the household time zone" });
 
 const pick = (play: Pick<HtmlPlay.HtmlPlay<unknown, unknown, never>, "click">, name: string) =>
   play.click(zone).pipe(Effect.andThen(play.click(HtmlLocator.role("option", { name }))));

@@ -11,7 +11,7 @@ import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { PageHeader } from "#components/ui/page-header";
 import { AdminAccess, AdminHousehold } from "@fridgedoor/domain/admin";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Clock, Effect, Layer, Predicate, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
@@ -76,13 +76,20 @@ export class LoadAdmin extends Command.Service<LoadAdmin>()("admin/LoadAdmin", {
       ({ admin }) =>
         () =>
           Effect.gen(function* () {
+            const deadline = (yield* Clock.currentTimeMillis) + 5000;
+
             const { mode, householdPhotos } = yield* admin
               .access()
-              .pipe(Effect.timeout("6 seconds"));
+              .pipe(Effect.timeout("5 seconds"));
 
             if (mode === "disabled" || mode === "misconfigured")
               return Message.UnavailableAccess({ mode });
-            const household = yield* admin.get();
+
+            const household = yield* mode === "protected"
+              ? admin.get()
+              : admin
+                  .get()
+                  .pipe(Effect.timeout(Math.max(0, deadline - (yield* Clock.currentTimeMillis))));
 
             return Message.LoadedHousehold({ mode, household, photos: householdPhotos === true });
           }).pipe(
@@ -109,7 +116,7 @@ export class SaveHouseholdName extends Command.Service<SaveHouseholdName>()(
       ({ admin }) =>
         (payload) =>
           admin.update({ payload }).pipe(
-            Effect.timeout("6 seconds"),
+            Effect.timeout("5 seconds"),
             Effect.match({
               onSuccess: (household) => Message.SavedName({ household }),
               onFailure: (error) => {
@@ -262,10 +269,11 @@ export const AdminPageNoDeps = Html.component({
         const retry = h.id("admin-retry");
         const heading = h.id("setup-heading");
 
+        const retryAccess = saved === null || phase === "unavailable";
+
         const needsWords =
           signIn ||
-          saved === null ||
-          phase === "unavailable" ||
+          retryAccess ||
           ((phase === "forbidden" || phase === "failed" || phase === "conflict") &&
             (guide === null || guide === "name"));
 
@@ -273,7 +281,9 @@ export const AdminPageNoDeps = Html.component({
           ? Button(h, {
               key: "refresh",
               id: retry,
-              label: signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access",
+              label: signIn ? "Sign in again" : retryAccess ? "Try again" : "Refresh access",
+              accessibleLabel:
+                !signIn && retryAccess ? "Try again to load administrator access" : undefined,
               disabled: saving,
               pending: loading,
               onPress: Message.RequestedAccess(),

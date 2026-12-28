@@ -253,7 +253,9 @@ test("failed setup reads stay distinct from empty lists and recover on request @
   ).toHaveAccessibleDescription("Couldn’t load");
   await failReadsUntilNextClick(page, "/api/calendars");
   await page.unroute(calendars);
-  await page.getByRole("button", { name: "Retry lists" }).press("Enter");
+  await page
+    .getByRole("button", { name: "Try again to load members and calendars" })
+    .press("Enter");
   await expect(page.getByRole("button", { name: "Calendars", exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Calendars", exact: true }),
