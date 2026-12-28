@@ -4,8 +4,15 @@ import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
+import { IconButton } from "#components/ui/icon-button";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { LinkButton } from "#components/ui/link-button";
+import { List, ListRow } from "#components/ui/list-row";
+import { Row } from "#components/ui/row";
 import { Select } from "#components/ui/select";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { readWaiting } from "#queries/retry-failed-read";
 import {
   GetIngredientDestination,
@@ -300,15 +307,8 @@ const showStepTop = HtmlCommand.scrollIntoView(ReviewStep, () => Component.noop,
 
 const focusStep = HtmlCommand.focus(ReviewStep, () => Component.noop);
 
-function note(h: Html.H<typeof Message.Type>, text: View.Input<typeof Message.Type>) {
-  return h.p.class("ingredient-review-note").children(text);
-}
-
 function status(h: Html.H<typeof Message.Type>, ...text: ReadonlyArray<string | false>) {
-  return h.p
-    .class("ingredient-review-note")
-    .attr("role", "status")
-    .children(...text);
+  return Text(h, { element: h.p.attr("role", "status"), children: text });
 }
 
 function problem(h: Html.H<typeof Message.Type>, message: string) {
@@ -316,7 +316,11 @@ function problem(h: Html.H<typeof Message.Type>, message: string) {
 }
 
 function readFailure(h: Html.H<typeof Message.Type>, message: string) {
-  const retry = Button(h, { label: "Retry loading", onPress: Message.ClickedRefresh() });
+  const retry = IconButton(h, {
+    label: "Retry loading",
+    icon: refreshCw,
+    onPress: Message.ClickedRefresh(),
+  });
 
   return Alert(h, { tone: "danger", live: true, message, action: retry });
 }
@@ -364,7 +368,8 @@ function picking(
   }
 
   if (meal.value.version !== model.version) {
-    const latest = Button(h, {
+    const latest = IconButton(h, {
+      icon: refreshCw,
       label: "Load latest ingredients",
       disabled: meal.waiting,
       onPress: Message.ClickedLatestMeal(),
@@ -379,7 +384,7 @@ function picking(
   }
 
   if (meal.value.ingredients.length === 0) {
-    return note(h, "This meal has no ingredients to add.");
+    return Text(h, { children: ["This meal has no ingredients to add."] });
   }
 
   if (lists.value.length === 0) {
@@ -390,12 +395,12 @@ function picking(
       }),
     });
 
-    return h.div
-      .class("ingredient-review-section")
-      .children(
-        note(h, "Create a list before adding ingredients."),
-        h.div.class("ingredient-review-inline").children(open),
-      );
+    return Stack(h, {
+      children: [
+        Text(h, { children: ["Create a list before adding ingredients."] }),
+        Row(h, { children: [open] }),
+      ],
+    });
   }
 
   const list = lists.value.find(({ id }) => id === model.listId);
@@ -419,54 +424,70 @@ function picking(
       }),
   });
 
-  return h.div.class("ingredient-review-section").children(
-    listField,
-    model.listId !== null &&
-      list === undefined &&
-      problem(h, "The selected list is no longer available. Choose another list."),
-    list !== undefined &&
-      AsyncResult.isFailure(destination) &&
-      readFailure(h, "Couldn’t load the selected list."),
-    list !== undefined &&
-      listRows === undefined &&
-      readWaiting(destination) &&
-      status(h, "Loading list…"),
-    listRows !== undefined &&
-      h.fieldset.class("ingredient-review-choices").children(
-        h.legend("Ingredients to add"),
-        note(h, "Uncheck ingredients you already have."),
-        h.ul.class("ingredient-review-lines").children(
-          listRows.map(({ text, index, included, onList, repeated }) => {
-            const notes = [onList && "Already on the list", repeated && "Repeated ingredient"]
-              .filter((text) => text !== false)
-              .join(". ");
+  return Stack(h, {
+    children: [
+      listField,
+      model.listId !== null &&
+        list === undefined &&
+        problem(h, "The selected list is no longer available. Choose another list."),
+      list !== undefined &&
+        AsyncResult.isFailure(destination) &&
+        readFailure(h, "Couldn’t load the selected list."),
+      list !== undefined &&
+        listRows === undefined &&
+        readWaiting(destination) &&
+        status(h, "Loading list…"),
+      listRows !== undefined && ingredientChoices(h, listRows),
+    ],
+  });
+}
 
-            const hint = notes === "" ? undefined : notes;
+function ingredientChoices(
+  h: Html.H<typeof Message.Type>,
+  listRows: ReturnType<typeof ingredientRows>,
+) {
+  return Field(h, {
+    key: "ingredients",
+    kind: "group",
+    label: "Ingredients to add",
+    control: (group) =>
+      Stack(h, {
+        element: group.group(h.div),
+        gap: "small",
+        children: [
+          Text(h, { tone: "muted", children: ["Uncheck ingredients you already have."] }),
+          Stack(h, {
+            element: h.ul,
+            gap: "xsmall",
+            children: listRows.map(({ text, index, included, onList, repeated }) => {
+              const notes = [onList && "Already on the list", repeated && "Repeated ingredient"]
+                .filter((text) => text !== false)
+                .join(". ");
 
-            const line = Field(h, {
-              key: String(index),
-              kind: "checkbox",
-              label: text,
-              hint,
-              disabled: onList || repeated,
-              control: (field) =>
-                Checkbox(h, {
-                  field,
-                  checked: included,
-                  onToggle: (included) => Message.ChangedIngredient({ index, included }),
-                }),
-            });
+              const hint = notes === "" ? undefined : notes;
 
-            return h.li
-              .key(String(index))
-              .class("ingredient-review-line")
-              .attr("data-noted", hint === undefined ? undefined : "")
-              .children(line);
+              const line = Field(h, {
+                key: String(index),
+                memberOf: group,
+                kind: "checkbox",
+                label: text,
+                hint,
+                disabled: onList || repeated,
+                control: (field) =>
+                  Checkbox(h, {
+                    field,
+                    checked: included,
+                    onToggle: (included) => Message.ChangedIngredient({ index, included }),
+                  }),
+              });
+
+              return h.li.key(String(index)).class("ingredient-review-line").children(line);
+            }),
           }),
-        ),
-        listRows.every(({ included }) => !included) && status(h, "No ingredients selected."),
-      ),
-  );
+          listRows.every(({ included }) => !included) && status(h, "No ingredients selected."),
+        ],
+      }),
+  });
 }
 
 function reviewing(
@@ -489,16 +510,19 @@ function reviewing(
     Option.contains(AsyncResult.error(reads.meal), "unavailable") ||
     Option.contains(AsyncResult.error(reads.destination), "unavailable");
 
-  const back = Button(h, {
+  const back = IconButton(h, {
+    icon: chevronLeft,
     label: "Back to ingredients",
     ref: BackButton,
     onPress: Message.ClickedBack(),
   });
 
-  return h.div
-    .class("ingredient-review-section")
-    .children(
-      h.div.class("ingredient-review-inline").children(back),
+  return Stack(h, {
+    children: [
+      Row(h, {
+        children: [back, Text(h, { strong: true, children: [`Add to ${review.list.name}`] })],
+        grow: "last",
+      }),
       needsReview &&
         problem(
           h,
@@ -506,14 +530,14 @@ function reviewing(
             ? "Couldn’t check the latest meal and list. Go back to try again."
             : "The meal or list changed. Go back to review the latest ingredients.",
         ),
-      note(h, `Add to ${review.list.name}`),
-      h.ul
-        .class("ingredient-review-lines ingredient-review-selected")
-        .children(
-          review.lines.map((text) => h.li.key(text).class("ingredient-review-line").children(text)),
-        ),
+      h.div.class("ingredient-review-line").children(
+        List(h, {
+          children: review.lines.map((text) => ListRow(h, { key: text, title: text })),
+        }),
+      ),
       waiting && !needsReview && status(h, "Checking the latest meal and list…"),
-    );
+    ],
+  });
 }
 
 /** The buttons of the current step. At most two, so they share one row. */
@@ -536,7 +560,8 @@ function stepActions(
 
       const next = Button(h, {
         key: "review",
-        label: "Review selected ingredients",
+        label: "Review",
+        accessibleLabel: "Review selected ingredients",
         variant: "primary",
         ref: ReviewButton,
         disabled: review === undefined || review.lines.length === 0,
@@ -550,7 +575,8 @@ function stepActions(
 
       const add = Button(h, {
         key: "add",
-        label: `Add ${review.lines.length} to list`,
+        label: `Add ${review.lines.length}`,
+        accessibleLabel: `Add ${review.lines.length} to list`,
         variant: "primary",
         disabled: latest === undefined || !sameReview(latest, review),
         onPress: Message.ClickedAdd(),
@@ -561,7 +587,8 @@ function stepActions(
     Sending: ({ attempt, retry }) => [
       Button(h, {
         key: "add",
-        label: retry ? "Retry add" : `Add ${attempt.review.lines.length} to list`,
+        label: retry ? "Retry add" : `Add ${attempt.review.lines.length}`,
+        accessibleLabel: retry ? undefined : `Add ${attempt.review.lines.length} to list`,
         variant: "primary",
         pending: true,
       }),
@@ -753,11 +780,13 @@ export const IngredientReviewNoDeps = Html.component({
       .ref(ReviewStep)
       .class("ingredient-review-step")
       .attrs({ tabindex: "-1", role: "group", "aria-label": "Add ingredients" })
-      .children(rejection !== null && problem(h, rejectionText[rejection]), body);
+      .children(
+        Stack(h, { children: [rejection !== null && problem(h, rejectionText[rejection]), body] }),
+      );
 
     return Dialog(h, {
       open: true,
-      title: "Add ingredients",
+      title: "Add to list",
       description: AsyncResult.isSuccess(h.queries.meal)
         ? h.queries.meal.value.name
         : initialMeal.name,
