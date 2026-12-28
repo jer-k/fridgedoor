@@ -1,28 +1,22 @@
 .today-weather {
+  grid-column: 1 / -1;
   min-inline-size: 0;
 }
 
-@container today (max-width: 30rem) {
-  .today-dashboard:not([data-density="wall"]) .today-overview-copy:has(.today-weather) {
-    display: contents;
-  }
+.today-overview .today-weather-pending {
+  grid-column: 1 / -1;
+  --weather-row: calc(1.4 * (var(--fd-ui-text-body) + var(--fd-ui-text-caption)));
+  min-block-size: calc(var(--weather-row) + var(--fd-ui-spacing));
+}
 
-  .today-overview:has(.today-weather) > .today-orchard {
-    grid-row: 1 / 3;
-    grid-column: 2;
-  }
-
-  .today-weather {
-    grid-column: 1 / -1;
+@container today (max-width: 36rem) {
+  .today-overview .today-weather-pending {
+    min-block-size: calc(2 * var(--weather-row) + 5 * var(--fd-ui-spacing));
   }
 }
 
-@container today (min-width: 66rem) {
-  .today-dashboard[data-density="wall"] .today-overview-copy:has(.today-weather) {
-    flex: 1 1 32rem;
-  }
-
-  .today-dashboard[data-density="wall"] .today-overview-copy .today-weather {
-    flex: 1 1 100%;
+@container today (max-width: 20rem) {
+  .today-overview .today-weather-pending {
+    min-block-size: calc(3 * var(--weather-row) + 9 * var(--fd-ui-spacing));
   }
 }

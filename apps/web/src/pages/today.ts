@@ -35,6 +35,10 @@ const RefreshLayout = Command.make("today/RefreshLayout", {}, () => GetTodayLayo
 
 const announcementsDialogId = "today-announcements-dialog";
 
+const customizeId = "today-customize";
+
+const headingId = "today-heading";
+
 const timersDialogId = "today-kitchen-timers-dialog";
 
 function currentLayout(
@@ -102,11 +106,15 @@ export const TodayPageNoDeps = Html.component({
     return {
       kitchenTimers: Component.child(KitchenTimers, {
         key: "kitchen-timers",
-        props: { alertsOnly: timersHidden, dialogId: timersDialogId },
+        props: { alertsOnly: timersHidden, dialogId: timersDialogId, fallbackFocusId: headingId },
       }),
       announcements: Component.child(TodayAnnouncements, {
         key: "announcements",
-        props: { hidden: announcementsHidden, dialogId: announcementsDialogId },
+        props: {
+          hidden: announcementsHidden,
+          dialogId: announcementsDialogId,
+          fallbackFocusId: customizeId,
+        },
       }),
     };
   },
@@ -153,7 +161,7 @@ export const TodayPageNoDeps = Html.component({
     const layout = currentLayout(result);
     const failed = AsyncResult.isFailure(result);
     const loading = layout === null && !failed;
-    const { widgets, timersHidden, announcementsHidden } = widgetVisibility(layout, loading);
+    const { widgets } = widgetVisibility(layout, loading);
 
     const editableLayout: typeof result =
       layout !== null
@@ -205,7 +213,7 @@ export const TodayPageNoDeps = Html.component({
         layoutEditor: TodayLayoutEditor(h, {
           props: {
             layout: editableLayout,
-            focusAfterAnnouncements: announcementsHidden ? announcementsDialogId : undefined,
+            triggerId: customizeId,
           },
         }),
         layoutFeedback,
@@ -218,7 +226,7 @@ export const TodayPageNoDeps = Html.component({
         memberId: member,
         widgets,
         loadingLayout: loading,
-        focusAfterTimers: timersHidden ? timersDialogId : undefined,
+        headingId,
         showAnnouncements: true,
         showKitchenTimers: true,
         showLayoutEditor: true,

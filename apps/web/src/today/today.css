@@ -1,5 +1,5 @@
 .today-dashboard {
-  --today-card-padding: clamp(0.875rem, 2cqi, 1.5rem);
+  --today-card-padding: calc(4 * var(--fd-ui-spacing));
 
   container: today / inline-size;
   display: grid;
@@ -15,45 +15,45 @@
   padding-block-start: 0;
 }
 
-.today-overview,
-.today-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--today-orchard-column);
-  align-items: center;
-  gap: clamp(0.5rem, 2cqi, 1.5rem);
-  padding-inline: min(1cqi, 0.75rem);
-}
-
 .today-overview {
-  --today-orchard-column: min(44%, 18rem);
-  padding-block: var(--fd-orchard-gap);
-}
-
-.today-overview-copy {
   display: grid;
-  gap: 0.25rem;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  padding-inline: calc(var(--today-card-padding) + 1px);
 }
 
-.today-overview time {
-  color: var(--fd-orchard-muted);
+.today-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(0px, 100% - 8rem, min(42%, 18rem));
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.today-clock {
+  min-block-size: 1lh;
   font-weight: 650;
-}
-
-.today-overview h1 {
-  margin: 0;
-  font-family: var(--fd-orchard-heading-font);
-  font-size: clamp(2.25rem, 1.65rem + 3cqi, 3.75rem);
-  font-weight: 560;
-  letter-spacing: var(--fd-orchard-heading-spacing);
-  line-height: 1.08;
-}
-
-.today-overview .today-clock {
-  color: var(--fd-orchard-ink);
   font-size: clamp(1.25rem, 1rem + 1.5cqi, 2rem);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.today-tools {
+  display: grid;
+  align-items: start;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 1rem;
+  min-block-size: max(
+    var(--fd-orchard-target-size),
+    1.4 * (var(--fd-ui-text-body) + var(--fd-ui-text-caption))
+  );
+}
+
+.today-overview-date {
+  grid-column: 1 / -1;
+  color: var(--fd-orchard-muted);
+  font-weight: 650;
 }
 
 .today-dashboard:not([data-custom-layout]):has(.today-agenda [data-part="day-button"])
@@ -61,37 +61,50 @@
   display: none;
 }
 
-.today-overview-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  grid-column: 1 / -1;
-  min-inline-size: 0;
-}
-
-.today-overview-controls:empty {
-  display: none;
-}
-
-.today-dashboard[data-density="wall"] > .today-overview {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  padding: 0.25rem 0.2rem;
+.today-dashboard[data-density="wall"] .today-overview {
   font-size: var(--fd-orchard-wall-text);
 }
 
-.today-dashboard[data-density="wall"] .today-overview-copy {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem clamp(0.75rem, 2cqi, 1.5rem);
+.today-dashboard[data-density="wall"] .today-masthead {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
-.today-dashboard[data-density="wall"] .today-overview h1 {
-  font-size: clamp(1.75rem, 1.4rem + 1cqi, 2.5rem);
+.today-pending-members {
+  min-block-size: 44px;
+}
+
+@container today (max-width: 26rem) {
+  .today-pending-members {
+    min-block-size: calc(88px + 2 * var(--fd-ui-spacing));
+  }
+}
+
+@container today (max-width: 17rem) {
+  .today-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container today (max-width: 21rem) {
+  .today-dashboard[data-density="wall"] .today-layout-control {
+    margin-inline-end: calc(-1 * var(--today-card-padding));
+  }
+
+  .today-dashboard[data-density="wall"] .today-masthead,
+  .today-dashboard[data-density="wall"] .today-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today-dashboard[data-density="wall"] .today-tools {
+    grid-auto-rows: minmax(var(--fd-orchard-target-size), auto);
+  }
+}
+
+@container today (min-width: 68rem) {
+  .today-dashboard[data-density="wall"] .today-overview {
+    grid-template-columns: clamp(19rem, 26cqi, 23rem) minmax(0, 1fr) 40%;
+    row-gap: 0.25rem;
+  }
 }
 
 .today-orchard {
@@ -141,7 +154,10 @@
 }
 
 .today-hero {
-  --today-orchard-column: clamp(12%, 100% - 14rem, min(36%, 29rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(12%, 100% - 14rem, min(36%, 29rem));
+  align-items: center;
+  gap: clamp(0.5rem, 2cqi, 1.5rem);
   padding-inline: calc(var(--today-card-padding) + 1px) 0;
 }
 

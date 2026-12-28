@@ -248,6 +248,7 @@ export const KitchenTimersNoDeps = Html.component({
   props: Schema.Struct({
     alertsOnly: Schema.optional(Schema.Boolean),
     dialogId: Schema.optional(Schema.String),
+    fallbackFocusId: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -519,7 +520,7 @@ export const KitchenTimersNoDeps = Html.component({
       title: "Kitchen timers",
       keepOpenOnOutsidePress: true,
       focusTitle: !enteredForm,
-      triggerId,
+      triggerId: showTrigger ? triggerId : h.props.fallbackFocusId,
       onSubmit: Message.SubmittedStart(),
       onClose: Message.ClosedTimers(),
       children: [

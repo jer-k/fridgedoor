@@ -201,6 +201,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
   props: Schema.Struct({
     hidden: Schema.optional(Schema.Boolean),
     dialogId: Schema.optional(Schema.String),
+    fallbackFocusId: Schema.optional(Schema.String),
   }),
   restore: false,
   model: Schema.Struct({
@@ -753,7 +754,11 @@ export const TodayAnnouncementsNoDeps = Html.component({
       id: dialogId,
       open: panel !== null,
       title: panelTitle,
-      triggerId: showListTrigger && !model.openedByPost ? viewId : postId,
+      triggerId: hidden
+        ? h.props.fallbackFocusId
+        : showListTrigger && !model.openedByPost
+          ? viewId
+          : postId,
       openMethod: model.openMethod,
       keepOpenOnOutsidePress: true,
       onClose: Message.RequestedClose(),

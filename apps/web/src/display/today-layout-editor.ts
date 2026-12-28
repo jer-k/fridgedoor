@@ -1,3 +1,4 @@
+import { Button } from "#components/ui/button";
 import { readWaiting } from "#queries/retry-failed-read";
 import { DiscardQuestion } from "#components/discard-question";
 import { DragArea, DragAreaEvents, reorder } from "#components/drag-area";
@@ -162,7 +163,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
   name: "TodayLayoutEditor",
   props: Schema.Struct({
     layout: AsyncResult.Schema({ success: TodayLayout, error: DisplayReadFailed }),
-    focusAfterAnnouncements: Schema.optional(Schema.String),
+    triggerId: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -457,10 +458,12 @@ export const TodayLayoutEditorNoDeps = Html.component({
       },
       view: (dialog) =>
         h.div.class("today-layout-control").children(
-          dialog
-            .trigger(h.button.class("today-action"))
-            .attr("data-final-focus", h.props.focusAfterAnnouncements)
-            .children("Customize Today"),
+          Button(h, {
+            label: "Customize",
+            accessibleLabel: "Customize Today",
+            id: h.props.triggerId,
+            part: dialog.trigger,
+          }),
           dialog.portal(h.div)?.children(
             dialog.backdrop(h.div.class("editor-backdrop")),
             dialog.viewport(h.div.class("editor-viewport today-layout-viewport")).children(
