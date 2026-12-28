@@ -8,7 +8,10 @@ it.effect("links empty households directly to member setup", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(FirstRunNoDeps, { settingsHref: "/settings?density=wall" });
 
-    scene.expect(Locator.tag("h2")).toHaveText("Set up your household");
-    scene.expect(Locator.tag("a")).toHaveAttributes({ href: "/settings?density=wall" });
+    scene.expect(Locator.tag("h2")).toHaveText("Who lives here?");
+    scene.expect(Locator.tag("a")).toHaveAttributes({
+      href: "/settings?density=wall",
+      "aria-label": "Add household members",
+    });
   }),
 );

@@ -23,7 +23,6 @@ rules select by element, so they can reach library elements:
 - `calendar/month-view.css`: `.calendar-month-status p`
 - `components/calendar-details.css`: `.calendar-details > h2`, `.calendar-details > p`
 - `components/event-card.css`: `.fd-event-card > :is(h2, p)`
-- `components/first-run.css`: `.first-run h2`, `.first-run p`
 - `components/gallery-look.css`: `:where([data-carousel-root], [data-pager-root], [data-lightbox-root]) :where(button:disabled)`
 - `components/time-grid.css`: `.fd-time-grid[data-calendar-root][data-view] button`, `.fd-time-grid [data-part="timed-group"] > span`, `.fd-time-grid[data-calendar-root][data-view] button[data-selected]`, `.fd-time-grid[data-calendar-root][data-view] button:hover`, `.fd-time-grid [data-part="timed-group"]:hover > span`
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`

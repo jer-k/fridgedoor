@@ -1969,7 +1969,7 @@ test("sets up a household, assigns the first task, completes it and undoes it", 
   const density = testInfo.project.name.includes("wall") ? "&density=wall" : "";
   await page.goto(`${emptyHousehold}/?view=by-person${density}`);
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Set up your household" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Who lives here?" })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Tasks" })).toHaveCount(0);
   await expectNoPageOverflow(page);
 
