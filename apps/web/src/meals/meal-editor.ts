@@ -8,6 +8,7 @@ import { Button } from "#components/ui/button";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { Stack } from "#components/ui/stack";
 import { Select } from "#components/ui/select";
 import {
   MealsMessage as Message,
@@ -337,15 +338,14 @@ export function MealEditor(
             message: "Check the highlighted recipe fields and try again.",
           }),
         ),
-      h.div
-        .key("fields")
-        .class("meals-fields")
-        .attrs({ role: "group", "aria-disabled": locked ? "true" : undefined })
-        .children(
-          dinner
-            ? DinnerFields(h, draft, meals, invalid, locked)
-            : RecipeFields(h, draft.recipe, invalid, locked),
-        ),
+      Stack(h, {
+        element: h.div
+          .key("fields")
+          .attrs({ role: "group", "aria-disabled": locked ? "true" : undefined }),
+        children: dinner
+          ? DinnerFields(h, draft, meals, invalid, locked)
+          : RecipeFields(h, draft.recipe, invalid, locked),
+      }),
       busy && h.p.key("saving").class("meals-note").attr("role", "status").children("Saving…"),
       (status === "unconfirmed" || status === "missing") && WriteFailure(h, status, dinner),
       dinner && status === "conflict" && DinnerConflict(h, currentDinner),

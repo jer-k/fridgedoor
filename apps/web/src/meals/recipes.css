@@ -67,8 +67,7 @@
 }
 
 .recipe-card-meta,
-.recipe-card-actions,
-.recipe-step-actions {
+.recipe-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -120,15 +119,10 @@
   overflow-wrap: anywhere;
 }
 
-.meals-fields,
 .meals-review {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.9em;
   min-inline-size: 0;
-}
-
-.meals-review {
   gap: 0.5em;
 }
 
@@ -233,60 +227,6 @@
   border: 0;
 }
 
-.recipe-step-fields legend {
-  font-weight: 650;
-}
-
-.recipe-step-fields > p {
-  margin: 0;
-}
-
-.recipe-steps-error {
-  color: var(--fd-orchard-danger);
-}
-
-.meals-fields p.recipe-field-hint {
-  margin-block: -0.5em 0;
-}
-
-.recipe-step-editor {
-  display: grid;
-  gap: 0.5em;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recipe-step-editor li {
-  display: grid;
-  container-type: inline-size;
-  min-inline-size: 0;
-  gap: 0.45em;
-  padding: 0.6em;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-}
-
-.recipe-step-add,
-.recipe-step-actions > div {
-  display: grid;
-}
-
-.recipe-step-add {
-  justify-self: start;
-}
-
-@container (max-width: 16em) {
-  .recipe-step-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .recipe-step-actions > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
 .recipe-conflict-details summary {
   align-content: center;
   min-block-size: var(--fd-orchard-target-size);
@@ -315,8 +255,7 @@
     font-size: var(--fd-ui-text-body);
   }
 
-  :where([data-density="wall"], .app[data-wall])
-    :is(.recipe-facts dt, .recipe-step-fields > p, .meals-fields p.recipe-field-hint) {
+  :where([data-density="wall"], .app[data-wall]) .recipe-facts dt {
     font-size: var(--fd-ui-text-caption);
   }
 

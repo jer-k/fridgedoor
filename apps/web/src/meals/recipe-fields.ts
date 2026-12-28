@@ -1,5 +1,13 @@
 import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
+import { Grid } from "#components/ui/grid";
+import { IconButton } from "#components/ui/icon-button";
+import { chevronDown } from "#components/ui/icons/chevron-down";
+import { chevronUp } from "#components/ui/icons/chevron-up";
+import { plus } from "#components/ui/icons/plus";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Input } from "#components/ui/input";
 import { Textarea } from "#components/ui/textarea";
 import { validateRecipe, type RecipeDraft, RecipeEdit } from "#domain/recipe-draft";
@@ -115,7 +123,8 @@ function CookingSteps(
 ) {
   const hint = h.id("recipe-steps-hint");
 
-  const add = Button(h, {
+  const add = IconButton(h, {
+    icon: plus,
     label: "Add step",
     ref: AddCookingStep,
     disabled: locked || draft.steps.length >= 100,
@@ -126,74 +135,77 @@ function CookingSteps(
     .class("recipe-step-fields")
     .attr("aria-describedby", hint)
     .children(
-      h.legend("Cooking steps (optional)"),
-      h.p
-        .attr("id", hint)
-        .class(error === undefined ? "meals-empty" : "recipe-steps-error")
-        .children(
+      Text(h, { element: h.legend, strong: true, children: ["Cooking steps (optional)"] }),
+      Text(h, {
+        element: h.p.attr("id", hint),
+        tone: error === undefined ? "muted" : "danger",
+        size: "caption",
+        children: [
           error ??
             (draft.steps.length === 100
               ? "This recipe has 100 steps."
               : "Add each step in the order you want to cook it."),
-        ),
+        ],
+      }),
       draft.steps.length > 0 &&
-        h.ol
-          .class("recipe-step-editor")
-          .attr("role", "list")
-          .children(
-            draft.steps.map(({ id, text }, index) => {
-              const position = index + 1;
+        Stack(h, {
+          element: h.ol,
+          gap: "large",
+          children: draft.steps.map(({ id, text }, index) => {
+            const position = index + 1;
 
-              const field = Field(h, {
-                key: `step-${id}`,
-                label: `Step ${position}`,
-                error: stepErrors?.[index],
-                control: (control) =>
-                  Textarea(h, {
-                    field: control,
-                    ref: cookingStepInput(id),
-                    value: text,
-                    rows: 2,
-                    maxLength: 2000,
-                    readOnly: locked,
-                    onInput: (text) => Edited(RecipeEdit.cases.ChangedStep.make({ id, text })),
-                  }),
-              });
+            const field = Field(h, {
+              key: `step-${id}`,
+              label: `Step ${position}`,
+              error: stepErrors?.[index],
+              control: (control) =>
+                Textarea(h, {
+                  field: control,
+                  ref: cookingStepInput(id),
+                  value: text,
+                  rows: 2,
+                  maxLength: 2000,
+                  readOnly: locked,
+                  onInput: (text) => Edited(RecipeEdit.cases.ChangedStep.make({ id, text })),
+                }),
+            });
 
-              const up = Button(h, {
-                label: "Move up",
-                accessibleLabel: `Move up step ${position}`,
-                ref: moveCookingStepButton(id, -1),
-                disabled: locked || index === 0,
-                onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: -1 })),
-              });
+            const up = IconButton(h, {
+              icon: chevronUp,
+              label: `Move up step ${position}`,
+              keepFocusWhenDisabled: true,
+              ref: moveCookingStepButton(id, -1),
+              disabled: locked || index === 0,
+              onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: -1 })),
+            });
 
-              const down = Button(h, {
-                label: "Move down",
-                accessibleLabel: `Move down step ${position}`,
-                ref: moveCookingStepButton(id, 1),
-                disabled: locked || position === draft.steps.length,
-                onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: 1 })),
-              });
+            const down = IconButton(h, {
+              icon: chevronDown,
+              label: `Move down step ${position}`,
+              keepFocusWhenDisabled: true,
+              ref: moveCookingStepButton(id, 1),
+              disabled: locked || position === draft.steps.length,
+              onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: 1 })),
+            });
 
-              const remove = Button(h, {
-                label: "Remove",
-                accessibleLabel: `Remove step ${position}`,
-                disabled: locked,
-                onPress: Edited(RecipeEdit.cases.RemovedStep.make({ id })),
-              });
+            const remove = Button(h, {
+              label: "Remove",
+              accessibleLabel: `Remove step ${position}`,
+              disabled: locked,
+              onPress: Edited(RecipeEdit.cases.RemovedStep.make({ id })),
+            });
 
-              return h.li
-                .key(String(id))
-                .children(
-                  h.div.class(locked ? "meals-locked" : "").children(field),
-                  h.div
-                    .class("recipe-step-actions")
-                    .children(h.div.children(up), h.div.children(down), h.div.children(remove)),
-                );
-            }),
-          ),
-      h.div.class("recipe-step-add").children(add),
+            return Stack(h, {
+              element: h.li.key(String(id)),
+              gap: "small",
+              children: [
+                h.div.class(locked ? "meals-locked" : "").children(field),
+                Row(h, { justify: "end", gap: "small", children: [up, down, remove] }),
+              ],
+            });
+          }),
+        }),
+      Row(h, { justify: "end", children: [add] }),
     );
 }
 
@@ -237,10 +249,12 @@ export function RecipeFields(
 
   return [
     name,
-    h.div.class("editor-grid").children(prepMinutes, portions),
-    h.p
-      .class("meals-empty recipe-field-hint")
-      .children("Prep time and portions are optional. Leave either blank to clear it."),
+    Grid(h, { minColumn: "medium", children: [prepMinutes, portions] }),
+    Text(h, {
+      tone: "muted",
+      size: "caption",
+      children: ["Prep time and portions are optional. Leave either blank to clear it."],
+    }),
     ingredients,
     CookingSteps(h, draft, errors?.steps, validation?.stepErrors, locked),
   ];
