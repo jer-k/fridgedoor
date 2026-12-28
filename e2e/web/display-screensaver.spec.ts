@@ -1292,6 +1292,9 @@ test("imports selected JPEGs on this browser without a directory picker @phone",
 
   await expect(choose).toBeEnabled();
   await expect(panel.getByRole("button", { name: "Choose album folder" })).toHaveCount(0);
+  await expect(
+    panel.getByRole("heading", { name: "Private photos on this browser", level: 3 }),
+  ).toBeVisible();
   await expect(panel).toContainText("this browser only");
   const second = info.outputPath("synthetic-private-second.jpg");
   await copyFile(path, second);

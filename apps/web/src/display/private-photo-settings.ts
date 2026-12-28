@@ -1,6 +1,9 @@
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount, UiSchema } from "effect/ui";
@@ -655,21 +658,22 @@ export const PrivatePhotoSettings = Html.component({
     const chooseButton = Button(h, {
       key: "choose",
       label: "Choose private photos",
-      variant: shown.folderSupported ? "secondary" : "primary",
       pending: running === "choose",
       disabled: shown.chooseDisabled || shown.review,
     });
 
     const approveButton = Button(h, {
       key: "approve",
-      label: "Approve playback on this browser",
+      label: "Approve playback",
+      accessibleLabel: "Approve playback on this browser",
       pending: running === "approve",
       disabled: shown.approveDisabled,
     });
 
     const removeButton = Button(h, {
       key: "remove",
-      label: "Remove private photos from this browser",
+      label: "Remove private photos",
+      accessibleLabel: "Remove private photos from this browser",
       pending: running === "remove",
     });
 
@@ -685,69 +689,96 @@ export const PrivatePhotoSettings = Html.component({
         .attr("hidden", visible ? undefined : "")
         .children(button);
 
+    const importing = shown.review || running === "folder" || running === "choose";
+
+    const preview = h.div
+      .class("private-photo-previews")
+      .attrs({
+        "data-private-photo-action": "previews",
+        tabindex: "0",
+        role: "group",
+        "aria-label": "Review selected photos",
+      })
+      .attr("hidden", shown.review ? undefined : "");
+
+    const sources = Row(h, {
+      justify: "end",
+      gap: "small",
+      children: [
+        slot(
+          "folder",
+          Button(h, {
+            label: "Choose album folder",
+            disabled: shown.chooseDisabled || shown.review,
+            pending: running === "folder",
+          }),
+          shown.folderSupported,
+        ),
+        slot("choose", chooseButton),
+      ],
+    });
+
+    const review = Row(h, {
+      justify: "end",
+      gap: "small",
+      children: [
+        slot("cancel", Button(h, { label: "Cancel", accessibleLabel: "Cancel import" }), importing),
+        slot(
+          "save",
+          Button(h, {
+            label: shown.replacing ? "Replace" : "Save",
+            accessibleLabel: shown.replacing ? "Replace saved photos" : "Save photos here",
+            variant: "primary",
+            pending: running === "save",
+            disabled: shown.chooseDisabled,
+          }),
+          shown.review || running === "save",
+        ),
+      ],
+    });
+
+    const playback = Row(h, {
+      justify: "end",
+      gap: "small",
+      children: [slot("approve", approveButton), slot("remove", removeButton)],
+    });
+
     return h.div
-      .class("settings-card private-photo-settings")
       .attr("hidden", shown.hidden ? "" : undefined)
       .onMount(ManagePrivatePhotos({ id: h.props.id }))
       .children(
         Card(h, {
           title: "Private photos on this browser",
+          headingLevel: 3,
           children: [
-            h.p
-              .class("settings-card-note")
-              .children(
+            Text(h, {
+              tone: "muted",
+              children: [
                 shown.folderSupported
                   ? "Export a Google Photos or iCloud Photos album to one folder of JPEGs. Unzip it first. No subfolders."
                   : "No folder picker here. Choose the JPEGs from an exported Google Photos or iCloud Photos album.",
-              ),
-            h.p
-              .class("settings-card-note")
-              .children(
+              ],
+            }),
+            Text(h, {
+              tone: "muted",
+              children: [
                 `One-time copy in this browser only. No sync. Your device controls available sources. Up to ${photoLimit} JPEGs, 12 MiB and 24 MP each, 64 MiB total after resizing.`,
-              ),
-            h.p.class("settings-card-note").attr("role", "status").children(shown.status),
+              ],
+            }),
+            Text(h, { element: h.p.attr("role", "status"), children: [shown.status] }),
             errorAlert,
-            h.div
-              .class("private-photo-actions")
-              .attr("hidden", shown.actions ? undefined : "")
-              .children(
-                slot(
-                  "folder",
-                  Button(h, {
-                    label: "Choose album folder",
-                    variant: "primary",
-                    disabled: shown.chooseDisabled || shown.review,
-                    pending: running === "folder",
-                  }),
-                  shown.folderSupported,
-                ),
-                slot("choose", chooseButton),
-                h.div
-                  .attrs({
-                    "data-private-photo-action": "previews",
-                    tabindex: "0",
-                    role: "group",
-                    "aria-label": "Review selected photos",
-                  })
-                  .attr("hidden", shown.review ? undefined : ""),
-                slot(
-                  "save",
-                  Button(h, {
-                    label: shown.replacing ? "Replace saved photos" : "Save photos here",
-                    variant: "primary",
-                    pending: running === "save",
-                    disabled: shown.chooseDisabled,
-                  }),
-                  shown.review || running === "save",
-                ),
-                slot(
-                  "cancel",
-                  Button(h, { label: "Cancel import" }),
-                  shown.review || running === "folder" || running === "choose",
-                ),
-                slot("approve", approveButton),
-                slot("remove", removeButton),
-              ),
+            h.div.attr("hidden", shown.actions ? undefined : "").children(
+              Stack(h, {
+                children: [
+                  sources,
+                  preview,
+                  h.div
+                    .attr("hidden", importing || running === "save" ? undefined : "")
+                    .children(review),
+                  playback,
+                ],
+              }),
+            ),
           ],
         }),
       );
