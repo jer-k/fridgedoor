@@ -1,5 +1,6 @@
 import { DiscardQuestion } from "#components/discard-question";
 import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Stack } from "#components/ui/stack";
 import { Row } from "#components/ui/row";
 import { Text } from "#components/ui/text";
@@ -624,7 +625,8 @@ export const CountdownSettingsNoDeps = Html.component({
         children: ["Loading countdowns…"],
       });
 
-    const reload = Button(h, {
+    const reload = IconButton(h, {
+      icon: refreshCw,
       label: "Reload countdowns",
       pending: readWaiting(countdowns),
       onPress: Message.ClickedReload(),

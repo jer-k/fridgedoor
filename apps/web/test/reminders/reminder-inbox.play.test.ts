@@ -137,11 +137,9 @@ it.effect("preserves an exact retry through a pause and can recover with a read 
     mounted.setProps(inboxProps);
     yield* settle;
 
-    const refresh = [...root.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "Refresh reminders",
-    );
+    const refresh = root.querySelector<HTMLButtonElement>('button[aria-label="Refresh reminders"]');
 
-    assert.isDefined(refresh);
+    assert.isNotNull(refresh);
     expect(mounted.model()?.retry?.payload.operationId).toBe(operationId);
     refresh.click();
     yield* settle;
