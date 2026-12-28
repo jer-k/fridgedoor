@@ -22,7 +22,6 @@ rules select by element, so they can reach library elements:
 - `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`
 - `calendar/event-editor.css`: `.event-editor-field :is(input, select)`, which only the schedule review still uses
 - `calendar/event-preparation-editor.css`: `.event-preparation-editor :is(h3, p)`, `.event-preparation-editor form p`, `.event-preparation-editor select`
-- `calendar/event-travel-editor.css`: `.event-travel-editor :is(h3, p)`, `.event-travel-editor input`, `.event-travel-editor input:focus-visible`
 - `calendar/month-view.css`: `.calendar-month-status p`
 - `calendar/schedule-review.css`: `.schedule-review .event-editor-field select`, `.schedule-loss input`, `.schedule-actions button[aria-disabled="true"]`
 - `components/calendar-details.css`: `.calendar-details > h2`, `.calendar-details > p`

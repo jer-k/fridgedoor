@@ -108,7 +108,7 @@ test("protects a Calendar travel draft through conflicts and retries the same se
 
     if (putBodies.length === 1) await setTravel(request, travelUrl, 20);
 
-    if (putBodies.length === 2) {
+    if (putBodies.length === 2 || putBodies.length === 4) {
       await expect(await route.fetch()).toBeOK();
       await route.abort();
     } else {
@@ -126,9 +126,17 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   const save = travel.getByRole("button", { name: "Save travel time" });
   await expect(travel).toContainText("Applies to all occurrences of this event for the household.");
   await expect(details.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await expect(input).toHaveAttribute("inputmode", "numeric");
+  await input.fill("1.5");
+  await expect(input).toHaveValue("1.5");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(save).toBeDisabled();
+  await input.fill("");
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  await expect(save).toBeDisabled();
   await input.fill("1441");
   await expect(save).toBeDisabled();
-  await input.fill("3");
+  await input.fill("003");
   const refresh = Promise.withResolvers<void>();
   const held = Promise.withResolvers<void>();
   await page.route(
@@ -151,7 +159,7 @@ test("protects a Calendar travel draft through conflicts and retries the same se
     await expect(input).toBeVisible();
     await expect(input).toBeFocused();
     await page.keyboard.type("5");
-    await expect(input).toHaveValue("35");
+    await expect(input).toHaveValue("0035");
   } finally {
     refresh.resolve();
   }
@@ -160,7 +168,7 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   await save.press("Enter");
   await expect(travel.getByRole("alert")).toContainText("changed");
   await expect(travel).toContainText("Saved travel time: 20 min");
-  await expect(input).toHaveValue("35");
+  await expect(input).toHaveValue("0035");
   await expect(save).toBeDisabled();
   expect((await getTravel(request, travelUrl)).travelMinutes).toBe(20);
 
@@ -168,6 +176,11 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   await expect(input).toBeFocused();
   await save.press("Enter");
   await expect(travel.getByRole("alert")).toContainText("couldn’t be confirmed");
+  await expect(input).toBeFocused();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveJSProperty("readOnly", true);
+  await expect(input).toHaveValue("0035");
+  await expect(save).toBeDisabled();
   await travel.getByRole("button", { name: "Retry save" }).press("Enter");
   await expect(travel.getByRole("status")).toHaveText("Travel time saved.");
   await expect(input).toBeFocused();
@@ -190,6 +203,14 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   const clear = travel.getByRole("button", { name: "Clear travel time" });
   await expect(clear).toBeEnabled();
   await clear.press("Enter");
+  await expect(travel.getByRole("alert")).toContainText("couldn’t be confirmed");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveJSProperty("readOnly", true);
+  await expect(input).toHaveValue("35");
+  expect((await getTravel(request, travelUrl)).travelMinutes).toBeNull();
+  await travel.getByRole("button", { name: "Retry save" }).press("Enter");
+  await expect(travel.getByRole("status")).toHaveText("Travel time saved.");
+  expect(putBodies[4]).toBe(putBodies[3]);
   await expect(input).toHaveValue("");
   expect((await getTravel(request, travelUrl)).travelMinutes).toBeNull();
 });

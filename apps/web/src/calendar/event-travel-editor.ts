@@ -12,6 +12,15 @@ import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Button } from "../components/ui/button.ts";
+import { Field } from "../components/ui/field.ts";
+import { Heading } from "../components/ui/heading.ts";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
+import { Input } from "../components/ui/input.ts";
+import { Row } from "../components/ui/row.ts";
+import { Stack } from "../components/ui/stack.ts";
+import { Text } from "../components/ui/text.ts";
 import { CalendarApi, DeparturePreparationApi } from "../services/api.ts";
 import { eventReminderExceptionEditor } from "./event-reminder-exception-editor.ts";
 import "./event-travel-editor.css";
@@ -35,7 +44,6 @@ const MinutesInput = Renderer.ref<HTMLInputElement>("TravelMinutesInput");
 
 const focusMinutes = HtmlCommand.Focus.make({
   ref: MinutesInput,
-  options: { preventScroll: true },
 }).pipe(Command.asNoop);
 
 export class RefreshEventTravel extends Command.Service<RefreshEventTravel>()(
@@ -69,7 +77,7 @@ export class SaveEventTravel extends Command.Service<SaveEventTravel>()(
       CalendarApi,
       (api) => (request) =>
         api.events.setTravel(request).pipe(
-          Effect.timeout("6 seconds"),
+          Effect.timeout("3 seconds"),
           Effect.match({
             onSuccess: () => Message.FinishedSave({ issue: null }),
             onFailure: (error) => {
@@ -103,7 +111,7 @@ function sameVersion(left: typeof EventTravel.Type, right: typeof EventTravel.Ty
 }
 
 const save = (params: typeof GetEventTravel.args.Type, payload: typeof EventTravel.Type) =>
-  SaveEventTravel.make({ params, payload }).pipe(Command.afterRefetch("3 seconds"));
+  SaveEventTravel.make({ params, payload }).pipe(Command.afterRefetch("2 seconds"));
 
 export const EventTravelEditorNoDeps = Html.component({
   name: "EventTravelEditor",
@@ -171,7 +179,10 @@ export const EventTravelEditorNoDeps = Html.component({
 
       const payload = { ...draft.base, travelMinutes };
 
-      return $.evolve({ submitted: payload, saving: true }).run(save($.props.params, payload));
+      return $.evolve({ submitted: payload, saving: true }).run(
+        save($.props.params, payload),
+        focusMinutes,
+      );
     },
     ClearedTravel: ($) => {
       const { draft, submitted, issue } = $.model;
@@ -190,9 +201,12 @@ export const EventTravelEditorNoDeps = Html.component({
 
       const payload = { ...travel.value, travelMinutes: null };
 
-      return $.evolve({ submitted: payload, saving: true, saved: false }).run(
-        save($.props.params, payload),
-      );
+      return $.evolve({
+        draft: draft ?? { text: travel.value.travelMinutes.toString(), base: travel.value },
+        submitted: payload,
+        saving: true,
+        saved: false,
+      }).run(save($.props.params, payload), focusMinutes);
     },
     ClickedRetryLoad: ($) =>
       $.model.retrying
@@ -200,7 +214,7 @@ export const EventTravelEditorNoDeps = Html.component({
         : $.evolve({ retrying: true }).run(
             RefreshEventTravel.make($.props.params).pipe(
               Command.as(Message.FinishedRetryRead()),
-              Command.afterRefetch("30 seconds"),
+              Command.afterRefetch("4 seconds"),
             ),
           ),
     FinishedRetryRead: ($) => $.evolve({ retrying: false }),
@@ -253,10 +267,8 @@ export const EventTravelEditorNoDeps = Html.component({
     const busy = saving || readWaiting(result);
     const text = draft?.text ?? current?.travelMinutes?.toString() ?? "";
     const minutes = readMinutes(text);
-    const invalid = draft !== null && minutes === null && !locked;
+    const invalid = text !== "" && minutes === null && !locked;
     const heading = h.id("travel-heading");
-    const input = h.id("travel-minutes");
-    const hint = h.id("travel-hint");
     const disabled = busy || locked;
     const preparation = h.queries.preparation;
 
@@ -267,130 +279,161 @@ export const EventTravelEditorNoDeps = Html.component({
 
     const warning = warn ? h.id("travel-preparation-warning") : undefined;
 
-    return h.section
-      .class("event-travel-editor")
-      .attrs({
+    return Stack(h, {
+      element: h.section.attrs({
         "aria-labelledby": heading,
         "data-prevent-idle": draft !== null || submitted !== null ? "" : undefined,
+        hidden: h.props.suspended ? "" : undefined,
         inert: h.props.suspended ? "" : undefined,
-      })
-      .style({ display: h.props.suspended ? "none" : undefined })
-      .children(
-        h.h3.id(heading).children("Travel time"),
-        h.p("Applies to all occurrences of this event for the household."),
+      }),
+      gap: "small",
+      children: [
+        Heading(h, { level: 3, id: heading, size: "subtitle", children: ["Travel time"] }),
+        Text(h, { children: ["Applies to all occurrences of this event for the household."] }),
         AsyncResult.isInitial(result) &&
-          h.p.attr("role", "status").children("Loading travel time…"),
+          Text(h, { element: h.p.attr("role", "status"), children: ["Loading travel time…"] }),
         AsyncResult.isFailure(result) &&
-          h.div(
-            h.p.attr("role", "alert").children("Couldn’t load the latest travel time."),
-            h.button
-              .class("calendar-action")
-              .attr("type", "button")
-              .on("click", Message.ClickedRetryLoad())
-              .children("Retry travel time"),
-            retrying && h.p.attr("role", "status").children("Retrying travel time…"),
-          ),
+          Row(h, {
+            grow: "first",
+            children: [
+              Text(h, {
+                element: h.p.attr("role", "alert"),
+                tone: "danger",
+                children: ["Couldn’t load the latest travel time."],
+              }),
+              IconButton(h, {
+                label: "Retry travel time",
+                icon: refreshCw,
+                pending: retrying,
+                onPress: Message.ClickedRetryLoad(),
+              }),
+            ],
+          }),
+        retrying &&
+          Text(h, { element: h.p.attr("role", "status"), children: ["Retrying travel time…"] }),
         (current !== null || draft !== null || submitted !== null) &&
-          h.form
-            .attr("novalidate", "")
-            .on("submit", Message.SubmittedTravel())
-            .children(
-              h.label.attr("for", input).children("Travel minutes"),
-              h.input
-                .id(input)
-                .ref(MinutesInput)
-                .attrs({
-                  inputmode: "numeric",
-                  "aria-describedby": warning === undefined ? hint : `${hint} ${warning}`,
-                  "aria-invalid": invalid ? "true" : undefined,
-                  readonly: locked ? "" : undefined,
-                })
-                .value(text)
-                .on("input", ({ value }) => Message.ChangedMinutes({ text: value })),
-              h.p
-                .id(hint)
-                .children(`Enter a whole number from 1 to ${maxTravelMinutes.toLocaleString()}.`),
+          Stack(h, {
+            element: h.form.attr("novalidate", "").on("submit", Message.SubmittedTravel()),
+            gap: "small",
+            children: [
+              Field(h, {
+                key: "travel-minutes",
+                label: "Travel minutes",
+                hint: `Enter a whole number from 1 to ${maxTravelMinutes.toLocaleString()}.`,
+                invalid,
+                control: (field) =>
+                  Input(h, {
+                    field: {
+                      ...field,
+                      part: (element) => field.part(element.attr("aria-describedby", warning)),
+                    },
+                    ref: MinutesInput,
+                    kind: "numeric",
+                    readOnly: locked,
+                    value: text,
+                    onInput: (value) => Message.ChangedMinutes({ text: value }),
+                  }),
+              }),
               warning !== undefined &&
-                h.p
-                  .id(warning)
-                  .children(
+                Text(h, {
+                  element: h.p.id(warning),
+                  tone: "warning",
+                  children: [
                     "Changing or clearing travel time removes preparation links. The chores stay in Tasks.",
-                  ),
-              h.div.class("event-travel-actions").children(
-                h.button
-                  .class("calendar-action")
-                  .attrs({
+                  ],
+                }),
+              Row(h, {
+                justify: "between",
+                gap: "small",
+                children: [
+                  Button(h, {
+                    label: "Clear",
+                    accessibleLabel: "Clear travel time",
+                    describedBy: warning,
+                    disabled: disabled || current?.travelMinutes == null,
+                    onPress: Message.ClearedTravel(),
+                  }),
+                  Button(h, {
+                    label: "Save",
+                    accessibleLabel: "Save travel time",
                     type: "submit",
-                    "aria-describedby": warning,
-                    "aria-disabled":
+                    variant: "primary",
+                    describedBy: warning,
+                    disabled:
                       disabled ||
                       draft === null ||
                       minutes === null ||
-                      minutes === current?.travelMinutes
-                        ? "true"
-                        : undefined,
-                  })
-                  .children("Save travel time"),
-                h.button
-                  .class("calendar-action")
-                  .attrs({
-                    type: "button",
-                    "aria-describedby": warning,
-                    "aria-disabled":
-                      disabled || current?.travelMinutes == null ? "true" : undefined,
-                  })
-                  .on("click", Message.ClearedTravel())
-                  .children("Clear travel time"),
-              ),
-            ),
-        saving && h.p.attr("role", "status").children("Saving travel time…"),
-        saved && h.p.attr("role", "status").children("Travel time saved."),
+                      minutes === current?.travelMinutes,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        saving &&
+          Text(h, { element: h.p.attr("role", "status"), children: ["Saving travel time…"] }),
+        saved && Text(h, { element: h.p.attr("role", "status"), children: ["Travel time saved."] }),
         !saving &&
           conflict &&
-          h.p
-            .attr("role", "alert")
-            .children(
+          Text(h, {
+            element: h.p.attr("role", "alert"),
+            tone: "warning",
+            children: [
               "This event or its travel time changed. Review the event and the latest saved travel time before saving again.",
-            ),
+            ],
+          }),
         issue === "unavailable" &&
-          h.p
-            .attr("role", "alert")
-            .children(
+          Text(h, {
+            element: h.p.attr("role", "alert"),
+            tone: "danger",
+            children: [
               "Travel time couldn’t be saved for this event. Check that it is still a timed event.",
-            ),
+            ],
+          }),
         issue === "unconfirmed" &&
-          h.p
-            .attr("role", "alert")
-            .children(
+          Text(h, {
+            element: h.p.attr("role", "alert"),
+            tone: "warning",
+            children: [
               "The save couldn’t be confirmed. Retry the same change or review the latest saved travel time.",
-            ),
+            ],
+          }),
         (conflict || issue !== null) &&
           !saving &&
-          h.div.class("event-travel-actions").children(
-            current !== null &&
-              !busy &&
-              h.p(
-                current.travelMinutes === null
-                  ? "No travel time is saved."
-                  : `Saved travel time: ${current.travelMinutes} min`,
-              ),
-            issue === "unconfirmed" &&
-              h.button
-                .class("calendar-action")
-                .attr("type", "button")
-                .on("click", Message.ClickedRetrySave())
-                .children("Retry save"),
-            current !== null &&
-              h.button
-                .class("calendar-action")
-                .attrs({
-                  type: "button",
-                  "aria-disabled": busy || !AsyncResult.isSuccess(result) ? "true" : undefined,
-                })
-                .on("click", Message.ClickedUseLatest())
-                .children("Use latest version"),
-          ),
-      );
+          Stack(h, {
+            gap: "small",
+            children: [
+              current !== null &&
+                !busy &&
+                Text(h, {
+                  children: [
+                    current.travelMinutes === null
+                      ? "No travel time is saved."
+                      : `Saved travel time: ${current.travelMinutes} min`,
+                  ],
+                }),
+              Row(h, {
+                gap: "small",
+                justify: "end",
+                children: [
+                  current !== null &&
+                    Button(h, {
+                      label: "Use latest",
+                      accessibleLabel: "Use latest version",
+                      disabled: busy || !AsyncResult.isSuccess(result),
+                      onPress: Message.ClickedUseLatest(),
+                    }),
+                  issue === "unconfirmed" &&
+                    IconButton(h, {
+                      label: "Retry save",
+                      icon: refreshCw,
+                      onPress: Message.ClickedRetrySave(),
+                    }),
+                ],
+              }),
+            ],
+          }),
+      ],
+    });
   },
 });
 
@@ -418,11 +461,14 @@ export function eventTravelEditor<M>(
     uid,
   } = occurrence;
 
-  return h.div.class("event-settings").children(
-    EventTravelEditorNoDeps(h, {
-      key: JSON.stringify([calendarId, uid]),
-      props: { params: { calendarId, uid }, suspended },
-    }),
-    eventReminderExceptionEditor(h, occurrence, suspended),
-  );
+  return Stack(h, {
+    gap: "large",
+    children: [
+      EventTravelEditorNoDeps(h, {
+        key: JSON.stringify([calendarId, uid]),
+        props: { params: { calendarId, uid }, suspended },
+      }),
+      eventReminderExceptionEditor(h, occurrence, suspended),
+    ],
+  });
 }

@@ -247,6 +247,9 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const travelRegion = dialog.getByRole("region", { name: "Travel time", exact: true });
   await expect(travelRegion.getByText(warning, { exact: true })).toBeVisible();
 
+  await expect(travel).toHaveAccessibleDescription(/whole number/u);
+  await expect(travel).toHaveAccessibleDescription(/removes preparation links/u);
+
   for (const name of ["Save travel time", "Clear travel time"])
     await expect(travelRegion.getByRole("button", { name })).toHaveAccessibleDescription(warning);
 
