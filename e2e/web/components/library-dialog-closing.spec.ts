@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
 
-/** It has to have left its starting style, or closing it has nothing to animate. */
 test("a closing dialog keeps its height, and nothing in it can be used", async ({ page }) => {
   await page.goto(`${workbenchURL}DialogExample/emptying?bare`);
   await page.addStyleTag({
