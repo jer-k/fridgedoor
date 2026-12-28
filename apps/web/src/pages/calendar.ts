@@ -526,7 +526,14 @@ export const CalendarPageNoDeps = Html.component({
         );
       }
 
-      const display = { date, timeZone, locale, members: roster, zoneReview: h.props.zoneReview };
+      const display = {
+        editorOpen: editorOpen || review !== null,
+        date,
+        timeZone,
+        locale,
+        members: roster,
+        zoneReview: h.props.zoneReview,
+      };
 
       if (calendarView === "month") {
         return MonthViewNoDeps(h, {
@@ -596,7 +603,7 @@ export const CalendarPageNoDeps = Html.component({
             calendarList !== undefined &&
             roster !== undefined &&
             (member === undefined || memberIds.has(member))
-              ? { now, calendars: visibleCalendars, requestedDate }
+              ? { editorOpen, now, calendars: visibleCalendars, requestedDate }
               : undefined,
           expanded,
           enabled: choresEnabled && calendarView !== "month",

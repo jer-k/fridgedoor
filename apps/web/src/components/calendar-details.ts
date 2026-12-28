@@ -1,3 +1,4 @@
+import { DiscardQuestion } from "./discard-question.ts";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { MemberDetails } from "@fridgedoor/domain/members";
 import type { View } from "effect/ui";
@@ -69,6 +70,8 @@ export interface CalendarDetailsOptions<M, Content, RE = never> {
   readonly content?: Content | undefined;
   /** The one action beside "Close". */
   readonly edit?: View.Content<M, RE> | false | undefined;
+  /** A nested question so Keep editing returns to the same details. */
+  readonly discard?: Parameters<typeof DiscardQuestion<M>>[1];
   /** For details that hold a draft, which a stray press must not close. */
   readonly keepOpenOnOutsidePress?: boolean | undefined;
 }
@@ -85,7 +88,10 @@ export function CalendarDetails<
   onClose: M,
   options: CalendarDetailsOptions<M, Content, RE> = {},
 ) {
-  return Dialog(h, {
+  const content = Stack(h, { children: [details?.content, options.content] });
+  const question = options.discard && DiscardQuestion(h, options.discard);
+
+  return Dialog<M, View.Requirements<typeof content | typeof question>, RE>(h, {
     id: calendarDetailsId(h),
     open: details !== null,
     title: details?.title ?? "",
@@ -93,7 +99,7 @@ export function CalendarDetails<
     focusTitle: true,
     ...(options.triggerId !== undefined && { triggerId: options.triggerId }),
     ...(options.keepOpenOnOutsidePress && { keepOpenOnOutsidePress: true }),
-    children: [Stack(h, { children: [details?.content, options.content] })],
+    children: [content, question],
     actions: (close) => [
       Button(h, { label: "Close", part: close, ref: options.closeRef }),
       options.edit,

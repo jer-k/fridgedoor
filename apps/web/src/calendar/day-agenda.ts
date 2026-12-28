@@ -1,3 +1,11 @@
+import {
+  DepartureDrafts,
+  beforeClosing,
+  cleanDeparture,
+  departureMessages,
+  departureQuestion,
+  hasDepartureDraft,
+} from "./departure-drafts.ts";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
@@ -64,7 +72,7 @@ const AgendaMessage = UiSchema.TaggedEnum({
   PressedOccurrence: eventFields,
   ReconciledDetails: {},
   ClickedEditEvent: OpenEventEditor.fields,
-  ClosedDetails: {},
+  ...departureMessages,
   ClickedRetry: {},
   ClickedChore: { identity: Schema.String },
 });
@@ -77,6 +85,7 @@ const matchesEvent = (
 const DayAgendaProps = Schema.Struct({
   view: Schema.Literals(["agenda", "people"]),
   chores: Schema.optional(Schema.Array(ChoreItem)),
+  editorOpen: Schema.optional(Schema.Boolean),
   zoneReview: Schema.optional(ZoneReview),
   date: CalendarDate,
   now: UtcDateTime,
@@ -146,7 +155,11 @@ export function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry:
 export const DayAgenda = Html.component({
   name: "DayAgenda",
   props: DayAgendaProps,
-  model: Schema.Struct({ selection: Schema.NullOr(Selection), returnToAgenda: Schema.Boolean }),
+  model: Schema.Struct({
+    departure: DepartureDrafts,
+    selection: Schema.NullOr(Selection),
+    returnToAgenda: Schema.Boolean,
+  }),
   message: AgendaMessage,
   events: DayAgendaEvents,
   restore: false,
@@ -163,10 +176,11 @@ export const DayAgenda = Html.component({
     },
   },
 }).make({
-  init: () => ({ selection: null, returnToAgenda: false }),
+  init: () => ({ departure: cleanDeparture, selection: null, returnToAgenda: false }),
   update: {
     PressedDay: ($, event) =>
       $.evolve({
+        departure: cleanDeparture,
         selection: Selection.Day({ ...event, openerZone: $.props.timeZone }),
         returnToAgenda: false,
       }),
@@ -178,6 +192,7 @@ export const DayAgenda = Html.component({
       return snapshot === undefined
         ? $.model
         : $.evolve({
+            departure: cleanDeparture,
             selection: Selection.Event({
               ...event,
               openerZone: $.props.timeZone,
@@ -194,14 +209,25 @@ export const DayAgenda = Html.component({
         ? $.model
         : $.evolve({ selection, returnToAgenda: selection === null });
     },
-    ClosedDetails: ($) =>
-      $.evolve({
+    ChangedDeparture: ($, { editor, state }) =>
+      $.evolve({ departure: { ...$.model.departure, [editor]: state } }),
+    KeptDeparture: ($) => $.evolve({ departure: { ...$.model.departure, asking: false } }),
+    ClosedDetails: ($, { discard }) => {
+      const departure = beforeClosing($.model.departure, discard);
+
+      if (departure !== null) return $.evolve({ departure });
+
+      return $.evolve({
+        departure: cleanDeparture,
         selection: null,
         returnToAgenda:
           $.model.selection !== null && $.model.selection.openerZone !== $.props.timeZone,
-      }),
+      });
+    },
     ClickedEditEvent: ($, target) =>
-      $.evolve({ selection: null }).emit(DayAgendaEvents.ClickedEditEvent(target)),
+      $.evolve({ selection: hasDepartureDraft($.model.departure) ? $.model.selection : null }).emit(
+        DayAgendaEvents.ClickedEditEvent(target),
+      ),
     ClickedRetry: ($) => $.emit(DayAgendaEvents.ClickedRetry()),
     ClickedChore: ($, { identity }) => $.emit(DayAgendaEvents.ClickedChore({ identity })),
   },
@@ -212,7 +238,7 @@ export const DayAgenda = Html.component({
       ? []
       : [Subscription.make("agenda-details", Stream.succeed(AgendaMessage.ReconciledDetails()))];
   },
-  view: (h, { selection: storedSelection, returnToAgenda }) => {
+  view: (h, { departure, selection: storedSelection, returnToAgenda }) => {
     const { date, now, timeZone, locale, members, member, view } = h.props;
     const result = h.queries.occurrences;
 
@@ -230,15 +256,17 @@ export const DayAgenda = Html.component({
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
     const ownerId = calendar?.ownerId;
     const owner = ownerId == null ? ownerId : membersById.get(ownerId);
-    const travel = eventTravelEditor(h, occurrence, pending);
+    const suspended = pending || h.props.editorOpen === true;
+    const travel = eventTravelEditor(h, occurrence, suspended, AgendaMessage.ChangedDeparture);
 
     const preparation = eventPreparationEditor(
       h,
       occurrence,
       timeZone,
       members,
-      pending,
+      suspended,
       h.props.zoneReview,
+      AgendaMessage.ChangedDeparture,
     );
 
     const details = selected
@@ -325,13 +353,18 @@ export const DayAgenda = Html.component({
               detailTriggerId,
               detailsPopup: { id: calendarDetailsId(h), triggerId },
             }),
-      CalendarDetails(h, details, AgendaMessage.ClosedDetails(), {
+      CalendarDetails(h, details, AgendaMessage.ClosedDetails({}), {
         triggerId,
         content: [
           occurrence && pending && occurrenceDetailsStatus(h, result, AgendaMessage.ClickedRetry()),
           travel,
           preparation,
         ],
+        discard: departureQuestion(
+          departure,
+          AgendaMessage.KeptDeparture(),
+          AgendaMessage.ClosedDetails({ discard: true }),
+        ),
         edit:
           !pending &&
           occurrence &&

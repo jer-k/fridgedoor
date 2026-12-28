@@ -1,3 +1,11 @@
+import {
+  DepartureDrafts,
+  beforeClosing,
+  cleanDeparture,
+  departureMessages,
+  departureQuestion,
+  hasDepartureDraft,
+} from "./departure-drafts.ts";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Button } from "#components/ui/button";
 import { ListTaskOccurrences } from "#queries/task-board";
@@ -65,6 +73,7 @@ export const compactCalendarMedia = "(width < 720px)";
 const TimeViewProps = Schema.Struct({
   reviewId: Schema.optional(Schema.String),
   choresExpanded: Schema.optional(Schema.Boolean),
+  editorOpen: Schema.optional(Schema.Boolean),
   zoneReview: Schema.optional(ZoneReview),
   route: CalendarRoute,
   date: CalendarDate,
@@ -121,7 +130,7 @@ const Message = UiSchema.TaggedEnum({
   },
   SelectedDetails: SelectionFields.fields,
   SelectedListedEvent: { occurrence: Schema.String },
-  ClosedDetails: {},
+  ...departureMessages,
   ClickedEditEvent: OpenEventEditor.fields,
   ClickedRetry: {},
   ToggledChoreList: {},
@@ -192,6 +201,7 @@ function periodResult(
 
 const TimeViewModel = Schema.Struct({
   index: Schema.Int,
+  departure: DepartureDrafts,
   selection: Schema.NullOr(Selection),
   engaged: Schema.NullOr(
     Schema.Struct({ day: CalendarDate, calendarId: Schema.String, occurrenceId: Schema.String }),
@@ -347,6 +357,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
 }).make({
   init: ({ props }) => ({
     index: calendarPeriod(props.date, props.dayCount).index,
+    departure: cleanDeparture,
     selection: null,
     engaged: null,
     closingFocus: null,
@@ -377,7 +388,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       if (!occurrence || !calendar || !canReschedule(calendar, occurrence)) return $.model;
 
       return $.evolve({
-        selection: null,
+        selection: hasDepartureDraft($.model.departure) ? $.model.selection : null,
         engaged:
           source && resize
             ? {
@@ -441,6 +452,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         closingFocus: null,
         returnToGrid: false,
         engaged: null,
+        departure: cleanDeparture,
         selection: {
           day,
           trigger,
@@ -466,6 +478,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       return $.model.selection === null || snapshot === undefined
         ? $.model
         : $.evolve({
+            departure: cleanDeparture,
             selection: {
               ...$.model.selection,
               occurrence,
@@ -479,13 +492,21 @@ export const CalendarTimeViewsNoDeps = Html.component({
             ),
           );
     },
-    ClosedDetails: ($) => {
+    ChangedDeparture: ($, { editor, state }) =>
+      $.evolve({ departure: { ...$.model.departure, [editor]: state } }),
+    KeptDeparture: ($) => $.evolve({ departure: { ...$.model.departure, asking: false } }),
+    ClosedDetails: ($, { discard }) => {
+      const departure = beforeClosing($.model.departure, discard);
+
+      if (departure !== null) return $.evolve({ departure });
+
       const { selection } = $.model;
       const item = selection?.snapshot;
 
       const returnToGrid = selection !== null && selection.openerZone !== $.props.timeZone;
 
       return $.evolve({
+        departure: cleanDeparture,
         selection: null,
         engaged:
           selection && item
@@ -496,7 +517,9 @@ export const CalendarTimeViewsNoDeps = Html.component({
       });
     },
     ClickedEditEvent: ($, target) =>
-      $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
+      $.evolve({ selection: hasDepartureDraft($.model.departure) ? $.model.selection : null }).emit(
+        Events.ClickedEditEvent(target),
+      ),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
     ToggledChoreList: ($) => $.emit(Events.ToggledChoreList()),
     RequestedPeriod: ($, { index }) => {
@@ -567,15 +590,17 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const pending = selection !== null && selection.timeZone !== timeZone;
 
     const calendar = event && calendarsById.get(event.event.calendarId);
-    const travel = eventTravelEditor(h, event, pending);
+    const suspended = pending || h.props.editorOpen === true;
+    const travel = eventTravelEditor(h, event, suspended, Message.ChangedDeparture);
 
     const preparation = eventPreparationEditor(
       h,
       event,
       timeZone,
       members,
-      pending,
+      suspended,
       h.props.zoneReview,
+      Message.ChangedDeparture,
     );
 
     const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
@@ -802,7 +827,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
               ),
         ],
       }),
-      CalendarDetails(h, details, Message.ClosedDetails(), {
+      CalendarDetails(h, details, Message.ClosedDetails({}), {
         triggerId: openerId,
         closeRef: DetailClose,
         content: [
@@ -827,6 +852,11 @@ export const CalendarTimeViewsNoDeps = Html.component({
           travel,
           preparation,
         ],
+        discard: departureQuestion(
+          model.departure,
+          Message.KeptDeparture(),
+          Message.ClosedDetails({ discard: true }),
+        ),
         edit:
           !pending &&
           event &&
