@@ -63,6 +63,7 @@ const Message = UiSchema.TaggedEnum({
   Opened: { draft: Draft, triggerId: Schema.String },
   RequestedClose: { discard: Schema.Boolean },
   ClickedKeepEditing: {},
+  LostTrigger: {},
   Edited: { value: Schema.String },
   Confirmed: {},
   IgnoredConfirmationPress: {},
@@ -88,19 +89,18 @@ const Model = Schema.Struct({
 
 type Model = typeof Model.Type;
 
-/** Library card headings take no ref, so the element around the card takes its focus. */
-const cardPlace = Html.ref("AllowanceCard", "div");
+const cardTitle = Html.ref("AllowanceTitle", "h3");
 
 const saveStatus = Html.ref("AllowanceSaveStatus", "p");
 
 /**
- * Return focus to the trigger, or to the card once the trigger is gone. The page
+ * Try the trigger first, then report whether the heading needs focus. The page
  * can still be inert when the dialog's content goes. After Discard, the
  * closing editor can briefly take focus back from the question. Wait for
  * the editor to leave before deciding whether focus has already moved.
  */
 const returnFocus = (card: HTMLDivElement, triggerId: string) =>
-  Effect.callback<void>((resume, signal) => {
+  Effect.callback<boolean>((resume, signal) => {
     const doc = card.ownerDocument;
 
     const attempt = () => {
@@ -113,12 +113,10 @@ const returnFocus = (card: HTMLDivElement, triggerId: string) =>
 
         if ((trigger ?? card).closest("[inert]") !== null) return;
         trigger?.focus();
-
-        if (doc.activeElement === doc.body) card.focus();
       }
 
       observer.disconnect();
-      resume(Effect.void);
+      resume(Effect.succeed(card.isConnected && doc.activeElement === doc.body));
     };
 
     const observer = new MutationObserver(attempt);
@@ -132,7 +130,7 @@ const returnFocus = (card: HTMLDivElement, triggerId: string) =>
  * A peer can settle the review while its dialog is open, which removes the
  * trigger or replaces it with a new element that the dialog doesn't know.
  */
-const RestoreAllowanceFocus = Mount.make(
+const RestoreAllowanceFocus = Mount.makeStream(
   "RestoreAllowanceFocus",
   { args: { open: Schema.Boolean, triggerId: Schema.NullOr(Schema.String) } },
   (card: HTMLDivElement, _, changes) =>
@@ -140,8 +138,8 @@ const RestoreAllowanceFocus = Mount.make(
       Stream.switchMap(({ open, triggerId }) =>
         open || triggerId === null ? Stream.empty : Stream.fromEffect(returnFocus(card, triggerId)),
       ),
-      Stream.runDrain,
-      Effect.as(Component.noop),
+      Stream.filter((lost) => lost),
+      Stream.map(() => Message.LostTrigger()),
     ),
 );
 
@@ -502,6 +500,8 @@ export const AllowanceSettingsNoDeps = Html.component({
 
       return $.evolve({ draft: null, outcome: null, requestId: null, asking: false });
     },
+    LostTrigger: ($) =>
+      $.model.draft === null ? $.run(HtmlCommand.focus(cardTitle, () => Component.noop)) : $.model,
     ClickedKeepEditing: ($) => $.evolve({ asking: false }),
     Confirmed: ($) => {
       const { draft, value, busy, requestId, outcome } = $.model;
@@ -547,7 +547,7 @@ export const AllowanceSettingsNoDeps = Html.component({
 
       return Draft.guards.Weekly(draft) || (Draft.guards.Chore(draft) && draft.chore.eligible)
         ? next
-        : next.run(HtmlCommand.focus(cardPlace, () => Component.noop));
+        : next.run(HtmlCommand.focus(cardTitle, () => Component.noop));
     },
   },
   view: (h, model) => allowanceView(h, model),
@@ -1446,15 +1446,13 @@ function allowanceView(h: AllowanceView, model: Model) {
 
   const card = Card(h, {
     title: "Allowances",
+    titleRef: cardTitle,
     headingLevel: h.props.headingLevel,
     action: toggle,
     children: [body],
   });
 
   return h.div
-    .ref(cardPlace)
-    .class("allowance-card")
-    .attrs({ role: "group", "aria-label": "Allowances", tabindex: "-1" })
     .onMount(RestoreAllowanceFocus({ open: model.draft !== null, triggerId: model.triggerId }))
     .children(card, confirmation(h, model, locale, timeZone, memberLabel));
 }

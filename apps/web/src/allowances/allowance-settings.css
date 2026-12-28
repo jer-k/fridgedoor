@@ -1,8 +1,4 @@
-.allowance-card {
-  border-radius: 20px;
-}
-
-:is(.allowance-card, .allowance-status[tabindex]):focus-visible {
+.allowance-status[tabindex]:focus-visible {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }

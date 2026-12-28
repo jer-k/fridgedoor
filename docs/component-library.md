@@ -113,6 +113,13 @@ motion scales are removed. Propose a new token only when no existing one fits.
 
 `inner` is concentric inside a `control` corner with 4px of padding.
 
+## Card focus
+
+Pass a heading ref as `titleRef` on a titled `Card` to focus the heading
+with `HtmlCommand.focus` when the action that opened a dialog disappears.
+The heading stays out of the Tab order. Turn on `focusTitle` in the Card
+story and press the action to try it.
+
 ## Field guidance
 
 Use `invalid: true` when the existing hint already explains what to enter.
