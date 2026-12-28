@@ -4,6 +4,7 @@ import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
+import { Stack } from "#components/ui/stack";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -428,57 +429,67 @@ export const MonthViewNoDeps = Html.component({
               }),
             }),
           ),
-      CalendarPager(h, {
-        key: "months",
-        index,
-        min: 0,
-        max,
-        label: "Month calendar",
-        periodLabel: calendarMonthLabel(date, locale),
-        onRequestPeriod: (index) => MonthViewMessage.Paged({ index }),
-        renderPeriod: (page) => {
-          const active = page === index;
-          const displayMonth = monthAtPage(firstCalendarDate, page);
+      Stack(h, {
+        children: [
+          CalendarPager(h, {
+            key: "months",
+            index,
+            min: 0,
+            max,
+            label: "Month calendar",
+            periodLabel: calendarMonthLabel(date, locale),
+            onRequestPeriod: (index) => MonthViewMessage.Paged({ index }),
+            renderPeriod: (page) => {
+              const active = page === index;
+              const displayMonth = monthAtPage(firstCalendarDate, page);
 
-          return renderMonthGrid(h, {
-            key: displayMonth,
-            props: {
-              month: displayMonth,
-              zone: timeZone,
-              locale,
-              now,
-              showEventCounts: active && "value" in read,
-              occurrences: active
-                ? occurrences.map((occurrence) => {
-                    const colour = calendars.get(occurrence.event.calendarId)?.value.colour.trim();
+              return renderMonthGrid(h, {
+                key: displayMonth,
+                props: {
+                  month: displayMonth,
+                  zone: timeZone,
+                  locale,
+                  now,
+                  showEventCounts: active && "value" in read,
+                  occurrences: active
+                    ? occurrences.map((occurrence) => {
+                        const colour = calendars
+                          .get(occurrence.event.calendarId)
+                          ?.value.colour.trim();
 
-                    return colour && hexColour.test(colour)
-                      ? { occurrence, colour }
-                      : { occurrence };
-                  })
-                : [],
-              labels: {
-                overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
-              },
-              ...(active && { selectedDay: date }),
-              ...(active && !pending && selected && { selectedOccurrence: selected }),
+                        return colour && hexColour.test(colour)
+                          ? { occurrence, colour }
+                          : { occurrence };
+                      })
+                    : [],
+                  labels: {
+                    overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
+                  },
+                  ...(active && { selectedDay: date }),
+                  ...(active && !pending && selected && { selectedOccurrence: selected }),
+                },
+                ...(active && {
+                  dayFocus: { day: date, ref: ActiveMonthDay },
+                  progress,
+                  loadingEvents: AsyncResult.isInitial(result),
+                  detailTriggerId,
+                }),
+                responsiveSchedule: true,
+                onEmit: (event) => (active ? event : undefined),
+              });
             },
-            ...(active && {
-              dayFocus: { day: date, ref: ActiveMonthDay },
-              progress,
-              loadingEvents: AsyncResult.isInitial(result),
-              detailTriggerId,
-            }),
-            responsiveSchedule: true,
-            onEmit: (event) => (active ? event : undefined),
-          });
-        },
+          }),
+          !h.props.showChores &&
+            read.state !== "error" &&
+            calendarStatus(h, AsyncResult.isInitial(result) ? "Loading events…" : "\u00a0"),
+          read.state === "error" &&
+            calendarFailure(
+              h,
+              "Couldn’t load events for this month.",
+              MonthViewMessage.ClickedRetry(),
+            ),
+        ],
       }),
-      !h.props.showChores &&
-        read.state !== "error" &&
-        calendarStatus(h, AsyncResult.isInitial(result) ? "Loading events…" : "\u00a0"),
-      read.state === "error" &&
-        calendarFailure(h, "Couldn’t load events for this month.", MonthViewMessage.ClickedRetry()),
       CalendarDetails(h, details, MonthViewMessage.ClosedDetails(), {
         triggerId,
         content: [

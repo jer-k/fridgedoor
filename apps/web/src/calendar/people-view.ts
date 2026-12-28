@@ -151,7 +151,9 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
   };
 
   const choreHeading = (title: string) =>
-    h.div.class("calendar-people-inset").children(Heading(h, { level: 3, children: [title] }));
+    h.div
+      .class("calendar-people-inset")
+      .children(Text(h, { element: h.h3, strong: true, tone: "muted", children: [title] }));
 
   const column = (id: string | null, name: string, colour?: string) => {
     const entries = entriesByOwner.get(id) ?? [];
