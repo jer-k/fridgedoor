@@ -22,6 +22,16 @@ import { Effect, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Button } from "../components/ui/button.ts";
+import { Field } from "../components/ui/field.ts";
+import { Heading } from "../components/ui/heading.ts";
+import { IconButton } from "../components/ui/icon-button.ts";
+import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
+import { Row } from "../components/ui/row.ts";
+import { Select } from "../components/ui/select.ts";
+import { Separator } from "../components/ui/separator.ts";
+import { Stack } from "../components/ui/stack.ts";
+import { Text } from "../components/ui/text.ts";
 import { DeparturePreparationApi } from "../services/api.ts";
 import "./event-preparation-editor.css";
 
@@ -78,7 +88,7 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
       DeparturePreparationApi,
       (api) => (request) =>
         api.departurePreparation.change(request).pipe(
-          Effect.timeout("6 seconds"),
+          Effect.timeout("3 seconds"),
           Effect.match({
             onSuccess: ({ version }) => Message.SucceededChange({ version }),
             onFailure: (error) => {
@@ -143,7 +153,7 @@ const unavailableLabels = {
 const submit = (
   params: typeof GetDeparturePreparation.args.Type,
   payload: typeof PreparationChange.Type,
-) => ChangeEventPreparation.make({ params, payload }).pipe(Command.afterRefetch("6 seconds"));
+) => ChangeEventPreparation.make({ params, payload }).pipe(Command.afterRefetch("2 seconds"));
 
 export const EventPreparationEditorNoDeps = Html.component({
   name: "EventPreparationEditor",
@@ -197,6 +207,8 @@ export const EventPreparationEditorNoDeps = Html.component({
         return $.model;
 
       const choice = choices.choices.find((item) => choiceKey(item) === key);
+
+      if (key !== "" && choice === undefined) return $.model;
 
       return $.evolve({
         draft:
@@ -258,7 +270,7 @@ export const EventPreparationEditorNoDeps = Html.component({
             RefreshEventPreparation.make({
               params: $.props.params,
               timeZone: $.props.timeZone,
-            }).pipe(Command.as(Message.FinishedRetryRead()), Command.afterRefetch("30 seconds")),
+            }).pipe(Command.as(Message.FinishedRetryRead()), Command.afterRefetch("4 seconds")),
           ),
     FinishedRetryRead: ($) => $.evolve({ retrying: false }),
     ClickedRetryChange: ($) => {
@@ -334,7 +346,6 @@ export const EventPreparationEditorNoDeps = Html.component({
     const eligible = available(choices);
     const { members, suspended } = h.props;
     const heading = h.id("preparation-heading");
-    const input = h.id("preparation-slot");
     const summary = h.id("preparation-selection");
     const picked = draft === null ? "" : choiceKey(draft.choice);
     const lastChoices = AsyncResult.getOrElse(choices, () => null);
@@ -378,10 +389,16 @@ export const EventPreparationEditorNoDeps = Html.component({
         ? unavailableLabels[preparation.value.reason]
         : null;
 
-    const action = h.button.class("calendar-action");
+    const retryable = issue === "unconfirmed" && !linkUsesOtherZone(submitted, h.props.timeZone);
 
     const optionLabel = (choice: typeof PreparationChoice.Type) =>
       [choice.title, preparationSlotDetails(choice, members)].join(" · ");
+
+    const status = (message: string) =>
+      Text(h, { element: h.p.attr("role", "status"), children: [message] });
+
+    const alert = (message: string) =>
+      Text(h, { element: h.p.attr("role", "alert"), tone: "warning", children: [message] });
 
     return h.section
       .class("event-preparation-editor")
@@ -389,128 +406,167 @@ export const EventPreparationEditorNoDeps = Html.component({
         "aria-labelledby": heading,
         "data-prevent-idle": draft !== null || submitted !== null ? "" : undefined,
         inert: suspended ? "" : undefined,
+        hidden: suspended ? "" : undefined,
       })
-      .style({ display: suspended ? "none" : undefined })
       .children(
-        h.h3.id(heading).children("Departure preparation"),
-        AsyncResult.isInitial(preparation) &&
-          h.p.attr("role", "status").children("Loading preparation…"),
-        unavailable === null ? null : h.p(unavailable),
-        loadFailed &&
-          h.div(
-            h.p.attr("role", "alert").children("Couldn’t load departure preparation."),
-            action
-              .attr("type", "button")
-              .disabled(saving)
-              .on("click", Message.ClickedRetryLoad())
-              .children("Retry preparation"),
-            retrying && h.p.attr("role", "status").children("Retrying preparation…"),
-          ),
-        lastKnown?._tag === "Available" &&
-          PreparationItemsNoDeps(h, {
-            props: {
-              checklist: lastKnown,
-              zoneReview: h.props.zoneReview,
-              members,
-              timeZone: h.props.timeZone,
-              canComplete: !suspended && (current?.canLink ?? false),
-              waiting:
-                suspended ||
-                saving ||
-                !AsyncResult.isSuccess(preparation) ||
-                preparation.waiting ||
-                issue !== null,
-              unlink:
-                current === null
-                  ? undefined
-                  : {
-                      version: current.version,
-                      enabled: !suspended && !saving && !preparation.waiting && issue === null,
-                    },
-            },
-            onEmit: {
-              RequestedUnlink: Message.ClickedUnlink,
-              Opened: () => undefined,
-              Closed: () => undefined,
-            },
-          }),
-        current !== null && !current.canLink && h.p("The leave-by time has passed."),
-        current?.canLink &&
-          AsyncResult.isInitial(choices) &&
-          h.p.attr("role", "status").children("Loading eligible chores…"),
-        aligned && options.length === 0 && draft === null && h.p("No eligible personal chores."),
-        (options.length > 0 || draft !== null) &&
-          h.form.on("submit", Message.SubmittedLink()).children(
-            h.label.attr("for", input).children("Personal chore"),
-            h.select
-              .id(input)
-              .disabled(busy || review || !aligned)
-              .value(picked)
-              .on("change", ({ value }) => Message.ChangedSlot({ key: value }))
-              .children(
-                h.option.attr("value", "").children("Choose a chore"),
-                draft !== null &&
-                  !hasPicked &&
-                  h.option.attr("value", picked).children(optionLabel(draft.choice)),
-                options.map((choice) =>
-                  h.option
-                    .key(choiceKey(choice))
-                    .attr("value", choiceKey(choice))
-                    .children(optionLabel(choice)),
-                ),
+        Stack(h, {
+          gap: "small",
+          children: [
+            Separator(h),
+            Heading(h, {
+              level: 3,
+              id: heading,
+              size: "subtitle",
+              children: ["Departure preparation"],
+            }),
+            AsyncResult.isInitial(preparation) && status("Loading preparation…"),
+            unavailable !== null && Text(h, { children: [unavailable] }),
+            loadFailed &&
+              Row(h, {
+                grow: "first",
+                children: [
+                  Text(h, {
+                    element: h.p.attr("role", "alert"),
+                    tone: "danger",
+                    children: ["Couldn’t load departure preparation."],
+                  }),
+                  IconButton(h, {
+                    label: "Retry preparation",
+                    icon: refreshCw,
+                    disabled: saving,
+                    pending: retrying,
+                    keepFocusWhenDisabled: true,
+                    onPress: Message.ClickedRetryLoad(),
+                  }),
+                ],
+              }),
+            retrying && status("Retrying preparation…"),
+            lastKnown?._tag === "Available" &&
+              PreparationItemsNoDeps(h, {
+                props: {
+                  checklist: lastKnown,
+                  zoneReview: h.props.zoneReview,
+                  members,
+                  timeZone: h.props.timeZone,
+                  canComplete: !suspended && (current?.canLink ?? false),
+                  waiting:
+                    suspended ||
+                    saving ||
+                    !AsyncResult.isSuccess(preparation) ||
+                    preparation.waiting ||
+                    issue !== null,
+                  unlink:
+                    current === null
+                      ? undefined
+                      : {
+                          version: current.version,
+                          enabled: !suspended && !saving && !preparation.waiting && issue === null,
+                        },
+                },
+                onEmit: {
+                  RequestedUnlink: Message.ClickedUnlink,
+                  Opened: () => undefined,
+                  Closed: () => undefined,
+                },
+              }),
+            current !== null &&
+              !current.canLink &&
+              Text(h, { children: ["The leave-by time has passed."] }),
+            current?.canLink &&
+              AsyncResult.isInitial(choices) &&
+              status("Loading eligible chores…"),
+            aligned &&
+              options.length === 0 &&
+              draft === null &&
+              Text(h, { children: ["No eligible personal chores."] }),
+            (options.length > 0 || draft !== null) &&
+              Stack(h, {
+                element: h.form.on("submit", Message.SubmittedLink()),
+                gap: "small",
+                children: [
+                  Field(h, {
+                    kind: "popup",
+                    key: "preparation-slot",
+                    label: "Personal chore",
+                    disabled: busy || review || !aligned,
+                    control: (field) =>
+                      Select(h, {
+                        field,
+                        value: picked,
+                        options: [
+                          { value: "", label: "Choose a chore" },
+                          ...(draft !== null && !hasPicked
+                            ? [{ value: picked, label: optionLabel(draft.choice), disabled: true }]
+                            : []),
+                          ...options.map((choice) => ({
+                            value: choiceKey(choice),
+                            label: optionLabel(choice),
+                          })),
+                        ],
+                        onSelect: (key) => Message.ChangedSlot({ key }),
+                      }),
+                  }),
+                  Row(h, {
+                    justify: "end",
+                    grow: selection === null ? undefined : "first",
+                    gap: "small",
+                    children: [
+                      selection !== null &&
+                        Text(h, {
+                          element: h.p.id(summary).attr("dir", "auto"),
+                          tone: "muted",
+                          children: [optionLabel(selection)],
+                        }),
+                      Button(h, {
+                        type: "submit",
+                        label: "Link",
+                        accessibleLabel: "Link chore",
+                        disabled: !canSubmit,
+                        describedBy: selection !== null && canSubmit ? summary : undefined,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            saving && status("Saving preparation…"),
+            !saving &&
+              (issue === "conflict" || (staleDraft && issue === null)) &&
+              alert(
+                "The event or eligible chores changed. Review the latest preparation before saving.",
               ),
-            selection !== null &&
-              h.p.id(summary).attr("dir", "auto").children(optionLabel(selection)),
-            action
-              .attrs({
-                type: "submit",
-                "aria-describedby": selection !== null && canSubmit ? summary : undefined,
-                "aria-disabled": canSubmit ? undefined : "true",
-              })
-              .children("Link chore"),
-          ),
-        saving && h.p.attr("role", "status").children("Saving preparation…"),
-        !saving &&
-          (issue === "conflict" || (staleDraft && issue === null)) &&
-          h.p
-            .attr("role", "alert")
-            .children(
-              "The event or eligible chores changed. Review the latest preparation before saving.",
-            ),
-        (issue === "time-zone-changed" || linkUsesOtherZone(submitted, h.props.timeZone)) &&
-          h.p
-            .attr("role", "alert")
-            .children(
-              "The household time zone changed. Review the latest preparation before saving.",
-            ),
-        issue === "unavailable" &&
-          h.p
-            .attr("role", "alert")
-            .children("This change is no longer available for the departure."),
-        issue === "unconfirmed" &&
-          !linkUsesOtherZone(submitted, h.props.timeZone) &&
-          h.p
-            .attr("role", "alert")
-            .children(
-              "The change couldn’t be confirmed. Retry it or review the latest preparation.",
-            ),
-        issue === "unconfirmed" &&
-          !linkUsesOtherZone(submitted, h.props.timeZone) &&
-          action
-            .attr("type", "button")
-            .on("click", Message.ClickedRetryChange())
-            .children("Retry preparation change"),
-        review &&
-          !saving &&
-          action
-            .attr("type", "button")
-            .disabled(
-              busy ||
-                !AsyncResult.isSuccess(preparation) ||
-                (draft !== null && current?.canLink === true && !aligned),
-            )
-            .on("click", Message.ClickedReviewLatest())
-            .children("Review latest preparation"),
+            (issue === "time-zone-changed" || linkUsesOtherZone(submitted, h.props.timeZone)) &&
+              alert(
+                "The household time zone changed. Review the latest preparation before saving.",
+              ),
+            issue === "unavailable" &&
+              alert("This change is no longer available for the departure."),
+            retryable &&
+              alert("The change couldn’t be confirmed. Retry it or review the latest preparation."),
+            review &&
+              !saving &&
+              Row(h, {
+                justify: "end",
+                gap: "small",
+                children: [
+                  Button(h, {
+                    label: "Review",
+                    accessibleLabel: "Review latest preparation",
+                    disabled:
+                      busy ||
+                      !AsyncResult.isSuccess(preparation) ||
+                      (draft !== null && current?.canLink === true && !aligned),
+                    onPress: Message.ClickedReviewLatest(),
+                  }),
+                  retryable &&
+                    IconButton(h, {
+                      label: "Retry preparation change",
+                      icon: refreshCw,
+                      onPress: Message.ClickedRetryChange(),
+                    }),
+                ],
+              }),
+          ],
+        }),
       );
   },
 });
