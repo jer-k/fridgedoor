@@ -275,6 +275,11 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   const householdList = readList(await (await request.get(listUrl)).json());
   const search = "?view=by-person&density=wall";
   await page.clock.install();
+  await page.addInitScript(() => {
+    /** Playwright stamps a press on first read. Kit compares it with the time the popup opened. */
+    const stampPress = (event: MouseEvent) => void event.timeStamp;
+    window.addEventListener("mousedown", stampPress, { capture: true });
+  });
   await page.goto(`${emptyHousehold}/settings${search}`);
   const idle = page.getByRole("switch", { name: "Return to Today when idle" });
   await expect(idle).toBeEnabled();

@@ -97,6 +97,8 @@ const SelectState = Html.component({
         disabled: p.props.disabled,
         required: p.props.required,
         alignItemWithTrigger: false,
+        positionMethod: "fixed",
+        sticky: true,
         align: "start",
         ...popupSpacing,
       },
@@ -110,6 +112,13 @@ const SelectState = Html.component({
     }),
 });
 
+/** Dialog initial focus and Escape can focus a trigger below the visible body. */
+const revealTrigger = ({ target }: FocusEvent) => {
+  if (target instanceof HTMLElement && target.matches('[role="dialog"] .fd-select:focus-visible')) {
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+};
+
 /**
  * Makes a list asked for or closed with the keyboard instant. Exported so
  * scene tests can acknowledge it.
@@ -117,7 +126,16 @@ const SelectState = Html.component({
 export const TrackSelectInput = Mount.makeStream("TrackSelectInput", {}, (root: HTMLElement) =>
   Stream.callback<never>(() =>
     Effect.acquireRelease(
-      Effect.sync(() => trackPopupInput(root)),
+      Effect.sync(() => {
+        const stop = trackPopupInput(root);
+
+        root.addEventListener("focusin", revealTrigger);
+
+        return () => {
+          root.removeEventListener("focusin", revealTrigger);
+          stop();
+        };
+      }),
       (cleanup) => Effect.sync(cleanup),
     ),
   ),
