@@ -107,12 +107,12 @@ test.describe("Shared lists", () => {
     const errands = await request.post(listsUrl, { data: { id: "a-errands", name: "Errands" } });
 
     expect(errands.status()).toBe(201);
-    const switcher = page.getByRole("navigation", { name: "Household lists" });
+    const switcher = page.getByRole("tablist", { name: "Household lists" });
 
-    await expect(switcher.getByRole("link")).toHaveText(["Errands", "Groceries"]);
-    await expect(switcher.getByRole("link", { name: "Groceries" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    await expect(switcher.getByRole("tab")).toHaveText(["Errands", "Groceries"]);
+    await expect(switcher.getByRole("tab", { name: "Groceries" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
     await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await expect(draft).toHaveValue("Pears");
@@ -137,6 +137,7 @@ test.describe("Shared lists", () => {
       ).status(),
     ).toBe(204);
     await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
+    await expect(switcher.getByRole("tab")).toHaveCount(0);
   });
 
   test("adds a batch once and checks and undoes items across a phone and a wall display @fixed-app", async ({
@@ -269,9 +270,9 @@ test.describe("Shared lists", () => {
     await page.getByRole("button", { name: "Save name" }).tap();
     await expect(page.getByRole("alert")).toHaveText(/renamed on another device/);
 
-    const switcher = page.getByRole("navigation", { name: "Household lists" });
+    const switcher = page.getByRole("tablist", { name: "Household lists" });
 
-    await switcher.getByRole("link", { name: "Errands" }).tap();
+    await switcher.getByRole("tab", { name: "Errands" }).tap();
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
     await expect(items).toHaveValue("");
     await page.goBack();
@@ -280,7 +281,7 @@ test.describe("Shared lists", () => {
     await expect(items).toHaveValue("Green apples");
     await page.getByRole("button", { name: "Save name" }).tap();
     await expect(page.getByRole("heading", { name: "Market shopping" })).toBeVisible();
-    await expect(switcher.getByRole("link", { name: "Market shopping" })).toBeVisible();
+    await expect(switcher.getByRole("tab", { name: "Market shopping" })).toBeVisible();
   });
 });
 
@@ -3327,15 +3328,15 @@ test.describe("Wall idle return", () => {
     await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
 
     const items = page.getByRole("textbox", { name: "Add items" });
-    const switcher = page.getByRole("navigation", { name: "Household lists" });
+    const switcher = page.getByRole("tablist", { name: "Household lists" });
     const pasted = "Pears\nOats";
 
     await items.fill(pasted);
-    await switcher.getByRole("link", { name: "Errands" }).press("Enter");
+    await switcher.getByRole("tab", { name: "Errands" }).press("Enter");
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
     await advance(idleMs + 1_000);
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
-    await switcher.getByRole("link", { name: "Groceries" }).press("Enter");
+    await switcher.getByRole("tab", { name: "Groceries" }).press("Enter");
     await expect(items).toHaveValue(pasted);
 
     let requests = 0;

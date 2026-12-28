@@ -18,6 +18,7 @@ import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Row } from "#components/ui/row";
+import { SegmentedControl } from "#components/ui/segmented-control";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { Field } from "#components/ui/field";
@@ -42,8 +43,10 @@ const AisleWrite = Schema.Union([Editor, Reorder]);
 
 const Direction = Schema.Literals(["up", "down"]);
 
+const Grouping = Schema.Literals(["list", "aisles"]);
+
 const Message = UiSchema.TaggedEnum({
-  ClickedGrouping: {},
+  ChangedGrouping: { grouping: Grouping },
   ClickedRetry: {},
   ClickedManage: {},
   OpenedEditor: { listId: ListId, editor: Editor },
@@ -651,17 +654,21 @@ export const ShoppingAislesNoDeps = Html.component({
 
     if (!visible) return $.model;
 
-    if (Message.is("ClickedGrouping")(message)) {
-      if (view && hasWork(view)) return $.model;
+    if (Message.is("ChangedGrouping")(message)) {
+      if (message.grouping === "aisles") {
+        return view
+          ? $.model
+          : $.evolve({
+              views: [
+                ...views,
+                { listId, managing: false, editor: null, busy: false, error: null, status: null },
+              ],
+            });
+      }
 
-      return $.evolve({
-        views: view
-          ? views.filter((current) => current !== view)
-          : [
-              ...views,
-              { listId, managing: false, editor: null, busy: false, error: null, status: null },
-            ],
-      });
+      return view && !hasWork(view)
+        ? $.evolve({ views: views.filter((current) => current !== view) })
+        : $.model;
     }
 
     if (!view) return $.model;
@@ -804,15 +811,16 @@ export const ShoppingAislesNoDeps = Html.component({
     });
 
     const toolbar = () => {
-      const grouping = h
-        .button("Shop by aisle")
-        .class("lists-button")
-        .attrs({
-          type: "button",
-          "aria-disabled": view !== undefined && hasWork(view) ? "true" : undefined,
-          "aria-pressed": view ? "true" : "false",
-        })
-        .on("click", Message.ClickedGrouping());
+      const grouping = SegmentedControl(h, {
+        key: "item-order",
+        label: "Item order",
+        value: view ? "aisles" : "list",
+        onSelect: (grouping) => Message.ChangedGrouping({ grouping }),
+        options: [
+          { value: "list", label: "List", disabled: view !== undefined && hasWork(view) },
+          { value: "aisles", label: "By aisle" },
+        ],
+      });
 
       const add =
         view &&
