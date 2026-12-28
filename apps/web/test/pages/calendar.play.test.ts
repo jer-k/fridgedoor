@@ -142,6 +142,8 @@ const search = {
 
 const initialUrl = AppRoute.Calendar.href({ search });
 
+const undated = { ...search, date: undefined };
+
 const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
 
 const person = (name: string) => HtmlLocator.role("radio", { name });
@@ -423,6 +425,54 @@ it.effect("reconnects when visible and allows clearing a member removed from the
     );
 
     expect(closed).toBe(2);
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("shows the first date in a new element, and announces only later ones", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const history = Router.memoryHistory(AppRoute.Calendar.href({ search: undated }));
+
+    const announced = Locator.and(
+      Locator.attr("aria-live", "polite"),
+      Locator.attr("aria-atomic", "true"),
+    );
+
+    yield* TestHost.setVisible(false);
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, {
+        route: AppRoute.Calendar({ search: undated }),
+      });
+
+      const heading = () => HtmlLocator.getByRole(play.root.container, "heading", { level: 2 });
+
+      yield* play.expect(HtmlLocator.role("heading", { name: "Loading date…" })).toExist();
+      yield* play.expect(announced).toBeAbsent();
+      yield* play.expect(jump).toHaveAttribute("aria-disabled", "true");
+      const waiting = heading();
+
+      yield* TestHost.setVisible(true);
+      yield* play.expect(announced).toHaveText("Tuesday, December 1, 2026");
+      expect(heading()).not.toBe(waiting);
+      const dated = heading();
+
+      yield* play.click(button("Next day"));
+      yield* play.expect(announced).toHaveText("Wednesday, December 2, 2026");
+      expect(heading()).toBe(dated);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          editorLayer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+      Effect.scoped,
+    );
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
