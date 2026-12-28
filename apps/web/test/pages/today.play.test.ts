@@ -356,7 +356,11 @@ it.effect("retries the roster for a member link without loading Everyone’s pla
       expect(history.entries()).toEqual([adaUrl]);
 
       yield* play.click(retry);
-      yield* play.expect(retry).toBeDisabled();
+      yield* play.expect(retry).toHaveAttributes({ "aria-disabled": "true", "aria-busy": "true" });
+      yield* play.expect(retry).toBeFocused();
+      yield* play.expect(Locator.text("Retrying members…")).toExist();
+      yield* play.click(retry);
+      yield* play.expectIgnored();
       expect(rosterReads).toBe(2);
       expect(reads).toEqual([]);
       expect(departures).toEqual([]);
@@ -751,7 +755,7 @@ it.effect("keeps a delayed chore time-zone rejection visible across midnight and
       yield* play.expect(date).toHaveAttribute("datetime", "2026-12-01");
       yield* play.expect(toggle).toBeDisabled(false);
       yield* play.expect(alert).toHaveText(/household time zone changed/);
-      yield* play.click(HtmlLocator.role("button", { name: "Dismiss" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Dismiss time zone alert" }));
       yield* play.expect(alert).toBeAbsent();
     }).pipe(
       Effect.provide(
