@@ -177,7 +177,14 @@ test("an event ignores closing while it saves, and asks again after a failed sav
   await save.tap();
   await expect(sheet.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
-  for (const close of Object.values(ways)) {
+  const x = sheet.getByRole("button", { name: "Close", exact: true });
+  await expect(x).toHaveAttribute("aria-disabled", "true");
+  const target = await measure(x);
+  await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
+  await expect(question).toHaveCount(0);
+  const { "the X": _, ...otherWays } = ways;
+
+  for (const close of Object.values(otherWays)) {
     await close(page, sheet, browserName);
     await settledSheet(sheet);
     await expect(question).toHaveCount(0);
@@ -185,6 +192,7 @@ test("an event ignores closing while it saves, and asks again after a failed sav
 
   held.resolve();
   await expect(save).toBeEnabled();
+  await expect(x).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(question).toContainText("You’ll lose what you changed.");
 });
