@@ -75,6 +75,8 @@
     block-size: round(0.625em, 1px);
     border-radius: 50%;
     background-color: var(--fd-ui-chip-dot);
+    outline: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+    outline-offset: -1px;
     forced-color-adjust: none;
   }
 

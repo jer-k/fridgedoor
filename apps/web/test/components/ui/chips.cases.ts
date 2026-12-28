@@ -38,8 +38,8 @@ const dotted = (name: string, color: string): ChipOption<string> => ({
 
 const sets = {
   dots: [
-    dotted("Jules", "#3978a8"),
-    dotted("Kit", "rgb(188 93 71)"),
+    dotted("Jules", "#fffefa"),
+    dotted("Kit", "rgb(25 23 20)"),
     dotted("Robin", "var(--fd-orchard-accent)"),
   ],
   weekdays: [
