@@ -131,7 +131,9 @@ export const Tabs = <M, const Value extends string, R = never, A = never>(
                       element: h.button.class(
                         [
                           tabBase,
-                          selected ? "border-accent text-accent" : "border-transparent text-muted",
+                          selected
+                            ? "border-accent text-accent forced-colors:underline"
+                            : "border-transparent text-muted",
                           disabled === true ? "cursor-default opacity-50" : "cursor-pointer",
                           !selected && disabled !== true && "hover:text-ink",
                         ]
