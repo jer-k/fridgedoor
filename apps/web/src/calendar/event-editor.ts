@@ -227,7 +227,6 @@ export const EditLocalEventActionNoDeps = Html.component({
 
     return Button(h, {
       label: "Edit event",
-      variant: "primary",
       opensDialog: true,
       disabled: reading,
       onPress: EditActionMessage.PressedEdit(),
