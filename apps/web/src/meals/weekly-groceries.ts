@@ -1254,15 +1254,17 @@ export const WeeklyGroceriesNoDeps = Html.component({
         element: h.section,
         children: [
           Row(h, {
+            gap: "small",
+            grow: "last",
             children: [
               h.div.attr("data-weekly-action", "").children(back),
-              Text(h, {
-                tone: "muted",
-                children: [calendarPeriodLabel(phase.payload.start, 7, locale)],
-              }),
+              Text(h, { element: h.h3, strong: true, children: [`Add to ${listName}`] }),
             ],
           }),
-          Heading(h, { level: 3, size: "subtitle", children: [`Add to ${listName}`] }),
+          Text(h, {
+            tone: "muted",
+            children: [calendarPeriodLabel(phase.payload.start, 7, locale)],
+          }),
           Text(h, {
             element: h.p.attr("aria-live", "polite"),
             children: [
@@ -1346,7 +1348,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
 
       return Dialog(h, {
         open: true,
-        title: confirming ? "Confirm weekly groceries" : "Weekly groceries",
+        title: "Weekly groceries",
         description: editing ? calendarPeriodLabel(start, 7, locale) : undefined,
         triggerId,
         keepOpenOnOutsidePress: true,
