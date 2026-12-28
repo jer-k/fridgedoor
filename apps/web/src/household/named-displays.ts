@@ -7,22 +7,28 @@ import {
   DisplayWrite,
 } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
-import { Command, Component, UiSchema, View } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "../components/ui/alert.ts";
 import { Button } from "../components/ui/button.ts";
 import { Card } from "../components/ui/card.ts";
+import { Chips } from "../components/ui/chips.ts";
 import { Checkbox } from "../components/ui/checkbox.ts";
 import { Field } from "../components/ui/field.ts";
 import { Input } from "../components/ui/input.ts";
-import { Select } from "../components/ui/select.ts";
 import { NamedDisplaysApi } from "../services/api.ts";
 import { adminWriteError } from "./admin-error.ts";
 import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
-import "./named-displays.css";
+import { Grid } from "../components/ui/grid.ts";
+import { Heading } from "../components/ui/heading.ts";
+import { pencil } from "../components/ui/icons/pencil.ts";
+import { Row } from "../components/ui/row.ts";
+import { Separator } from "../components/ui/separator.ts";
+import { Stack } from "../components/ui/stack.ts";
+import { Text } from "../components/ui/text.ts";
 
 const link = { linkId: DisplayId, revision: DisplayVersion };
 
@@ -429,52 +435,57 @@ export const NamedDisplaysNoDeps = Html.component({
 
     const form = open && (draft === null ? ApprovalForm(h, model) : DisplayEditor(h, model, draft));
 
+    const status = (message: string) =>
+      Text(h, { element: h.p.attr("role", "status"), tone: "muted", children: [message] });
+
     const content =
       open &&
-      h.div.class("named-display-content").children(
-        h.p
-          .class("settings-card-note")
-          .children(
-            "The start page and layout apply the next time the display opens Home. Idle return can change while a wall page is open. Private photos and playback approvals stay unchanged.",
-          ),
-        form,
-        h.h3.class("named-display-heading").children("Linked displays"),
-        displays.length > 0 &&
-          h.p
-            .class("settings-card-note")
-            .children(
-              "Match the characters after each name to the end of the Display ID in Settings.",
-            ),
-        phase === "ready" &&
-          displays.length === 0 &&
-          h.p.class("settings-card-note").children("No displays linked yet."),
-        displays.map((entry) => DisplayRow(h, model, entry)),
-      );
+      Stack(h, {
+        element: h.div.key("content"),
+        children: [
+          Text(h, {
+            tone: "muted",
+            children: [
+              "The start page and layout apply the next time the display opens Home. Idle return can change while a wall page is open. Private photos and playback approvals stay unchanged.",
+            ],
+          }),
+          Separator(h),
+          form,
+          Heading(h, { level: 3, size: "subtitle", children: ["Linked displays"] }),
+          displays.length > 0 &&
+            Text(h, {
+              tone: "muted",
+              children: [
+                "Match the characters after each name to the end of the Display ID in Settings.",
+              ],
+            }),
+          phase === "ready" &&
+            displays.length === 0 &&
+            Text(h, { tone: "muted", children: ["No displays linked yet."] }),
+          displays.map((entry) => DisplayRow(h, model, entry)),
+        ],
+      });
 
     const body = h.div
       .id(panel)
-      .class("named-display-panel")
       .attr("hidden", open ? undefined : "")
       .children(
-        phase === "loading" &&
-          h.p.class("settings-card-note").attr("role", "status").children("Loading displays…"),
-        phase === "writing" &&
-          h.p
-            .class("settings-card-note")
-            .attr("role", "status")
-            .children("Saving display changes…"),
-        stale,
-        notice !== null && h.p.class("settings-card-note").attr("role", "status").children(notice),
-        content,
+        Stack(h, {
+          children: [
+            phase === "loading" && status("Loading displays…"),
+            phase === "writing" && status("Saving display changes…"),
+            stale,
+            notice !== null && status(notice),
+            content,
+          ],
+        }),
       );
 
-    const card = Card(h, {
+    return Card(h, {
       title: "Displays",
-      action: View.build(h.div.class("settings-card-buttons").children(open && reload, toggle), []),
+      action: Row(h, { gap: "small", justify: "end", children: [open && reload, toggle] }),
       children: [body],
     });
-
-    return h.div.class("settings-card named-displays").children(card);
   },
 });
 
@@ -530,27 +541,28 @@ function ApprovalForm(h: H, { phase, approvalName, codeAttempt, error }: Model) 
   });
 
   const approve = Button(h, {
-    label: "Approve display",
-    variant: "primary",
+    label: "Approve",
+    accessibleLabel: "Approve display",
     type: "submit",
     disabled: disabled || !valid,
     pending: phase === "writing",
   });
 
-  return h.form
-    .key("approval")
-    .class("named-display-form")
-    .attr("method", "post")
-    .on("submit", ({ fields }) =>
-      Message.SubmittedApproval({ code: Redacted.make(fields["code"] ?? "") }),
-    )
-    .children(
-      h.h3.class("named-display-heading").children("Approve a display"),
+  return Stack(h, {
+    element: h.form
+      .key("approval")
+      .attr("method", "post")
+      .on("submit", ({ fields }) =>
+        Message.SubmittedApproval({ code: Redacted.make(fields["code"] ?? "") }),
+      ),
+    children: [
+      Heading(h, { level: 3, size: "subtitle", children: ["Approve a display"] }),
       name,
       code,
       issueAlert,
-      approve,
-    );
+      Row(h, { justify: "end", children: [approve] }),
+    ],
+  });
 }
 
 const launches = { today: "Today", calendar: "Calendar", tasks: "Tasks" };
@@ -588,9 +600,9 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
     key: "launch",
     label: "Open from home",
     disabled,
-    kind: "popup",
+    kind: "group",
     control: (field) =>
-      Select(h, {
+      Chips(h, {
         field,
         value: preferences.launch,
         options: DisplayLaunch.literals.map((value) => ({ value, label: launches[value] })),
@@ -602,9 +614,9 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
     key: "density",
     label: "Home layout",
     disabled,
-    kind: "popup",
+    kind: "group",
     control: (field) =>
-      Select(h, {
+      Chips(h, {
         field,
         value: preferences.density,
         options: DisplayDensity.literals.map((value) => ({ value, label: layouts[value] })),
@@ -632,14 +644,16 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
   });
 
   const save = Button(h, {
-    label: "Save display",
-    variant: "primary",
+    key: "edit",
+    label: "Save",
+    accessibleLabel: "Save display",
     type: "submit",
     disabled: editPayload(model) === null,
     pending: model.phase === "writing",
   });
 
   const confirm = Button(h, {
+    key: "unlink",
     label: "Confirm unlink",
     variant: "danger",
     disabled,
@@ -649,30 +663,33 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
 
   const issueAlert = Alert(h, { tone: "danger", live: true, message: issue ?? undefined });
 
-  return h.form
-    .key(original.linkId)
-    .class("named-display-form")
-    .on("submit", Message.SubmittedEdit())
-    .children(
-      h.h3
-        .ref(editorHeading)
-        .attr("tabindex", "-1")
-        .class("named-display-heading")
-        .children(
+  return Stack(h, {
+    element: h.form.key(original.linkId).on("submit", Message.SubmittedEdit()),
+    gap: "small",
+    children: [
+      Text(h, {
+        element: h.h3.ref(editorHeading).attr("tabindex", "-1"),
+        strong: true,
+        children: [
           `${editing ? "Edit" : "Unlink"} ${displayLabel(original, model.displays)}${editing ? "" : "?"}`,
-        ),
+        ],
+      }),
       issueAlert,
       editing
-        ? [nameField, h.div.class("editor-grid").children(launchField, layoutField), idleField]
-        : h.p
-            .class("settings-card-note")
-            .children(
+        ? [
+            nameField,
+            Grid(h, { minColumn: "wide", gap: "small", children: [launchField, layoutField] }),
+            idleField,
+          ]
+        : Text(h, {
+            tone: "muted",
+            children: [
               "This removes remote management. The display keeps its settings. To link it again, approve a new code.",
-            ),
-      h.div
-        .class("named-display-actions")
-        .children(h.div.children(cancel), h.div.key(action).children(editing ? save : confirm)),
-    );
+            ],
+          }),
+      Row(h, { justify: "end", gap: "small", children: [cancel, editing ? save : confirm] }),
+    ],
+  });
 }
 
 const lastSeen = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -684,9 +701,9 @@ function DisplayRow(h: H, model: Model, display: NamedDisplay) {
 
   const disabled = model.phase !== "ready" || model.draft !== null;
 
-  const edit = Button(h, {
-    label: "Edit",
-    accessibleLabel: `Edit ${label}`,
+  const edit = IconButton(h, {
+    icon: pencil,
+    label: `Edit ${label}`,
     ref: rowButton.at("edit").at(linkId),
     disabled,
     onPress: Message.SelectedDisplay({ action: "edit", linkId }),
@@ -701,20 +718,23 @@ function DisplayRow(h: H, model: Model, display: NamedDisplay) {
     onPress: Message.SelectedDisplay({ action: "unlink", linkId }),
   });
 
-  return h.article
-    .key(linkId)
-    .class("named-display-row")
-    .attr("aria-labelledby", heading)
-    .children(
-      h.h4.id(heading).class("named-display-name").children(label),
-      h.p
-        .class("settings-card-note")
-        .children(`Last seen around ${lastSeen.format(display.lastSeen)}`),
-      h.p
-        .class("settings-card-note")
-        .children(
+  return Stack(h, {
+    element: h.article.key(linkId).attr("aria-labelledby", heading),
+    gap: "small",
+    children: [
+      Separator(h),
+      Text(h, { element: h.h4.id(heading), strong: true, children: [label] }),
+      Text(h, {
+        tone: "muted",
+        children: [`Last seen around ${lastSeen.format(display.lastSeen)}`],
+      }),
+      Text(h, {
+        tone: "muted",
+        children: [
           `${launches[preferences.launch]} · ${layouts[preferences.density]} · Idle return ${preferences.wallIdleReturn ? "on" : "off"}`,
-        ),
-      h.div.class("named-display-actions").children(h.div.children(edit), h.div.children(unlink)),
-    );
+        ],
+      }),
+      Row(h, { justify: "end", gap: "small", children: [edit, unlink] }),
+    ],
+  });
 }

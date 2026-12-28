@@ -163,10 +163,10 @@ it.effect(
       yield* play.click(edit);
       yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.type(name, " Hall ");
-      yield* play.click(HtmlLocator.role("combobox", { name: "Open from home" }));
-      yield* play.click(HtmlLocator.role("option", { name: "Today" }));
-      yield* play.click(HtmlLocator.role("combobox", { name: "Home layout" }));
-      yield* play.click(HtmlLocator.role("option", { name: "Wall" }));
+      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Open from home" })).toExist();
+      yield* play.click(HtmlLocator.role("radio", { name: "Today" }));
+      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Home layout" })).toExist();
+      yield* play.click(HtmlLocator.role("radio", { name: "Wall" }));
       yield* play.click(HtmlLocator.role("checkbox"));
       expect(api.writes).toEqual([]);
       yield* play.click(save);
