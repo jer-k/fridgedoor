@@ -195,15 +195,8 @@
 }
 
 .today-hero {
-  --today-orchard-column: min(40%, 29rem);
-  padding-inline-end: 0;
-}
-
-.today-hero-copy {
-  display: grid;
-  padding-block: var(--fd-orchard-gap) calc(1.5 * var(--fd-orchard-gap));
-  gap: clamp(0.625rem, 1.25cqi, 1rem);
-  min-inline-size: 0;
+  --today-orchard-column: clamp(12%, 100% - 14rem, min(36%, 29rem));
+  padding-inline: calc(var(--today-card-padding) + 1px) 0;
 }
 
 .today-hero .today-orchard {
@@ -214,22 +207,6 @@
 
 .today-hero .today-orchard:dir(rtl) {
   object-position: left bottom;
-}
-
-.today-hero .fd-up-next-card {
-  --fd-up-next-card-gap: clamp(0.375rem, 1cqi, 0.75rem);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.today-hero .fd-up-next-card-title {
-  font-size: clamp(1.625rem, 1.25rem + 4.5cqi, 2.85em);
-}
-
-.today-hero-copy > .today-action {
-  justify-self: start;
 }
 
 .today-agenda,
@@ -280,11 +257,6 @@
 }
 
 @container today (max-width: 30rem) {
-  .today-hero .fd-up-next-card,
-  .today-hero .today-action {
-    font-size: var(--fd-orchard-touch-text);
-  }
-
   .today-agenda-member .fd-member-avatar {
     display: none;
   }
@@ -372,12 +344,4 @@
   .today-countdown {
     padding-inline: 0.875rem;
   }
-}
-
-.today-widget-hero .today-hero-copy {
-  padding-block: 0;
-}
-
-.today-widget-hero > .today-hero-copy > .today-action {
-  justify-self: start;
 }

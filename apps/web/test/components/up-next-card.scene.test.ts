@@ -113,6 +113,6 @@ it.effect("uses the display zone and shows a point event without an invented dur
     scene.expect(text("Starting now")).toExist();
     scene.expect(Locator.tag("time")).toHaveCount(1);
     scene.expect(Locator.attr("datetime", "2026-10-18T16:30:00Z")).toHaveText("16:30");
-    scene.expect(Locator.attr("class", "fd-up-next-card-details")).toHaveText("16:30");
+    scene.expect(Locator.text("Duration")).toBeAbsent();
   }),
 );

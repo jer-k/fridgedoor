@@ -15,6 +15,8 @@ import { DashboardGrid } from "#components/dashboard-grid";
 import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { Grid } from "#components/ui/grid";
+import { IconButton } from "#components/ui/icon-button";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import { Stack } from "#components/ui/stack";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
@@ -1159,30 +1161,38 @@ export const TodayDashboardNoDeps = Html.component({
             ? "Today’s events have finished."
             : "No other events today.";
 
-      const upNext =
+      const eventCard =
         hero !== null && heroTriggerId !== undefined
-          ? h.div.class(widgets === undefined ? "today-hero" : "today-widget-hero").children(
-              h.div.class("today-hero-copy").children(
-                UpNextCard(h, {
-                  occurrence: hero,
-                  now: Date.parse(data.now),
-                  timeZone,
-                  locale,
-                  owner: heroOwnerId == null ? undefined : rosterById.get(heroOwnerId),
-                }),
-                DialogTrigger(h, {
-                  element: h.button.key(heroTriggerId).id(heroTriggerId).class("today-action"),
-                  props: { popupId, open: triggerId === heroTriggerId },
-                  onPress: Message.PressedEvent({
-                    day,
-                    calendarId: hero.event.calendarId,
-                    occurrenceId: hero.id,
+          ? UpNextCard(h, {
+              occurrence: hero,
+              now: Date.parse(data.now),
+              timeZone,
+              locale,
+              owner: heroOwnerId == null ? undefined : rosterById.get(heroOwnerId),
+              illustrated: widgets === undefined,
+              action: IconButton(h, {
+                id: heroTriggerId,
+                key: heroTriggerId,
+                label: "View event details",
+                icon: chevronRight,
+                part: (element) =>
+                  DialogTrigger(h, {
+                    element,
+                    props: { popupId, open: triggerId === heroTriggerId },
+                    onPress: Message.PressedEvent({
+                      day,
+                      calendarId: hero.event.calendarId,
+                      occurrenceId: hero.id,
+                    }),
                   }),
-                }).children("View event details"),
-              ),
-              widgets === undefined && OrchardIllustration(h),
-            )
+              }),
+            })
           : null;
+
+      const upNext =
+        eventCard !== null && widgets === undefined
+          ? h.div.class("today-hero").children(eventCard, OrchardIllustration(h))
+          : eventCard;
 
       const agenda = h.section
         .class("today-agenda")
