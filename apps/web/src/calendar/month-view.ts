@@ -4,6 +4,7 @@ import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
+import { Stack } from "#components/ui/stack";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -25,6 +26,7 @@ import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "eff
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarApi, DeparturePreparationApi, TasksApi } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "#domain/day-range";
+import { calendarFailure, calendarStatus } from "./calendar-status.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import {
@@ -427,66 +429,67 @@ export const MonthViewNoDeps = Html.component({
               }),
             }),
           ),
-      CalendarPager(h, {
-        key: "months",
-        index,
-        min: 0,
-        max,
-        label: "Month calendar",
-        periodLabel: calendarMonthLabel(date, locale),
-        onRequestPeriod: (index) => MonthViewMessage.Paged({ index }),
-        renderPeriod: (page) => {
-          const active = page === index;
-          const displayMonth = monthAtPage(firstCalendarDate, page);
+      Stack(h, {
+        children: [
+          CalendarPager(h, {
+            key: "months",
+            index,
+            min: 0,
+            max,
+            label: "Month calendar",
+            periodLabel: calendarMonthLabel(date, locale),
+            onRequestPeriod: (index) => MonthViewMessage.Paged({ index }),
+            renderPeriod: (page) => {
+              const active = page === index;
+              const displayMonth = monthAtPage(firstCalendarDate, page);
 
-          return renderMonthGrid(h, {
-            key: displayMonth,
-            props: {
-              month: displayMonth,
-              zone: timeZone,
-              locale,
-              now,
-              showEventCounts: active && "value" in read,
-              occurrences: active
-                ? occurrences.map((occurrence) => {
-                    const colour = calendars.get(occurrence.event.calendarId)?.value.colour.trim();
+              return renderMonthGrid(h, {
+                key: displayMonth,
+                props: {
+                  month: displayMonth,
+                  zone: timeZone,
+                  locale,
+                  now,
+                  showEventCounts: active && "value" in read,
+                  occurrences: active
+                    ? occurrences.map((occurrence) => {
+                        const colour = calendars
+                          .get(occurrence.event.calendarId)
+                          ?.value.colour.trim();
 
-                    return colour && hexColour.test(colour)
-                      ? { occurrence, colour }
-                      : { occurrence };
-                  })
-                : [],
-              labels: {
-                overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
-              },
-              ...(active && { selectedDay: date }),
-              ...(active && !pending && selected && { selectedOccurrence: selected }),
+                        return colour && hexColour.test(colour)
+                          ? { occurrence, colour }
+                          : { occurrence };
+                      })
+                    : [],
+                  labels: {
+                    overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
+                  },
+                  ...(active && { selectedDay: date }),
+                  ...(active && !pending && selected && { selectedOccurrence: selected }),
+                },
+                ...(active && {
+                  dayFocus: { day: date, ref: ActiveMonthDay },
+                  progress,
+                  loadingEvents: AsyncResult.isInitial(result),
+                  detailTriggerId,
+                }),
+                responsiveSchedule: true,
+                onEmit: (event) => (active ? event : undefined),
+              });
             },
-            ...(active && {
-              dayFocus: { day: date, ref: ActiveMonthDay },
-              progress,
-              loadingEvents: AsyncResult.isInitial(result),
-              detailTriggerId,
-            }),
-            responsiveSchedule: true,
-            onEmit: (event) => (active ? event : undefined),
-          });
-        },
+          }),
+          !h.props.showChores &&
+            read.state !== "error" &&
+            calendarStatus(h, AsyncResult.isInitial(result) ? "Loading events…" : "\u00a0"),
+          read.state === "error" &&
+            calendarFailure(
+              h,
+              "Couldn’t load events for this month.",
+              MonthViewMessage.ClickedRetry(),
+            ),
+        ],
       }),
-      !h.props.showChores &&
-        AsyncResult.isInitial(result) &&
-        h.p.class("calendar-month-status").attr("role", "status").children("Loading events…"),
-      read.state === "error" &&
-        h.div
-          .class("calendar-month-status")
-          .children(
-            h.p.attr("role", "alert").children("Couldn’t load events for this month."),
-            h.button
-              .class("calendar-action")
-              .attr("type", "button")
-              .on("click", MonthViewMessage.ClickedRetry())
-              .children("Try again"),
-          ),
       CalendarDetails(h, details, MonthViewMessage.ClosedDetails(), {
         triggerId,
         content: [

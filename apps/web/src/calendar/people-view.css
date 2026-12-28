@@ -39,24 +39,14 @@
   min-inline-size: 0;
 }
 
-.calendar-people-chores h3 {
-  margin: 0;
+.calendar-people-inset {
   padding: 0.5em;
-  color: var(--fd-orchard-muted);
-  font-size: 0.9em;
 }
 
 .calendar-people-heading {
-  display: flex;
   align-self: stretch;
-  align-items: baseline;
-  gap: 0.45em;
-  margin: 0;
-  padding: 0.4em 0.45em;
+  padding: 0.4em 0.5em;
   border-block-end: 1px solid var(--fd-orchard-control-border);
-  font-size: 1.15em;
-  font-weight: 680;
-  overflow-wrap: anywhere;
 }
 
 .calendar-people-member-mark,
@@ -69,16 +59,11 @@
 }
 
 .calendar-people-member-mark {
+  margin-inline-end: 0.45em;
   border-radius: 50%;
 }
 
-.calendar-people-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.calendar-people-list > li {
+.calendar-people-column ul > li {
   border-block-end: 1px solid var(--fd-orchard-line);
 }
 
@@ -150,10 +135,4 @@
 
 .calendar-people-calendar-mark {
   margin-inline-end: 0.4em;
-}
-
-.calendar-people-empty {
-  margin: 0;
-  padding: 0.5em;
-  color: var(--fd-orchard-muted);
 }

@@ -63,6 +63,7 @@ import { CalendarApi, DeparturePreparationApi, MembersApi, TasksApi } from "../s
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../calendar/calendar.css";
 
+import { calendarStatus } from "../calendar/calendar-status.ts";
 import { CalendarFeedback, DayAgenda } from "../calendar/day-agenda.ts";
 
 const stepLabels = { 1: "day", 3: "3 days", 7: "week" };
@@ -519,12 +520,10 @@ export const CalendarPageNoDeps = Html.component({
         if (AsyncResult.isFailure(members))
           return CalendarFeedback(h, "Couldn’t load the calendar.", PageMessage.ClickedRetry());
 
-        return h.p
-          .class("calendar-feedback")
-          .attr("role", "status")
-          .children(
-            "This person is no longer in the household. Choose Everyone or another person.",
-          );
+        return calendarStatus(
+          h,
+          "This person is no longer in the household. Choose Everyone or another person.",
+        );
       }
 
       const display = { date, timeZone, locale, members: roster, zoneReview: h.props.zoneReview };

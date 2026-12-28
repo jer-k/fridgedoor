@@ -161,7 +161,7 @@ const mountDay = Effect.gen(function* () {
       route: AppRoute.Calendar({ search: { ...props.route.search, member: "max" } }),
     });
 
-  return { document, button, hasButton, resize, hideEvents };
+  return { document, root, button, hasButton, resize, hideEvents };
 });
 
 it.effect("returns event details focus to the opener, its new group, or the day header", () =>
@@ -208,6 +208,45 @@ it.effect("returns event details focus to the opener, its new group, or the day 
         .toBe("Sunday, November 1, 2026"),
     );
   }),
+);
+
+it.effect.each([
+  ["en-US", "9:00\u00a0AM – 10:00\u00a0AM", "Ada", "\u200E"],
+  ["de-DE", "09:00 – 10:00", "Ada", "\u200E"],
+  ["en-US", "9:00\u00a0AM – 10:00\u00a0AM", "דנה", "\u200F"],
+])(
+  "writes a day list time as %s writes it, reading in the owner's direction",
+  ([locale = "en-US", timing = "", owner = "", direction = ""]) =>
+    Effect.gen(function* () {
+      const { document, root, hasButton } = yield* mountDay;
+
+      const members = household.map((member) =>
+        member.id === "ada" ? { ...member, name: owner } : member,
+      );
+
+      root.setProps({ ...props, locale, members });
+      yield* hasButton(practiceButton);
+
+      const day = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
+        Date.parse(`${date}T00:00:00Z`),
+      );
+
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => HtmlLocator.queryAllByRole(document, "button", { name: day }))
+          .not.toHaveLength(0),
+      );
+      HtmlLocator.queryAllByRole(document, "button", { name: day })[0]?.click();
+      yield* Effect.promise(() =>
+        expect
+          .poll(() =>
+            HtmlLocator.queryAllByRole(document, "button", { name: "Practice" }).map((row) =>
+              row.getAttribute("aria-description"),
+            ),
+          )
+          .toEqual([`${direction}\u2066${timing}\u2069 · \u2068${owner}\u2069`]),
+      );
+    }),
 );
 
 it.effect("moves focus from a resize handle to its group when overlap changes", () =>
