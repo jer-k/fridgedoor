@@ -1,12 +1,14 @@
 import { Schema } from "effect";
-import { UiSchema, type View } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, UiSchema, type View } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ PressedAction: {} });
+
+const Title = Html.ref("CardTitle", "h2");
 
 const model = Schema.Struct({ presses: Schema.Int });
 
@@ -42,6 +44,7 @@ export const CardExample = Html.component({
     title: Schema.optional(Schema.String),
     headingLevel: Schema.optional(Schema.Literals([2, 3, 4, 5, 6])),
     action: Schema.optional(Schema.String),
+    focusTitle: Schema.optional(Schema.Boolean),
     items: Schema.Array(Schema.String),
     narrow: Schema.optional(Schema.Boolean),
   }),
@@ -50,7 +53,13 @@ export const CardExample = Html.component({
 }).make({
   init,
   update: {
-    PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }),
+    PressedAction: ($) => {
+      const next = $.evolve({ presses: $.model.presses + 1 });
+
+      return $.props.focusTitle && $.props.title
+        ? next.run(HtmlCommand.focus(Title, () => Component.noop))
+        : next;
+    },
   },
   view: (h, { presses }) => {
     const { title, headingLevel, action, items } = h.props;
@@ -60,6 +69,7 @@ export const CardExample = Html.component({
       ? Card(h, {
           title,
           headingLevel,
+          titleRef: h.props.focusTitle ? Title : undefined,
           action: action
             ? Button(h, { label: action, variant: "quiet", onPress: Message.PressedAction() })
             : undefined,
@@ -84,6 +94,7 @@ export const cardExamples = {
   titled: { props: tonight },
   untitled: { props: { items: chores } },
   action: { props: { ...tonight, action: "Edit" } },
+  focus: { props: { ...tonight, headingLevel: 3, action: "Focus title", focusTitle: true } },
   nested: { props: { ...tonight, headingLevel: 3 } },
   long: { props: { title: longTitle, action: "Edit", items: chores, narrow: true } },
   unbroken: {

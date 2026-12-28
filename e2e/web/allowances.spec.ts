@@ -208,7 +208,9 @@ test("reviews and retries an allowance posting before recording a separate payme
   await spaced.press("Enter");
   await spaced.evaluate((element) => element.closest("details")?.removeAttribute("open"));
   await button("Close").press("Enter");
-  await expect(page.getByRole("group", { name: "Allowances", exact: true })).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: "Allowances", level: 3, exact: true }),
+  ).toBeFocused();
   await page.getByText("Chore bonuses", { exact: true }).tap();
   const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
   await editBonus.press("Enter");
@@ -444,6 +446,7 @@ test("explains both blocked removals, then requires fresh confirmation after dec
   await page.getByRole("textbox", { name: "Reason" }).fill("Already covered by a weekly allowance");
   await button("Close").press("Enter");
   await asked(page).keep.press("Enter");
+  await expect(button("Close")).toBeFocused();
   await expect(page.getByRole("textbox", { name: "Reason" })).toHaveValue(
     "Already covered by a weekly allowance",
   );
@@ -570,7 +573,7 @@ test("leaves focus where it moved after closing a dialog with frames 240 ms late
   await editBonus.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
   await editBonus.evaluate((element) => element.closest("details")?.removeAttribute("open"));
-  await moveOnAfterClose(page.getByRole("group", { name: "Allowances", exact: true }));
+  await moveOnAfterClose(page.getByRole("heading", { name: "Allowances", level: 3, exact: true }));
 });
 
 test("returns focus to the opening button when the page is still inert as the dialog closes", async ({
@@ -631,8 +634,9 @@ test("returns focus to Allowances when a peer settles an open confirmation", asy
   await page.bringToFront();
   await expect(page.getByText("No earnings are waiting for approval.")).toBeVisible();
   await first("Close").press("Enter");
-  const place = page.getByRole("group", { name: "Allowances", exact: true });
+  const place = page.getByRole("heading", { name: "Allowances", level: 3, exact: true });
   await expect(place).toBeFocused();
+  await expect(place).toBeInViewport({ ratio: 1 });
   const pay = first("Mark paid for Ada Rose");
   await pay.press("Enter");
   await second("Mark paid for Ada Rose").press("Enter");
@@ -660,8 +664,9 @@ test("returns focus to Allowances when a peer settles an open confirmation", asy
   const { question, discard } = asked(page);
   await expect(question).toContainText("This may already be saved.");
   await discard.press("Enter");
-  await expect(place.getByRole("dialog", { includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(0);
   await expect(place).toBeFocused();
+  await expect(place).toBeInViewport({ ratio: 1 });
   await expect(first("Mark paid for Ada Rose")).toHaveCount(0);
 });
 

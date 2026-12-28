@@ -2,11 +2,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Context, Effect } from "effect";
 import type { View } from "effect/ui";
-import type { Html } from "effect/ui/html";
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Locator } from "effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { HtmlLocator, HtmlPlay, HtmlScene } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { Card } from "../../../src/components/ui/card.ts";
-import { CardExample, cardExamples } from "./card.cases.ts";
+import { CardCases, CardExample, cardExamples } from "./card.cases.ts";
 
 const region = (name: string) => HtmlLocator.role("region", { name });
 
@@ -39,6 +39,8 @@ const closedApi = <M>(
   Card(h, { children, onPress: undefined });
   // @ts-expect-error: a heading level needs a title.
   Card(h, { children, headingLevel: 3 });
+  // @ts-expect-error: a title ref needs a title.
+  Card(h, { children, titleRef: Html.ref("MissingTitle", "h2") });
   // @ts-expect-error: an action needs a title.
   Card(h, { children, action });
   // @ts-expect-error: the page's h1 is not a card title.
@@ -67,8 +69,19 @@ describe("Card", () => {
         .expect(region("Tonight"))
         .toHaveAttributes({ "aria-label": "Tonight", "aria-labelledby": false })
         .expect(heading("Tonight", 2))
-        .toExist();
+        .toHaveAttribute("tabindex", false);
     }),
+  );
+
+  it.effect("focuses the nested title on request without adding a Tab stop", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(CardCases.focus);
+      const title = heading("Tonight", 3);
+
+      yield* play.expect(title).toHaveAttribute("tabindex", "-1");
+      yield* play.click(button("Focus title"));
+      yield* play.expect(title).toBeFocused();
+    }).pipe(Effect.provide(TestHost.layer())),
   );
 
   it.effect("takes the heading level its surroundings need", () =>
