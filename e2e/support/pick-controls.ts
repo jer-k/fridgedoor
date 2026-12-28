@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Picks one choice from a library `Select`. */
 export async function pickOption(box: Locator, name: string | RegExp) {
@@ -26,4 +26,11 @@ export async function pickTime(box: Locator, time: string) {
 
   await popup.getByRole("button", { name: "Done" }).click();
   await expect(popup).toBeHidden();
+}
+
+/** The box of a library `TimeInput`, which shows its time and is named by its label and that time. */
+export function timeBox(scope: Page | Locator, label: string | RegExp) {
+  return scope.getByRole("button", {
+    name: label instanceof RegExp ? label : new RegExp(`^${label} `, "u"),
+  });
 }

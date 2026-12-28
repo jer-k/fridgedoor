@@ -7,6 +7,7 @@ import { Story } from "effect/ui/testing";
 import { CalendarReadFailed } from "#queries/calendar";
 import { scheduleTarget } from "../../src/calendar/schedule-change.ts";
 import {
+  SaveScheduleChange,
   ScheduleReviewEvents as Events,
   ScheduleReviewMessage as Message,
   ScheduleReviewNoDeps,
@@ -242,5 +243,53 @@ it.effect("closes after saving without asking", () =>
       .send(Message.RequestedClose())
       .emitted(Events.Closed({ changed: true }));
     expect(story.model.asking).toBe(false);
+  }),
+);
+
+it.effect("asks about a half-typed day, and not about the opened day typed again", () =>
+  Effect.gen(function* () {
+    const story = yield* opened();
+
+    story
+      .send(Message.EditedDate({ input: { text: "12/12/2026", attempted: false } }))
+      .send(Message.RequestedClose())
+      .emitted(Events.Closed({ changed: false }));
+    expect(story.model.asking).toBe(false);
+
+    for (const text of ["12/1", "", "12/13/2026"]) {
+      const edited = yield* opened();
+
+      edited
+        .send(Message.EditedDate({ input: { text, attempted: false } }))
+        .send(Message.RequestedClose());
+      expect(edited.model.asking, text).toBe(true);
+    }
+  }),
+);
+
+it.effect("does not save an emptied or half-typed day, and marks it to say why", () =>
+  Effect.gen(function* () {
+    for (const text of ["12/1", ""]) {
+      const story = yield* opened();
+
+      story
+        .send(Message.EditedDate({ input: { text, attempted: false } }))
+        .send(Message.ClickedSave());
+      expect(story.model.busy, text).toBe(false);
+      expect(story.model.date, text).toEqual({ text, attempted: true });
+    }
+  }),
+);
+
+it.effect("saves a day typed but not yet committed, and keeps the unedited seconds", () =>
+  Effect.gen(function* () {
+    const story = yield* opened([], { ...dragged, clock: "11:00:15" });
+
+    story
+      .send(Message.EditedDate({ input: { text: "12/13/2026", attempted: false } }))
+      .send(Message.ClickedSave());
+    expect(story.model.busy).toBe(true);
+    expect(story.model.target).toEqual({ ...dragged, day: "2026-12-13", clock: "11:00:15" });
+    story.resolve(SaveScheduleChange, [stored]);
   }),
 );

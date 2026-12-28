@@ -439,7 +439,9 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
   )
     return stale;
 
-  if (checkDate(dateEntry(model, props.locale)).value === undefined) return null;
+  const { value: day } = checkDate(dateEntry(model, props.locale));
+
+  if (day === undefined) return null;
 
   const proposal = proposedSchedule(
     selection,
@@ -583,8 +585,9 @@ export const ScheduleReviewNoDeps = Review.make({
       )
         return $.model;
 
-      if (checkDate(dateEntry($.model, $.props.locale)).value === undefined)
-        return $.evolve({ date: { ...date, attempted: true } });
+      const { value: day } = checkDate(dateEntry($.model, $.props.locale));
+
+      if (day === undefined) return $.evolve({ date: { ...date, attempted: true } });
 
       const target = entered($.model, $.props.locale);
 

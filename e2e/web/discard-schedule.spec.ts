@@ -5,6 +5,7 @@ import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { InvalidCalendarRequest, StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { asked, captureBack, tapOutside } from "../support/discard-question.ts";
 import { test as base } from "../support/isolated-household.ts";
+import { pickOption, pickTime, timeBox } from "../support/pick-controls.ts";
 import { settledSheet } from "../support/settled-sheet.ts";
 
 const timeZone = "UTC";
@@ -69,7 +70,7 @@ function review(page: Page) {
     event: page.getByRole("button", { name: eventName }),
     change: dialog.getByRole("combobox", { name: "Change" }),
     date: dialog.getByLabel(/^New (start|end) date$/u),
-    time: dialog.getByLabel(/^New (start|end) time$/u),
+    time: timeBox(dialog, /^New (start|end) time/u),
     cancel: dialog.getByRole("button", { name: "Cancel" }),
     save: dialog.getByRole("button", { name: "Save change" }),
   };
@@ -113,9 +114,9 @@ test("asks before Escape loses a new time, and Cancel never asks @phone @tablet 
   await axe(page);
 
   for (const [name, field, make] of [
-    ["the time", time, () => time.fill("11:30")],
+    ["the time", time, () => pickTime(time, "11:30 AM")],
     ["the day", date, () => date.fill(nextDay)],
-    ["move or resize", change, () => change.selectOption("resize")],
+    ["move or resize", change, () => pickOption(change, "Resize from end")],
   ] as const) {
     await test.step(name, async () => {
       await make();
@@ -129,7 +130,7 @@ test("asks before Escape loses a new time, and Cancel never asks @phone @tablet 
     });
   }
 
-  await expect(change).toHaveValue("resize");
+  await expect(change).toHaveText("Resize from end");
   await tapOutside(page, dialog);
   await expect(question).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -153,8 +154,8 @@ test("asks before Escape loses a new time, and Cancel never asks @phone @tablet 
   await expect(event).toBeFocused();
 
   await open(page);
-  await expect(time).toHaveValue("09:00");
-  await time.fill("11:30");
+  await expect(time).toHaveText("9:00 AM");
+  await pickTime(time, "11:30 AM");
   await cancel.tap();
   await expect(dialog).toHaveCount(0);
   await expect(question).toHaveCount(0);
@@ -186,7 +187,7 @@ test("closes right after a drag, and asks only once the dragged time is changed 
     await page.mouse.down();
     await page.mouse.move(x, y + 60, { steps: 5 });
     await page.mouse.up();
-    await expect(time).not.toHaveValue("09:00");
+    await expect(time).not.toHaveText("9:00 AM");
     await expect(dialog.getByRole("button", { name: "Save change" })).toBeEnabled();
   };
 
@@ -197,7 +198,7 @@ test("closes right after a drag, and asks only once the dragged time is changed 
   await expect(event).toBeFocused();
 
   await drag();
-  await time.fill("11:30");
+  await pickTime(time, "11:30 AM");
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
   await discard.tap();
@@ -226,7 +227,7 @@ test("waits for a save, asks after one that can be tried again, and not after an
   await page.goto(schedule.pageUrl);
 
   await open(page);
-  await time.fill("11:30");
+  await pickTime(time, "11:30 AM");
   await save.tap();
   await expect(dialog.getByRole("alert")).toContainText("This schedule is invalid");
   await page.keyboard.press("Escape");
@@ -235,9 +236,9 @@ test("waits for a save, asks after one that can be tried again, and not after an
   await expect(question).toHaveCount(0);
 
   refuse = false;
-  await time.fill("12:00");
+  await pickTime(time, "12:00 PM");
   await save.tap();
-  await expect(dialog.getByRole("button", { name: "Saving…" })).toBeVisible();
+  await expect(save).toHaveAttribute("aria-busy", "true");
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
   await expect(dialog).toBeVisible();
@@ -259,7 +260,7 @@ test("closes without asking once the schedule is saved @phone", async ({ page, s
   await page.goto(schedule.pageUrl);
 
   await open(page);
-  await time.fill("11:30");
+  await pickTime(time, "11:30 AM");
   await save.tap();
   const saved = page.getByRole("dialog", { name: "Schedule saved" });
   await expect(saved.getByRole("button", { name: "Undo" })).toBeEnabled();
@@ -279,7 +280,7 @@ test("puts the question away when the event changes or is deleted elsewhere @pho
   await page.goto(schedule.pageUrl);
 
   await open(page);
-  await time.fill("11:30");
+  await pickTime(time, "11:30 AM");
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
 
@@ -300,7 +301,7 @@ test("puts the question away when the event changes or is deleted elsewhere @pho
   await expect(dialog).toHaveCount(0);
 
   await open(page);
-  await time.fill("12:00");
+  await pickTime(time, "12:00 PM");
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
   const latest = Schema.decodeUnknownSync(StoredEvent)(await moved.json());
@@ -332,12 +333,12 @@ test.describe("Android", () => {
     await expect(dialog).toHaveCount(0);
 
     await open(page);
-    await time.fill("11:30");
+    await pickTime(time, "11:30 AM");
     await back();
     await expect(keep).toBeFocused();
     await back();
     await expect(question).toHaveCount(0);
-    await expect(time).toHaveValue("11:30");
+    await expect(time).toHaveText("11:30 AM");
     await back();
     await discard.tap();
     await expect(dialog).toHaveCount(0);

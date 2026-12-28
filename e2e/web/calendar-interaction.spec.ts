@@ -4,6 +4,7 @@ import { UtcValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { DeparturePreparation } from "../../packages/domain/src/departure-preparation.ts";
 import { test as base } from "../support/isolated-household.ts";
+import { pickOption, pickTime, timeBox } from "../support/pick-controls.ts";
 
 const timeZone = "UTC";
 
@@ -240,9 +241,9 @@ async function prepareResize(page: Page) {
     .getByRole("dialog", { name: title, exact: true })
     .getByRole("button", { name: "Move or resize", exact: true })
     .press("Enter");
-  await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+  await pickOption(page.getByRole("combobox", { name: "Change" }), "Resize from end");
   const review = page.getByRole("dialog", { name: "Resize event", exact: true });
-  await review.getByLabel("New end time", { exact: true }).fill("11:39");
+  await pickTime(timeBox(review, "New end time"), "11:40 AM");
 
   return review;
 }
@@ -276,8 +277,8 @@ test("reviews a Week drag before saving and undoes the move", async ({
   await page.mouse.up();
 
   const review = page.getByRole("dialog", { name: "Move event", exact: true });
-  await expect(review.getByLabel("New start date", { exact: true })).toHaveValue(nextDay);
-  await expect(review.getByLabel("New start time", { exact: true })).toHaveValue("09:07");
+  await expect(review.getByLabel("New start date", { exact: true })).toHaveValue("12/09/2026");
+  await expect(timeBox(review, "New start time")).toHaveText("9:07 AM");
   expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
 
   await review.getByRole("button", { name: "Save change", exact: true }).click();
@@ -320,7 +321,7 @@ test("cancels a Day resize and protects a peer's edit from Undo", async ({
   const resized = await readEvent(request, schedule.eventUrl);
   expect(resized.value.event).toMatchObject({
     start: schedule.original.value.event.start,
-    end: zoned(`${day}T11:39:00`),
+    end: zoned(`${day}T11:40:00`),
   });
 
   const peerValue = {
@@ -398,7 +399,7 @@ test("distinguishes opening, cancelling and holding an event on the grid", async
   await page.mouse.move(end.x + 20, end.y + 55, { steps: 5 });
   await page.mouse.up();
   await expect(dialog).toHaveAccessibleName("Resize event");
-  await expect(dialog.getByLabel("New end time")).toHaveValue("10:45");
+  await expect(timeBox(dialog, "New end time")).toHaveText("10:45 AM");
   await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
   await expect(dialog).toHaveCount(0);
 
@@ -429,8 +430,8 @@ test("distinguishes opening, cancelling and holding an event on the grid", async
     await move(bounds.width, 0);
     await expect(status).toContainText("Wednesday");
     await release();
-    await expect(dialog.getByLabel("New start date")).toHaveValue(nextDay);
-    await expect(dialog.getByLabel("New start time")).toHaveValue("09:07");
+    await expect(dialog.getByLabel("New start date", { exact: true })).toHaveValue("12/09/2026");
+    await expect(timeBox(dialog, "New start time")).toHaveText("9:07 AM");
     await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
     await page.clock.runFor(100);
     await expect(dialog).toHaveCount(0);
@@ -522,7 +523,7 @@ test("retains the review through rotation and a lost save reply followed by fail
   const save = review.getByRole("button", { name: "Save change" });
   await expect(save).toBeEnabled();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(review.getByLabel("New end time")).toHaveValue(/^11:39/u);
+  await expect(timeBox(review, "New end time")).toHaveText("11:40 AM");
   const calendarRead = Promise.withResolvers<void>();
   let writes = 0;
   await page.route(schedule.eventUrl, async (route) => {
@@ -672,8 +673,8 @@ test("returns to the short Week event when a peer removes the reviewed resize ha
   await expect(page.getByRole("button", { name: "Resize " + title })).toBeFocused();
   await page.keyboard.press("Enter");
   const review = page.getByRole("dialog", { name: "Resize event" });
-  await expect(review.getByLabel("New end time")).toHaveValue(/^09:52/u);
-  await review.getByLabel("New end time").fill("10:00");
+  await expect(timeBox(review, "New end time")).toHaveText("9:52 AM");
+  await pickTime(timeBox(review, "New end time"), "10:00 AM");
   const save = review.getByRole("button", { name: "Save change" });
   await expect(save).toBeEnabled();
 
