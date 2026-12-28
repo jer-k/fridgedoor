@@ -58,11 +58,15 @@ const props = {
   waiting: false,
 };
 
-const complete = HtmlLocator.role("button", {
-  name: "Check off Pack swim bag · Robin · Afternoon",
+const complete = HtmlLocator.role("checkbox", {
+  name: "Pack swim bag, Robin · Afternoon",
+  checked: false,
 });
 
-const undo = HtmlLocator.role("button", { name: "Undo Pack swim bag · Robin · Afternoon" });
+const undo = HtmlLocator.role("checkbox", {
+  name: "Pack swim bag, Robin · Afternoon",
+  checked: true,
+});
 
 const retry = HtmlLocator.role("button", { name: "Retry completion change" });
 
@@ -146,6 +150,7 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         yield* play.expect(complete).toBeFocused();
         yield* play.expect(close).toHaveAttribute("aria-disabled", "true");
         yield* play.click(close);
+        yield* play.expectIgnored();
         yield* play.expect(HtmlLocator.role("dialog")).toExist();
         assert.lengthOf(calls, 1);
         const [first] = calls;
