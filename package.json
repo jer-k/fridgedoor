@@ -51,6 +51,7 @@
     "everystate": "0.4.13",
     "fast-check": "^4.11.0",
     "happy-dom": "catalog:",
+    "oxc-parser": "0.155.0",
     "oxfmt": "^0.72.0",
     "oxlint": "^1.95.0",
     "typescript": "catalog:",

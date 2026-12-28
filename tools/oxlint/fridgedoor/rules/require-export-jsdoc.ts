@@ -1,17 +1,19 @@
-import { defineRule } from "@oxlint/plugins";
-
-import type { ESTree } from "@oxlint/plugins";
+import { defineRule, type ESTree } from "@oxlint/plugins";
 import { leadingJsdoc } from "../jsdoc.ts";
+import { isPublicName, publicExports } from "../public-exports.ts";
 
 export const requireExportJsdocRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Require JSDoc on all local exported declarations in package sources." },
+    docs: { description: "Require JSDoc on public library declarations." },
     messages: {
       missingJsdoc: "Document this exported declaration with a JSDoc block.",
     },
   },
   create(context) {
+    const names = publicExports(context.filename);
+
+    if (!names) return {};
     const source = context.sourceCode;
     const checked = new Set<ESTree.Node>();
 
@@ -44,15 +46,27 @@ export const requireExportJsdocRule = defineRule({
 
     return {
       ExportNamedDeclaration(node) {
-        if (node.declaration !== null) check(node.declaration);
+        if (
+          node.declaration !== null &&
+          source
+            .getDeclaredVariables(node.declaration)
+            .some((variable) => isPublicName(names, variable.name))
+        ) {
+          check(node.declaration);
+        }
 
         if (node.source !== null) return;
 
-        for (const { local } of node.specifiers) {
+        for (const { local, exported } of node.specifiers) {
+          if (!isPublicName(names, exported.type === "Identifier" ? exported.name : exported.value))
+            continue;
+
           if (local.type === "Identifier") checkBinding(local.name, node);
         }
       },
       ExportDefaultDeclaration(node) {
+        if (!isPublicName(names, "default")) return;
+
         if (node.declaration.type === "Identifier") checkBinding(node.declaration.name, node);
         else check(node.declaration);
       },

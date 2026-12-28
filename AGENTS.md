@@ -228,11 +228,15 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 - **Filenames** use lowercase kebab-case for TypeScript and JavaScript. Use
   lowercase package subpaths and test suffixes such as `.scene.test.ts`.
-- **Comments** belong in declaration JSDoc or a README. Keep tool directives,
-  type-assertion `SAFETY:` rationales and leading shebangs where required.
-- **Package exports** require JSDoc on each exported declaration under
-  `packages/*/src/`, including internal module exports. Re-exported symbols
-  are documented at their declarations.
+- **Comments** belong in declaration JSDoc or a README. Prefer clearer names
+  and types. Explain non-obvious constraints or design decisions. Omit prose
+  that repeats the code. Preserve tool directives, type-assertion `SAFETY:`
+  rationales, license headers and required shebangs.
+- **Public API JSDoc** is required for declarations exposed through the
+  source entry points in the `package.json` exports of Calendar, Components
+  and Storybook Effect UI. Document re-exports at their declarations. Explain
+  behavior, defaults and constraints consumers need to know. Internal exports,
+  Domain and apps have no blanket documentation requirement.
 - **Code quality** rules live in `tools/oxlint/`. The vendored anti-slop
   plugins and the local fridgedoor plugin have separate Vitest projects.
   Both projects enable globals for Oxlint's RuleTester.
