@@ -43,8 +43,6 @@ it.effect("supports a nested heading and omits the unused action slot", () =>
       )
       .toExist()
       .expect(Locator.inside(region, HtmlLocator.role("button")))
-      .toBeAbsent()
-      .expect(Locator.attr("class", "fd-dashboard-card-action"))
       .toBeAbsent();
   }),
 );

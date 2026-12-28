@@ -2,7 +2,10 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { DashboardCard } from "../../src/components/dashboard-card.ts";
+import { Card } from "../../src/components/ui/card.ts";
+import { IconButton } from "../../src/components/ui/icon-button.ts";
+import { chevronDown } from "../../src/components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../../src/components/ui/icons/chevron-up.ts";
 
 const Message = UiSchema.TaggedEnum({ ClickedMorePlans: {} });
 
@@ -24,28 +27,28 @@ const DashboardCardExample = Html.component({
       .attr("data-density", h.props.density)
       .style({ maxInlineSize: "36rem" })
       .children(
-        DashboardCard(h, {
+        Card(h, {
           title: h.props.title,
-          headingId: "dashboard-example-heading",
           headingLevel: h.props.headingLevel,
-          headerAction: h.props.showAction
-            ? h.button
-                .attrs({
-                  type: "button",
-                  "aria-expanded": expanded ? "true" : "false",
-                  "aria-controls": "dashboard-example-plans",
-                })
-                .on("click", Message.ClickedMorePlans())
-                .children(expanded ? "Fewer plans" : "More plans")
+          action: h.props.showAction
+            ? IconButton(h, {
+                label: expanded ? "Fewer plans" : "More plans",
+                icon: expanded ? chevronUp : chevronDown,
+                expanded,
+                controls: "dashboard-example-plans",
+                onPress: Message.ClickedMorePlans(),
+              })
             : undefined,
-          content: h.ul
-            .id("dashboard-example-plans")
-            .style({ marginBlock: "0", paddingInlineStart: "1.25em" })
-            .children(
-              h.li("Return library books"),
-              h.li("Set the table"),
-              expanded && h.li("Pack tomorrow’s lunch"),
-            ),
+          children: [
+            h.ul
+              .id("dashboard-example-plans")
+              .style({ marginBlock: "0", paddingInlineStart: "1.25em" })
+              .children(
+                h.li("Return library books"),
+                h.li("Set the table"),
+                expanded && h.li("Pack tomorrow’s lunch"),
+              ),
+          ],
         }),
       ),
 });
