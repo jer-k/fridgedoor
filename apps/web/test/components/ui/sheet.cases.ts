@@ -1,5 +1,5 @@
-import { Effect, Schema } from "effect";
-import { Command, UiSchema } from "effect/ui";
+import { Schema } from "effect";
+import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DialogInteraction, DialogTrigger } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
@@ -47,7 +47,6 @@ const Message = UiSchema.TaggedEnum({
   AskedToDiscard: {},
   KeptEditing: {},
   DiscardedDraft: {},
-  WaitedToClose: {},
 });
 
 type Message = typeof Message.Type;
@@ -62,7 +61,6 @@ const model = Schema.Struct({
   saved: Schema.Int,
   filters: Schema.Record(Schema.String, Schema.String),
   asking: Schema.Boolean,
-  emptied: Schema.Boolean,
 });
 
 type Model = typeof model.Type;
@@ -77,7 +75,6 @@ const init = (): Model => ({
   saved: 0,
   filters: {},
   asking: false,
-  emptied: false,
 });
 
 const names: Record<Kind, string> = {
@@ -94,12 +91,6 @@ const names: Record<Kind, string> = {
   elsewhere: "See packing list",
   asking: "Add task",
 };
-
-const CloseLater = Command.make(
-  "LibrarySheetExample/CloseLater",
-  { args: { wait: Schema.Int } },
-  ({ wait }) => Effect.sleep(wait).pipe(Effect.as(Message.WaitedToClose())),
-);
 
 type Close = SheetPart<Message>;
 
@@ -393,21 +384,19 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
       return Sheet(h, {
         ...opener,
         onClose: Message.AskedToDiscard(),
-        title: state.emptied ? "" : "Add task",
-        children: state.emptied
-          ? []
-          : [
-              required(h, state, "name", "Title", ""),
-              ConfirmDialog(h, {
-                id: "sheet-asking",
-                open: state.asking,
-                title: "Discard your changes?",
-                message: "You’ll lose what you changed.",
-                cancelLabel: "Keep editing",
-                confirm: { label: "Discard", onPress: Message.DiscardedDraft() },
-                onCancel: Message.KeptEditing(),
-              }),
-            ],
+        title: "Add task",
+        children: [
+          required(h, state, "name", "Title", ""),
+          ConfirmDialog(h, {
+            id: "sheet-asking",
+            open: state.asking,
+            title: "Discard your changes?",
+            message: "You’ll lose what you changed.",
+            cancelLabel: "Keep editing",
+            confirm: { label: "Discard", onPress: Message.DiscardedDraft() },
+            onCancel: Message.KeptEditing(),
+          }),
+        ],
       });
   }
 };
@@ -418,28 +407,14 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
  */
 export const LibrarySheetExample = Html.component({
   name: "LibrarySheetExample",
-  props: Schema.Struct({
-    kind: Schema.optional(Kind),
-    /** How long after "Discard" the sheet closes. Without it, both close at once. */
-    wait: Schema.optional(Schema.Int),
-  }),
+  props: Schema.Struct({ kind: Schema.optional(Kind) }),
   model,
   message: Message,
 }).make({
   init,
   update: {
     OpenedSheet: ($, { kind }) =>
-      $.evolve({ open: kind, refused: 0, submitted: false, filters: {}, emptied: false }),
-    AskedToDiscard: ($) => $.evolve({ asking: true }),
-    KeptEditing: ($) => $.evolve({ asking: false }),
-    DiscardedDraft: ($) => {
-      const { wait } = $.props;
-
-      return wait === undefined
-        ? $.evolve({ asking: false, open: null, emptied: true })
-        : $.evolve({ asking: false }).run(CloseLater.make({ wait }));
-    },
-    WaitedToClose: ($) => $.evolve({ open: null, emptied: true }),
+      $.evolve({ open: kind, refused: 0, submitted: false, filters: {} }),
     SubmittedSheet: ($) => {
       const required = $.model.open === "rename" ? "name" : "bring";
 
@@ -453,6 +428,9 @@ export const LibrarySheetExample = Html.component({
     StoppedTimers: ($) => $.evolve({ open: null }),
     OpenedRemoval: ($) => $.evolve({ removal: true }),
     ClosedRemoval: ($) => $.evolve({ removal: false }),
+    AskedToDiscard: ($) => $.evolve({ asking: true }),
+    KeptEditing: ($) => $.evolve({ asking: false }),
+    DiscardedDraft: ($) => $.evolve({ asking: false, open: null }),
     EditedFilter: ($, { name, value }) =>
       $.evolve({ filters: { ...$.model.filters, [name]: value } }),
   },
@@ -494,9 +472,6 @@ export const sheetExamples = {
   rtl: { props: { kind: "rtl" } },
   elsewhere: { props: { kind: "elsewhere" } },
   asking: { props: { kind: "asking" } },
-  askingThenClosing: { props: { kind: "asking", wait: 0 } },
-  askingThenClosingLater: { props: { kind: "asking", wait: 60 } },
-  askingThenClosingAfter: { props: { kind: "asking", wait: 500 } },
 } as const;
 
 /** Sheet states as cases. */
