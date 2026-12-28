@@ -4,6 +4,11 @@ import { readWaiting } from "#queries/retry-failed-read";
 import { MemberAvatar } from "#components/member-avatar";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Grid } from "#components/ui/grid";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { ReadTaskStreaks } from "#queries/task-board";
 import { Member } from "@fridgedoor/domain/members";
 import { Id } from "@fridgedoor/domain/shared";
@@ -116,46 +121,70 @@ export const TaskStreaksNoDeps = Html.component({
     const headingId = h.id("task-streaks-heading");
     const heading = personal ? h.h3 : h.h2;
 
-    const counts = ({ current, best, todayQualified }: TaskStreak) =>
-      h.dl
-        .class("task-streak-counts")
+    const count = (name: string, value: string, basis: "days" | "today") =>
+      h.div
+        .class(`task-streak-${basis}`)
         .children(
-          h.div(h.dt("Current"), h.dd(days(current))),
-          h.div(h.dt("Best"), h.dd(days(best))),
-          h.div(h.dt("Today"), h.dd(todayQualified ? "Qualified" : "Not yet")),
+          Text(h, { element: h.dt, size: "caption", tone: "muted", children: [name] }),
+          Text(h, { element: h.dd, strong: true, numbers: true, children: [value] }),
         );
+
+    const counts = ({ current, best, todayQualified }: TaskStreak) =>
+      Row(h, {
+        element: h.dl,
+        align: "start",
+        gap: "xsmall",
+        children: [
+          count("Current", days(current), "days"),
+          count("Best", days(best), "days"),
+          count("Today", todayQualified ? "Qualified" : "Not yet", "today"),
+        ],
+      });
 
     const rows = (entries: ReadonlyArray<TaskStreak>) => {
       if (isPersonal(target)) {
         const streak = entries.find(({ memberId }) => memberId === target.memberId);
 
-        return streak === undefined ? h.p("No streak yet.") : counts(streak);
+        return streak === undefined ? Text(h, { children: ["No streak yet."] }) : counts(streak);
       }
 
       const byMember = new Map(entries.map((streak) => [streak.memberId, streak]));
       const members = target.members.filter(({ id }) => byMember.has(id));
 
       return members.length === 0
-        ? h.p("No household members to show.")
-        : h.ul.class("task-streak-people").children(
-            members.map((member) => {
+        ? Text(h, { children: ["No household members to show."] })
+        : Grid(h, {
+            element: h.ul,
+            minColumn: "medium",
+            children: members.map((member) => {
               const streak = byMember.get(member.id);
 
-              return h.li
-                .key(member.id)
-                .children(
-                  h.h3(
-                    MemberAvatar(h, { member, decorative: true }),
-                    h.span.attr("dir", "auto").children(member.name),
-                  ),
-                  streak === undefined ? null : counts(streak),
-                );
+              return h.li.key(member.id).children(
+                Card(h, {
+                  children: [
+                    Row(h, {
+                      element: h.h3,
+                      grow: "last",
+                      gap: "small",
+                      children: [
+                        MemberAvatar(h, { member, decorative: true }),
+                        Text(h, {
+                          element: h.span.attr("dir", "auto"),
+                          strong: true,
+                          children: [member.name],
+                        }),
+                      ],
+                    }),
+                    streak === undefined ? null : counts(streak),
+                  ],
+                }),
+              );
             }),
-          );
+          });
     };
 
     const loadingLine = () => {
-      const line = h.p("Loading chore streaks…");
+      const line = Text(h, { children: ["Loading chore streaks…"] });
 
       return isPersonal(target)
         ? h.div.class("task-streak-loading").children(
@@ -187,36 +216,51 @@ export const TaskStreaksNoDeps = Html.component({
       })
       .children(
         last?.today === h.props.day && reportReadOutage(h, [streaks]),
-        heading
-          .class("task-streak-heading")
-          .ref(Heading)
-          .attrs({ id: headingId, tabindex: "-1" })
-          .children(personal ? "Chore streak" : "Household chore streaks"),
-        h.p.class("task-streak-help").children("One personal chore marked done makes today count."),
-        h.div
-          .attrs({
-            "aria-busy": readWaiting(streaks) ? "true" : undefined,
-            "aria-live": personal ? "polite" : undefined,
-          })
-          .children(
-            last !== undefined &&
-              (last.today === h.props.day
-                ? rows(last.streaks)
-                : h.p("Waiting for the board and server dates to match…")),
-            AsyncResult.isInitial(streaks) && loadingLine(),
-            Alert(h, {
-              tone: "warning",
-              live: true,
-              message: failed ? "Couldn’t load chore streaks." : undefined,
+        Card(h, {
+          children: [
+            Stack(h, {
+              gap: "xsmall",
+              children: [
+                Text(h, {
+                  element: heading.ref(Heading).attrs({ id: headingId, tabindex: "-1" }),
+                  strong: true,
+                  children: [personal ? "Chore streak" : "Household chore streaks"],
+                }),
+                Text(h, {
+                  tone: "muted",
+                  children: ["One personal chore marked done makes today count."],
+                }),
+              ],
             }),
-          ),
-        failed &&
-          h.div
-            .class("task-streak-retry")
-            .on("focusin", Message.FocusedRetry())
-            .on("focusout", Message.BlurredRetry())
-            .children(retryButton),
-        retrying && h.p.attr("role", "status").children("Retrying chore streaks…"),
+            h.div
+              .attrs({
+                "aria-busy": readWaiting(streaks) ? "true" : undefined,
+                "aria-live": personal ? "polite" : undefined,
+              })
+              .children(
+                last !== undefined &&
+                  (last.today === h.props.day
+                    ? rows(last.streaks)
+                    : Text(h, { children: ["Waiting for the board and server dates to match…"] })),
+                AsyncResult.isInitial(streaks) && loadingLine(),
+                Alert(h, {
+                  tone: "warning",
+                  live: true,
+                  message: failed ? "Couldn’t load chore streaks." : undefined,
+                }),
+              ),
+            failed &&
+              h.div
+                .on("focusin", Message.FocusedRetry())
+                .on("focusout", Message.BlurredRetry())
+                .children(retryButton),
+            retrying &&
+              Text(h, {
+                element: h.p.attr("role", "status"),
+                children: ["Retrying chore streaks…"],
+              }),
+          ],
+        }),
       );
   },
 });
