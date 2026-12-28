@@ -474,7 +474,10 @@ export function proposedSchedule(
   return Result.succeed({ value, draft, zone });
 }
 
-/** The full displayed interval, with the inclusive final day for date-only spans. */
+/**
+ * The full displayed interval, with the inclusive final day for date-only spans.
+ * Times read as on the grid's cards, plus any seconds, and never break inside.
+ */
 export function scheduleLabel(
   occurrence: Occurrence,
   zone: string,
@@ -518,7 +521,10 @@ export function scheduleLabel(
   const offset = a.offset === b.offset;
 
   const showTime = (time: Temporal.ZonedDateTime) =>
-    clockOf(time.toPlainDateTime()) + (offset ? "" : " UTC" + time.offset);
+    time
+      .toPlainTime()
+      .toLocaleString(locale, { timeStyle: time.second === 0 ? "short" : "medium" })
+      .replaceAll(/\s/gu, "\u00a0") + (offset ? "" : " UTC" + time.offset);
 
   if (first.equals(last)) return date(a.toPlainDate()) + " · " + showTime(a);
 
