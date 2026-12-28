@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "scan:dev": "pnpm --filter @fridgedoor/schedule-scan dev",
+    "scan:build": "pnpm --filter @fridgedoor/schedule-scan build",
     "dev:web": "pnpm --filter @fridgedoor/web dev",
     "dev:server": "pnpm --filter @fridgedoor/server dev",
     "build": "pnpm --recursive --filter \"./apps/*\" build",
