@@ -235,8 +235,8 @@ export const WeatherSettingsNoDeps = Html.component({
         tone: "danger",
         message: "Couldn’t load weather settings.",
         action: Button(h, {
-          label: "Retry",
-          accessibleLabel: "Retry weather settings",
+          label: "Try again",
+          accessibleLabel: "Try again to load weather settings",
           disabled: readWaiting(result),
           onPress: Message.ReceivedSettingsChange(),
         }),

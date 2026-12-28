@@ -295,8 +295,8 @@ export const AppearanceSettingsNoDeps = Html.component({
 
     const retryButton = Button(h, {
       key: "retry",
-      label: "Retry",
-      accessibleLabel: "Retry loading appearance",
+      label: "Try again",
+      accessibleLabel: "Try again to load appearance",
       pending: readWaiting(result),
       onPress: AppearanceMessage.ClickedRetry(),
     });

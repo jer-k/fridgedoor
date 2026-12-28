@@ -194,7 +194,11 @@ export const DisplaySettingsNoDeps = Html.component({
       tone: "danger",
       live: true,
       message: loadProblem,
-      action: Button(h, { label: "Retry", onPress: Message.ClickedRetry() }),
+      action: Button(h, {
+        label: "Try again",
+        accessibleLabel: "Try again to load display preferences",
+        onPress: Message.ClickedRetry(),
+      }),
     });
 
     return Card(h, {

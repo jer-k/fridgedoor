@@ -203,7 +203,11 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
   try {
     await page.goto(`${origin}/settings`);
     const settings = page.getByRole("region", { name: "Reminders", exact: true });
-    const retry = settings.getByRole("button", { name: "Retry loading reminders", exact: true });
+
+    const retry = settings.getByRole("button", {
+      name: "Try again to load reminders",
+      exact: true,
+    });
 
     await expect(retry).toBeEnabled();
     await retry.focus();
@@ -257,7 +261,7 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
     await expect(card(page)).toBeFocused();
     await failReadsUntilNextClick(page, "/reminders/settings");
     offline = false;
-    await settings.getByRole("button", { name: "Retry loading reminders" }).press("Enter");
+    await settings.getByRole("button", { name: "Try again to load reminders" }).press("Enter");
     await expect(enabled).toBeEnabled();
     await enabled.check();
     const minutes = settings.getByRole("textbox", { name: "Minutes before an event" });

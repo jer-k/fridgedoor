@@ -220,8 +220,8 @@ export const NightScheduleSettingsNoDeps = Html.component({
       live: true,
       message: AsyncResult.isFailure(result) ? "Couldn’t load the night schedule." : undefined,
       action: Button(h, {
-        label: "Retry",
-        accessibleLabel: "Retry loading schedule",
+        label: "Try again",
+        accessibleLabel: "Try again to load the night schedule",
         onPress: Message.ReceivedChange(),
       }),
     });
