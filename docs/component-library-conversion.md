@@ -1,37 +1,44 @@
 # What to remove when pages convert
 
-Every stylesheet in the app and packages outside `components/ui/` is in the
-`legacy` cascade layer, below the [library's](component-library.md) Tailwind
-layers. [`legacy-layer.ts`](../apps/web/legacy-layer.ts) puts it there when
-Vite processes the CSS, so where an old rule and the library set the same
-property, the library wins, whatever the rule's specificity. An old rule
-that matches a library element still applies to every property the library
-leaves unset, so these rules still need removing. The ones that matter first:
+When a shared component takes over a control, remove the old control's CSS
+and its last stylesheet import in the same change. Check the app, workbench
+and Storybook for other users first. A class name can be built at runtime,
+and a token can be read through another token.
 
-- `.app :is(a, button, input):focus-visible` draws an accent outline at
-  -3px. The library's focus ring beats it, so only raw controls keep it.
-- `.app-nav[data-density="wall"] + .app-main` sizes every control.
-- The Carousel, Pager and Lightbox themes style any `button` inside their
-  root, for `:disabled` and, in Pager, focus.
+[The library guide](component-library.md#old-css-sits-below-the-library)
+explains the cascade. A rule in the legacy layer can still affect a library
+element when the library leaves a property unset. Check broad selectors
+against the rendered markup, especially inside cards and dialogs.
 
-Remove or narrow a rule when the last raw element it styles converts. These
-rules select by element, so they can reach library elements:
+## What still uses page CSS
 
-- `calendar/calendar.css`: `.calendar-page h1`
-- `components/calendar-details.css`: `.calendar-details > h2`, `.calendar-details > p`
-- `components/event-card.css`: `.fd-event-card > :is(h2, p)`
-- `components/gallery-look.css`: `:where([data-carousel-root], [data-pager-root], [data-lightbox-root]) :where(button:disabled)`
-- `components/time-grid.css`: `.fd-time-grid[data-calendar-root][data-view] button`, `.fd-time-grid [data-part="timed-group"] > span`, `.fd-time-grid[data-calendar-root][data-view] button[data-selected]`, `.fd-time-grid[data-calendar-root][data-view] button:hover`, `.fd-time-grid [data-part="timed-group"]:hover > span`
-- `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
-- `display/appearance-settings.css`: `.appearance-choice > input`
-- `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
-- `lists/lists.css`: `.lists-page h2`
-- `meals/recipes.css`: `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`
-- `styles.css`: `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`
-- `packages/components/src/carousel/default.css`: `:where([data-carousel-root]) :where(button:disabled)`
-- `packages/components/src/dashboard-grid/base.css`: `:where([data-dashboard-grid] button[data-dashboard-resize])`
-- `packages/components/src/dashboard-grid/default.css`: `:where([data-dashboard-grid] button[data-dashboard-resize])`, `:where([data-dashboard-grid] button[data-dashboard-resize]):focus-visible`, `:where([data-dashboard-grid] button[data-dashboard-resize][aria-disabled="true"])`
-- `packages/components/src/lightbox/base.css`: `[data-lightbox-photo] > svg`
-- `packages/components/src/lightbox/default.css`: `:where([data-lightbox-root]) :where(button:disabled)`
-- `packages/components/src/pager/default.css`: `:where([data-pager-root]) :where(button:disabled)`, `:where([data-pager-root]) :where(button):focus-visible`
-- `packages/components/src/swipe-actions/base.css`: `[data-swipe-actions-viewport] > [data-part="actions"] > *`
+- [The app shell and task board](../apps/web/src/styles.css) handle navigation,
+  focus outlines, space above the bottom bar, member lists, task columns and
+  drag targets. The wall navigation rule sets a scroll margin so focused
+  controls clear the bar. Dialog content scrolls separately.
+- [Orchard](../apps/web/src/components/orchard.css) supplies fonts, palettes
+  and density values for the [library theme](../apps/web/src/components/ui/theme.css)
+  and the app. Check both standard and wall density before removing a token.
+- [Calendar](../apps/web/src/calendar/calendar.css) styles the page heading.
+  Agenda, mini month, the month and time grids and People's event tiles own
+  their layout and interaction areas. Event details use the shared Dialog.
+- [Lists](../apps/web/src/lists/lists.css) still styles list headings.
+  [Meals](../apps/web/src/meals/recipes.css) draws focus outlines for
+  recipe summaries, reviews and errors.
+
+The [component package](../packages/components/src/) ships layout rules and
+optional default themes for its own consumers. Check those consumers before
+removing a rule, even if the app uses a different theme.
+
+## When to drop a lint exception
+
+Remove a file from [`rawControlFiles`](../oxlint.config.ts) when its last
+raw control or page heading is gone. The [exception test](../tools/oxlint/fridgedoor/rules/raw-control-files.test.ts)
+checks that every listed file still needs the exception.
+
+Besides the Calendar views above, the remaining exceptions cover the
+[Calendar heading](../apps/web/src/pages/calendar.ts) that receives focus
+after a review, the [full-screen wake buttons](../apps/web/src/shell/app-shell.ts),
+the [palette preview radios](../apps/web/src/display/appearance-settings.ts)
+and the [task title button](../apps/web/src/tasks/task-board.ts) inside the
+drag handle. Check keyboard focus and touch targets before replacing them.
