@@ -18,7 +18,6 @@ export const rawControlFiles = [
   "apps/web/src/components/time-grid.ts",
   "apps/web/src/display/appearance-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
-  "apps/web/src/lists/list-items.ts",
   "apps/web/src/pages/calendar.ts",
   "apps/web/src/pages/today.ts",
   "apps/web/src/reminders/reminder-settings.ts",

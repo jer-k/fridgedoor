@@ -30,7 +30,12 @@ const template = { id: "template", name: "Weekly", version: "1" };
 
 const item = { id: "milk", text: "Milk", checked: false, version: "1" };
 
-const panelProps = { listId: groceries.id, availableIds: ["a", "b"], implicitSelection: false };
+const panelProps = {
+  listId: groceries.id,
+  availableIds: ["a", "b"],
+  implicitSelection: false,
+  creating: false,
+};
 
 const decodeAdd = Schema.decodeUnknownSync(Schema.fromJsonString(AddListItems));
 

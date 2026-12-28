@@ -15,6 +15,8 @@ import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { pencil } from "#components/ui/icons/pencil";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
@@ -44,6 +46,7 @@ const ItemSlot = Schema.Struct({ listId: ListId, itemId: ListId });
 
 const Message = UiSchema.TaggedEnum({
   ChangedHolding: { holding: Schema.Boolean },
+  ChangedAisleForm: { open: Schema.Boolean },
   ClickedRefresh: {},
   ClickedRename: { list: SharedList },
   UpdatedName: { name: Schema.String },
@@ -278,8 +281,13 @@ export const SharedListPanelNoDeps = Html.component({
     listId: ListId,
     availableIds: Schema.NullOr(Schema.Array(ListId)),
     implicitSelection: Schema.Boolean,
+    creating: Schema.Boolean,
   }),
-  model: Schema.Struct({ drafts: Schema.Array(ListDraft), pending: Schema.Array(ItemSlot) }),
+  model: Schema.Struct({
+    drafts: Schema.Array(ListDraft),
+    pending: Schema.Array(ItemSlot),
+    aisleForm: Schema.Boolean,
+  }),
   restore: false,
   message: Message,
   events: Events,
@@ -291,7 +299,7 @@ export const SharedListPanelNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ drafts: [], pending: [] }),
+  init: () => ({ drafts: [], pending: [], aisleForm: false }),
   subscriptions: ({ model }) => [
     Subscription.make("holding", [isHolding(model.drafts, model.pending)] as const, ([holding]) =>
       Stream.succeed(Message.ChangedHolding({ holding })),
@@ -299,6 +307,7 @@ export const SharedListPanelNoDeps = Html.component({
   ],
   update: {
     ChangedHolding: ($, { holding }) => $.emit(Events.ChangedHolding({ holding })),
+    ChangedAisleForm: ($, { open }) => $.evolve({ aisleForm: open }),
     ClickedRefresh: ($) => $.run(RefreshList.make({ listId: $.props.listId })),
     ClickedRename: ($, { list }) => {
       const { drafts } = $.model;
@@ -501,7 +510,7 @@ export const SharedListPanelNoDeps = Html.component({
           error === null ? $.model.drafts : withDraft($.model.drafts, listId, { itemError: error }),
       }),
   },
-  view: (h, { drafts, pending }) => {
+  view: (h, { drafts, pending, aisleForm }) => {
     const { listId } = h.props;
     const result = h.queries.list;
     const missing = Option.exists(AsyncResult.error(result), (error) => error.missing);
@@ -589,10 +598,12 @@ export const SharedListPanelNoDeps = Html.component({
 
     const renameButton =
       list &&
-      Button(h, {
+      IconButton(h, {
+        icon: pencil,
         label: "Rename list",
         ref: RenameButton,
         disabled: !fresh,
+        keepFocusWhenDisabled: true,
         onPress: Message.ClickedRename({ list }),
       });
 
@@ -678,7 +689,7 @@ export const SharedListPanelNoDeps = Html.component({
 
       const submit = Button(h, {
         label: retry ? "Retry add" : "Add items",
-        variant: "primary",
+        variant: h.props.creating || rename !== null || aisleForm ? undefined : "primary",
         type: "submit",
         disabled: list === undefined,
         pending: adding,
@@ -745,6 +756,7 @@ export const SharedListPanelNoDeps = Html.component({
                 )),
         },
         onEmit: {
+          ChangedForm: Message.ChangedAisleForm,
           ClickedItem: ({ listId, item }) =>
             Message.ClickedItem({ listId, item, fromAisles: true }),
         },

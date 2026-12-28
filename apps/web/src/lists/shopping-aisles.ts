@@ -7,16 +7,19 @@ import {
   ListItemAssignment,
   ListName,
 } from "@fridgedoor/domain/lists";
-import { Effect, Layer, Match, Option, Predicate, Schema } from "effect";
+import { Effect, Layer, Match, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, UiSchema } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { pencil } from "#components/ui/icons/pencil";
+import { plus } from "#components/ui/icons/plus";
 import { Row } from "#components/ui/row";
 import { SegmentedControl } from "#components/ui/segmented-control";
 import { Stack } from "#components/ui/stack";
@@ -57,6 +60,7 @@ const Message = UiSchema.TaggedEnum({
   SubmittedEditor: {},
   ClickedReorder: { listId: ListId, aisleId: ListId, version: ListId, direction: Direction },
   ClickedItem: { listId: ListId, item: ListItem },
+  ChangedForm: { open: Schema.Boolean },
   SettledAisleWrite: {
     listId: ListId,
     write: AisleWrite,
@@ -67,7 +71,10 @@ const Message = UiSchema.TaggedEnum({
 
 export { Message as ShoppingAislesMessage };
 
-const Events = UiSchema.TaggedEnum({ ClickedItem: { listId: ListId, item: ListItem } });
+const Events = UiSchema.TaggedEnum({
+  ClickedItem: { listId: ListId, item: ListItem },
+  ChangedForm: { open: Schema.Boolean },
+});
 
 const ShoppingView = Schema.Struct({
   listId: ListId,
@@ -473,11 +480,12 @@ function manageAisles(
           });
         };
 
-        const rename = Button(h, {
-          label: "Rename",
-          accessibleLabel: `Rename ${label}`,
+        const rename = IconButton(h, {
+          icon: pencil,
+          label: `Rename ${label}`,
           ref: renameButton(id),
           disabled: blocked,
+          keepFocusWhenDisabled: true,
           onPress: Message.OpenedEditor({
             listId: list.id,
             editor: Editor.Rename({ id, version, name }),
@@ -601,6 +609,16 @@ export const ShoppingAislesNoDeps = Html.component({
   },
 }).make({
   init: () => ({ views: [] }),
+  subscriptions: ({ model, props }) => [
+    Subscription.make(
+      "open form",
+      [
+        props.visible &&
+          model.views.some(({ listId, editor }) => listId === props.listId && editor !== null),
+      ] as const,
+      ([open]) => Stream.succeed(Message.ChangedForm({ open })),
+    ),
+  ],
   update: ($, message) => {
     const { listId, visible, availableIds, pendingItems } = $.props;
     const { views } = $.model;
@@ -651,6 +669,9 @@ export const ShoppingAislesNoDeps = Html.component({
         ? $.evolve({ views: views.filter((current) => current !== target) })
         : $.model;
     }
+
+    if (Message.is("ChangedForm")(message))
+      return $.emit(Events.ChangedForm({ open: message.open }));
 
     if (!visible) return $.model;
 
@@ -822,18 +843,19 @@ export const ShoppingAislesNoDeps = Html.component({
         ],
       });
 
+      const newAisle = {
+        label: "Add aisle",
+        key: "add",
+        ref: AddButton,
+        disabled: blocked,
+        onPress: Message.OpenedEditor({ listId, editor: Editor.Create({ name: "", id: null }) }),
+      };
+
       const add =
         view &&
-        Button(h, {
-          label: "Add aisle",
-          key: "add",
-          ref: AddButton,
-          disabled: blocked,
-          onPress: Message.OpenedEditor({
-            listId,
-            editor: Editor.Create({ name: "", id: null }),
-          }),
-        });
+        (list && list.aisles.length > 0
+          ? IconButton(h, { ...newAisle, icon: plus, keepFocusWhenDisabled: true })
+          : Button(h, newAisle));
 
       const manage =
         view &&
