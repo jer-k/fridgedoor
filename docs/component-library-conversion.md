@@ -35,7 +35,7 @@ rules select by element, so they can reach library elements:
 - `components/section-header.css`: `.section-header__action > :is(button, a[href])`
 - `components/time-grid.css`: `.fd-time-grid[data-calendar-root][data-view] button`, `.fd-time-grid [data-part="timed-group"] > span`, `.fd-time-grid[data-calendar-root][data-view] button[data-selected]`, `.fd-time-grid[data-calendar-root][data-view] button:hover`, `.fd-time-grid [data-part="timed-group"]:hover > span`
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
-- `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`
+- `display/appearance-settings.css`: `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
 - `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor .today-layout-defaults p`, `.today-layout-defaults p[data-resting="false"]`, `.today-layout-defaults button`, `.today-layout-unreadable span`
 - `lists/lists.css`: `.lists-page h2`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`

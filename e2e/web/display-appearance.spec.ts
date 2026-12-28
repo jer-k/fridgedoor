@@ -88,6 +88,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
     await expect(settings.choice("Plum")).toBeChecked();
     await expect(settings.alert).toHaveText("Couldn’t load the saved appearance.");
+    await expect(settings.choice("Plum")).toBeDisabled();
     const retry = settings.panel.getByRole("button", { name: "Retry loading appearance" });
     await expect(retry).toBeEnabled();
     await retry.evaluate((button) => {
@@ -108,6 +109,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await retry.click();
     expect((await recovered).status()).toBe(200);
     await expect(settings.choice("Dark")).toBeEnabled();
+    await expect(settings.choice("Plum")).toBeEnabled();
     await page.unroute(appearanceUrl);
     await page.unroute("**/api/changes");
     await settings.choice("System").click();
@@ -117,6 +119,9 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("body")).toHaveCSS("background-color", "rgb(40, 33, 48)");
 
+    await settings.choice("Orchard").press("ArrowRight");
+    await expect(settings.choice("Cider")).toBeFocused();
+    await expect(settings.choice("Cider")).toBeChecked();
     await settings.choice("Slate").click();
     const separateId = await appearance(other).id.innerText();
     await sibling.evaluate(
@@ -195,9 +200,14 @@ test("keeps each palette preview legible in both schemes and fits narrow Setting
 
   await page.goto("/settings");
   const settings = appearance(page);
-  const previews = settings.panel.locator("[data-palette]");
+  const palettes = settings.panel.getByRole("radiogroup", { name: "Palette" });
+  await expect(palettes.getByRole("radio")).toHaveCount(4);
+  const previews = palettes.locator("[data-palette]");
   const markers = previews.locator(".appearance-preview-accent");
   await expect(markers).toHaveText(["✓", "", "", ""]);
+  await settings.choice("Orchard").press("ArrowRight");
+  await expect(settings.choice("Cider")).toBeFocused();
+  await expect(settings.choice("Cider")).toBeChecked();
   await settings.choice("Slate").click();
   await expect(settings.choice("Slate")).toBeChecked();
   await expect(markers).toHaveText(["", "", "", "✓"]);
@@ -223,10 +233,18 @@ test("keeps each palette preview legible in both schemes and fits narrow Setting
   await expect(previews).toHaveCount(4);
 
   const fits = await settings.panel.evaluate((panel) => {
-    const edge = panel.getBoundingClientRect().right;
+    const { left, right } = panel.getBoundingClientRect();
+    const cards = panel.querySelectorAll("label:has(input[type=radio])");
+    const schemes = panel.querySelectorAll("[role=radio]");
 
-    return Array.from(panel.querySelectorAll("fieldset label, [role=radio]")).every(
-      (choice) => choice.getBoundingClientRect().right <= edge,
+    return (
+      cards.length === 4 &&
+      schemes.length === 3 &&
+      [...cards, ...schemes].every((choice) => {
+        const rect = choice.getBoundingClientRect();
+
+        return rect.left >= left && rect.right <= right && rect.width > 0;
+      })
     );
   });
 

@@ -15,10 +15,6 @@
   min-inline-size: var(--fd-orchard-target-size);
 }
 
-.settings-page[data-density="wall"] .appearance-palettes {
-  overflow-wrap: anywhere;
-}
-
 .settings-header {
   margin-block: 1.25rem;
 }
