@@ -1767,8 +1767,9 @@ export const TaskBoardNoDeps = Board.make({
                         level: 2,
                         size: "subtitle",
                         children: [
-                          section.member === undefined ? null : MemberDot(h, section.member),
-                          section.member === undefined ? null : " ",
+                          section.member === undefined
+                            ? null
+                            : MemberDot(h, section.member).attr("data-heading", ""),
                           section.title,
                         ],
                       });

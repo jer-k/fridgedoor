@@ -175,6 +175,20 @@ for (const { width, height, colorScheme, fontSize, wall } of scenarios) {
 
     expect(Math.max(...toggleLefts) - Math.min(...toggleLefts)).toBeLessThan(1);
 
+    if (fontSize === "200%") {
+      const heading = page.getByRole("heading", { name: "Rosemary Featherstonehaugh" });
+      const dot = await box(heading.locator('[data-part="task-member-dot"]'));
+
+      const top = await heading.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element.lastChild!);
+
+        return range.getClientRects()[0]!.top;
+      });
+
+      expect(top).toBeLessThan(dot.y + dot.height);
+    }
+
     if (width === 390) {
       const laneList = page.locator('[data-part="task-sections"]');
 

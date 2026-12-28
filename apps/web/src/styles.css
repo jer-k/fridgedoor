@@ -355,7 +355,6 @@ body {
   --task-gap: 0.85rem;
   --task-column: 17rem;
   --task-font: 1rem;
-  --task-caption: 0.875em;
   color: var(--fd-orchard-ink);
   font-family: var(--fd-orchard-font);
   font-size: var(--task-font);
@@ -433,9 +432,15 @@ body {
   display: inline-block;
   inline-size: 0.65em;
   block-size: 0.65em;
-  flex: none;
+  margin-inline-end: 0.35em;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* The first line shares space with the dot even when the name has to break. */
+[data-part="task-member-dot"][data-heading] {
+  float: inline-start;
+  margin-block-start: calc((1lh - 0.65em) / 2);
 }
 
 [data-part="task-rows"] {
@@ -557,11 +562,6 @@ body {
 [data-part="task-time"],
 [data-part="task-status"] {
   flex: none;
-}
-
-[data-part="task-who"] [data-part="task-member-dot"] {
-  display: inline-block;
-  margin-inline-end: 0.35em;
 }
 
 /*

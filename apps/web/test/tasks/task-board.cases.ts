@@ -11,6 +11,7 @@ import {
   chores,
   day,
   exampleOccurrence,
+  household,
   personView,
   longNamedView,
   savedViews,
@@ -59,7 +60,11 @@ const TaskBoardExample = Html.component({
       ),
 });
 
-const compactCards = boardFake([
+const compactMembers = household.map((member) =>
+  member.id === "rosa" ? { ...member, name: "Rosemary Featherstonehaugh" } : member,
+);
+
+const compactChores = [
   ...chores.map((item) => (item.id === sharedDone.id ? sharedDone : item)),
   exampleOccurrence("dishwasher", {
     title: "Unload the dishwasher",
@@ -88,7 +93,9 @@ const compactCards = boardFake([
       { memberId: "max", status: "pending", completedBy: null, at: null },
     ],
   }),
-]);
+];
+
+const compactCards = boardFake(compactChores, compactMembers);
 
 export const { "task-tabs": TaskTabsCase } = Case.make(TaskBoardExample, {
   "task-tabs": {
