@@ -1,9 +1,19 @@
 import { expect, type Locator } from "@playwright/test";
 
+/**
+ * Presses one choice in an open list, bringing it into view first. Playwright's scrolling can move
+ * the page behind a dialog too, and the list then follows its box. A press that did its own
+ * scrolling could land beside the choice and leave the list open.
+ */
+export async function pressOption(option: Locator) {
+  await option.scrollIntoViewIfNeeded();
+  await option.click();
+}
+
 /** Picks one choice from a library `Select`. */
 export async function pickOption(box: Locator, name: string | RegExp) {
   await box.click();
-  await box.page().getByRole("option", { name, exact: true }).click();
+  await pressOption(box.page().getByRole("option", { name, exact: true }));
   await expect(box).toHaveAttribute("aria-expanded", "false");
 }
 
