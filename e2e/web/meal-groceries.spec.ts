@@ -239,25 +239,26 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   for (const width of [480, 320]) {
     await page.setViewportSize({ width, height: 740 });
 
-    const targets = await editMeals.evaluateAll(
-      (buttons, stacked) =>
-        buttons.map((button) => {
-          const box = button.getBoundingClientRect();
-          const label = document.createRange();
-          label.selectNodeContents(
-            document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()!,
-          );
-          const title = button.parentElement!.previousElementSibling!.getBoundingClientRect();
+    const targets = await editMeals.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        const label = document.createRange();
+        label.selectNodeContents(
+          document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()!,
+        );
+        const card = button.closest("li")!;
+        const title = card.querySelector("h3")!.getBoundingClientRect();
+        const view = card.querySelector("a")!.getBoundingClientRect();
 
-          return {
-            x: box.x,
-            width: box.width,
-            height: box.height,
-            lines: label.getClientRects().length,
-            gap: stacked ? box.top - title.bottom : box.left - title.right,
-          };
-        }),
-      width === 320,
+        return {
+          x: box.x,
+          width: box.width,
+          height: box.height,
+          lines: label.getClientRects().length,
+          gap: Math.min(box.top, view.top) - title.bottom,
+          separation: Math.max(box.left - view.right, box.top - view.bottom),
+        };
+      }),
     );
 
     for (const target of targets) {
@@ -267,6 +268,7 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
       expect(target.height).toBeGreaterThanOrEqual(44);
       expect(target.lines).toBe(1);
       expect(target.gap).toBeGreaterThanOrEqual(8);
+      expect(target.separation).toBeGreaterThanOrEqual(8);
     }
   }
 
