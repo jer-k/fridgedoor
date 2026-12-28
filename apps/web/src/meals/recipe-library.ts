@@ -14,7 +14,9 @@ type Message = typeof Message.Type;
 /**
  * Someone can search the library while the week above it loads. If that
  * week collapses to a retry or grows with long titles, hold the visible
- * field in place. A scroll away or focus change releases the anchor.
+ * field in place. On a short page, scrolling can stop at the top before
+ * the field is back in place. Reserve just that shortfall until the next
+ * read or until focus moves outside the library.
  */
 export const KeepLibraryPosition = Mount.make(
   "KeepLibraryPosition",
@@ -39,11 +41,36 @@ export const KeepLibraryPosition = Mount.make(
       if (top >= 0 && bottom <= browser.innerHeight) anchor = { control, top };
     };
 
+    const release = () => {
+      library.style.removeProperty("margin-block-start");
+    };
+
+    /** WebKit can focus main on mouse-down. Keep the pressed control
+     * under the pointer until the click has a target. */
+    const leave = (event: FocusEvent) => {
+      if (event.relatedTarget && library.matches(":active")) return;
+
+      if (event.relatedTarget instanceof Node && library.contains(event.relatedTarget)) return;
+      release();
+    };
+
+    const releaseIfOutside = () => {
+      if (!library.contains(page.activeElement)) release();
+    };
+
     const afterRead = () => {
+      release();
+
       if (anchor && page.activeElement === anchor.control && library.contains(anchor.control)) {
         const shift = anchor.control.getBoundingClientRect().top - anchor.top;
 
         if (Math.abs(shift) >= 1) browser.scrollBy({ top: shift, behavior: "instant" });
+
+        if (plan === "error") {
+          const shortfall = anchor.top - anchor.control.getBoundingClientRect().top;
+
+          if (shortfall >= 1) library.style.marginBlockStart = `${shortfall}px`;
+        }
       }
 
       remember();
@@ -52,11 +79,18 @@ export const KeepLibraryPosition = Mount.make(
     return Effect.acquireRelease(
       Effect.sync(() => {
         library.addEventListener("focusin", remember);
+        library.addEventListener("focusout", leave);
+        page.addEventListener("click", releaseIfOutside, true);
+        page.addEventListener("pointercancel", releaseIfOutside, true);
         browser.addEventListener("scroll", remember);
       }),
       () =>
         Effect.sync(() => {
           library.removeEventListener("focusin", remember);
+          library.removeEventListener("focusout", leave);
+          page.removeEventListener("click", releaseIfOutside, true);
+          page.removeEventListener("pointercancel", releaseIfOutside, true);
+          release();
           browser.removeEventListener("scroll", remember);
         }),
     ).pipe(
