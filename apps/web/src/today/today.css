@@ -1,7 +1,7 @@
 .today-dashboard {
   --today-card-padding: clamp(0.875rem, 2cqi, 1.5rem);
 
-  container: today member-picker / inline-size;
+  container: today / inline-size;
   display: grid;
   gap: clamp(0.75rem, 1.5vw, 1.25rem);
   max-inline-size: 65rem;

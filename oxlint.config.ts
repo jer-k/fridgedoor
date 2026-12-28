@@ -16,7 +16,6 @@ export const rawControlFiles = [
   "apps/web/src/components/agenda.ts",
   "apps/web/src/components/calendar-details.ts",
   "apps/web/src/components/chore-progress-card.ts",
-  "apps/web/src/components/member-picker.ts",
   "apps/web/src/components/mini-month.ts",
   "apps/web/src/components/month-grid.ts",
   "apps/web/src/components/time-grid.ts",
@@ -39,7 +38,6 @@ export const rawControlFiles = [
  */
 export const kitControlFiles = [
   "apps/web/src/components/chore-progress-card.ts",
-  "apps/web/src/components/member-picker.ts",
 ];
 
 /**

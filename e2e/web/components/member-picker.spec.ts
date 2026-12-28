@@ -73,10 +73,17 @@ test("wraps the roster and long names on a narrow touch display", async ({ page 
 
 test("inherits wall sizing and can clear a stale selection", async ({ page }) => {
   const wall = await openPicker(page, "wall");
-  await expect(wall.getByRole("radio", { name: "Ari Soto", exact: true })).toHaveCSS(
-    "min-height",
-    "56px",
-  );
+  const ari = wall.getByRole("radio", { name: "Ari Soto", exact: true });
+  await expect(ari).toHaveCSS("min-height", "44px");
+  const box = (await ari.boundingBox())!;
+
+  for (const offset of [-27, 27]) {
+    const hit = await ari.evaluate(
+      (chip, [x, y]) => chip.contains(document.elementFromPoint(x!, y!)),
+      [box.x + box.width / 2, box.y + box.height / 2 + offset],
+    );
+    expect(hit).toBe(true);
+  }
 
   const group = await openPicker(page, "removed");
   const everyone = group.getByRole("radio", { name: "Everyone", exact: true });

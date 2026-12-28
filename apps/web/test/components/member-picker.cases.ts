@@ -45,7 +45,6 @@ const MemberPickerExample = Html.component({
   update: (_, { memberId }) => memberId,
   view: (h, value) =>
     h.div
-      .class("fd-member-picker-container")
       .style({ padding: "0.375rem" })
       .attrs({ dir: h.props.direction, "data-density": h.props.density })
       .children(

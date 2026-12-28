@@ -712,7 +712,7 @@ export const CalendarPageNoDeps = Html.component({
       action: jump,
     });
 
-    const people = h.div.class("fd-member-picker-container").children(
+    const people = h.div.class("calendar-people").children(
       roster !== undefined &&
         MemberPicker(h, {
           props: { members: roster, value: member ?? null },
