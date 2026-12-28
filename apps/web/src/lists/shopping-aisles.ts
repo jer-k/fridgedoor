@@ -19,7 +19,6 @@ import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
 import { IconButton } from "#components/ui/icon-button";
 import { pencil } from "#components/ui/icons/pencil";
-import { plus } from "#components/ui/icons/plus";
 import { Row } from "#components/ui/row";
 import { SegmentedControl } from "#components/ui/segmented-control";
 import { Stack } from "#components/ui/stack";
@@ -843,19 +842,18 @@ export const ShoppingAislesNoDeps = Html.component({
         ],
       });
 
-      const newAisle = {
-        label: "Add aisle",
-        key: "add",
-        ref: AddButton,
-        disabled: blocked,
-        onPress: Message.OpenedEditor({ listId, editor: Editor.Create({ name: "", id: null }) }),
-      };
-
       const add =
         view &&
-        (list && list.aisles.length > 0
-          ? IconButton(h, { ...newAisle, icon: plus, keepFocusWhenDisabled: true })
-          : Button(h, newAisle));
+        Button(h, {
+          label: "Add aisle",
+          key: "add",
+          ref: AddButton,
+          disabled: blocked,
+          onPress: Message.OpenedEditor({
+            listId,
+            editor: Editor.Create({ name: "", id: null }),
+          }),
+        });
 
       const manage =
         view &&
