@@ -1,4 +1,7 @@
 import { reportReadOutage } from "#components/read-outage-notice";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { shownReadValue } from "#domain/read-outage";
 import { GetWeather } from "#queries/weather";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
@@ -134,33 +137,62 @@ export const TodayWeather = Html.component({
     const unit = reading.unit === "celsius" ? "°C" : "°F";
     const { attribution } = reading;
 
+    const credit = (href: string, label: string) =>
+      Text(h, {
+        element: h.a.attrs({ href, target: "_blank", rel: "noopener noreferrer" }),
+        size: "caption",
+        tone: "accent",
+        children: [label],
+      });
+
     return h.div
       .class("today-weather")
       .attr("role", "group")
       .attr("aria-label", "Weather")
       .children(
         reportReadOutage(h, [result]),
-        h.p
-          .class("today-weather-conditions")
-          .children(
-            h.strong(`${number.format(reading.temperature)}${unit}`),
-            h.span(condition[reading.weatherCode]),
-            daily !== null &&
-              h.span(`High ${number.format(daily.high)}° · Low ${number.format(daily.low)}°`),
-            (age >= freshFor || reading.status === "stale") && h.small("Stale reading"),
-          ),
-        h.p
-          .class("today-weather-credit")
-          .children(
-            h.a
-              .attrs({ href: attribution.url, target: "_blank", rel: "noopener noreferrer" })
-              .children(`Weather data by ${attribution.name}`),
-            " · ",
-            h.a
-              .attrs({ href: attribution.licenseUrl, target: "_blank", rel: "noopener noreferrer" })
-              .children("CC BY 4.0"),
-            attribution.convertedToFahrenheit ? " · Rounded and converted to °F" : " · Rounded",
-          ),
+        Stack(h, {
+          gap: "xsmall",
+          children: [
+            Row(h, {
+              align: "baseline",
+              gap: "small",
+              children: [
+                Text(h, {
+                  element: h.strong,
+                  strong: true,
+                  numbers: true,
+                  children: [`${number.format(reading.temperature)}${unit}`],
+                }),
+                Text(h, { children: [condition[reading.weatherCode]] }),
+                daily !== null &&
+                  Text(h, {
+                    numbers: true,
+                    children: [
+                      `High ${number.format(daily.high)}° · Low ${number.format(daily.low)}°`,
+                    ],
+                  }),
+                (age >= freshFor || reading.status === "stale") &&
+                  Text(h, { size: "caption", tone: "muted", children: ["Stale reading"] }),
+              ],
+            }),
+            Row(h, {
+              align: "baseline",
+              gap: "small",
+              children: [
+                credit(attribution.url, `Weather data by ${attribution.name}`),
+                credit(attribution.licenseUrl, "CC BY 4.0"),
+                Text(h, {
+                  size: "caption",
+                  tone: "muted",
+                  children: [
+                    attribution.convertedToFahrenheit ? "Rounded and converted to °F" : "Rounded",
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
       );
   },
 });
