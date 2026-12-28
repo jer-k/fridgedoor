@@ -898,17 +898,19 @@ export const MealsPageNoDeps = Html.component({
         ],
       }),
       week !== undefined &&
-        h.section
-          .class("meals-library-panel")
-          .onMount(KeepLibraryPosition({ plan: planState }))
-          .attr("aria-labelledby", h.id("meals-library-heading"))
-          .children(
+        Stack(h, {
+          element: h.section
+            .attr("data-meals-library", "")
+            .onMount(KeepLibraryPosition({ plan: planState }))
+            .attr("aria-labelledby", h.id("meals-library-heading")),
+          children: [
             RecipeLibraryHeader(h),
             RecipeSearch(h, recipeSearch),
             ReloadableRead(h, meals, "saved meals", () => undefined),
             savedMeals !== undefined &&
               RecipeLibrary(h, matches, mealList.length, locale, recipeHref),
-          ),
+          ],
+        }),
       editor,
       ingredientReview !== null &&
         IngredientReview(h, {

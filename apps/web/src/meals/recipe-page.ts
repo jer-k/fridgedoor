@@ -107,7 +107,7 @@ export const RecipeReturn = Mount.makeStream(
               y: browser.scrollY,
               search: plan.search,
               week: plan.week,
-              library: link.closest(".meals-library-panel") !== null,
+              library: link.closest("[data-meals-library]") !== null,
             };
         };
 

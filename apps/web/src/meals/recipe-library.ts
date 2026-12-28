@@ -1,5 +1,11 @@
 import { LinkButton } from "#components/ui/link-button";
-import { SectionHeader } from "#components/section-header";
+import { Badge } from "#components/ui/badge";
+import { Card } from "#components/ui/card";
+import { Grid } from "#components/ui/grid";
+import { Heading } from "#components/ui/heading";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
@@ -123,7 +129,7 @@ export function recipeEditorTriggerId<M>(h: Html.H<M>, mealId: string) {
   return h.id(`edit-meal-${mealId}`);
 }
 
-function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat, href: string) {
+function RecipeCard(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat, href: string) {
   const triggerId = recipeReaderTriggerId(h, meal.id);
   const editId = recipeEditorTriggerId(h, meal.id);
   const steps = meal.instructions?.length ?? 0;
@@ -145,32 +151,42 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat, href: s
     href,
   });
 
-  return h.li
-    .key(meal.id)
-    .class("recipe-card")
-    .children(
-      h.div
-        .class("recipe-card-heading")
-        .children(h.h3(meal.name), h.div.class("recipe-card-edit").children(edit)),
-      (meal.prepMinutes !== undefined || meal.portions !== undefined) &&
-        h.ul
-          .class("recipe-card-meta")
-          .attr("role", "list")
-          .children(
-            meal.prepMinutes !== undefined && h.li(`${number.format(meal.prepMinutes)} min prep`),
-            meal.portions !== undefined &&
-              h.li(
-                `${number.format(meal.portions)} ${meal.portions === 1 ? "portion" : "portions"}`,
-              ),
-          ),
-      h.p
-        .class("recipe-card-summary")
-        .children(
-          `${number.format(count)} ${count === 1 ? "ingredient" : "ingredients"}`,
-          steps > 0 && ` · ${number.format(steps)} ${steps === 1 ? "step" : "steps"}`,
-        ),
-      h.div.class("recipe-card-actions").children(view),
-    );
+  return h.li.key(meal.id).children(
+    Card(h, {
+      children: [
+        Heading(h, { level: 3, children: [meal.name] }),
+        (meal.prepMinutes !== undefined || meal.portions !== undefined) &&
+          Row(h, {
+            element: h.ul.attr("role", "list"),
+            gap: "small",
+            children: [
+              meal.prepMinutes !== undefined &&
+                h.li(
+                  Badge(h, {
+                    label: `${number.format(meal.prepMinutes)} min prep`,
+                    tone: "accent",
+                  }),
+                ),
+              meal.portions !== undefined &&
+                h.li(
+                  Badge(h, {
+                    label: `${number.format(meal.portions)} ${meal.portions === 1 ? "portion" : "portions"}`,
+                    tone: "accent",
+                  }),
+                ),
+            ],
+          }),
+        Text(h, {
+          tone: "muted",
+          children: [
+            `${number.format(count)} ${count === 1 ? "ingredient" : "ingredients"}`,
+            steps > 0 && ` · ${number.format(steps)} ${steps === 1 ? "step" : "steps"}`,
+          ],
+        }),
+        Row(h, { justify: "end", children: [Row(h, { children: [view, edit] })] }),
+      ],
+    }),
+  );
 }
 
 export function RecipeLibraryHeader(h: Html.H<Message>) {
@@ -184,11 +200,12 @@ export function RecipeLibraryHeader(h: Html.H<Message>) {
     part: pressWithId((id) => Message.OpenedNewMeal({ mealId: `meal-${id}`, triggerId })),
   });
 
-  return SectionHeader(h, {
-    level: 2,
-    title: "Saved meals",
-    headingId: h.id("meals-library-heading"),
-    action: add,
+  return Row(h, {
+    justify: "between",
+    children: [
+      Heading(h, { level: 2, id: h.id("meals-library-heading"), children: ["Saved meals"] }),
+      add,
+    ],
   });
 }
 
@@ -212,30 +229,35 @@ export function RecipeLibrary(
   recipeHref: (id: string) => string,
 ) {
   if (count === 0) {
-    return h.p
-      .class("meals-empty")
-      .children("No saved meals yet. Add a meal to start your recipe library.");
+    return Text(h, {
+      tone: "muted",
+      children: ["No saved meals yet. Add a meal to start your recipe library."],
+    });
   }
 
   const number = new Intl.NumberFormat(locale);
 
-  return h.div.class("recipe-library-body").children(
-    h.p
-      .class("recipe-search-count")
-      .attr("role", "status")
-      .children(
-        matches.length === 0
-          ? "No recipes match your search."
-          : matches.length !== count
-            ? `${number.format(matches.length)} of ${number.format(count)} saved meals`
-            : `${number.format(count)} ${count === 1 ? "saved meal" : "saved meals"}`,
-      ),
-    matches.length > 0 &&
-      h.ul
-        .class("meal-library")
-        .attr("role", "list")
-        .children(matches.map((meal) => Card(h, meal, number, recipeHref(meal.id)))),
-  );
+  return Stack(h, {
+    children: [
+      Text(h, {
+        tone: "muted",
+        element: h.p.attr("role", "status"),
+        children: [
+          matches.length === 0
+            ? "No recipes match your search."
+            : matches.length !== count
+              ? `${number.format(matches.length)} of ${number.format(count)} saved meals`
+              : `${number.format(count)} ${count === 1 ? "saved meal" : "saved meals"}`,
+        ],
+      }),
+      matches.length > 0 &&
+        Grid(h, {
+          element: h.ul.attr("role", "list"),
+          minColumn: "wide",
+          children: matches.map((meal) => RecipeCard(h, meal, number, recipeHref(meal.id))),
+        }),
+    ],
+  });
 }
 
 export function RecipeSearch(h: Html.H<Message>, search: string) {
