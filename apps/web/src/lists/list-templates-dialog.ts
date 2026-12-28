@@ -5,16 +5,20 @@ import {
   type ListTemplateDetail,
   SharedList,
 } from "@fridgedoor/domain/lists";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema, type View } from "effect/ui";
+import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { DiscardQuestion } from "#components/discard-question";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
+import { IconButton } from "#components/ui/icon-button";
+import { ellipsis } from "#components/ui/icons/ellipsis";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
+import { Menu, type MenuAction } from "#components/ui/menu";
 import { Input } from "#components/ui/input";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
@@ -23,6 +27,41 @@ import { Select } from "#components/ui/select";
 import { ListSharedLists } from "../queries/lists.ts";
 import { GetListTemplate, ListTemplates } from "../queries/list-templates.ts";
 import { ListsApi } from "../services/api.ts";
+
+const triggerId = "list-actions-trigger";
+
+export const ListActionsButton = Html.ref("ListActions", "button");
+
+export function listActions<M>(
+  h: Html.H<M>,
+  options: {
+    open: boolean;
+    onOpen: M;
+    onClose: M;
+    templates: M;
+    aisles?: ReadonlyArray<MenuAction<M>>;
+  },
+) {
+  return Menu(h, {
+    id: "list-actions",
+    open: options.open,
+    onOpen: options.onOpen,
+    onClose: options.onClose,
+    align: "end",
+    trigger: (part) =>
+      IconButton(h, {
+        id: triggerId,
+        ref: ListActionsButton,
+        label: "List actions",
+        icon: ellipsis,
+        part,
+      }),
+    items: [
+      { key: "templates", label: "Templates", onPress: options.templates },
+      ...(options.aisles ?? []),
+    ],
+  });
+}
 
 const Panel = UiSchema.TaggedEnum({
   Closed: {},
@@ -61,7 +100,7 @@ const Message = UiSchema.TaggedEnum({
   UnconfirmedWrite: { attempt: Attempt },
 });
 
-const Events = UiSchema.TaggedEnum({ CreatedList: { listId: ListId } });
+const Events = UiSchema.TaggedEnum({ OpenedTemplates: {}, CreatedList: { listId: ListId } });
 
 export { Message as ListTemplatesMessage };
 
@@ -222,8 +261,9 @@ function templatePreview(
   return AsyncResult.match(result, {
     onInitial: () => h.p("Loading items…"),
     onFailure: () => {
-      const retry = Button(h, {
-        label: "Retry items",
+      const retry = IconButton(h, {
+        icon: refreshCw,
+        label: "Try again to load template items",
         onPress: Message.ClickedRefreshTemplates(),
       });
 
@@ -263,8 +303,9 @@ function chooseTemplate(
 
   const selected = selectedTemplate(result, selectedId);
 
-  const retryTemplates = Button(h, {
-    label: "Retry templates",
+  const retryTemplates = IconButton(h, {
+    icon: refreshCw,
+    label: "Try again to load templates",
     onPress: Message.ClickedRefreshTemplates(),
   });
 
@@ -367,7 +408,10 @@ function unconfirmedWrite(h: Html.H<typeof Message.Type>, { write }: typeof Atte
 
 export const ListTemplatesDialogNoDeps = Html.component({
   name: "ListTemplatesDialog",
-  props: Schema.Struct({ source: Schema.NullOr(SharedList) }),
+  props: Schema.Struct({
+    source: Schema.NullOr(SharedList),
+    requested: Schema.optionalKey(Schema.Boolean),
+  }),
   model: Model,
   message: Message,
   events: Events,
@@ -388,9 +432,15 @@ export const ListTemplatesDialogNoDeps = Html.component({
   },
 }).make({
   init: closedModel,
+  subscriptions: ({ props }) => [
+    props.requested === true &&
+      Subscription.make("open templates", Stream.succeed(Message.OpenedTemplates())),
+  ],
   update: {
     OpenedTemplates: ($) =>
-      isOpen($.model) ? $.model : $.set({ ...closedModel(), panel: Panel.Choosing() }),
+      $.set(isOpen($.model) ? $.model : { ...closedModel(), panel: Panel.Choosing() }).emit(
+        Events.OpenedTemplates(),
+      ),
     RequestedCloseTemplates: ($) => {
       if ($.model.busy || $.model.discarded) return $.model;
 
@@ -688,8 +738,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
       title,
       titleRef: TemplateTitle,
       keepOpenOnOutsidePress: true,
-      trigger: (part) => Button(h, { label: "Templates", part }),
-      onOpen: Message.OpenedTemplates(),
+      triggerId,
       onClose: Message.RequestedCloseTemplates(),
       onSubmit: Message.SubmittedTemplateForm(),
       children: [

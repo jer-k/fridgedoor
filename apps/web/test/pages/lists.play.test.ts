@@ -78,7 +78,8 @@ it.effect("leaves only an open form's button green, and Add items otherwise", ()
     yield* play.expect(primary("Add items")).toExist();
 
     yield* play.click(HtmlLocator.role("radio", { name: "By aisle" }));
-    yield* play.click(button("Add aisle"));
+    yield* play.click(button("List actions"));
+    yield* play.click(HtmlLocator.role("menuitem", { name: "Add aisle" }));
     yield* play.expect(quiet("Add items")).toExist();
     yield* play.click(button("Cancel"));
     yield* play.expect(primary("Add items")).toExist();
@@ -95,6 +96,10 @@ it.effect("makes New list the green button while there are no lists", () =>
   Effect.gen(function* () {
     const play = yield* HtmlPlay.make(ListsPage, { route: AppRoute.Lists() });
     yield* play.expect(primary("New list")).toExist();
+    yield* play.click(button("List actions"));
+    yield* play.expect(HtmlLocator.role("menuitem", { name: "Add aisle" })).toBeAbsent();
+    yield* play.click(HtmlLocator.role("menuitem", { name: "Templates" }));
+    yield* play.expect(HtmlLocator.role("dialog", { name: "List templates" })).toExist();
   }).pipe(
     Effect.provide([
       Layer.succeed(HttpClient.HttpClient, serving([])),

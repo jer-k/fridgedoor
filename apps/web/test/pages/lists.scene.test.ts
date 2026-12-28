@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
+import { TrackMenuRoot } from "../../src/components/ui/menu.ts";
 import { RevealTab } from "../../src/components/ui/tabs.ts";
 import { SharedListPanel, SharedListPanelEvent } from "../../src/lists/shared-list-panel.ts";
 import { ListsPageNoDeps } from "../../src/pages/lists.ts";
@@ -19,7 +20,7 @@ it.effect(
       const groceriesTab = HtmlLocator.role("tab", { name: "Groceries" });
       const errandsTab = HtmlLocator.role("tab", { name: "Errands" });
 
-      scene.loaded("lists", []);
+      scene.loaded("lists", []).expectMount(TrackMenuRoot());
       scene.loaded("lists", [groceries]).expectMount(RevealTab({}));
       scene.expect(groceriesTab).toHaveAttribute("aria-selected", "true");
 
@@ -135,6 +136,7 @@ it.effect("discards an uncertain creation and releases idle protection without a
       }),
       { lists: [] },
     );
+    scene.expectMount(TrackMenuRoot());
     scene.expect(blocker).toExist();
     scene.expect(discard).toHaveAttribute("aria-describedby", "lists-create-error");
     scene.click(discard).resolve(HtmlCommand.Focus, { found: true }).expectNone();
@@ -148,7 +150,7 @@ it.effect("marks a blank list name as invalid", () =>
     const scene = yield* HtmlScene.make(ListsPageNoDeps, { route: AppRoute.Lists() });
     const name = HtmlLocator.role("textbox", { name: "List name" });
 
-    scene.given((model) => model, { lists: [] });
+    scene.given((model) => model, { lists: [] }).expectMount(TrackMenuRoot());
     scene.click(HtmlLocator.role("button", { name: "New list" }));
     scene.resolve(HtmlCommand.Focus, { found: true });
     scene.submit(name);

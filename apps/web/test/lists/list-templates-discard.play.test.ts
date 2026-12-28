@@ -62,9 +62,16 @@ const closeByAccident = (play: Play) =>
     yield* TestHost.settle;
   });
 
+const showTemplates = (play: Play) =>
+  Effect.gen(function* () {
+    play.root.send(ListTemplatesMessage.OpenedTemplates());
+    yield* TestHost.settle;
+  });
+
 const open = Effect.gen(function* () {
   const play = yield* HtmlPlay.make(ListTemplatesDialog, { source: groceries });
-  yield* play.click(button("Templates"));
+  play.root.send(ListTemplatesMessage.OpenedTemplates());
+  yield* TestHost.settle;
 
   return play;
 });
@@ -85,14 +92,14 @@ it.effect("asks before an accidental close loses a template name, not an empty o
     yield* play.expect(asked).toBeAbsent();
     yield* play.expect(saving).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* play.click(button("Save as template"));
     yield* play.type(templateName, "   ");
     yield* closeByAccident(play);
     yield* play.expect(asked).toBeAbsent();
     yield* play.expect(saving).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* play.click(button("Save as template"));
     yield* play.type(templateName, "Sunday");
     yield* closeByAccident(play);
@@ -106,7 +113,7 @@ it.effect("asks before an accidental close loses a template name, not an empty o
     yield* play.click(button("Discard"));
     yield* play.expect(saving).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* play.click(button("Save as template"));
     yield* play.expect(templateName).toHaveValue("");
   }).pipe(Effect.provide(server(201).layer)),
@@ -120,7 +127,7 @@ it.effect("asks before Close loses a new list's name, not for a pick or a cleare
     yield* play.expect(asked).toBeAbsent();
     yield* play.expect(dialog).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* choose(play);
     yield* play.type(listName, "Camping");
     yield* play.type(listName, "");
@@ -128,7 +135,7 @@ it.effect("asks before Close loses a new list's name, not for a pick or a cleare
     yield* play.expect(asked).toBeAbsent();
     yield* play.expect(dialog).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* choose(play);
     yield* play.type(listName, "Camping");
     yield* play.click(button("Close"));
@@ -141,7 +148,7 @@ it.effect("asks before Close loses a new list's name, not for a pick or a cleare
     yield* play.click(button("Discard"));
     yield* play.expect(dialog).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* play.expect(listName).toHaveValue("");
   }).pipe(Effect.provide(server(201).layer)),
 );
@@ -189,7 +196,7 @@ it.effect("stays open while saving, then asks about a save it couldn't confirm",
     yield* play.click(button("Discard"));
     yield* play.expect(saving).toBeAbsent();
 
-    yield* play.click(button("Templates"));
+    yield* showTemplates(play);
     yield* play.expect(button("Retry")).toBeAbsent();
     expect(fake.writes).toEqual(["POST /api/list-templates"]);
   }).pipe(Effect.provide(fake.layer));

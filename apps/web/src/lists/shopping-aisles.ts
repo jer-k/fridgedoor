@@ -18,7 +18,9 @@ import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
 import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { pencil } from "#components/ui/icons/pencil";
+import type { MenuAction } from "#components/ui/menu";
 import { Row } from "#components/ui/row";
 import { SegmentedControl } from "#components/ui/segmented-control";
 import { Stack } from "#components/ui/stack";
@@ -28,6 +30,7 @@ import { Input } from "#components/ui/input";
 import { Select } from "#components/ui/select";
 import { GetGroupedList } from "../queries/lists.ts";
 import { ListsApi } from "../services/api.ts";
+import { ListActionsButton, listActions } from "./list-templates-dialog.ts";
 import { itemControl, listItems } from "./list-items.ts";
 
 const Editor = UiSchema.TaggedEnum({
@@ -50,7 +53,9 @@ const Grouping = Schema.Literals(["list", "aisles"]);
 const Message = UiSchema.TaggedEnum({
   ChangedGrouping: { grouping: Grouping },
   ClickedRetry: {},
-  ClickedManage: {},
+  ClickedManage: { listId: ListId },
+  RequestedTemplates: {},
+  ChangedActions: { listId: Schema.NullOr(ListId) },
   OpenedEditor: { listId: ListId, editor: Editor },
   ChangedName: { name: Schema.String },
   ChangedDestination: { aisleId: Schema.NullOr(ListId) },
@@ -71,6 +76,7 @@ const Message = UiSchema.TaggedEnum({
 export { Message as ShoppingAislesMessage };
 
 const Events = UiSchema.TaggedEnum({
+  RequestedTemplates: {},
   ClickedItem: { listId: ListId, item: ListItem },
   ChangedForm: { open: Schema.Boolean },
 });
@@ -89,10 +95,6 @@ type ShoppingView = typeof ShoppingView.Type;
 type Editor = typeof Editor.Type;
 
 type AisleWrite = typeof AisleWrite.Type;
-
-const AddButton = Html.ref("AddAisle", "button");
-
-const ManageButton = Html.ref("ManageAisles", "button");
 
 const NameInput = Html.ref("AisleName", "input");
 
@@ -291,9 +293,9 @@ function writeError(write: AisleWrite, outcome: "saved" | "changed" | "uncertain
 
 function focusEditorTrigger(editor: Editor, saved: boolean) {
   const ref = Editor.match(editor, {
-    Create: () => AddButton,
+    Create: () => ListActionsButton,
     Rename: ({ id }) => renameButton(id),
-    Delete: ({ id }) => (saved ? ManageButton : deleteButton(id)),
+    Delete: ({ id }) => (saved ? ListActionsButton : deleteButton(id)),
     Move: ({ itemId }) => (saved ? itemControl(itemId) : moveButton(itemId)),
   });
 
@@ -570,7 +572,7 @@ export const ShoppingAislesNoDeps = Html.component({
     pendingItems: Schema.Array(ListId),
   }),
   slots: ["flat"],
-  model: Schema.Struct({ views: Schema.Array(ShoppingView) }),
+  model: Schema.Struct({ views: Schema.Array(ShoppingView), actionsFor: Schema.NullOr(ListId) }),
   message: Message,
   events: Events,
   restore: false,
@@ -585,8 +587,14 @@ export const ShoppingAislesNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ views: [] }),
+  init: () => ({ views: [], actionsFor: null }),
   subscriptions: ({ model, props }) => [
+    model.actionsFor !== null &&
+      model.actionsFor !== props.listId &&
+      Subscription.make(
+        "close previous list menu",
+        Stream.succeed(Message.ChangedActions({ listId: null })),
+      ),
     Subscription.make(
       "open form",
       [
@@ -650,6 +658,10 @@ export const ShoppingAislesNoDeps = Html.component({
     if (Message.is("ChangedForm")(message))
       return $.emit(Events.ChangedForm({ open: message.open }));
 
+    if (Message.is("ChangedActions")(message)) return $.evolve({ actionsFor: message.listId });
+
+    if (Message.is("RequestedTemplates")(message)) return $.emit(Events.RequestedTemplates());
+
     if (!visible) return $.model;
 
     if (Message.is("ChangedGrouping")(message)) {
@@ -680,8 +692,10 @@ export const ShoppingAislesNoDeps = Html.component({
     return Match.value(message).pipe(
       Match.tagsExhaustive({
         ClickedRetry: () => $.run(RefreshAisles.make({ listId })),
-        ClickedManage: () =>
-          canOpen ? patch({ managing: !view.managing, error: null, status: null }) : $.model,
+        ClickedManage: ({ listId: target }) =>
+          canOpen && target === listId && grouped && grouped.aisles.length > 0
+            ? patch({ managing: !view.managing, error: null, status: null })
+            : $.model,
         OpenedEditor: ({ listId: openedList, editor: opened }) =>
           canOpen && openedList === listId
             ? patch({ editor: opened, error: null, status: null }).run(focusEditor(opened))
@@ -699,7 +713,7 @@ export const ShoppingAislesNoDeps = Html.component({
           editor && !view.busy
             ? patch({ editor: null, error: null }).run(focusEditorTrigger(editor, false))
             : $.model,
-        LostEditorTrigger: () => $.run(HtmlCommand.focus(AddButton, () => Component.noop)),
+        LostEditorTrigger: () => $.run(HtmlCommand.focus(ListActionsButton, () => Component.noop)),
         ClickedItem: ({ listId: itemList, item }) =>
           grouped && itemList === listId && !pendingItems.includes(item.id)
             ? $.emit(Events.ClickedItem({ listId, item }))
@@ -753,7 +767,7 @@ export const ShoppingAislesNoDeps = Html.component({
       }),
     );
   },
-  view: (h, { views }) => {
+  view: (h, { views, actionsFor }) => {
     const { listId, visible, availableIds, pendingItems } = h.props;
     const view = views.find((current) => current.listId === listId);
     const result = h.queries.grouped;
@@ -820,12 +834,12 @@ export const ShoppingAislesNoDeps = Html.component({
         ],
       });
 
-      const add =
-        view &&
-        Button(h, {
+      const aisles: Array<MenuAction<typeof Message.Type>> = [];
+
+      if (visible && view) {
+        aisles.push({
+          key: `add:${listId}`,
           label: "Add aisle",
-          key: "add",
-          ref: AddButton,
           disabled: blocked,
           onPress: Message.OpenedEditor({
             listId,
@@ -833,23 +847,32 @@ export const ShoppingAislesNoDeps = Html.component({
           }),
         });
 
-      const manage =
-        view &&
-        list &&
-        list.aisles.length > 0 &&
-        Button(h, {
-          label: "Manage aisles",
-          key: "manage",
-          ref: ManageButton,
-          disabled: blocked,
-          expanded: view.managing,
-          onPress: Message.ClickedManage(),
-        });
+        if (list && list.aisles.length > 0) {
+          aisles.push({
+            key: `${view.managing ? "done" : "manage"}:${listId}`,
+            label: view.managing ? "Done managing aisles" : "Manage aisles",
+            disabled: blocked,
+            onPress: Message.ClickedManage({ listId }),
+          });
+        }
+      }
 
-      return Row(h, { gap: "small", children: [grouping, add, manage] });
+      const actions = listActions(h, {
+        open: actionsFor === listId,
+        onOpen: Message.ChangedActions({ listId }),
+        onClose: Message.ChangedActions({ listId: null }),
+        templates: Message.RequestedTemplates(),
+        aisles,
+      });
+
+      return Row(h, { gap: "small", justify: "between", children: [visible && grouping, actions] });
     };
 
-    const retryAisles = Button(h, { label: "Retry aisles", onPress: Message.ClickedRetry() });
+    const retryAisles = IconButton(h, {
+      icon: refreshCw,
+      label: "Try again to load aisles",
+      onPress: Message.ClickedRetry(),
+    });
 
     const readFailure =
       AsyncResult.isFailure(result) &&
@@ -866,12 +889,10 @@ export const ShoppingAislesNoDeps = Html.component({
         : null;
 
     return Stack(h, {
-      element: h.div
-        .attr("hidden", visible || removedDrafts.length > 0 ? undefined : "")
-        .attr("data-prevent-idle", views.some(hasWork) ? "" : undefined),
+      element: h.div.attr("data-prevent-idle", views.some(hasWork) ? "" : undefined),
       children: [
         removedDrafts,
-        visible && toolbar(),
+        toolbar(),
         visible && view
           ? [
               AsyncResult.isInitial(result) &&

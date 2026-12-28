@@ -16,6 +16,7 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { HiddenText } from "#components/ui/hidden-text";
 import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { pencil } from "#components/ui/icons/pencil";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
@@ -45,6 +46,7 @@ export function EmptyLists<M>(h: Html.H<M>, nested = false) {
 const ItemSlot = Schema.Struct({ listId: ListId, itemId: ListId });
 
 const Message = UiSchema.TaggedEnum({
+  RequestedTemplates: {},
   ChangedHolding: { holding: Schema.Boolean },
   ChangedAisleForm: { open: Schema.Boolean },
   ClickedRefresh: {},
@@ -64,7 +66,10 @@ const Message = UiSchema.TaggedEnum({
   SettledItem: { ...ItemSlot.fields, error: Schema.NullOr(Schema.String) },
 });
 
-const Events = UiSchema.TaggedEnum({ ChangedHolding: { holding: Schema.Boolean } });
+const Events = UiSchema.TaggedEnum({
+  RequestedTemplates: {},
+  ChangedHolding: { holding: Schema.Boolean },
+});
 
 export { Events as SharedListPanelEvent, Message as SharedListPanelMessage };
 
@@ -306,6 +311,7 @@ export const SharedListPanelNoDeps = Html.component({
     ),
   ],
   update: {
+    RequestedTemplates: ($) => $.emit(Events.RequestedTemplates()),
     ChangedHolding: ($, { holding }) => $.emit(Events.ChangedHolding({ holding })),
     ChangedAisleForm: ($, { open }) => $.evolve({ aisleForm: open }),
     ClickedRefresh: ($) => $.run(RefreshList.make({ listId: $.props.listId })),
@@ -583,8 +589,9 @@ export const SharedListPanelNoDeps = Html.component({
         });
       });
 
-    const retryList = Button(h, {
-      label: "Retry list",
+    const retryList = IconButton(h, {
+      icon: refreshCw,
+      label: "Try again to load this list",
       ref: RetryListButton,
       onPress: Message.ClickedRefresh(),
     });
@@ -756,6 +763,7 @@ export const SharedListPanelNoDeps = Html.component({
                 )),
         },
         onEmit: {
+          RequestedTemplates: () => Message.RequestedTemplates(),
           ChangedForm: Message.ChangedAisleForm,
           ClickedItem: ({ listId, item }) =>
             Message.ClickedItem({ listId, item, fromAisles: true }),

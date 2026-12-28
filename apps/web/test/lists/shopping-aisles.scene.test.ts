@@ -2,7 +2,8 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { RadioGroup, RadioGroupEvents } from "effect/ui/kit";
+import { Menu, MenuEvents, RadioGroup, RadioGroupEvents } from "effect/ui/kit";
+import { TrackMenuRoot } from "../../src/components/ui/menu.ts";
 import { Locator } from "effect/ui/testing";
 import {
   AisleEditor,
@@ -32,6 +33,7 @@ const byAisle = (scene: HtmlScene.Steps<typeof ShoppingAislesNoDeps>) =>
 it.effect("displays saved aisles when the list has no items and explains deletion", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ShoppingAislesNoDeps, props);
+    scene.expectMount(TrackMenuRoot());
 
     scene.expect(shop).toHaveAttribute("aria-checked", "false");
     scene.expect(HtmlLocator.role("heading", { name: "Produce" })).toBeAbsent();
@@ -43,7 +45,7 @@ it.effect("displays saved aisles when the list has no items and explains deletio
     scene.expect(HtmlLocator.role("heading", { name: "Produce" })).toExist();
     scene.expect(HtmlLocator.role("heading", { name: "Unassigned" })).toExist();
 
-    scene.click(HtmlLocator.role("button", { name: "Manage aisles" }));
+    scene.childEmit(Menu, "list-actions", MenuEvents.Picked({ value: "manage:" + listId }));
     scene.click(HtmlLocator.role("button", { name: "Delete Produce" }));
     scene.resolve(HtmlCommand.Focus, { found: true });
     scene
@@ -63,12 +65,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ShoppingAislesNoDeps, props);
+      scene.expectMount(TrackMenuRoot());
       const name = HtmlLocator.role("textbox", { name: "Aisle name" });
       const save = HtmlLocator.role("button", { name: "Save aisle name" });
 
       byAisle(scene);
       scene.loaded("grouped", list);
-      scene.click(HtmlLocator.role("button", { name: "Manage aisles" }));
+      scene.childEmit(Menu, "list-actions", MenuEvents.Picked({ value: "manage:" + listId }));
       scene.click(HtmlLocator.role("button", { name: "Rename Produce" }));
       scene.resolve(HtmlCommand.Focus, { found: true });
       scene.type(name, "Fruit");

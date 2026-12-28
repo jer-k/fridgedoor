@@ -9,7 +9,10 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { conform, init, type Observation } from "everystate";
 import { readFileSync } from "node:fs";
-import { ListTemplatesDialog } from "../../src/lists/list-templates-dialog.ts";
+import {
+  ListTemplatesDialog,
+  ListTemplatesMessage,
+} from "../../src/lists/list-templates-dialog.ts";
 import { SharedListPanel, SharedListPanelMessage } from "../../src/lists/shared-list-panel.ts";
 import { ListsPage } from "../../src/pages/lists.ts";
 import { AppRoute } from "../../src/routes.ts";
@@ -238,9 +241,22 @@ it.effect("keeps an uncertain aisle draft scoped to its original list", () => {
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(SharedListPanel, panelProps);
     yield* play.click(radio("By aisle"));
-    yield* play.click(button("Manage aisles"));
-    yield* play.click(button("Add aisle"));
+
+    for (const name of ["Manage aisles", "Add aisle"]) {
+      yield* play.click(button("List actions"));
+      yield* play.click(HtmlLocator.role("menuitem", { name }));
+    }
+
     yield* play.type(box("Aisle name"), "Bakery");
+    yield* play.click(button("List actions"));
+
+    for (const name of ["Add aisle", "Done managing aisles"]) {
+      yield* play
+        .expect(HtmlLocator.role("menuitem", { name }))
+        .toHaveAttribute("aria-disabled", "true");
+    }
+
+    yield* play.click(button("List actions"));
     yield* play.click(button("Create aisle"));
     http.state.lostReads = true;
     play.root.setProps({ ...panelProps, listId: "b" });
@@ -291,7 +307,8 @@ it.effect("retries saving a template against the original source or closes expli
 
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(ListTemplatesDialog, { source: groceries });
-    yield* play.click(button("Templates"));
+    play.root.send(ListTemplatesMessage.OpenedTemplates());
+    yield* TestHost.settle;
     yield* play.click(button("Save as template"));
     yield* play.type(box("Template name"), "Market");
     yield* play.click(button("Save template"));
@@ -369,7 +386,8 @@ it.effect("retries a copy and a delete with the original template inputs", () =>
 
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(ListTemplatesDialog, { source: groceries });
-    yield* play.click(button("Templates"));
+    play.root.send(ListTemplatesMessage.OpenedTemplates());
+    yield* TestHost.settle;
     yield* play.click(picker);
     yield* play.click(option);
     yield* play.type(box("New list name"), "Camping");
@@ -384,7 +402,8 @@ it.effect("retries a copy and a delete with the original template inputs", () =>
     yield* play.click(button("Close without confirming"));
 
     http.state.hideTemplate = false;
-    yield* play.click(button("Templates"));
+    play.root.send(ListTemplatesMessage.OpenedTemplates());
+    yield* TestHost.settle;
     yield* play.click(picker);
     yield* play.click(option);
     yield* play.click(button("Delete template"));

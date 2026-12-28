@@ -19,7 +19,8 @@ async function open(page: Page, origin: string, project: string) {
   const density = project.includes("wall") ? "&density=wall" : "";
 
   await page.goto(`${origin}/lists?list=groceries${density}`);
-  await page.getByRole("button", { name: "Templates", exact: true }).tap();
+  await page.getByRole("button", { name: "List actions", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Templates" }).tap();
 }
 
 test.beforeEach(async ({ request, emptyHousehold }) => {
@@ -76,7 +77,7 @@ test("a template name is kept until someone agrees to discard it @phone", async 
   await expect(dialog).toHaveCount(0);
   await expect(question).toHaveCount(0);
   expect(await changes.evaluate((seen) => seen.count)).toBe(0);
-  await expect(page.getByRole("button", { name: "Templates", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "List actions", exact: true })).toBeFocused();
 });
 
 test("closing with a new list's name asks, and brings focus back to the name @phone", async ({
@@ -108,7 +109,7 @@ test("closing with a new list's name asks, and brings focus back to the name @ph
   await close.tap();
   await discard.tap();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Templates", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "List actions", exact: true })).toBeFocused();
 });
 
 test.describe("on Android", () => {
