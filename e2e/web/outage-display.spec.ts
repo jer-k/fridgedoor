@@ -83,7 +83,7 @@ for (const screen of ["Today", "Calendar", "Tasks", "Meals"] as const) {
 
     if (screen === "Today") {
       await expect(chore).toBeDisabled();
-      await expect(chore.locator(".chore-progress-check")).toHaveCSS("opacity", "0.55");
+      await expect(chore.locator(".fd-checkbox")).toHaveCSS("opacity", "0.5");
     }
 
     await page.unroute(matchesRead);

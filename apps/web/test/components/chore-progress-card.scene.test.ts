@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay, HtmlScene } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import {
   ChoreProgressCardExample,
   ChoreProgressCardExampleMessage,
@@ -11,7 +11,7 @@ const checkbox = (name: string) => HtmlLocator.role("checkbox", { name });
 
 const count = HtmlLocator.role("status");
 
-const progress = HtmlLocator.role("progressbar", { name: "Chore progress" });
+const progress = Locator.attr("role", "progressbar");
 
 const shared = checkbox("Set the table, Ada, Max");
 
@@ -38,9 +38,7 @@ it.effect("counts shared and individual slots once across repeated occurrences",
       .toHaveAttributes({ "aria-description": "Missed", "aria-checked": "false" })
       .expect(checkbox("Hang up the towels"))
       .toBeDisabled()
-      .expect(checkbox("Take out recycling"))
-      .toHaveAttributes({ "aria-description": "Late" })
-      .expect(checkbox("Take out recycling"))
+      .expect(checkbox("Take out recycling, Late"))
       .toBeDisabled(false);
   }),
 );
@@ -79,8 +77,8 @@ it.effect("holds only the pending action and keeps the empty card navigable", ()
     const noChores = yield* HtmlScene.make(ChoreProgressCardExample, { sample: "empty" });
 
     pending
-      .expect(shared)
-      .toHaveAttributes({ "aria-description": "Saving…", "aria-disabled": "true" })
+      .expect(checkbox("Set the table, Ada, Max, Saving…"))
+      .toHaveAttributes({ "aria-disabled": "true" })
       .expect(checkbox("Pack swim bag, Max · Morning"))
       .toBeDisabled(false);
 

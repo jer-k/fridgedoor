@@ -276,7 +276,13 @@ test("Today keeps its cards still through a check-off @phone", async ({
   await expect(box).toBeEnabled();
   await expect(page.getByRole("progressbar", { name: /Stars toward/u })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const parts = { chores: ".today-chores", rewards: ".rewards-progress" };
+
+  const parts = {
+    chores: ".today-chores",
+    firstChore: '.today-chores [role="checkbox"][aria-label^="Make the bed"]',
+    nextChore: '.today-chores [role="checkbox"][aria-label^="Brush teeth"]',
+    rewards: ".rewards-progress",
+  };
 
   for (const checked of [true, false]) {
     await record(page, parts);
@@ -284,7 +290,8 @@ test("Today keeps its cards still through a check-off @phone", async ({
     await expect(box).toBeChecked({ checked });
     const frames = await recorded(page, pending);
 
-    for (const part of ["chores", "rewards"]) {
+    for (const part of Object.keys(parts)) {
+      expect(frames[0]?.[part], `${part} is present`).toBeTruthy();
       expect(changes(frames, part, "top"), `${part} stays put`).toHaveLength(1);
       expect(changes(frames, part, "height"), `${part} keeps its size`).toHaveLength(1);
     }

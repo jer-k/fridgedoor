@@ -45,7 +45,7 @@ const baseCalendar: typeof StoredCalendar.Type = {
 
 const eventButton = (name: RegExp) => HtmlLocator.role("button", { name });
 
-const checkbox = (name: string) => HtmlLocator.role("checkbox", { name });
+const checkbox = (name: string | RegExp) => HtmlLocator.role("checkbox", { name });
 
 const person = (name: string) => HtmlLocator.role("radio", { name });
 
@@ -758,15 +758,15 @@ it.effect(
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(ControlledToday, {});
-        const ada = checkbox("Pack lunches, Ada · Morning");
+        const ada = checkbox(/^Pack lunches, Ada · Morning(?:, Saving…)?$/u);
 
         const checked = (value: boolean) =>
           Locator.and(ada, Locator.attr("aria-checked", String(value)));
 
-        const saving = Locator.and(ada, Locator.attr("aria-description", "Saving…"));
+        const saving = Locator.and(ada, Locator.attr("aria-label", /, Saving…$/u));
 
         yield* play.expect(checked(false)).toExist();
-        yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
+        yield* play.expect(checkbox(/^Pack lunches, Max · Morning(?:, Saving…)?$/u)).toBeDisabled();
         yield* play.expect(checkbox("Make the bed")).toBeDisabled();
         yield* play.click(ada);
         yield* play.expect(saving).toExist();
@@ -776,7 +776,7 @@ it.effect(
 
         yield* play.click(person("Max"));
         yield* play.expect(ada).toBeAbsent();
-        yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
+        yield* play.expect(checkbox(/^Pack lunches, Max · Morning(?:, Saving…)?$/u)).toBeDisabled();
         yield* play.click(person("Everyone"));
         yield* play.expect(saving).toExist();
         yield* play.click(ada);
@@ -864,9 +864,9 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
-      const row = checkbox("Put out the bins");
-      const late = Locator.and(row, Locator.attr("data-state", "late"));
-      yield* play.expect(Locator.and(row, Locator.attr("data-state", "pending"))).toExist();
+      const row = checkbox(/^Put out the bins(?:, Late)?$/u);
+      const late = checkbox("Put out the bins, Late");
+      yield* play.expect(checkbox("Put out the bins")).toExist();
       yield* play.focus(row);
 
       yield* TestClock.adjust(1000);
@@ -1017,7 +1017,7 @@ it.effect("keeps personal chores read-only until the member retry restores their
       yield* play.click(locked);
       expect(writes).toEqual([]);
 
-      yield* play.click(checkbox("Water the plants"));
+      yield* play.click(checkbox(/^Water the plants(?:, Saving…)?$/u));
       expect(writes).toEqual([null]);
 
       available = true;
@@ -1079,15 +1079,15 @@ it.effect("accepts a second slot while the first write's refresh is still pendin
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
-      const first = checkbox("Pack lunches, Ada · Morning");
-      const second = checkbox("Pack lunches, Max · Morning");
-      const saving = Locator.attr("aria-description", "Saving…");
+      const first = checkbox(/^Pack lunches, Ada · Morning(?:, Saving…)?$/u);
+      const second = checkbox(/^Pack lunches, Max · Morning(?:, Saving…)?$/u);
+      const saving = Locator.attr("aria-label", /, Saving…$/u);
 
       yield* play.click(first);
       expect(reads).toBe(2);
       expect(writes).toEqual(["ada"]);
       yield* play.expect(first).toHaveAttributes({
-        "aria-description": "Saving…",
+        "aria-label": "Pack lunches, Ada · Morning, Saving…",
         "aria-disabled": "true",
         "aria-readonly": "true",
       });
@@ -1163,8 +1163,8 @@ it.effect(
       const carry = exampleOccurrence("Water the plants");
       const old = exampleOccurrence("Pack lunches");
       const error = HtmlLocator.role("alert");
-      const carryToggle = checkbox("Water the plants");
-      const saving = Locator.and(carryToggle, Locator.attr("aria-description", "Saving…"));
+      const carryToggle = checkbox(/^Water the plants(?:, Saving…)?$/u);
+      const saving = Locator.and(carryToggle, Locator.attr("aria-label", /, Saving…$/u));
       const failure = "Couldn’t confirm the chore change. Check its status before trying again.";
 
       yield* Effect.gen(function* () {

@@ -24,7 +24,7 @@ const meta: Meta<Args> = {
       key: ({ sample, density }) => JSON.stringify([sample, density]),
       presets: {
         "Mixed chores": mixed.args,
-        "Wall · unfinished first": fromCase(ChoreProgressCardCases.wall).args,
+        "Wall · compact details": fromCase(ChoreProgressCardCases.wall).args,
         "Saving a chore": saving.args,
         Empty: empty.args,
       },
