@@ -12,10 +12,10 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "../components/ui/alert.ts";
 import { Button } from "../components/ui/button.ts";
 import { Card } from "../components/ui/card.ts";
+import { Chips } from "../components/ui/chips.ts";
 import { Checkbox } from "../components/ui/checkbox.ts";
 import { Field } from "../components/ui/field.ts";
 import { Input } from "../components/ui/input.ts";
-import { Select } from "../components/ui/select.ts";
 import { NamedDisplaysApi } from "../services/api.ts";
 import { adminWriteError } from "./admin-error.ts";
 import { IconButton } from "../components/ui/icon-button.ts";
@@ -600,9 +600,9 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
     key: "launch",
     label: "Open from home",
     disabled,
-    kind: "popup",
+    kind: "group",
     control: (field) =>
-      Select(h, {
+      Chips(h, {
         field,
         value: preferences.launch,
         options: DisplayLaunch.literals.map((value) => ({ value, label: launches[value] })),
@@ -614,9 +614,9 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
     key: "density",
     label: "Home layout",
     disabled,
-    kind: "popup",
+    kind: "group",
     control: (field) =>
-      Select(h, {
+      Chips(h, {
         field,
         value: preferences.density,
         options: DisplayDensity.literals.map((value) => ({ value, label: layouts[value] })),
@@ -678,7 +678,7 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
       editing
         ? [
             nameField,
-            Grid(h, { minColumn: "medium", gap: "small", children: [launchField, layoutField] }),
+            Grid(h, { minColumn: "wide", gap: "small", children: [launchField, layoutField] }),
             idleField,
           ]
         : Text(h, {
