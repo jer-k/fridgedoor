@@ -1,6 +1,8 @@
 import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Text } from "#components/ui/text";
 import { Member } from "@fridgedoor/domain/members";
 import { AllowanceReviewRequired, Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { InvalidTaskRequest, UnknownTaskMember } from "@fridgedoor/domain/tasks";
@@ -61,15 +63,14 @@ const RevealNotice = Mount.make(
 
 /** What an editor says about its last write: why it needs attention, and that it is saving. */
 export function EditorNotice<Msg>(h: Html.H<Msg>, message: string | null, busy: boolean) {
-  return h.div
-    .key("notice")
-    .class(message === null && !busy ? "task-editor-quiet" : "")
-    .onMount(RevealNotice({ message }))
-    .children(
-      Alert(h, { tone: "danger", live: true, message: message ?? undefined }),
-      h.p
-        .class("task-editor-note")
-        .attr("role", "status")
-        .children(busy ? "Saving…" : ""),
-    );
+  const element = h.div.key("notice").onMount(RevealNotice({ message }));
+
+  const children = [
+    Alert(h, { tone: "danger", live: true, message: message ?? undefined }),
+    Text(h, { element: h.p.attr("role", "status"), children: [busy ? "Saving…" : ""] }),
+  ];
+
+  return message === null && !busy
+    ? HiddenText(h, { element, children })
+    : element.children(children);
 }

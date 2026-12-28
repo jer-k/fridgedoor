@@ -8,6 +8,9 @@ import { MultiChips } from "#components/ui/chips";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import { DiscardQuestion } from "#components/discard-question";
 import { Dialog } from "#components/ui/dialog";
+import { Grid } from "#components/ui/grid";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Select } from "#components/ui/select";
@@ -524,11 +527,10 @@ export const TaskViewEditorNoDeps = Html.component({
       tick(h, label, filter[name], busy, TaskViewEditorMessage.ToggledVisibility({ name })),
     );
 
-    const filters = h.fieldset
-      .key("filters")
-      .class("task-editor-group")
-      .children(
-        h.legend("Filters"),
+    const filters = Stack(h, {
+      element: h.fieldset.key("filters"),
+      children: [
+        Text(h, { element: h.legend, strong: true, children: ["Filters"] }),
         memberFilter,
         filter.members === null
           ? null
@@ -550,7 +552,8 @@ export const TaskViewEditorNoDeps = Html.component({
         partFilter,
         partChips,
         visibilityFields,
-      );
+      ],
+    });
 
     const removedName = view?.name ?? removing;
 
@@ -588,7 +591,10 @@ export const TaskViewEditorNoDeps = Html.component({
         ? [deletedAlert, discardQuestion]
         : [
             nameField,
-            h.div.class("editor-grid").children(groupField, layoutField, sortField, rangeField),
+            Grid(h, {
+              minColumn: "medium",
+              children: [groupField, layoutField, sortField, rangeField],
+            }),
             settledField,
             filters,
             EditorNotice(h, notice, busy),
