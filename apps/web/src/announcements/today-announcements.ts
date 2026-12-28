@@ -25,6 +25,8 @@ import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { pencil } from "#components/ui/icons/pencil";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
@@ -519,7 +521,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
       readFailed &&
       (list || selected !== undefined) &&
       Button(h, {
-        label: "Retry loading",
+        label: "Try again",
         onPress: Message.ClickedRetryLoading(),
         disabled: !online,
         pending: readWaiting(result),
@@ -573,9 +575,9 @@ export const TodayAnnouncementsNoDeps = Html.component({
           const pinLabel = note.pinned ? "Unpin" : "Pin";
           const pinBadge = note.pinned && Badge(h, { label: "Pinned", tone: "accent" });
 
-          const edit = Button(h, {
-            label: "Edit",
-            accessibleLabel: `Edit ${name}`,
+          const edit = IconButton(h, {
+            icon: pencil,
+            label: `Edit ${name}`,
             variant: "quiet",
             onPress: Message.ClickedEdit({ note }),
             disabled: locked,

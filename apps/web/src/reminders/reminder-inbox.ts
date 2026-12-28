@@ -17,6 +17,8 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
+import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
@@ -414,7 +416,8 @@ export const ReminderInboxNoDeps = Html.component({
                 element: h.div.attrs({ role: "group", "aria-label": "Reminder recovery" }),
                 gap: "small",
                 children: [
-                  Button(h, {
+                  IconButton(h, {
+                    icon: refreshCw,
                     label: "Refresh reminders",
                     pending: refreshing,
                     disabled: pending !== null || result.waiting,
