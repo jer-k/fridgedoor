@@ -4,75 +4,13 @@
   overflow-wrap: anywhere;
 }
 
-.routine-panel .routine-heading {
-  margin: 0 0 0.5em;
-  font: 700 1.45em / 1.15 var(--fd-orchard-heading-font);
-  letter-spacing: var(--fd-orchard-heading-spacing);
-}
-
 .routine-person {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding-block: 0.65rem;
+  padding-block-end: 0.65rem;
   border-block-end: 1px solid var(--fd-orchard-line);
-}
-
-.routine-person > span {
-  display: flex;
-  align-items: center;
-  gap: 0.55em;
-  min-inline-size: 0;
-}
-
-.routine-person .fd-member-avatar {
-  flex: none;
-}
-
-.routine-members h3,
-.routine-finished h3 {
-  margin: 0.75em 0 0.4em;
-  font-size: 1em;
 }
 
 .routine-picker {
   padding-inline: calc(var(--fd-ui-spacing) * 2);
-}
-
-.routine-steps {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.routine-panel .rewards-progress {
-  margin-block-start: 0.75rem;
-}
-
-.routine-progress {
-  padding-block-start: 0.5rem;
-}
-
-.routine-progress-status,
-.routine-announcement {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.routine-problem {
-  margin-block: 0.75rem;
-}
-
-.routine-part {
-  color: var(--fd-orchard-muted);
-  font-size: 0.875em;
-  font-weight: 650;
 }
 
 .routine-current {
@@ -82,12 +20,9 @@
   background: var(--fd-orchard-accent-surface);
 }
 
-.routine-current :is(h3, .routine-part) {
-  margin: 0;
-}
-
-.routine-current h3,
+.routine-step-title,
 .routine-all-done {
+  margin: 0;
   color: var(--fd-orchard-accent);
   font: 700 1.55em / 1.15 var(--fd-orchard-heading-font);
 }
@@ -96,16 +31,7 @@
   white-space: pre-line;
 }
 
-.routine-current .routine-action {
-  display: grid;
-  margin-block-start: 0.75rem;
-}
-
 .routine-next {
   padding-inline: 0.8em;
   border-inline-start: 3px solid var(--fd-orchard-line);
-}
-
-.routine-next p {
-  margin: 0;
 }

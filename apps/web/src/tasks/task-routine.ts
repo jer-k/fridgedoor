@@ -7,6 +7,11 @@ import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { MemberAvatar } from "#components/member-avatar";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { Heading } from "#components/ui/heading";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { List, ListRow } from "#components/ui/list-row";
 import { Progress } from "#components/ui/progress";
 import { ListMembers } from "#queries/list-members";
@@ -547,7 +552,6 @@ export const TaskRoutineNoDeps = Routine.make({
             });
 
       const wrapper = h.div
-        .class("routine-action")
         .on("keydown", ignoreHeldKeys, { preventDefault: true })
         .attr(
           "data-completion-action",
@@ -564,17 +568,19 @@ export const TaskRoutineNoDeps = Routine.make({
           ]),
         );
 
-      return View.build(wrapper, [button]);
+      return Stack(h, { element: wrapper, children: [button] });
     };
 
     const pickerHeading = () => {
       const heading = h.h3.ref(PickerHeading).attr("tabindex", "-1");
 
-      return (
-        model.takeFocus
+      return Text(h, {
+        strong: true,
+        element: model.takeFocus
           ? heading.onMount(TakeFocusFromRoutine().pipe(Mount.map(() => Component.noop)))
-          : heading
-      ).children("Whose routine?");
+          : heading,
+        children: ["Whose routine?"],
+      });
     };
 
     const waiting = () => {
@@ -586,84 +592,112 @@ export const TaskRoutineNoDeps = Routine.make({
 
     const personPicker = () =>
       memberList.length === 0
-        ? h.p("Add a household member in Settings to start a routine.")
-        : h.div.class("routine-members").children(
-            pickerHeading(),
-            h.div.class("routine-picker").children(
-              List(h, {
-                children: memberList.map((member) =>
-                  ListRow(h, {
-                    key: member.id,
-                    title: member.name,
-                    leading: MemberAvatar(h, { member, decorative: true }),
-                    onPress: TaskRoutineMessage.PickedMember({ memberId: member.id }),
-                  }),
-                ),
-              }),
-            ),
-          );
+        ? Text(h, { children: ["Add a household member in Settings to start a routine."] })
+        : Stack(h, {
+            gap: "small",
+            children: [
+              pickerHeading(),
+              h.div.class("routine-picker").children(
+                List(h, {
+                  children: memberList.map((member) =>
+                    ListRow(h, {
+                      key: member.id,
+                      title: member.name,
+                      leading: MemberAvatar(h, { member, decorative: true }),
+                      onPress: TaskRoutineMessage.PickedMember({ memberId: member.id }),
+                    }),
+                  ),
+                }),
+              ),
+            ],
+          });
 
     const progressText = `${finishedCount} of ${total} finished`;
 
     const renderRoutine = () =>
-      h.div.class("routine-steps").children(
-        total === 0
-          ? h.p.attr("role", "status").children("You have no personal steps today.")
-          : h.div.class("routine-progress").children(
-              h.p.class("routine-progress-status").attr("role", "status").children(progressText),
-              Progress(h, {
-                key: "routine-progress",
-                label: "Routine progress",
-                labelHidden: true,
-                value: finishedCount,
-                max: total,
-                valueText: progressText,
-              }),
-            ),
-        current === null
-          ? total > 0 && finishedCount === total
-            ? h.h3.class("routine-all-done").children("You finished today’s routine!")
-            : null
-          : h.section
-              .class("routine-current")
-              .children(
-                h.p.class("routine-part").children(`Do now · ${stepTime(current.occurrence)}`),
-                h.h3(
-                  current.occurrence.icon === undefined
-                    ? null
-                    : h.span.attr("aria-hidden", "true").children(`${current.occurrence.icon} `),
-                  current.occurrence.title,
-                ),
-                current.occurrence.notes
-                  ? h.p.class("routine-notes").children(current.occurrence.notes)
-                  : null,
-                stepButton(current, "done"),
+      Stack(h, {
+        children: [
+          total === 0
+            ? Text(h, {
+                element: h.p.attr("role", "status"),
+                children: ["You have no personal steps today."],
+              })
+            : h.div.class("routine-progress").children(
+                HiddenText(h, { element: h.p.attr("role", "status"), children: [progressText] }),
+                Progress(h, {
+                  key: "routine-progress",
+                  label: "Routine progress",
+                  labelHidden: true,
+                  value: finishedCount,
+                  max: total,
+                  valueText: progressText,
+                }),
               ),
-        next === null
-          ? null
-          : h.div
-              .class("routine-next")
-              .children(
-                h.p.class("routine-part").children(`Up next · ${stepTime(next.occurrence)}`),
-                h.p(next.occurrence.title),
+          current === null
+            ? total > 0 && finishedCount === total
+              ? h.h3.class("routine-all-done").children("You finished today’s routine!")
+              : null
+            : h.section.class("routine-current").children(
+                Stack(h, {
+                  gap: "small",
+                  children: [
+                    Text(h, {
+                      size: "caption",
+                      tone: "muted",
+                      strong: true,
+                      children: [`Do now · ${stepTime(current.occurrence)}`],
+                    }),
+                    h.h3
+                      .class("routine-step-title")
+                      .children(
+                        current.occurrence.icon === undefined
+                          ? null
+                          : h.span
+                              .attr("aria-hidden", "true")
+                              .children(`${current.occurrence.icon} `),
+                        current.occurrence.title,
+                      ),
+                    current.occurrence.notes
+                      ? h.div
+                          .class("routine-notes")
+                          .children(Text(h, { children: [current.occurrence.notes] }))
+                      : null,
+                    stepButton(current, "done"),
+                  ],
+                }),
               ),
-        finishedSteps.length === 0
-          ? null
-          : h.div.class("routine-finished").children(
-              h.h3("Finished steps"),
-              List(h, {
-                label: "Finished steps",
-                children: finishedSteps.map((step) =>
-                  ListRow(h, {
-                    key: step.occurrence.id,
-                    title: step.occurrence.title,
-                    detail: `${stepTime(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
-                    trailing: stepButton(step, "undo"),
+          next === null
+            ? null
+            : h.div.class("routine-next").children(
+                Text(h, {
+                  size: "caption",
+                  tone: "muted",
+                  strong: true,
+                  children: [`Up next · ${stepTime(next.occurrence)}`],
+                }),
+                Text(h, { children: [next.occurrence.title] }),
+              ),
+          finishedSteps.length === 0
+            ? null
+            : Stack(h, {
+                gap: "small",
+                children: [
+                  Heading(h, { level: 3, size: "subtitle", children: ["Finished steps"] }),
+                  List(h, {
+                    label: "Finished steps",
+                    children: finishedSteps.map((step) =>
+                      ListRow(h, {
+                        key: step.occurrence.id,
+                        title: step.occurrence.title,
+                        detail: `${stepTime(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
+                        trailing: stepButton(step, "undo"),
+                      }),
+                    ),
                   }),
-                ),
+                ],
               }),
-            ),
-      );
+        ],
+      });
 
     const problem =
       model.rejectedTimeZone !== null
@@ -685,10 +719,7 @@ export const TaskRoutineNoDeps = Routine.make({
     const zoneAction =
       model.rejectedTimeZone === null
         ? undefined
-        : View.build(
-            h.div.class("routine-action").on("keydown", ignoreHeldKeys, { preventDefault: true }),
-            [zoneButton],
-          );
+        : View.build(h.div.on("keydown", ignoreHeldKeys, { preventDefault: true }), [zoneButton]);
 
     const problemAlert = Alert(h, {
       tone: "danger",
@@ -721,64 +752,79 @@ export const TaskRoutineNoDeps = Routine.make({
       .onMount(KeepPanelFocus({ controls, fallbackId: headingId }))
       .children(
         reportReadOutage(h, results, true),
-        h.h2
-          .class("routine-heading")
-          .attrs({ id: headingId, tabindex: "-1" })
-          .children("Today’s routine"),
-        selected === undefined
-          ? null
-          : h.div.class("routine-person").children(
-              h.span(
-                MemberAvatar(h, { member: selected, decorative: true }),
-                h.strong(selected.name),
-              ),
-              Button(h, {
-                label: "Change person",
-                ref: ChangePersonButton,
-                onPress: TaskRoutineMessage.ClickedChangeMember(),
-              }),
-            ),
-        h.div.class(problem !== undefined && "routine-problem").children(problemAlert),
-        h.div.class(unavailable && "routine-problem").children(loadAlert),
-        h.p
-          .class("routine-announcement")
-          .attr("role", "status")
-          .children(
-            model.pending !== null
-              ? waiting()
-              : unavailable && model.retrying
-                ? "Retrying routine…"
-                : null,
-          ),
-        !unavailable && (loading || (selected !== undefined && day === undefined))
-          ? h.p.attr("role", "status").children("Loading your routine…")
-          : selected === undefined
-            ? !unavailable || memberList.length > 0
-              ? personPicker()
-              : null
-            : data === undefined
+        Stack(h, {
+          children: [
+            Heading(h, { id: headingId, level: 2, children: ["Today’s routine"] }),
+            selected === undefined
               ? null
-              : renderRoutine(),
-        h.div.attr("hidden", cardsHidden ? "" : undefined).children(
-          selected !== undefined &&
-            TaskStreaksNoDeps(h, {
-              props: {
-                target: TaskStreakAudience.Personal({
-                  memberId: selected.id,
-                  version: selected.version,
-                }),
-                timeZone,
-                day: day ?? null,
-                zoneVersion: h.props.zoneReview?.version,
-                density,
-              },
+              : h.div.class("routine-person").children(
+                  Row(h, {
+                    justify: "between",
+                    children: [
+                      Row(h, {
+                        gap: "small",
+                        children: [
+                          MemberAvatar(h, { member: selected, decorative: true }),
+                          Text(h, { strong: true, children: [selected.name] }),
+                        ],
+                      }),
+                      Button(h, {
+                        label: "Change person",
+                        ref: ChangePersonButton,
+                        onPress: TaskRoutineMessage.ClickedChangeMember(),
+                      }),
+                    ],
+                  }),
+                ),
+            problemAlert,
+            loadAlert,
+            HiddenText(h, {
+              element: h.p.attr("role", "status"),
+              children: [
+                model.pending !== null
+                  ? waiting()
+                  : unavailable && model.retrying
+                    ? "Retrying routine…"
+                    : null,
+              ],
             }),
-          selected !== undefined &&
-            RewardsProgressNoDeps(h, {
-              key: JSON.stringify([selected.id, selected.version]),
-              props: { memberId: selected.id, mode: "routine", density },
+            !unavailable && (loading || (selected !== undefined && day === undefined))
+              ? Text(h, {
+                  element: h.p.attr("role", "status"),
+                  children: ["Loading your routine…"],
+                })
+              : selected === undefined
+                ? !unavailable || memberList.length > 0
+                  ? personPicker()
+                  : null
+                : data === undefined
+                  ? null
+                  : renderRoutine(),
+            Stack(h, {
+              element: h.div.attr("hidden", selected === undefined || cardsHidden ? "" : undefined),
+              children: [
+                selected !== undefined &&
+                  TaskStreaksNoDeps(h, {
+                    props: {
+                      target: TaskStreakAudience.Personal({
+                        memberId: selected.id,
+                        version: selected.version,
+                      }),
+                      timeZone,
+                      day: day ?? null,
+                      zoneVersion: h.props.zoneReview?.version,
+                      density,
+                    },
+                  }),
+                selected !== undefined &&
+                  RewardsProgressNoDeps(h, {
+                    key: JSON.stringify([selected.id, selected.version]),
+                    props: { memberId: selected.id, mode: "routine", density },
+                  }),
+              ],
             }),
-        ),
+          ],
+        }),
       );
   },
 });

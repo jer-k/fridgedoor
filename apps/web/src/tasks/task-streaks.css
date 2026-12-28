@@ -18,7 +18,3 @@
 .task-streak-today {
   flex: 1 1 5.25em;
 }
-
-.routine-panel .task-streaks {
-  margin-block-start: 0.75rem;
-}
