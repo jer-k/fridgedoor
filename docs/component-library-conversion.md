@@ -19,8 +19,7 @@ leaves unset, so these rules still need removing. The ones that matter first:
 Remove or narrow a rule when the last raw element it styles converts. These
 rules select by element, so they can reach library elements:
 
-- `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`
-- `calendar/month-view.css`: `.calendar-month-status p`
+- `calendar/calendar.css`: `.calendar-page h1`
 - `components/calendar-details.css`: `.calendar-details > h2`, `.calendar-details > p`
 - `components/event-card.css`: `.fd-event-card > :is(h2, p)`
 - `components/gallery-look.css`: `:where([data-carousel-root], [data-pager-root], [data-lightbox-root]) :where(button:disabled)`
