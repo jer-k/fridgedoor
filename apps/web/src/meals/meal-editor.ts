@@ -117,8 +117,19 @@ function DinnerFields(
   return [type, name];
 }
 
-function Reload(h: Html.H<Message>, label: string) {
-  return Button(h, { key: "reload", label, onPress: Message.ClickedReloadMeals() });
+function Reload(h: Html.H<Message>, noun: "dinner" | "recipe") {
+  return [
+    Text(h, {
+      element: h.p.attr("role", "status"),
+      children: [`Couldn’t load the current ${noun}.`],
+    }),
+    Button(h, {
+      key: "reload",
+      label: "Try again",
+      accessibleLabel: `Try again to load the current ${noun}`,
+      onPress: Message.ClickedReloadMeals(),
+    }),
+  ];
 }
 
 function DinnerConflict(h: Html.H<Message>, current: CurrentValue<DinnerDay>) {
@@ -128,7 +139,7 @@ function DinnerConflict(h: Html.H<Message>, current: CurrentValue<DinnerDay>) {
   const review = () => {
     if (!("value" in current)) {
       return current.unavailable
-        ? Reload(h, "Reload current version")
+        ? Reload(h, "dinner")
         : Text(h, {
             element: h.p.attr("role", "status"),
             children: ["Loading the current version…"],
@@ -206,7 +217,7 @@ function RecipeConflict(
   const review = () => {
     if (!("value" in current)) {
       return current.unavailable
-        ? Reload(h, "Reload current recipe")
+        ? Reload(h, "recipe")
         : Text(h, {
             element: h.p.attr("role", "status"),
             children: ["Loading the current recipe…"],

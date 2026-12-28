@@ -315,14 +315,14 @@ function problem(h: Html.H<typeof Message.Type>, message: string) {
   return Alert(h, { tone: "danger", live: true, message });
 }
 
-function readFailure(h: Html.H<typeof Message.Type>, message: string) {
+function readFailure(h: Html.H<typeof Message.Type>, noun: string) {
   const retry = IconButton(h, {
-    label: "Retry loading",
+    label: `Try again to load ${noun}`,
     icon: refreshCw,
     onPress: Message.ClickedRefresh(),
   });
 
-  return Alert(h, { tone: "danger", live: true, message, action: retry });
+  return Alert(h, { tone: "danger", live: true, message: `Couldn’t load ${noun}.`, action: retry });
 }
 
 /** The list and ingredients can be chosen: the meal and lists loaded and have something to add. */
@@ -356,11 +356,11 @@ function picking(
   if (AsyncResult.isFailure(meal)) {
     return Option.contains(AsyncResult.error(meal), "missing")
       ? problem(h, "This meal is no longer available.")
-      : readFailure(h, "Couldn’t load this meal.");
+      : readFailure(h, "this meal");
   }
 
   if (AsyncResult.isFailure(lists)) {
-    return readFailure(h, "Couldn’t load lists.");
+    return readFailure(h, "lists");
   }
 
   if (!AsyncResult.isSuccess(lists) || !AsyncResult.isSuccess(meal)) {
@@ -432,7 +432,7 @@ function picking(
         problem(h, "The selected list is no longer available. Choose another list."),
       list !== undefined &&
         AsyncResult.isFailure(destination) &&
-        readFailure(h, "Couldn’t load the selected list."),
+        readFailure(h, "the selected list"),
       list !== undefined &&
         listRows === undefined &&
         readWaiting(destination) &&

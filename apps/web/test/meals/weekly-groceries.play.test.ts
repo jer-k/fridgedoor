@@ -163,7 +163,7 @@ it.effect(
     Effect.gen(function* () {
       const { state, commits, http } = weekFixture();
       const selection = button("Review selection");
-      const retry = button("Retry review");
+      const retry = button("Try again to review the selection");
       const add = button("Add 1 item");
       const alert = HtmlLocator.role("alert");
       const dialog = HtmlLocator.role("dialog", { name: /weekly groceries/i });
