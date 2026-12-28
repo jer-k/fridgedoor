@@ -25,8 +25,15 @@ async function openAisles(page: Page) {
   await expect(group(page, "Unassigned")).toBeVisible();
 }
 
+async function chooseAisleAction(page: Page, name: string) {
+  await button(page, "List actions").press("Enter");
+  const action = page.getByRole("menuitem", { name, exact: true });
+  await expect(action).toBeEnabled();
+  await action.press("Enter");
+}
+
 async function addAisle(page: Page, name: string) {
-  await button(page, "Add aisle").press("Enter");
+  await chooseAisleAction(page, "Add aisle");
 
   const input = page.getByRole("textbox", { name: "Aisle name" });
 
@@ -34,7 +41,7 @@ async function addAisle(page: Page, name: string) {
   await input.fill(name);
   await input.press("Enter");
   await expect(group(page, name)).toBeVisible();
-  await expect(button(page, "Add aisle")).toBeFocused();
+  await expect(button(page, "List actions")).toBeFocused();
 }
 
 async function moveItem(page: Page, text: string, name: string) {
@@ -76,6 +83,10 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
 
   await expect(flat).toHaveText(["Pears", "Bread", "Oats"]);
   await expect(page.getByRole("radio", { name: "List", exact: true })).toBeChecked();
+  await button(page, "List actions").tap();
+  await expect(page.getByRole("menuitem")).toHaveText(["Templates"]);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "List actions")).toBeFocused();
   await openAisles(page);
   await addAisle(page, "Produce");
   await addAisle(page, "Bakery");
@@ -110,14 +121,14 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
     await page.route(list, (route) => route.abort("connectionreset"));
     await produce.first().press("Space");
     await expect(produce.last()).toBeChecked();
-    await expect(button(page, "Retry list")).toBeVisible();
+    await expect(button(page, "Try again to load this list")).toBeVisible();
     await expect(produce.last()).toBeEnabled();
     await produce.last().press("Space");
     await expect(produce).toHaveText(["Pears", "Oats"]);
     await failReadsUntilNextClick(page, "/api/lists/groceries");
     await page.unroute(list);
-    await button(page, "Retry list").tap();
-    await expect(button(page, "Retry list")).toBeHidden();
+    await button(page, "Try again to load this list").tap();
+    await expect(button(page, "Try again to load this list")).toBeHidden();
 
     await moveItem(page, "Oats", "Unassigned");
     await page.getByRole("textbox", { name: "Add items" }).fill("3 limes\n3 limes");
@@ -128,10 +139,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
       "3 limes",
     ]);
 
-    const manage = button(page, "Manage aisles");
-
-    await expect(manage).toBeEnabled();
-    await manage.press("Enter");
+    await chooseAisleAction(page, "Manage aisles");
     const up = button(page, "Move up Bakery");
 
     await up.press("Enter");
@@ -171,7 +179,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
       "3 limes",
       "3 limes",
     ]);
-    await expect(button(page, "Manage aisles")).toBeFocused();
+    await expect(button(page, "List actions")).toBeFocused();
 
     await page.getByRole("radio", { name: "List", exact: true }).tap();
     await expect(flat).toHaveText(["Pears", "Bread", "Oats", "3 limes", "3 limes"]);
@@ -216,7 +224,7 @@ test("recovers from stale catalog writes and a lost placement response", async (
   await expect(page.getByRole("status").filter({ hasText: "Item moved." })).toBeVisible();
   expect((await grouped()).aisles[0]?.items.map(({ id }) => id)).toEqual(["pears"]);
 
-  await button(page, "Manage aisles").press("Enter");
+  await chooseAisleAction(page, "Manage aisles");
   await page.route(
     `${list}/aisle-order`,
     async (route) => {
@@ -311,7 +319,7 @@ test("reuses an interrupted aisle creation and protects its draft on another wal
   await page.goto(groceries);
   await openAisles(page);
   await expect(page.locator(".app :active")).toHaveCount(0);
-  await button(page, "Add aisle").press("Enter");
+  await chooseAisleAction(page, "Add aisle");
   const input = page.getByRole("textbox", { name: "Aisle name" });
   await input.fill("Freezer");
 

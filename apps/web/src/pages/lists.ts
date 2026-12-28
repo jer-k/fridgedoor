@@ -12,12 +12,13 @@ import { Input } from "#components/ui/input";
 import { PageHeader } from "#components/ui/page-header";
 import { HiddenText } from "#components/ui/hidden-text";
 import { IconButton } from "#components/ui/icon-button";
+import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { plus } from "#components/ui/icons/plus";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Tabs } from "#components/ui/tabs";
 import { Text } from "#components/ui/text";
-import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
+import { ListTemplatesDialog, listActions } from "../lists/list-templates-dialog.ts";
 import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
@@ -27,6 +28,9 @@ import { HouseholdConnection } from "../services/household-changes.ts";
 import "../lists/lists.css";
 
 const Message = UiSchema.TaggedEnum({
+  RequestedTemplates: {},
+  OpenedTemplates: {},
+  ChangedActions: { open: Schema.Boolean },
   ChangedConnectivity: { online: Schema.Boolean },
   ChangedHolding: { holding: Schema.Boolean },
   LoadedLists: { ids: Schema.Array(ListId) },
@@ -131,6 +135,8 @@ export const ListsPageNoDeps = Html.component({
     initialListId: Schema.NullOr(ListId),
     draft: Schema.NullOr(NewListDraft),
     holding: Schema.Boolean,
+    templatesRequested: Schema.Boolean,
+    actions: Schema.Boolean,
   }),
   restore: false,
   message: Message,
@@ -172,7 +178,10 @@ export const ListsPageNoDeps = Html.component({
                 ? result.value.map(({ id }) => id)
                 : null,
           },
-          onEmit: { ChangedHolding: ({ holding }) => Message.ChangedHolding({ holding }) },
+          onEmit: {
+            RequestedTemplates: (): typeof Message.Type => Message.RequestedTemplates(),
+            ChangedHolding: ({ holding }) => Message.ChangedHolding({ holding }),
+          },
         }),
     };
   },
@@ -183,6 +192,8 @@ export const ListsPageNoDeps = Html.component({
     initialListId: null,
     draft: null,
     holding: false,
+    templatesRequested: false,
+    actions: false,
   }),
   subscriptions: ({ model }) => [
     HtmlSubscription.onConnectivity((online) => Message.ChangedConnectivity({ online })),
@@ -197,12 +208,15 @@ export const ListsPageNoDeps = Html.component({
       ),
   ],
   update: {
+    RequestedTemplates: ($) => $.evolve({ templatesRequested: true }),
+    OpenedTemplates: ($) => $.evolve({ templatesRequested: false }),
+    ChangedActions: ($, { open }) => $.evolve({ actions: open }),
     ChangedConnectivity: ($, { online }) =>
       online === $.model.online ? $.model : $.evolve({ online, disconnected: true }),
     ChangedHolding: ($, { holding }) => $.evolve({ holding }),
     LoadedLists: ($, { ids }) =>
       ids[0] && ($.model.initialListId === null || !ids.includes($.model.initialListId))
-        ? $.evolve({ initialListId: ids[0] })
+        ? $.evolve({ initialListId: ids[0], actions: false })
         : $.model,
     ReceivedChange: ($) =>
       $.model.online ? $.evolve({ disconnected: false }).run(RefreshLists.make({})) : $.model,
@@ -263,7 +277,10 @@ export const ListsPageNoDeps = Html.component({
         : $.evolve({ draft: { ...$.model.draft, retryId, busy: false, error: reason } }),
   },
   head: () => [Head.title("Lists · fridgedoor")],
-  view: (h, { online, disconnected, initialListId, draft, holding }) => {
+  view: (
+    h,
+    { online, disconnected, initialListId, draft, holding, actions, templatesRequested },
+  ) => {
     const lists = AsyncResult.getOrElse(h.queries.lists, () => []);
     const selected = openListId(h.props.route, initialListId);
     const locked = draft !== null && (draft.busy || draft.retryId !== null);
@@ -336,7 +353,11 @@ export const ListsPageNoDeps = Html.component({
       return h.form.on("submit", Message.SubmittedList()).children(card);
     };
 
-    const retryLists = Button(h, { label: "Retry", onPress: Message.ClickedRefresh() });
+    const retryLists = IconButton(h, {
+      icon: refreshCw,
+      label: "Try again to load lists",
+      onPress: Message.ClickedRefresh(),
+    });
 
     const listsFailure = Alert(h, {
       tone: "danger",
@@ -346,15 +367,31 @@ export const ListsPageNoDeps = Html.component({
     });
 
     const templates = ListTemplatesDialog(h, {
-      props: { source: lists.find(({ id }) => id === selected) ?? null },
-      onEmit: { CreatedList: Message.CreatedListFromTemplate },
+      props: {
+        requested: templatesRequested,
+        source: lists.find(({ id }) => id === selected) ?? null,
+      },
+      onEmit: {
+        OpenedTemplates: () => Message.OpenedTemplates(),
+        CreatedList: Message.CreatedListFromTemplate,
+      },
     });
 
-    const templatesAction = View.build(h.div, [templates]);
+    const emptyActions =
+      selected === null &&
+      !AsyncResult.isInitial(h.queries.lists) &&
+      View.build(h.div, [
+        listActions(h, {
+          open: actions,
+          onOpen: Message.ChangedActions({ open: true }),
+          onClose: Message.ChangedActions({ open: false }),
+          templates: Message.RequestedTemplates(),
+        }),
+      ]);
 
     const header = PageHeader(h, {
       title: "Lists",
-      actions: [draft === null ? newListButton : null, templatesAction],
+      actions: [draft === null ? newListButton : null, emptyActions],
     });
 
     const { openList } = h.queries;
@@ -414,7 +451,7 @@ export const ListsPageNoDeps = Html.component({
       ],
     });
 
-    return page.children(content);
+    return page.children(content, templates);
   },
 });
 

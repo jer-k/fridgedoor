@@ -15,8 +15,13 @@ const readList = Schema.decodeUnknownSync(SharedListDetail);
 
 const readTemplates = Schema.decodeUnknownSync(Schema.Array(ListTemplate));
 
+async function openTemplates(page: Page) {
+  await launch(page).press("Enter");
+  await page.getByRole("menuitem", { name: "Templates", exact: true }).press("Enter");
+}
+
 function launch(page: Page) {
-  return page.getByRole("button", { name: "Templates", exact: true });
+  return page.getByRole("button", { name: "List actions", exact: true });
 }
 
 function chooser(page: Page) {
@@ -40,7 +45,7 @@ async function templateId(request: APIRequestContext, origin: string, name: stri
 }
 
 async function openSave(page: Page) {
-  await launch(page).press("Enter");
+  await openTemplates(page);
   await chooser(page).getByRole("button", { name: "Save as template" }).press("Enter");
 
   return saveDialog(page).getByRole("textbox", { name: "Template name" });
@@ -110,7 +115,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
 
   await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
   await expect(launch(page)).toBeFocused();
-  await launch(page).press("Enter");
+  await openTemplates(page);
   await choose(page, "Weekly shopping");
   const name = dialog.getByRole("textbox", { name: "New list name" });
 
@@ -131,7 +136,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   ]);
   expect(copy.items.map(({ id }) => id)).not.toEqual(before.items.map(({ id }) => id));
 
-  await launch(page).press("Enter");
+  await openTemplates(page);
   await choose(page, "Weekly shopping");
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
@@ -370,7 +375,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
     page.waitForResponse((response) => catalogReads.get(response.request()) === afterDelete);
 
   await page.goto(lists);
-  await launch(page).press("Enter");
+  await openTemplates(page);
   const dialog = chooser(page);
   await choose(page, stale.name);
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
@@ -428,7 +433,7 @@ test("shows the selected snapshot when template names match", async ({
   }
 
   await page.goto(`${emptyHousehold}/lists`);
-  await launch(page).press("Enter");
+  await openTemplates(page);
 
   const dialog = chooser(page);
 
