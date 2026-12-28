@@ -12,7 +12,7 @@ or remove links, so use sample data only.
    minutes. The wall needs no administrator sign-in.
 2. On your phone, open **Household administration → Manage displays**.
    Enter a name and the code from the wall. Spaces, a hyphen and lowercase
-   letters are fine. Check the physical display before pressing **Approve display**.
+   letters are fine. Check the physical display before pressing **Approve**.
 3. Look for **Linked as** on the wall. The phone lists the name, a display ID
    suffix, approximate last contact and the current settings. Use **Refresh
    displays** after another person makes a change or if a save was interrupted.
@@ -28,7 +28,7 @@ expire. Attempts share a household limit.
 
 ## Edit or remove a link
 
-**Edit** changes the name, start page, layout and idle return. The start page
+Use the pencil to change the name, start page, layout and idle return, then choose **Save**. The start page
 and layout take effect the next time the display opens Home (`/`). An explicit
 URL still wins. Remote edits leave the current task open. The idle setting can
 apply on an already open wall page, subject to the normal idle and edit checks.
