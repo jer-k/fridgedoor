@@ -6,6 +6,10 @@ import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { FirstRun } from "#components/first-run";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Heading } from "#components/ui/heading";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Text } from "#components/ui/text";
 import { EmptyState } from "#components/ui/empty-state";
 import { IconButton } from "#components/ui/icon-button";
 import { Checkbox } from "#components/ui/checkbox";
@@ -1649,14 +1653,16 @@ export const TaskBoardNoDeps = Board.make({
         });
       }
 
-      if (shownReadValue(views)?.length === 0) return h.p("No saved task views.");
+      if (shownReadValue(views)?.length === 0)
+        return Text(h, { children: ["No saved task views."] });
 
       if (range === null || boardNow === null)
-        return h.p.attr("role", "status").children("Loading tasks…");
+        return Text(h, { element: h.p.attr("role", "status"), children: ["Loading tasks…"] });
 
       const board = readBoard(h.queries, h.props, model, shownReadValue);
 
-      if (board === null) return h.p.attr("role", "status").children("Loading tasks…");
+      if (board === null)
+        return Text(h, { element: h.p.attr("role", "status"), children: ["Loading tasks…"] });
 
       if (board.tasks.length === 0) {
         const addFirst = Button(h, {
@@ -1710,10 +1716,63 @@ export const TaskBoardNoDeps = Board.make({
 
         return columns.children(
           sections.length === 0
-            ? h.p("No tasks in this view.")
+            ? Text(h, { children: ["No tasks in this view."] })
             : sections.map((section) => {
                 const base = h.section.key(section.id);
                 const zone = dragArea === undefined ? base : dragArea.zone(base, section.id);
+
+                const contents =
+                  section.rows.length === 0
+                    ? Text(h, { tone: "muted", children: ["No tasks"] })
+                    : h.ul.attr("data-part", "task-rows").children(
+                        section.rows.map((row, index) =>
+                          TaskRow(
+                            h,
+                            row,
+                            {
+                              viewId: view.id,
+                              sectionId: section.id,
+                              byId,
+                              observedOccurrence: board.observedOccurrences.get(row.occurrence.id),
+                              busySlots,
+                              dragArea,
+                              landing,
+                              openMenu: model.openMenu,
+                              orderBusy,
+                              readOnly,
+                              source: sourceFor(section.id, row),
+                              steps: {
+                                up: neighborRow(section.rows, index, false) !== undefined,
+                                down: neighborRow(section.rows, index, true) !== undefined,
+                              },
+                              destinations:
+                                manual && canMove
+                                  ? sections.filter(({ id }) => id !== section.id)
+                                  : [],
+                              day: showRowDay
+                                ? row.occurrence.day === today
+                                  ? "Today"
+                                  : dayLabel(row.occurrence.day)
+                                : null,
+                            },
+                            timeZone,
+                          ),
+                        ),
+                      );
+
+                const title =
+                  section.title === null
+                    ? null
+                    : Heading(h, {
+                        level: 2,
+                        size: "subtitle",
+                        children: [
+                          section.member === undefined
+                            ? null
+                            : MemberDot(h, section.member).attr("data-heading", ""),
+                          section.title,
+                        ],
+                      });
 
                 return zone
                   .attrs({
@@ -1721,55 +1780,7 @@ export const TaskBoardNoDeps = Board.make({
                     "data-task-section-id": section.id,
                     "data-task-destination": landing?.sectionId === section.id ? "" : undefined,
                   })
-                  .children(
-                    section.title === null
-                      ? null
-                      : h.h2
-                          .attr("data-part", "task-section-title")
-                          .children(
-                            section.member === undefined ? null : MemberDot(h, section.member),
-                            section.title,
-                          ),
-                    section.rows.length === 0
-                      ? h.p.attr("data-part", "task-empty").children("No tasks")
-                      : h.ul.attr("data-part", "task-rows").children(
-                          section.rows.map((row, index) =>
-                            TaskRow(
-                              h,
-                              row,
-                              {
-                                viewId: view.id,
-                                sectionId: section.id,
-                                byId,
-                                observedOccurrence: board.observedOccurrences.get(
-                                  row.occurrence.id,
-                                ),
-                                busySlots,
-                                dragArea,
-                                landing,
-                                openMenu: model.openMenu,
-                                orderBusy,
-                                readOnly,
-                                source: sourceFor(section.id, row),
-                                steps: {
-                                  up: neighborRow(section.rows, index, false) !== undefined,
-                                  down: neighborRow(section.rows, index, true) !== undefined,
-                                },
-                                destinations:
-                                  manual && canMove
-                                    ? sections.filter(({ id }) => id !== section.id)
-                                    : [],
-                                day: showRowDay
-                                  ? row.occurrence.day === today
-                                    ? "Today"
-                                    : dayLabel(row.occurrence.day)
-                                  : null,
-                              },
-                              timeZone,
-                            ),
-                          ),
-                        ),
-                  );
+                  .children(Card(h, { children: [title, contents] }));
               }),
         );
       };
@@ -2114,14 +2125,15 @@ export const TaskBoardNoDeps = Board.make({
       h.div
         .onMount(TrackOpenTabPress().pipe(Mount.map(() => TaskBoardMessage.PressedOpenTab())))
         .children(tabs),
-      h.span
-        .attrs({
+      HiddenText(h, {
+        element: h.span.attrs({
           "data-part": "task-announcement",
           role: "status",
           "aria-live": "polite",
           "aria-atomic": "true",
-        })
-        .children(model.announcement),
+        }),
+        children: [model.announcement],
+      }),
       h.div
         .attr("data-part", "task-toast")
         .attr("data-empty", failure === null ? "" : undefined)
