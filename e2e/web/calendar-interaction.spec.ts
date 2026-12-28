@@ -235,17 +235,28 @@ async function openingScroll(page: Page) {
   await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 }
 
-async function prepareResize(page: Page) {
+/** Opens the schedule review from the event's details, before any new time is picked. */
+async function openReview(page: Page) {
   await page.getByRole("button", { name: eventName }).press("Enter");
   await page
     .getByRole("dialog", { name: title, exact: true })
     .getByRole("button", { name: "Move or resize", exact: true })
     .press("Enter");
+}
+
+/** Turns an open review into a resize that ends at 11:40. */
+async function pickResize(page: Page) {
   await pickOption(page.getByRole("combobox", { name: "Change" }), "Resize from end");
   const review = page.getByRole("dialog", { name: "Resize event", exact: true });
   await pickTime(timeBox(review, "New end time"), "11:40 AM");
 
   return review;
+}
+
+async function prepareResize(page: Page) {
+  await openReview(page);
+
+  return pickResize(page);
 }
 
 test("reviews a Week drag before saving and undoes the move", async ({
@@ -486,15 +497,17 @@ test("stops a review when event and checklist replies span a peer edit", async (
   const save = page.getByRole("button", { name: "Save change", exact: true });
 
   try {
-    await prepareResize(page);
+    await openReview(page);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Checking the event and checklist" }),
+    ).toBeVisible();
     await expect(save).toBeDisabled();
   } finally {
     release.resolve();
   }
 
-  await expect(page.getByRole("dialog", { name: "Resize event" }).getByRole("alert")).toContainText(
-    "checklist changed",
-  );
+  const review = await pickResize(page);
+  await expect(review.getByRole("alert")).toContainText("checklist changed");
   await expect(save).toBeDisabled();
   expect(await readEvent(request, schedule.eventUrl)).toEqual(decodeEvent(await edit.json()));
 });
