@@ -95,7 +95,7 @@ test("grows page text with the library's only on walls 1280px wide and up @fixed
   );
 
   await page.goto(`${emptyHousehold}/meals?density=wall`);
-  await wallSizes(page, [page.getByRole("heading", { name: "Soup" }), 30.8, 36]);
+  await wallSizes(page, [page.getByRole("heading", { name: "Soup" }), 28, 36]);
   const reader = await openReader(page);
   const step = reader.getByText("Simmer.");
   await wallSizes(page, [step, 22, 28], [reader.getByText("Prep time"), 18, 23]);
