@@ -4,7 +4,10 @@ import { Html } from "effect/ui/html";
 import { DirectionProvider } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { CalendarPager } from "../../src/components/calendar-pager.ts";
-import { IconButton } from "../../src/components/icon-button.ts";
+import { Button } from "../../src/components/ui/button.ts";
+import { IconButton } from "../../src/components/ui/icon-button.ts";
+import { chevronLeft } from "../../src/components/ui/icons/chevron-left.ts";
+import { chevronRight } from "../../src/components/ui/icons/chevron-right.ts";
 
 const periods = [
   { label: "October 2026", event: "Orchard walk" },
@@ -55,13 +58,13 @@ const CalendarPagerExample = Html.component({
               .children(
                 IconButton(h, {
                   label: "Previous month",
-                  icon: direction === "rtl" ? "→" : "←",
+                  icon: direction === "rtl" ? chevronRight : chevronLeft,
                   disabled: index === 0,
                   onPress: Message.PressedPeriodControl({ index: index - 1 }),
                 }),
                 IconButton(h, {
                   label: "Next month",
-                  icon: direction === "rtl" ? "←" : "→",
+                  icon: direction === "rtl" ? chevronLeft : chevronRight,
                   disabled: index === max,
                   onPress: Message.PressedPeriodControl({ index: index + 1 }),
                 }),
@@ -89,15 +92,11 @@ const CalendarPagerExample = Html.component({
                     h.h2
                       .style({ fontFamily: "var(--fd-orchard-heading-font)" })
                       .children(period.label),
-                    h.button
-                      .class("fd-icon-button")
-                      .attrs({
-                        type: "button",
-                        "aria-expanded": opened === index ? "true" : "false",
-                      })
-                      .style({ inlineSize: "auto", paddingInline: "1rem" })
-                      .on("click", Message.ToggledEventDetails({ index }))
-                      .children(period.event),
+                    Button(h, {
+                      label: period.event,
+                      expanded: opened === index,
+                      onPress: Message.ToggledEventDetails({ index }),
+                    }),
                     opened === index ? h.p("Household event") : null,
                     h.props.nativeScroller
                       ? h.div

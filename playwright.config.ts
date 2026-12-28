@@ -66,6 +66,7 @@ const appSpecs = [
   "calendar-removal.spec.ts",
   "calendar-interaction.spec.ts",
   "discard-schedule.spec.ts",
+  "calendar-loading.spec.ts",
   "calendar-chores.spec.ts",
   "calendar-metadata.spec.ts",
   "calendar-travel.spec.ts",

@@ -29,42 +29,6 @@
   letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
-.calendar-page .fd-view-switcher {
-  justify-self: start;
-}
-
-.calendar-page[data-density="standard"] {
-  container: calendar-page / inline-size;
-}
-
-@container calendar-page (18rem <= width < 22rem) {
-  .calendar-page .fd-date-navigator {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 0.5rem;
-    padding: 0.5rem;
-  }
-
-  .calendar-page .fd-date-navigator-label {
-    grid-column: span 2;
-    font-size: calc(1.25 * var(--fd-orchard-text-size));
-    text-wrap: balance;
-  }
-
-  .calendar-page .fd-date-navigator-controls {
-    display: contents;
-  }
-
-  .calendar-jump {
-    grid-column: span 3;
-    min-inline-size: 0;
-  }
-
-  .calendar-jump > .calendar-action {
-    inline-size: 100%;
-  }
-}
-
 .calendar-time-views {
   display: grid;
   gap: var(--fd-orchard-gap);
@@ -94,36 +58,13 @@
   margin-block-start: var(--fd-orchard-gap);
 }
 
-.calendar-jump-viewport {
-  padding-inline: 0.25rem;
-}
-
-.calendar-jump-dialog {
-  inline-size: min(100%, 23em);
-  padding: 0;
-
-  @media (max-width: 36rem) {
-    padding-block-end: env(safe-area-inset-bottom);
+@media (width < 26rem) {
+  .calendar-jump-month {
+    margin-inline: -1.25rem;
   }
 }
 
-.calendar-jump-header {
-  display: flex;
-  justify-self: stretch;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem var(--fd-orchard-gap);
-  border-block-end: 1px solid var(--fd-orchard-line);
-}
-
-.calendar-jump-header h2 {
-  margin: 0;
-  font-size: 1.25em;
-}
-
-.calendar-jump-dialog .fd-mini-month[data-calendar-root][data-view="mini-month"] {
+.calendar-jump-month .fd-mini-month[data-calendar-root][data-view="mini-month"] {
   inline-size: 100%;
   border: 0;
   box-shadow: none;
@@ -133,16 +74,10 @@
   }
 }
 
-.calendar-filters {
-  display: flex;
-  gap: var(--fd-orchard-gap);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.calendar-filters .fd-member-picker-container {
+.calendar-page .fd-member-picker-container {
   flex: 1 1 20rem;
   min-inline-size: 0;
+  min-block-size: var(--fd-orchard-target-size);
 }
 
 .calendar-schedule {

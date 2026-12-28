@@ -16,7 +16,8 @@ import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { ListTaskOccurrences } from "#queries/task-board";
 import { MemberPicker } from "#components/member-picker";
-import { ViewSwitcher } from "#components/view-switcher";
+import { Row } from "#components/ui/row";
+import { SegmentedControl } from "#components/ui/segmented-control";
 import {
   CheckSeriesOccurrence,
   GetStoredEvent,
@@ -65,6 +66,19 @@ import "../calendar/calendar.css";
 import { CalendarFeedback, DayAgenda } from "../calendar/day-agenda.ts";
 
 const stepLabels = { 1: "day", 3: "3 days", 7: "week" };
+
+const viewLabels = {
+  agenda: "Agenda",
+  day: "Day",
+  week: "Week",
+  month: "Month",
+  people: "People",
+};
+
+const viewOptions = HouseholdCalendarView.literals.map((value) => ({
+  value,
+  label: viewLabels[value],
+}));
 
 function calendarNavigation(date: string, locale: string, monthly: boolean, dayCount: 1 | 3 | 7) {
   if (monthly) {
@@ -604,112 +618,129 @@ export const CalendarPageNoDeps = Html.component({
           ? schedule.onMount(GuardCompletionPress({}))
           : schedule;
 
+    const dated = now !== null && date !== undefined && navigation !== undefined;
+    const step = calendarView === "month" ? "month" : stepLabels[dayCount];
+
+    const heading = h.h1
+      .id(headingId)
+      .ref(calendarHeading)
+      .attrs({ tabindex: "-1", "data-final-focus": returnToCalendar ? reviewId : undefined })
+      .children("Calendar");
+
+    const addEvent = Button(h, {
+      id: addTrigger,
+      label: "Add event",
+      variant: "primary",
+      opensDialog: true,
+      disabled: date === undefined || defaultLocal === undefined,
+      onPress:
+        date === undefined || defaultLocal === undefined
+          ? undefined
+          : PageMessage.ClickedAddEvent({
+              day: date,
+              timeZone,
+              calendarId: defaultLocal.value.id,
+              triggerId: addTrigger,
+            }),
+    });
+
+    const addToGoogle =
+      first !== undefined &&
+      (actions.length === 1
+        ? Button(h, {
+            key: first.key,
+            id: googleTrigger,
+            label: "Add to Google",
+            opensDialog: true,
+            onPress: first.onPress,
+          })
+        : Menu(h, {
+            id: h.id("google-destinations"),
+            open: sameDestinations(googleMenuFor, links),
+            onOpen: PageMessage.ChangedGoogleMenu({ links }),
+            onClose: PageMessage.ChangedGoogleMenu({ links: null }),
+            trigger: (part) =>
+              Button(h, {
+                id: googleTrigger,
+                label: "Add to Google",
+                trailingIcon: chevronDown,
+                part,
+              }),
+            items: actions,
+          }));
+
+    const header = Row(h, {
+      element: h.header,
+      justify: "between",
+      children: [heading, Row(h, { gap: "small", children: [addEvent, addToGoogle] })],
+    });
+
+    const views = SegmentedControl(h, {
+      key: "calendar-view",
+      label: "Calendar view",
+      value: calendarView,
+      options: viewOptions,
+      onSelect: (view) => PageMessage.PickedView({ view }),
+    });
+
+    const jump = JumpToDate(h, {
+      props: { date, now, timeZone, locale },
+      onEmit: {
+        PickedDate: ({ date: picked }) =>
+          PageMessage.PickedDate(picked === today ? {} : { date: picked }),
+      },
+    });
+
+    const dateBar = DateNavigator(h, {
+      label: navigation?.label ?? "Loading date…",
+      loading: navigation === undefined,
+      previousLabel: `Previous ${step}`,
+      nextLabel: `Next ${step}`,
+      previousDisabled: !dated || navigation.index === 0,
+      nextDisabled: !dated || navigation.index === navigation.max,
+      todayDisabled: !dated || requestedDate === undefined,
+      onPrevious: PageMessage.PickedDate({
+        date: !dated || navigation.index === 0 ? date : navigation.dateIn(navigation.index - 1),
+      }),
+      onNext: PageMessage.PickedDate({
+        date:
+          !dated || navigation.index === navigation.max
+            ? date
+            : navigation.dateIn(navigation.index + 1),
+      }),
+      onToday: PageMessage.PickedDate({}),
+      action: jump,
+    });
+
+    const people = h.div.class("fd-member-picker-container").children(
+      roster !== undefined &&
+        MemberPicker(h, {
+          props: { members: roster, value: member ?? null },
+          onEmit: { PickedMember: PageMessage.PickedMember },
+        }),
+    );
+
+    const choresSwitch = Field(h, {
+      key: "chores",
+      label: "Show chores",
+      kind: "switch",
+      control: (field) =>
+        Switch(h, {
+          field,
+          checked: showChores,
+          onToggle: (enabled) => PageMessage.ToggledChores({ enabled }),
+        }),
+    });
+
     return h.section
       .class("calendar-page")
       .ref(calendarRoot)
       .attrs({ "data-density": density ?? "standard", "data-calendar-view": calendarView })
       .children(
-        h.header.class("calendar-page-header").children(
-          h.h1
-            .id(headingId)
-            .ref(calendarHeading)
-            .attrs({ tabindex: "-1", "data-final-focus": returnToCalendar ? reviewId : undefined })
-            .children("Calendar"),
-          h.div.class("editor-action-pair").children(
-            h.button
-              .class("calendar-action calendar-add-event")
-              .attrs({ id: addTrigger, type: "button", "aria-haspopup": "dialog" })
-              .disabled(date === undefined || defaultLocal === undefined)
-              .on("click", () =>
-                date !== undefined && defaultLocal !== undefined
-                  ? PageMessage.ClickedAddEvent({
-                      day: date,
-                      timeZone,
-                      calendarId: defaultLocal.value.id,
-                      triggerId: addTrigger,
-                    })
-                  : undefined,
-              )
-              .children("Add event"),
-            first !== undefined &&
-              (actions.length === 1
-                ? Button(h, {
-                    key: first.key,
-                    id: googleTrigger,
-                    label: "Add to Google",
-                    opensDialog: true,
-                    onPress: first.onPress,
-                  })
-                : Menu(h, {
-                    id: h.id("google-destinations"),
-                    open: sameDestinations(googleMenuFor, links),
-                    onOpen: PageMessage.ChangedGoogleMenu({ links }),
-                    onClose: PageMessage.ChangedGoogleMenu({ links: null }),
-                    trigger: (part) =>
-                      Button(h, {
-                        id: googleTrigger,
-                        label: "Add to Google",
-                        trailingIcon: chevronDown,
-                        part,
-                      }),
-                    items: actions,
-                  })),
-          ),
-        ),
-        ViewSwitcher(h, {
-          key: "calendar-view",
-          value: calendarView,
-          views: HouseholdCalendarView.literals,
-          onPick: (view) => PageMessage.PickedView({ view }),
-        }),
-        date !== undefined &&
-          now !== null &&
-          navigation !== undefined &&
-          DateNavigator(h, {
-            label: navigation.label,
-            previousLabel: `Previous ${navigation.step}`,
-            nextLabel: `Next ${navigation.step}`,
-            previousDisabled: navigation.index === 0,
-            nextDisabled: navigation.index === navigation.max,
-            todayDisabled: requestedDate === undefined,
-            onPrevious: PageMessage.PickedDate({
-              date: navigation.index === 0 ? date : navigation.dateIn(navigation.index - 1),
-            }),
-            onNext: PageMessage.PickedDate({
-              date:
-                navigation.index === navigation.max
-                  ? date
-                  : navigation.dateIn(navigation.index + 1),
-            }),
-            onToday: PageMessage.PickedDate({}),
-            action: JumpToDate(h, {
-              props: { date, now, timeZone, locale },
-              onEmit: {
-                PickedDate: ({ date: picked }) =>
-                  PageMessage.PickedDate(picked === today ? {} : { date: picked }),
-              },
-            }),
-          }),
-        h.div.class("calendar-filters").children(
-          roster !== undefined &&
-            h.div.class("fd-member-picker-container").children(
-              MemberPicker(h, {
-                props: { members: roster, value: member ?? null },
-                onEmit: { PickedMember: PageMessage.PickedMember },
-              }),
-            ),
-          Field(h, {
-            key: "chores",
-            label: "Show chores",
-            kind: "switch",
-            control: (field) =>
-              Switch(h, {
-                field,
-                checked: showChores,
-                onToggle: (enabled) => PageMessage.ToggledChores({ enabled }),
-              }),
-          }),
-        ),
+        header,
+        views,
+        dateBar,
+        Row(h, { children: [people, choresSwitch] }),
         reportReadOutage(
           h,
           [members, ...(roster !== undefined && date !== undefined ? [calendars] : [])],

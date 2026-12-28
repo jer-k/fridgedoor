@@ -2228,10 +2228,9 @@ test.describe("Calendar Agenda route", () => {
     const todayBox = (await today.boundingBox())!;
     const jumpBox = (await jump.boundingBox())!;
 
-    expect(titleBox.y).toBeGreaterThanOrEqual(arrowBox.y);
-    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(arrowBox.y + arrowBox.height);
-    expect(jumpBox.y).toBe(todayBox.y);
-    expect(jumpBox.y).toBeGreaterThan(arrowBox.y + arrowBox.height);
+    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(arrowBox.y);
+    expect(todayBox.y).toBe(arrowBox.y);
+    expect(jumpBox.y).toBe(arrowBox.y);
     await jump.press("Enter");
     await expect(page.getByRole("dialog", { name: "Jump to date" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -2378,6 +2377,7 @@ test.describe("Calendar Agenda route", () => {
     const selectedDay = picker.getByRole("button", { name: "Wednesday, December 29, 2027" });
     const leapDay = picker.getByRole("button", { name: "Tuesday, February 29, 2028" });
 
+    await expect(jump).toBeEnabled();
     await jump.press("Enter");
     await expect(selectedDay).toBeFocused();
     await page.keyboard.press("PageDown");
@@ -2856,7 +2856,6 @@ test.describe("Calendar month view", () => {
     expect(narrowViews[0]?.top).toBe(narrowViews[1]?.top);
     expect(narrowViews[0]?.top).toBe(narrowViews[2]?.top);
     expect(narrowViews[3]?.top).toBe(narrowViews[4]?.top);
-    expect(narrowViews[0]?.left).toBe(narrowViews[3]?.left);
 
     for (const { width, height } of narrowViews) {
       expect(width).toBeGreaterThanOrEqual(56);
@@ -3168,7 +3167,7 @@ test.describe("Wall idle return", () => {
     });
 
     const jump = page.getByRole("button", { name: "Jump to date" });
-    await expect(jump).toBeVisible();
+    await expect(jump).toBeEnabled();
     await jump.press("Enter");
 
     const picker = page.getByRole("dialog", { name: "Jump to date" });

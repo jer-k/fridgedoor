@@ -19,7 +19,7 @@ leaves unset, so these rules still need removing. The ones that matter first:
 Remove or narrow a rule when the last raw element it styles converts. These
 rules select by element, so they can reach library elements:
 
-- `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`, `.calendar-jump-header h2`
+- `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`
 - `calendar/event-editor.css`: `.event-editor-field :is(input, select)`, which only the schedule review still uses
 - `calendar/event-preparation-editor.css`: `.event-preparation-editor :is(h3, p)`, `.event-preparation-editor form p`, `.event-preparation-editor select`
 - `calendar/event-travel-editor.css`: `.event-travel-editor :is(h3, p)`, `.event-travel-editor input`, `.event-travel-editor input:focus-visible`
@@ -27,7 +27,6 @@ rules select by element, so they can reach library elements:
 - `calendar/schedule-review.css`: `.schedule-review .event-editor-field select`, `.schedule-loss input`, `.schedule-actions button[aria-disabled="true"]`
 - `components/calendar-details.css`: `.calendar-details > h2`, `.calendar-details > p`
 - `components/chore-progress-card.css`: `.chore-progress-header h2`
-- `components/date-navigator.css`: `.fd-date-navigator-step svg`, `.fd-date-navigator-step:dir(rtl) svg`, `.fd-date-navigator-controls button[data-disabled]`
 - `components/event-card.css`: `.fd-event-card > :is(h2, p)`
 - `components/first-run.css`: `.first-run h2`, `.first-run p`
 - `components/gallery-look.css`: `:where([data-carousel-root], [data-pager-root], [data-lightbox-root]) :where(button:disabled)`

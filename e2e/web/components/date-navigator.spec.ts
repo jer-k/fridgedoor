@@ -33,13 +33,6 @@ test("retains keyboard focus as the parent changes the range and disables contro
   await page.keyboard.press("Space");
   await expect(page.getByRole("heading", { name: "December 14–20, 2026" })).toBeVisible();
 
-  await page.emulateMedia({ forcedColors: "active" });
-
-  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
-    await expect(next).toHaveCSS("border-style", "dashed");
-    await expect(previous).toHaveCSS("border-style", "solid");
-  }
-
   await page.keyboard.press("Tab");
   await expect(today).toBeFocused();
   await page.keyboard.press("Enter");
@@ -52,8 +45,8 @@ test("keeps the full date and touch targets in view at phone and wall densities"
   page,
 }) => {
   for (const [caseName, width, height, target] of [
-    ["day", 320, 640, "44px"],
-    ["wall", 1366, 768, "56px"],
+    ["day", 320, 640, 44],
+    ["wall", 1366, 768, 56],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`${exampleURL}${caseName}?bare`);
@@ -69,8 +62,13 @@ test("keeps the full date and touch targets in view at phone and wall densities"
     for (const name of [`Previous ${period}`, `Next ${period}`, "Today"]) {
       const button = page.getByRole("button", { name });
       await expect(button).toBeInViewport({ ratio: 1 });
-      await expect(button).toHaveCSS("min-width", target);
-      await expect(button).toHaveCSS("min-height", target);
+      await expect
+        .poll(async () => {
+          const box = await button.boundingBox();
+
+          return Math.min(box?.width ?? 0, box?.height ?? 0);
+        })
+        .toBeGreaterThanOrEqual(target);
     }
 
     if (isDay) {
@@ -82,7 +80,7 @@ test("keeps the full date and touch targets in view at phone and wall densities"
   }
 });
 
-test("mirrors inherited RTL controls while keeping their localized names and meaning", async ({
+test("orders inherited RTL controls while keeping their localized names and meaning", async ({
   page,
 }) => {
   await page.goto(`${exampleURL}rtl?bare`);
@@ -90,8 +88,6 @@ test("mirrors inherited RTL controls while keeping their localized names and mea
   const next = page.getByRole("button", { name: "الأسبوع التالي" });
   const today = page.getByRole("button", { name: "اليوم" });
 
-  await expect(previous.locator("svg")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
-  await expect(next.locator("svg")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   const previousX = await previous.evaluate((element) => element.getBoundingClientRect().x);
   const nextX = await next.evaluate((element) => element.getBoundingClientRect().x);
   const todayX = await today.evaluate((element) => element.getBoundingClientRect().x);

@@ -114,7 +114,7 @@ test("restores focus after a deletion when the page is released late", async ({
 
   const remove = page.getByRole("button", { name: "Delete this event" });
   await expect(remove).toBeEnabled();
-  const add = page.locator(".calendar-add-event");
+  const add = page.getByRole("button", { name: "Add event" });
   await add.evaluate((button: HTMLElement) => {
     button.focus = () => Reflect.deleteProperty(button, "focus");
   });
