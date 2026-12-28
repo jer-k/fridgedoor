@@ -45,3 +45,43 @@ for (const [layout, opener] of [
     await expect(trigger).toBeFocused();
   });
 }
+
+test("opening a low select by keyboard keeps the page behind the dialog still", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 420 });
+  await page.goto(`${workbenchURL}SelectExample/low?bare`);
+  const trigger = page.getByRole("button", { name: "Edit chore" });
+  const box = page.getByRole("combobox", { name: "Repeat" });
+
+  await page.addStyleTag({ content: "body { padding-block-start: 125vh }" });
+  await trigger.focus();
+  const top = await page.evaluate(() => window.scrollY);
+
+  expect(top).toBeGreaterThan(0);
+  await page.keyboard.press("Enter");
+  await expect(box).toBeFocused();
+  await expect(box).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  await page.getByText(/^Step 1:/).evaluate((step) => step.scrollIntoView({ block: "nearest" }));
+  await expect(box).not.toBeInViewport();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: "Every week" })).toBeFocused();
+  await expect(page.getByRole("listbox")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+
+  await page.keyboard.press("End");
+  const last = page.getByRole("option", { name: "Every year" });
+
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  await page.keyboard.press("Escape");
+  await expect(box).toBeFocused();
+  await expect(box).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+});
