@@ -6,7 +6,6 @@ export type EmptyStateOptions<M, R> = {
   readonly title: string;
   /** Says what will show up here, or how to get it to. */
   readonly message?: string | undefined;
-  /** Decorative: the title must make sense without it. */
   readonly icon?: IconGlyph | undefined;
   readonly action?: View.Element<M, R> | undefined;
 };

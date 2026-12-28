@@ -30,7 +30,6 @@ export type SelectOption<Value extends string> = {
 export type SelectOptions<M, Value extends string> = {
   /** Focus the closed trigger with `HtmlCommand.focus`. */
   readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
-  /** The control of a `Field` with `kind: "popup"`, which names the select. */
   readonly field: FieldPopupControl<M>;
   /**
    * The picked option, or `null` when nothing is picked yet. The caller owns
@@ -62,7 +61,6 @@ const Message = UiSchema.TaggedEnum({
 
 const Events = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
 
-/** Owns whether one select's list is open, so callers don't have to. */
 const SelectState = Html.component({
   name: "LibrarySelectState",
   props: Schema.Struct({

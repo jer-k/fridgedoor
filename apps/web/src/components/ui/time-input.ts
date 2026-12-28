@@ -358,7 +358,6 @@ export const TrackTimeColumn = Mount.makeStream(
  * no way to draw one outside a `Field`.
  */
 export type TimeInputOptions<M> = {
-  /** The value a `Field` of `kind: "popup"` hands to `control`. */
   readonly field: FieldPopupControl<M>;
   /**
    * The time, or `null` for an empty box. Store what `onChange` sends and pass

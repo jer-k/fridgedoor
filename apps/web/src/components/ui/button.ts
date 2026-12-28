@@ -21,11 +21,6 @@ export const buttonVariants: ReadonlyArray<ButtonVariant> = [
   "danger",
 ];
 
-/**
- * A focused disabled button isn't faded as a whole, so its focus ring stays at
- * full strength. Its fill fades here, and `button.css` fades its label.
- * That file also turns off transitions, so focus shows no bright frame.
- */
 const focusedDisabledFill: Record<ButtonVariant, string> = {
   primary: "focus-visible:bg-accent/50",
   secondary: "focus-visible:bg-fill/50",
@@ -33,7 +28,6 @@ const focusedDisabledFill: Record<ButtonVariant, string> = {
   danger: "focus-visible:bg-danger-surface/50",
 };
 
-/** A Button or IconButton part that allocates a fresh draft ID on activation. */
 export const pressWithId =
   <M>(pressed: (id: string) => NoInfer<M>) =>
   (element: ButtonElement<M>) =>
@@ -44,13 +38,7 @@ export type ButtonOptions<M, R, Label extends string> = {
   readonly variant?: ButtonVariant | undefined;
   readonly icon?: IconGlyph | undefined;
   readonly trailingIcon?: IconGlyph | undefined;
-  /** A longer name for repeated buttons, such as "Edit Tacos". It must contain `label`. */
   readonly accessibleLabel?: `${string}${NoInfer<Label>}${string}` | undefined;
-  /**
-   * A disabled button is dimmed and does nothing: it sends no press, submits
-   * and resets no form, and its `part` doesn't act. It stays focusable and in
-   * the tab order, so focus isn't lost when a press disables it.
-   */
   readonly disabled?: boolean | undefined;
   readonly describedBy?: string | undefined;
   readonly id?: string | undefined;
@@ -60,29 +48,13 @@ export type ButtonOptions<M, R, Label extends string> = {
   | {
       readonly onPress?: NoInfer<M> | undefined;
       readonly type?: "button" | "submit" | "reset" | undefined;
-      /**
-       * Shows a spinner over the label while work runs. The button keeps its
-       * size, name and focus, and sends no press.
-       */
       readonly pending?: boolean | undefined;
       readonly expanded?: boolean | undefined;
-      /** ID of the mounted disclosure or the panel a submit button takes you to. */
       readonly controls?: string | undefined;
-      /**
-       * Tells assistive technology that pressing opens a dialog. Use it when
-       * `onPress` sends a message that opens one. When the button can be the
-       * dialog's own trigger, use `part: dialog.trigger` instead, which says
-       * this itself and returns focus on close.
-       */
       readonly opensDialog?: boolean | undefined;
       readonly part?: never;
     }
   | ({
-      /**
-       * Makes the button a kit trigger or close button, as in
-       * `part: dialog.trigger`. The part handles the press, so there is no
-       * `onPress` or `pending`. Classes it sets are replaced.
-       */
       readonly part: (element: ButtonElement<M>) => ButtonElement<M, R>;
       readonly onPress?: never;
       readonly type?: never;

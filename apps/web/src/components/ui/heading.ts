@@ -18,7 +18,6 @@ const sizes: Record<HeadingSize, string> = {
 export interface HeadingOptions<C extends ReadonlyArray<unknown>> {
   /** Follow the page's outline, skipping no level. */
   readonly level: HeadingLevel;
-  /** Defaults to `heading`. */
   readonly size?: HeadingSize | undefined;
   /** Set it when the page moves focus to this heading, or names something with it. */
   readonly id?: string | undefined;

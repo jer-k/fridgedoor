@@ -38,7 +38,6 @@ export type CheckRowOptions<M, R> = {
   /** Use `warning` for a state someone should act on, such as "Late" or "Missed". */
   readonly stateTone?: keyof typeof stateTones | undefined;
   readonly checked: boolean;
-  /** Maps a press to a message. The box moves only when `checked` does. */
   readonly onToggle: (checked: boolean) => NoInfer<M> | undefined;
   /**
    * The row can't be changed right now, as while it saves. It keeps focus and
@@ -55,9 +54,7 @@ export type CheckRowOptions<M, R> = {
    * wall display, where height is short.
    */
   readonly detailBeside?: boolean | undefined;
-  /** Leaves space above the row, such as before the first finished item of a list. */
   readonly separated?: boolean | undefined;
-  /** Buttons beside the row, such as "Move". They are not part of the checkbox. */
   readonly trailing?: View.Content<M, R> | undefined;
   readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
   /**

@@ -8,7 +8,6 @@ import { disabledPart } from "./internal/disabled-part.ts";
 export type { ButtonVariant } from "./internal/button-look.ts";
 
 export type IconButtonOptions<M, R> = {
-  /** The accessible name, such as "Next week". It is never drawn. */
   readonly label: string;
   readonly icon: IconGlyph;
   readonly variant?: ButtonVariant | undefined;
@@ -17,40 +16,18 @@ export type IconButtonOptions<M, R> = {
   readonly id?: string | undefined;
   readonly key?: string | undefined;
   readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
-  /**
-   * Keeps a disabled button focusable, so focus isn't lost when a press
-   * disables it, as on a date arrow that reaches the last date. With `part`,
-   * use it for a trigger that can turn off while it has focus or while what it
-   * opened is still open: it says `aria-disabled` and its part doesn't act.
-   */
   readonly keepFocusWhenDisabled?: boolean | undefined;
 } & (
   | {
       readonly onPress?: NoInfer<M> | undefined;
       readonly type?: "button" | "submit" | "reset" | undefined;
-      /**
-       * Shows a spinner instead of the icon while work runs. The button keeps
-       * its size, name and focus, and sends no press.
-       */
       readonly pending?: boolean | undefined;
       readonly expanded?: boolean | undefined;
-      /** ID of the controlled element while it is mounted. */
       readonly controls?: string | undefined;
-      /**
-       * Tells assistive technology that pressing opens a dialog. Use it when
-       * `onPress` sends a message that opens one. When the button can be the
-       * dialog's own trigger, use `part: dialog.trigger` instead, which says
-       * this itself and returns focus on close.
-       */
       readonly opensDialog?: boolean | undefined;
       readonly part?: never;
     }
   | {
-      /**
-       * Makes the button a kit trigger or close button, as in
-       * `part: dialog.trigger`. The part handles the press, so there is no
-       * `onPress` or `pending`. Classes it sets are replaced.
-       */
       readonly part: (element: ButtonElement<M>) => ButtonElement<M, R>;
       readonly onPress?: never;
       readonly type?: never;
@@ -61,17 +38,10 @@ export type IconButtonOptions<M, R> = {
     }
 );
 
-/** Fades the icon alone while focused, so the focus ring stays at full strength. */
 const focusableDisabled = "focus-visible:opacity-100";
 
 const focusableDisabledIcon = "flex in-focus-visible:opacity-50";
 
-/**
- * A square button that shows only an icon, such as "More", "Close" or "Next
- * week". Use it when the icon is familiar on its own, and `Button` when the
- * action needs words. It returns a finished element, so callers cannot chain
- * classes, styles or attributes onto it.
- */
 export const IconButton = <M, R = never>(
   h: Html.H<M>,
   options: IconButtonOptions<M, R>,

@@ -7,7 +7,6 @@ import "./textarea.css";
 const classes = `fd-textarea block resize-none wrap-anywhere placeholder:text-muted placeholder:opacity-100 ${controlClasses}`;
 
 export interface TextareaOptions<M> {
-  /** The value `Field` hands to `control`, which names and describes the box. */
   readonly field: FieldControl;
   readonly value: string;
   /** The message an edit sends. Apply it in `update` at once, not after a Command. */
@@ -18,10 +17,6 @@ export interface TextareaOptions<M> {
   readonly required?: boolean | undefined;
   /** How many lines it starts with. It grows with its text from there. Defaults to 3. */
   readonly rows?: number | undefined;
-  /**
-   * Keeps the text readable, focusable and selectable but not editable, for
-   * text that is being saved or shown for copying.
-   */
   readonly readOnly?: boolean | undefined;
   readonly ref?: Parameters<Html.H<M>["textarea"]["ref"]>[0] | undefined;
 }

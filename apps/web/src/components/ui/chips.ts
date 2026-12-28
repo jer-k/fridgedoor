@@ -22,7 +22,6 @@ export type ChipOption<Value extends string> = {
   readonly disabled?: boolean | undefined;
 } & (
   | {
-      /** The person this chip stands for, drawn before the label as decoration. */
       readonly avatar?: Pick<AvatarOptions, "name" | "color"> | undefined;
       readonly icon?: never;
       readonly dot?: never;
@@ -46,13 +45,11 @@ export type ChipOption<Value extends string> = {
 
 export type ChipsName =
   | {
-      /** The control of a `Field` with `kind: "group"`, which names, describes and disables the set. */
       readonly field: FieldGroupControl;
       readonly label?: never;
       readonly key?: never;
     }
   | {
-      /** The accessible name of a filter outside a form, such as "Whose chores". */
       readonly label: string;
       /** Stable instance key. Give each set under one parent its own. */
       readonly key: string;
@@ -62,7 +59,6 @@ export type ChipsName =
 export type ChipsOptions<M, Value extends string> = ChipsName & {
   readonly value: NoInfer<Value> | null;
   readonly options: ReadonlyArray<ChipOption<Value>>;
-  /** Maps a pick to a message. The pick moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
 };
 
@@ -73,7 +69,6 @@ export type MultiChipsOptions<M, Value extends string> = ChipsName & {
   readonly onChange: (values: ReadonlyArray<NoInfer<Value>>) => NoInfer<M> | undefined;
 };
 
-/** An ordinary word never splits. A very long unbroken one may break anywhere. */
 const wrapping = (label: string) => (/\S{20}/u.test(label) ? "wrap-anywhere" : "wrap-break-word");
 
 type ChipState = {

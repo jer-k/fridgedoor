@@ -25,10 +25,8 @@ export type SegmentedControlOption<Value extends string> = {
 export type SegmentedControlOptions<M, Value extends string> = {
   /** Stable instance key. Give each control under one parent its own. */
   readonly key: string;
-  /** The accessible name of the group, such as "Calendar view". */
   readonly label: string;
   readonly value: NoInfer<Value>;
-  /** Maps a pick to a message. The selection moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
   readonly options: ReadonlyArray<SegmentedControlOption<Value>>;
 };

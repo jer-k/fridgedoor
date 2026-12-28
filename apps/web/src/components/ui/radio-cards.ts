@@ -43,11 +43,9 @@ export type RadioCardsOption<Value extends string> = {
  * otherwise.
  */
 export type RadioCardsOptions<M, Value extends string> = {
-  /** The control of a `Field` with `kind: "group"`, which names the set. */
   readonly field: FieldGroupControl;
   readonly value: NoInfer<Value> | null;
   readonly options: ReadonlyArray<RadioCardsOption<Value>>;
-  /** Maps a pick to a message. The pick moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
 };
 

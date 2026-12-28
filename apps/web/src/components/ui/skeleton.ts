@@ -13,13 +13,11 @@ export const skeletonKinds: ReadonlyArray<SkeletonKind> = ["text", "rows", "bloc
  */
 export type SkeletonOptions =
   | {
-      /** What a screen reader hears, such as "Loading chores". */
       readonly label: string;
       readonly kind: "text" | "rows";
       readonly count?: number | undefined;
     }
   | {
-      /** What a screen reader hears, such as "Loading recipe picture". */
       readonly label: string;
       readonly kind: "block";
       readonly count?: never;

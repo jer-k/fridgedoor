@@ -1,8 +1,6 @@
-/** What takes text or a value by dragging: text fields, selects and sliders. */
 export const fields =
   "input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset]),textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider]";
 
-/** The space left around a revealed field and its error, when there is enough. */
 const roomAround = 12;
 
 const scrollerOf = (element: Element): Element | null => {

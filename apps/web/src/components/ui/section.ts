@@ -6,13 +6,11 @@ import type { Html } from "effect/ui/html";
  * `children`. The space around it belongs to the page.
  */
 export interface SectionOptions<M, C extends View.Children<M>, R = never> {
-  /** The visible heading, which also names the landmark. */
   readonly title: string;
   readonly detail?: string | undefined;
   /** The heading's rank in the page outline. Defaults to 2. */
   readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
   readonly action?: View.Content<M, R> | undefined;
-  /** Cards or lists, stacked in one column. */
   readonly children: C;
 }
 

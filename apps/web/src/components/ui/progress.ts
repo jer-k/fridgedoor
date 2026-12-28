@@ -6,7 +6,6 @@ import "./progress.css";
 export type ProgressOptions = {
   /** Tells this bar apart from its siblings. Use a stable name, never a list index. */
   readonly key: string;
-  /** What is being counted, such as "Chores done". It names the bar. */
   readonly label: string;
   /** How far along. Values outside 0 to `max` are held to that range, and `NaN` counts as 0. */
   readonly value: number;

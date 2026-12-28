@@ -19,7 +19,6 @@ export const overlaySurface =
 export const overlayTiming =
   "ease-out duration-dialog data-ending-style:duration-dialog-exit data-instant:duration-0";
 
-/** The dimmed layer behind a modal overlay. It only fades. */
 export const overlayBackdrop = `fixed inset-0 bg-scrim transition-opacity data-starting-style:opacity-0 data-ending-style:opacity-0 ${overlayTiming}`;
 
 /**
@@ -29,20 +28,12 @@ export const overlayBackdrop = `fixed inset-0 bg-scrim transition-opacity data-s
 export const dialogViewport =
   "fd-dialog-viewport fixed inset-0 box-border flex items-center justify-center max-sm:items-end";
 
-/**
- * A dialog's panel: a centered card that fades and grows in, or on phones a
- * sheet that slides up.
- */
 export const dialogPopup = `fd-overlay-motion fd-dialog-motion flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-card outline-none max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${overlaySurface} ${overlayTiming}`;
 
 /** Whether the keyboard asked for this open or close, which then has no motion. */
 export const isInstant = (parts: OverlayParts) =>
   (parts.open ? parts.openMethod : parts.closeMethod) === "keyboard";
 
-/**
- * Writes `--keyboard-inset` on an overlay's layer while the on-screen keyboard
- * is up, and scrolls the focused field back into view when the room changes.
- */
 export const TrackOverlayKeyboard = Mount.makeStream(
   "TrackOverlayKeyboard",
   { args: {} },
@@ -273,14 +264,12 @@ export const InitialDialogFocus = Mount.makeStream(
 );
 
 export type DialogPanelOptions<M, RC, RA> = {
-  /** Tells two forms under one parent apart. */
   readonly key?: string | undefined;
   readonly title: string;
   readonly titleRef?: Parameters<Html.H<M>["h2"]["ref"]>[0] | undefined;
   readonly description?: DialogDescription | undefined;
   /** Puts initial focus on the title, for a panel that is read rather than filled in. */
   readonly focusTitle?: boolean | undefined;
-  /** Wraps the panel in a form, so Enter and a submit button send it. */
   readonly onSubmit?: M | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
   readonly actions: ReadonlyArray<View.Input<M, RA>>;
@@ -291,12 +280,6 @@ export type DialogPanelOptions<M, RC, RA> = {
   readonly actionsScrollWhenShort?: boolean | undefined;
 };
 
-/**
- * The layers and panel of a modal dialog, from a kit `Dialog` or
- * `AlertDialog`'s parts. The title stays at the top and the actions at the
- * bottom, and only what is between them scrolls, unless
- * `actionsScrollWhenShort` says otherwise.
- */
 export const DialogPanel = <M, RC = never, RA = never>(
   h: Html.H<M>,
   parts: OverlayParts,

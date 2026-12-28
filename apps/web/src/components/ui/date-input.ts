@@ -10,7 +10,6 @@ import { chevronRight } from "./icons/chevron-right.ts";
 import { PickerBox, PickerState } from "./internal/picker-box.ts";
 import "./date-input.css";
 
-/** The day a plain "2026-12-22" names, or `null` when it names none. */
 const readDate = (text: string | null | undefined): DateTime.Utc | null => {
   if (text === null || text === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
   const date = Option.getOrNull(DateTime.make(`${text}T00:00:00Z`));
@@ -31,7 +30,6 @@ const DateProps = Schema.Struct({
   disabled: Schema.Boolean,
 });
 
-/** The month to open on: the value's, else today's, moved inside the limits. */
 const openingMonth = (props: typeof DateProps.Type) => {
   const min = readDate(props.min);
   const max = readDate(props.max);
@@ -298,7 +296,6 @@ export const TrackMonthSteps = Mount.makeStream("TrackMonthSteps", {}, (root: HT
  */
 export type DateInputOptions<M> = DateEntry & {
   readonly onDraft: (draft: typeof DateDraft.Type) => M;
-  /** The value a `Field` of `kind: "popup"` hands to `control`. */
   readonly field: FieldPopupControl<M>;
   /** Store the picked or committed day and reset the draft. Only an optional clear sends null. */
   readonly onChange: (value: string | null) => M;

@@ -96,7 +96,6 @@ export type PickerBoxOptions<M> = {
   readonly input: (builder: Html.H<M>["input"]) => View.Element<M>;
   readonly icon: IconGlyph;
   readonly buttonName: string;
-  /** What the popup holds. It takes the width its content asks for. */
   readonly children: ReadonlyArray<View.Input<M>>;
 };
 

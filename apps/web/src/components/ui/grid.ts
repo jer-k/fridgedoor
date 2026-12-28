@@ -5,7 +5,6 @@ import "./grid.css";
 
 export { gaps, type Gap } from "./internal/piece.ts";
 
-/** The least a column may be: 7, 11 or 26rem, larger on walls. */
 export type GridMinColumn = "narrow" | "medium" | "wide";
 
 export const gridMinColumns: ReadonlyArray<GridMinColumn> = ["narrow", "medium", "wide"];
@@ -18,12 +17,7 @@ const fitted: Record<GridMinColumn, string> = {
 
 export interface GridOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
   readonly children: C;
-  /**
-   * Fits as many columns of at least this width as there is room for, and one
-   * when there is room for less.
-   */
   readonly minColumn: GridMinColumn;
-  /** The space between cells. Defaults to `medium`. */
   readonly gap?: Gap | undefined;
   /**
    * The element to draw on, when a `div` isn't enough: `h.ul`, a `form` with

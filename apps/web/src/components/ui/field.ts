@@ -31,7 +31,6 @@ export interface FieldControl {
   readonly part: View.Part<"input" | "textarea" | "select" | "button", []>;
   /** Also true inside a disabled `Fieldset`. Dim and stop the whole control on it. */
   readonly disabled: boolean;
-  /** True when marked invalid, with or without an error message. */
   readonly invalid: boolean;
 }
 
@@ -70,17 +69,12 @@ export interface FieldText {
   readonly invalid?: boolean | undefined;
   /** Marks the control invalid and announces the text. Validate in `update`. */
   readonly error?: string | undefined;
-  /** Adds a quiet "Optional" to the label. */
   readonly optional?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   /** Keeps the label for screen readers only, where the surroundings already show it. */
   readonly labelHidden?: boolean | undefined;
 }
 
-/**
- * A field's text and its control. `kind` names the control: how it takes
- * focus, and where the label goes.
- */
 export type FieldOptions<M, R> = FieldText &
   (
     | {
@@ -96,12 +90,10 @@ export type FieldOptions<M, R> = FieldText &
         readonly control: (field: FieldControl) => View.Input<M, R>;
       }
     | {
-        /** Several focusable elements, such as radios, checkboxes or chips. */
         readonly kind: "group";
         readonly control: (field: FieldGroupControl) => View.Input<M, R>;
       }
     | {
-        /** A trigger whose focus moves into a popup, such as a kit `Select`. */
         readonly kind: "popup";
         readonly control: (field: FieldPopupControl<M>) => View.Input<M, R>;
       }

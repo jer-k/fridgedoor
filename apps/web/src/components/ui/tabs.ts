@@ -13,10 +13,8 @@ export interface TabItem<Value extends string> {
 export interface TabsOptions<M, R, Value extends string, A = never> {
   /** Unique among its siblings, since each set keeps its own focus and ids. */
   readonly key: string;
-  /** The accessible name of the tab list. */
   readonly label: string;
   readonly value: NoInfer<Value>;
-  /** Sent when another tab is chosen. Store the value and pass it back as `value`. */
   readonly onSelect: (value: NoInfer<Value>) => M;
   readonly tabs: ReadonlyArray<TabItem<Value>>;
   readonly panel: (value: NoInfer<Value>) => View.Input<M, R>;

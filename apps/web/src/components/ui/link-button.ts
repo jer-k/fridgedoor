@@ -23,7 +23,6 @@ export type LinkButtonOptions<M, Label extends string> = {
   readonly variant?: LinkButtonVariant | undefined;
   readonly icon?: IconGlyph | undefined;
   readonly trailingIcon?: IconGlyph | undefined;
-  /** A longer name for repeated links, such as "Open Tacos". It must contain `label`. */
   readonly accessibleLabel?: `${string}${NoInfer<Label>}${string}` | undefined;
   /**
    * Opens in a new tab and says so in the accessible name. No icon is added;

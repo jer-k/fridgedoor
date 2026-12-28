@@ -40,7 +40,6 @@ export interface TextOptions<M, R, E, N, Tag extends string, C extends ReadonlyA
   readonly element?: Html.Element<M, R, E, N, Tag> | undefined;
 }
 
-/** Text in the library's sizes and colors. Long words break rather than overflow. */
 export const Text = <
   M,
   S,

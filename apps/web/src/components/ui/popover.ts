@@ -12,10 +12,6 @@ import {
 } from "./internal/popup-look.ts";
 import "./popover.css";
 
-/**
- * Turns a `Button` or `IconButton` into the popover's trigger, as in
- * `Button(h, { label: "Who's shown", part })`.
- */
 export type PopoverPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
 export type PopoverOptions<M, RC, RT> = {
@@ -31,11 +27,8 @@ export type PopoverOptions<M, RC, RT> = {
   /** Sent for Escape, Tab out of it, an outside press and the trigger. */
   readonly onClose: NoInfer<M>;
   readonly trigger: (part: PopoverPart<M>) => View.Element<M, RT>;
-  /** Shown at the top of the panel, and names it. */
   readonly title: string;
-  /** What there is to read or set, stacked in one column. */
   readonly children: ReadonlyArray<View.Input<M, RC>>;
-  /** The edge of the trigger the popover lines up with, `"start"` by default. */
   readonly align?: "start" | "end" | undefined;
 };
 

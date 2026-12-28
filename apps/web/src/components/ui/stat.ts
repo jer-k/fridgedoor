@@ -8,7 +8,6 @@ export type StatOptions = {
   readonly detail?: string | undefined;
 };
 
-/** An ordinary word never splits. A very long unbroken one may, so it can't widen its column. */
 const wrapping = (text: string) => (/\S{20}/u.test(text) ? "wrap-anywhere" : "wrap-break-word");
 
 /**

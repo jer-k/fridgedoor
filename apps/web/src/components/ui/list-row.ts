@@ -18,7 +18,6 @@ const pressable = [
 ].join(" ");
 
 export type ListOptions<C> = {
-  /** An accessible name, such as "Tonight's chores". */
   readonly label?: string | undefined;
   /** The rows. Any children type-check, so pass only `ListRow` results. */
   readonly children: C;

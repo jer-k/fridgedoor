@@ -3,14 +3,11 @@ import type { Html } from "effect/ui/html";
 
 const group = "box-border flex min-w-0 max-w-full flex-wrap items-center gap-2";
 
-/** A group of a toolbar's controls, in reading order. A false, null or undefined entry is left out. */
 export type ToolbarEntries<M> = ReadonlyArray<View.Content<M, any> | false | null | undefined>;
 
 export type ToolbarOptions<M, Start extends ToolbarEntries<M>, End extends ToolbarEntries<M>> = {
-  /** Names the group of controls, such as "Calendar view". */
   readonly label: string;
   readonly start: Start;
-  /** The controls at the end, which move to their own line when both groups don't fit. */
   readonly end?: End | undefined;
 };
 

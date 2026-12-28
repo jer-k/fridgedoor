@@ -8,7 +8,6 @@ import type { DialogPart } from "./dialog.ts";
 import { DialogPanel, dialogPopup } from "./internal/dialog-panel.ts";
 import "./confirm-dialog.css";
 
-/** Focuses the first of these that takes it, and tidies up once focus moves on. */
 const focusFirstOf = (elements: ReadonlyArray<HTMLElement>) => {
   for (const element of elements) {
     if (!element.isConnected) continue;
@@ -88,7 +87,6 @@ export type ConfirmDialogOptions<M, RT> = {
     /** Defaults to `danger`. Use `primary` when nothing is lost. */
     readonly tone?: "danger" | "primary" | undefined;
   };
-  /** Defaults to "Cancel". */
   readonly cancelLabel?: string | undefined;
   /** Sent for Cancel, Escape and Android back. An outside press sends nothing. */
   readonly onCancel: NoInfer<M>;

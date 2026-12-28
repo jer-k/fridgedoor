@@ -1,7 +1,6 @@
 import type { Html } from "effect/ui/html";
 import "./piece.css";
 
-/** The space between a layout piece's children: 4, 8, 12, 16 or 24px, larger on walls. */
 export type Gap = "xsmall" | "small" | "medium" | "large" | "xlarge";
 
 export const gaps: ReadonlyArray<Gap> = ["xsmall", "small", "medium", "large", "xlarge"];

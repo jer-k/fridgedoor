@@ -86,23 +86,17 @@ export const inputKinds: ReadonlyArray<InputKind> = [
 export type InputEnterKey = "done" | "next" | "search" | "send";
 
 interface InputBase<M> {
-  /** The value `Field` hands to `control`, which names and describes the input. */
   readonly field: FieldControl;
   /** An example of what to type, such as "Sheet-pan chicken". It never replaces the label. */
   readonly placeholder?: string | undefined;
   readonly maxLength?: number | undefined;
   readonly required?: boolean | undefined;
-  /**
-   * Keeps the text readable, focusable and selectable but not editable, for
-   * text that is being saved or shown for copying.
-   */
   readonly readOnly?: boolean | undefined;
   /** Says what Enter does. A `search` input says "search" unless told otherwise. */
   readonly enterKey?: InputEnterKey | undefined;
   readonly ref?: Parameters<Html.H<M>["input"]["ref"]>[0] | undefined;
 }
 
-/** Controlled text by default, or a code read only when its form is submitted. */
 export type InputOptions<M> = InputBase<M> &
   (
     | {

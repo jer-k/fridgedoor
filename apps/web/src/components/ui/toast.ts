@@ -70,7 +70,6 @@ export const showToast = (options: ToastOptions) => {
 
 export const closeToast = (id: string) => ({ _tag: "RequestedClose" as const, id });
 
-/** What `$.send` names to post a toast. It is the kit's `ToastProvider`. */
 export const Toasts = ToastProvider;
 
 const card = `fd-toast ease-out duration-menu data-ending-style:duration-menu-exit rounded-card flex items-start gap-2 py-2 ps-4 pe-2 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
@@ -132,10 +131,6 @@ export const ToastPreview = <M>(h: Html.H<M>, options: Omit<ToastOptions, "id">)
 const isRtl = (node: Element) =>
   node.ownerDocument.defaultView?.getComputedStyle(node).direction === "rtl";
 
-/**
- * Sends whether text around the node runs right to left, at first and when a
- * `dir` above it changes.
- */
 const TrackTextDirection = Mount.makeStream(
   "TrackTextDirection",
   { args: {} },

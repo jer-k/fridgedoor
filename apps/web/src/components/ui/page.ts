@@ -15,12 +15,7 @@ export const pageWidths: ReadonlyArray<PageWidth> = ["full", "reading"];
 export type PageOptions<Header, Children> = {
   /** One element drawn first, normally `PageHeader`, which holds the page's only `h1`. */
   readonly header: Header;
-  /**
-   * `full`, the default, uses all the width it is given. `reading` keeps
-   * forms and prose to a comfortable line length, centered.
-   */
   readonly width?: PageWidth | undefined;
-  /** Sections and cards, one below the other. A `false`, `null` or `undefined` one leaves no gap. */
   readonly children: Children;
 };
 

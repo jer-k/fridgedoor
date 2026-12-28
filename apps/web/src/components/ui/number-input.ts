@@ -42,7 +42,6 @@ export const SettleOnEnter = Mount.makeStream("SettleOnEnter", {}, (box: HTMLEle
 );
 
 export interface NumberInputOptions<M> {
-  /** The value `Field` hands to `control`, which names and describes the input. */
   readonly field: FieldControl;
   /** The number shown, or `null` for an empty box. Store what `onChange` sends and pass it back. */
   readonly value: number | null;

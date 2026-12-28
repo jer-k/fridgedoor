@@ -5,13 +5,8 @@ import type { FieldControl } from "./field.ts";
 import "./switch.css";
 
 export type SwitchOptions<M> = {
-  /** What a `Field` of `kind: "switch"` hands to `control`. */
   readonly field: FieldControl;
   readonly checked: boolean;
-  /**
-   * Maps a press to a message with the value it asks for. The switch moves only
-   * when `checked` does, so keep `checked` to refuse.
-   */
   readonly onToggle: (checked: boolean) => NoInfer<M>;
 };
 

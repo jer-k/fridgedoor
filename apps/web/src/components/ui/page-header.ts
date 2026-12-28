@@ -1,11 +1,9 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-/** An action beside the page's name, such as a `Button`. A false entry is left out. */
 export type PageHeaderAction<M, R = never> = View.Element<M, R> | false | null | undefined;
 
 export type PageHeaderOptions<Actions> = {
-  /** The page's name, drawn as its only `h1`. */
   readonly title: string;
   readonly subtitle?: string | undefined;
   readonly actions?: Actions | undefined;

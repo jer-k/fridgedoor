@@ -1,20 +1,13 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-/**
- * What a card holds. With a `title` it is a named section with a heading, and
- * may have one header `action`. There is no way to add classes or styles.
- */
 export type CardOptions<M, R, C extends View.Children<M>> = {
-  /** Stacked top to bottom in one column. */
   readonly children: C;
 } & (
   | {
-      /** The visible heading, which also names the section. */
       readonly title: string;
       /** Match the surrounding heading hierarchy. Defaults to 2. */
       readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
-      /** A programmatic focus target outside the Tab order. */
       readonly titleRef?: Parameters<Html.H<M>["h2"]["ref"]>[0] | undefined;
       /** One quiet control beside the title, such as an "Edit" button. */
       readonly action?: View.Element<M, R> | undefined;

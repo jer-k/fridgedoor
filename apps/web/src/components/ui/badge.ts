@@ -27,17 +27,10 @@ export const badgeTones: ReadonlyArray<BadgeTone> = ["neutral", "accent", "warni
  */
 export interface BadgeOptions {
   readonly label: string;
-  /** Defaults to `neutral`. */
   readonly tone?: BadgeTone | undefined;
-  /** A decorative icon before the label. */
   readonly icon?: IconGlyph | undefined;
 }
 
-/**
- * A short label keeps its natural width on one line, even beside a long
- * neighbor. A longer one may wrap, and a very long unbroken word may break
- * anywhere.
- */
 const sizing = (label: string) => {
   if (label.length <= 20) return { badge: "shrink-0", text: "min-w-0" };
 
