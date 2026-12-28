@@ -187,7 +187,8 @@ closes. Two things still need the page's help:
   and a page that wants the editor's content to stay has to keep it. An editor
   closed after its question has gone keeps its content like any other.
 
-`ConfirmDialog` keeps nothing.
+`ConfirmDialog` keeps nothing. A component that draws two of these at once
+gives each an `id`, or the second keeps nothing either.
 
 ## Color picker
 
