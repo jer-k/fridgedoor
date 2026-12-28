@@ -82,6 +82,7 @@ test("inherits wall sizing and can clear a stale selection", async ({ page }) =>
       (chip, [x, y]) => chip.contains(document.elementFromPoint(x!, y!)),
       [box.x + box.width / 2, box.y + box.height / 2 + offset],
     );
+
     expect(hit).toBe(true);
   }
 
