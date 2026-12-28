@@ -21,6 +21,13 @@ import { Button } from "#components/ui/button";
 import { DiscardQuestion } from "#components/discard-question";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
+import { Card } from "#components/ui/card";
+import { Grid } from "#components/ui/grid";
+import { Heading } from "#components/ui/heading";
+import { HiddenText } from "#components/ui/hidden-text";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import { Textarea } from "#components/ui/textarea";
 import { AnnouncementsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -131,7 +138,7 @@ class WriteAnnouncement extends Command.Service<WriteAnnouncement>()("announceme
         : write;
 
       return sendWrite(announcements, attempt).pipe(
-        Effect.timeout("6 seconds"),
+        Effect.timeout("3 seconds"),
         Effect.match({
           onSuccess: () => Message.SavedAnnouncement({ action: attempt._tag }),
           onFailure: (error) =>
@@ -146,7 +153,7 @@ class WriteAnnouncement extends Command.Service<WriteAnnouncement>()("announceme
 }
 
 const save = (write: typeof Write.Type) =>
-  WriteAnnouncement.make({ write }).pipe(Command.afterRefetch("6 seconds"));
+  WriteAnnouncement.make({ write }).pipe(Command.afterRefetch("1 second"));
 
 const title = {
   List: "Announcements",
@@ -537,18 +544,34 @@ export const TodayAnnouncementsNoDeps = Html.component({
 
     const postInList =
       list &&
-      Button(h, { label: "Post announcement", onPress: Message.ClickedPost(), disabled: locked });
+      Button(h, {
+        label: "Post",
+        accessibleLabel: "Post announcement",
+        onPress: Message.ClickedPost(),
+        disabled: locked,
+      });
+
+    const noteText = (value: string, id?: string, compact = false) =>
+      h.div.class(compact ? "announcement-preview" : "announcement-text").children(
+        Text(h, {
+          element: (id === undefined ? h.p : h.p.id(id)).attr("dir", "auto"),
+          strong: compact,
+          children: [value],
+        }),
+      );
 
     const noteRows =
       list &&
       notes.length > 0 &&
-      h.ul.class("announcements-list").children(
-        notes.map((note) => {
+      Stack(h, {
+        element: h.ul,
+        gap: "small",
+        children: notes.map((note) => {
           const id = h.id(`announcement-${note.id}`);
           const name = noteName(notes, note);
           const stale = !online || current === undefined;
           const pinLabel = note.pinned ? "Unpin" : "Pin";
-          const pinBadge = note.pinned && Badge(h, { label: "Pinned" });
+          const pinBadge = note.pinned && Badge(h, { label: "Pinned", tone: "accent" });
 
           const edit = Button(h, {
             label: "Edit",
@@ -575,25 +598,27 @@ export const TodayAnnouncementsNoDeps = Html.component({
             disabled: locked || stale,
           });
 
-          return h.li
-            .key(note.id)
-            .children(
-              pinBadge && h.div.class("announcement-pin").children(pinBadge),
-              h.p.id(id).class("announcement-text").attr("dir", "auto").children(note.text),
-              h.div
-                .class("announcement-choices")
-                .attr("aria-labelledby", id)
-                .attr("role", "group")
-                .children(edit, pin, remove),
-            );
+          return h.li.key(note.id).children(
+            Card(h, {
+              children: [
+                pinBadge,
+                noteText(note.text, id),
+                Row(h, {
+                  element: h.div.attr("aria-labelledby", id).attr("role", "group"),
+                  gap: "xsmall",
+                  children: [edit, pin, remove],
+                }),
+              ],
+            }),
+          );
         }),
-      );
+      });
 
     const feedbackAlert =
       feedbackText !== "" && Alert(h, { tone: "warning", message: feedbackText });
 
     const reviewOffered = changed && !list && !locked;
-    const latestPinBadge = latest?.pinned === true && Badge(h, { label: "Pinned" });
+    const latestPinBadge = latest?.pinned === true && Badge(h, { label: "Pinned", tone: "accent" });
 
     const reviewCurrent =
       reviewOffered &&
@@ -641,6 +666,14 @@ export const TodayAnnouncementsNoDeps = Html.component({
           }),
       });
 
+    const progress = saving ? "Saving…" : !online ? "Offline. Reconnect to send changes." : status;
+
+    const notice = hidden
+      ? ["Announcements are hidden on this display. You can finish here before closing.", progress]
+          .filter(Boolean)
+          .join(" ")
+      : progress;
+
     const content = h.div
       .ref(PanelContent)
       .class("announcements-panel")
@@ -648,68 +681,71 @@ export const TodayAnnouncementsNoDeps = Html.component({
       .attrs({ role: "group", "aria-labelledby": panelNameId, tabindex: "-1" })
       .children(
         h.span.id(panelNameId).attr("hidden", "").children(panelTitle),
-        h.p
-          .class("announcements-status")
-          .attr("role", "status")
-          .children(
-            hidden &&
-              "Announcements are hidden on this display. You can finish here before closing.",
-            hidden && (saving || !online || status !== "") && " ",
-            saving ? "Saving…" : !online ? "Offline. Reconnect to send changes." : status,
-          ),
-        feedbackAlert &&
-          h.div
-            .ref(Feedback)
-            .class("announcement-feedback")
-            .attrs({ role: "alert", tabindex: "-1" })
-            .children(feedbackAlert),
-        retryLoading &&
-          h.div
-            .class("announcements-notice")
-            .children(h.p("Couldn’t refresh announcements."), retryLoading),
-        retryChange &&
-          h.div.key("retry").class("announcement-choices").children(retryChange, stopRetrying),
-        list &&
-          h.div
-            .class("announcements-list-view")
-            .children(
-              h.div.children(postInList),
+        Stack(h, {
+          children: [
+            notice === ""
+              ? HiddenText(h, { element: h.p.attr("role", "status"), children: [notice] })
+              : Text(h, { element: h.p.attr("role", "status"), tone: "muted", children: [notice] }),
+            feedbackAlert &&
+              h.div
+                .ref(Feedback)
+                .class("announcement-feedback")
+                .attrs({ role: "alert", tabindex: "-1" })
+                .children(feedbackAlert),
+            retryLoading &&
+              Alert(h, {
+                tone: "warning",
+                message: "Couldn’t refresh announcements.",
+                action: retryLoading,
+              }),
+            retryChange &&
+              Row(h, {
+                element: h.div.key("retry"),
+                gap: "small",
+                children: [retryChange, stopRetrying],
+              }),
+            list && Row(h, { children: [postInList] }),
+            list &&
               notes.length === 0 &&
-                !readFailed &&
-                h.p(
+              !readFailed &&
+              Text(h, {
+                children: [
                   AsyncResult.isInitial(result)
                     ? "Loading announcements…"
                     : "No announcements yet.",
-                ),
+                ],
+              }),
+            list &&
               notes.length > 1 &&
-                h.p("Today shows up to two pinned notes, or one note when none are pinned."),
-              noteRows,
-            ),
-        reviewOffered &&
-          h.div
-            .key(latest?.version ?? "announcement-review")
-            .class("announcements-notice")
-            .children(
-              latest !== undefined &&
-                latest.version !== selected?.version &&
-                h.div(
-                  h.strong("Current announcement"),
-                  h.p.class("announcement-text").attr("dir", "auto").children(latest.text),
-                  latestPinBadge && h.div.class("announcement-pin").children(latestPinBadge),
-                ),
-              h.div.class("announcement-choices").children(reviewCurrent, reviewKeep),
-            ),
-        draftField,
-        removing &&
-          h.div
-            .class("announcements-removal")
-            .children(
-              h.p("This removes the announcement from every display."),
-              h.p
-                .class("announcement-text announcement-removal")
-                .attr("dir", "auto")
-                .children(selected?.text),
-            ),
+              Text(h, {
+                tone: "muted",
+                size: "caption",
+                children: ["Today shows up to two pinned notes, or one note when none are pinned."],
+              }),
+            noteRows,
+            reviewOffered &&
+              Stack(h, {
+                element: h.div.key(latest?.version ?? "announcement-review"),
+                gap: "small",
+                children: [
+                  latest !== undefined &&
+                    latest.version !== selected?.version &&
+                    Card(h, {
+                      children: [
+                        Text(h, { strong: true, children: ["Current announcement"] }),
+                        noteText(latest.text),
+                        latestPinBadge,
+                      ],
+                    }),
+                  Row(h, { gap: "small", children: [reviewCurrent, reviewKeep] }),
+                ],
+              }),
+            draftField,
+            removing &&
+              Text(h, { children: ["This removes the announcement from every display."] }),
+            removing && selected && Card(h, { children: [noteText(selected.text)] }),
+          ],
+        }),
       );
 
     const panelActions = (close: DialogPart<typeof Message.Type>) => {
@@ -736,10 +772,11 @@ export const TodayAnnouncementsNoDeps = Html.component({
 
       const submit = Button(h, {
         key: "submit",
-        label: removing
+        label: removing ? "Remove" : selected === undefined ? "Post" : "Save",
+        accessibleLabel: removing
           ? "Remove announcement"
-          : shown !== null && Panel.guards.New(shown)
-            ? "Post"
+          : selected === undefined
+            ? undefined
             : "Save changes",
         variant: removing ? "danger" : "primary",
         type: "submit",
@@ -775,48 +812,53 @@ export const TodayAnnouncementsNoDeps = Html.component({
     });
 
     return h.section
-      .class(hidden ? "today-announcements-hidden" : "today-announcements")
+      .class(hidden && "today-announcements-hidden")
       .attrs({
         "aria-labelledby": hidden ? undefined : headingId,
-        "data-compact": preview.length === 0 ? "" : undefined,
         "data-prevent-idle": panel !== null || saving ? "" : undefined,
       })
       .children(
         (!hidden || panel !== null) && reportReadOutage(h, [result], panel !== null),
         !hidden &&
-          h.header
-            .class("today-announcements-header")
-            .children(
-              h.h2.id(headingId).children("Announcements"),
-              h.div.class("today-announcements-actions").children(postTrigger, viewTrigger),
-            ),
-        !hidden &&
-          readFailed &&
-          h.p
-            .class("announcements-status today-announcements-status")
-            .attr("role", "status")
-            .children(
-              cached === undefined
-                ? "Couldn’t load announcements."
-                : "Announcements may be out of date.",
-            ),
-        !hidden &&
-          preview.length > 0 &&
-          h.ul.class("today-announcements-preview").children(
-            preview.map((note) => {
-              const pinBadge = note.pinned && Badge(h, { label: "Pinned" });
-
-              return h.li
-                .key(note.id)
-                .children(
-                  pinBadge && h.div.class("announcement-pin").children(pinBadge),
-                  h.p
-                    .class("announcement-text")
-                    .attr("dir", "auto")
-                    .children(note.text.trimStart()),
-                );
-            }),
-          ),
+          Card(h, {
+            children: [
+              Row(h, {
+                element: h.header,
+                justify: "between",
+                gap: "small",
+                children: [
+                  Heading(h, { level: 2, id: headingId, children: ["Announcements"] }),
+                  Row(h, { gap: "xsmall", children: [postTrigger, viewTrigger] }),
+                ],
+              }),
+              readFailed &&
+                Text(h, {
+                  element: h.p.attr("role", "status"),
+                  tone: "muted",
+                  children: [
+                    cached === undefined
+                      ? "Couldn’t load announcements."
+                      : "Announcements may be out of date.",
+                  ],
+                }),
+              preview.length > 0 &&
+                Grid(h, {
+                  element: h.ul,
+                  minColumn: "medium",
+                  gap: "small",
+                  children: preview.map((note) =>
+                    Stack(h, {
+                      element: h.li.key(note.id),
+                      gap: "xsmall",
+                      children: [
+                        note.pinned && Badge(h, { label: "Pinned", tone: "accent" }),
+                        noteText(note.text.trimStart(), undefined, true),
+                      ],
+                    }),
+                  ),
+                }),
+            ],
+          }),
         dialog,
       );
   },
