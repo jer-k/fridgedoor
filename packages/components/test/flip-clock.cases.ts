@@ -4,7 +4,6 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { FlipClock, FlipClockProps } from "../src/flip-clock.ts";
 
-/** Consumer markup shared by the workbench, story, and tests. */
 export function FlipClockMarkup<M>(
   h: Html.Tags<M>,
   clock: Component.Headless.Parts<typeof FlipClock>,
@@ -32,7 +31,6 @@ const FlipClockExample = Html.component({
   view: (h) => FlipClock(h, { props: h.props, view: (clock) => FlipClockMarkup(h, clock) }),
 });
 
-/** Workbench configurations for a device clock and clocks with explicit time zones. */
 export const FlipClockCases = Case.make(FlipClockExample, {
   local: { props: { label: "Local time" } },
   utc: {

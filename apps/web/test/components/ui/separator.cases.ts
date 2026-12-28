@@ -70,7 +70,6 @@ const horizontal = { orientation: "horizontal", between: "text" } as const;
 
 const vertical = { orientation: "vertical", between: "text" } as const;
 
-/** Separator props for the workbench, the story and tests. */
 export const separatorExamples = {
   paragraphs: { props: horizontal },
   card: { props: { ...horizontal, between: "card" } },
@@ -89,10 +88,8 @@ export const separatorExamples = {
   },
 } as const;
 
-/** Separator states as cases. */
 export const SeparatorCases = Case.make(SeparatorExample, separatorExamples);
 
-/** Every orientation and label of Separator, for the library overview. */
 export const SeparatorShowcase = Html.component({
   name: "SeparatorShowcase",
   model,
@@ -168,7 +165,6 @@ export const SeparatorShowcase = Html.component({
   },
 });
 
-/** Separator's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Display",
   name: "Separator",

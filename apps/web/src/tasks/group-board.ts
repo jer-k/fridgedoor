@@ -11,7 +11,6 @@ export interface BoardRow {
   readonly slots: ReadonlyArray<Slot>;
   readonly credit: Member | null;
   readonly late: boolean;
-  /** Done or skipped after its deadline, so it keeps the place it had while late. */
   readonly finishedLate: boolean;
   readonly priority: number;
 }

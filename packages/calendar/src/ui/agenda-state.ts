@@ -78,15 +78,12 @@ export const AgendaEvents = UiSchema.TaggedEnum({
 /** A decoded press emitted by Agenda. */
 export type AgendaEvents = typeof AgendaEvents.Type;
 
-/** Ref family for the Agenda day and event buttons. */
 export const AgendaTargetRef = Renderer.ref("AgendaTarget");
 
-/** Identify a day button within an Agenda. */
 export function dayKey(day: string): string {
   return JSON.stringify([day]);
 }
 
-/** Identify an occurrence by calendar, occurrence and rendered day. */
 export function occurrenceTarget(
   day: string,
   occurrence: Occurrence,
@@ -94,7 +91,6 @@ export function occurrenceTarget(
   return { day, calendarId: occurrence.event.calendarId, occurrenceId: occurrence.id };
 }
 
-/** Identify a rendered occurrence button within an Agenda. */
 export function occurrenceKey(target: typeof OccurrenceTarget.Type): string {
   return JSON.stringify([target.day, target.calendarId, target.occurrenceId]);
 }
@@ -104,7 +100,6 @@ export function identity(occurrence: Occurrence): string {
   return JSON.stringify([occurrence.event.calendarId, occurrence.id]);
 }
 
-/** Group Agenda inputs into visible dates. */
 export function groupsOf(props: AgendaProps) {
   return agendaGroups(
     props.occurrences.map(({ occurrence }) => occurrence),
@@ -148,10 +143,8 @@ function destination(props: AgendaProps, key: string, move: typeof NavigationKey
   }
 }
 
-/** Check whether a key is handled by Agenda navigation. */
 export const isNavigationKey = Schema.is(NavigationKey);
 
-/** Shared definition used by the Agenda parts and update tests. */
 export const AgendaDef = Html.component({
   name: "Agenda",
   props: AgendaProps,
@@ -161,7 +154,6 @@ export const AgendaDef = Html.component({
   restore: false,
 });
 
-/** The Agenda `init` and `update` handlers that agendaBehavior provides. */
 export type AgendaBehavior = {
   readonly init: () => AgendaModel;
   readonly update: {
@@ -172,7 +164,6 @@ export type AgendaBehavior = {
   };
 };
 
-/** Agenda interaction logic, independent of the consumer's markup. */
 export const agendaBehavior: AgendaBehavior = {
   init: () => ({ tabStop: null, focused: null }),
   update: {

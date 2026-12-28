@@ -202,4 +202,4 @@ pin their ledger effects directly. When intentionally changing a covered file,
 review the diff and action mapping, run the suite, and replace the single
 fingerprint with the value printed by the test. Run the suite again.
 
-**Covered fingerprint:** `sha256:605786b44fcc4bc5484cf7e7117b97b80835b943710940f64154e16c9bd56cce`
+**Covered fingerprint:** `sha256:09fcb56e259d30f06888e7755ecd355ff11618e3d1cb59c5278a8b05606ad56e`

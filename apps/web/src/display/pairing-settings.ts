@@ -53,7 +53,6 @@ export class RequestPairing extends Command.Service<RequestPairing>()("display/R
   );
 }
 
-/** What the card is waiting for: its first status, a pressed button, or nothing. */
 const Running = Schema.NullOr(Schema.Literals(["check", "retry", "start", "unlink"]));
 
 const Model = Schema.Struct({

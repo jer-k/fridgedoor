@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Choose the question with Controls, then open it. */
 export const ConfirmDialog: StoryObj = {};

@@ -469,7 +469,6 @@ export const EventTravelEditor = EventTravelEditorNoDeps.pipe(
   ),
 );
 
-/** Add the household settings editors for timed occurrences. */
 export function eventTravelEditor<M>(
   h: Html.H<M>,
   occurrence: Occurrence | undefined,

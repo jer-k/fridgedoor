@@ -7,10 +7,8 @@ const settings = [
   { name: "320px, 200% text", large: true },
 ];
 
-/** Places where the words must stay whole. */
 const rows = ["firstText", "lastText", "firstStack", "lastStack"];
 
-/** Every place a very long word must break inside. */
 const places = {
   "a stack or row": ["alone", ...rows],
   "a field, grid or card": ["firstField", "gridCell", "cardText", "cardHeading"],
@@ -24,7 +22,6 @@ const places = {
   ],
 };
 
-/** The narrowest cards in the app with something beside their text. */
 const boards = [
   { name: "a 250px card", screen: 320, wall: false },
   { name: "a 336px card on a 1280px wall", screen: 1280, wall: true },
@@ -49,7 +46,6 @@ async function open(page: Page, name: string, large: boolean, width = 320) {
   }, large);
 }
 
-/** The words drawn across more than one line. */
 const splitWords = (page: Page) =>
   page.locator(".fd-piece-example p").evaluateAll((paragraphs) =>
     paragraphs.flatMap((paragraph) => {
@@ -68,7 +64,6 @@ const splitWords = (page: Page) =>
     }),
   );
 
-/** How far words or boxes reach past the screen or spill out of their own box. */
 const overflow = (page: Page) =>
   page.evaluate(() => {
     const width = document.documentElement.clientWidth;

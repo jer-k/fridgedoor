@@ -39,5 +39,4 @@ const meta: Meta<typeof args> = {
 
 export default meta;
 
-/** The details of a selected household event. */
 export const EventDetails: StoryObj<typeof args> = {};

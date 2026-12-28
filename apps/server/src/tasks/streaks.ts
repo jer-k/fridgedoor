@@ -41,7 +41,6 @@ function summarize(rows: ReadonlyArray<StreakDay>, date: Temporal.PlainDate) {
   return { today, streaks: [...streaks.values()] } satisfies TaskStreaks;
 }
 
-/** Read one snapshot of current members and their distinct recorded completion dates. */
 export const readTaskStreaks = Effect.fnUntraced(function* (
   sql: SqlClient.SqlClient,
   { memberId, timeZone }: TaskStreaksQuery,

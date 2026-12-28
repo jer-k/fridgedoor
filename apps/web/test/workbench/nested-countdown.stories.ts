@@ -16,5 +16,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** A rotating carousel with another carousel inside one of its slides. */
 export const NestedCarousels: StoryObj = {};

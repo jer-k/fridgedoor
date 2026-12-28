@@ -171,7 +171,6 @@ const rightToLeftName =
 const rowDetail = (timing: string, name: string, clocksOnly: boolean) =>
   `${clocksOnly && rightToLeftName.test(name) ? "\u200F" : "\u200E"}\u2066${timing}\u2069 \u00B7 \u2068${name}\u2069`;
 
-/** Write instants as the rest of Calendar does, with no line break inside a time. */
 function rowClock(locale: string, timeZone: string) {
   const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
 
@@ -320,7 +319,6 @@ function selectDetails(event: typeof TimeGridEvents.Type, opener: (key: string) 
   });
 }
 
-/** Day and Week share a pager, independent range queries, and event details. */
 export const CalendarTimeViewsNoDeps = Html.component({
   name: "CalendarTimeViews",
   props: TimeViewProps,

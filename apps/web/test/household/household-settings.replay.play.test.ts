@@ -25,7 +25,6 @@ const nameField = HtmlLocator.role("textbox", { name: "Name" });
 
 const swatch = (name: string) => HtmlLocator.role("radio", { name });
 
-/** An alert with something to say: the card's live regions stay, empty. */
 const alert = Locator.and(
   HtmlLocator.role("alert"),
   Locator.make("with text", (root) =>

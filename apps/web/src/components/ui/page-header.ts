@@ -1,19 +1,11 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-/** An action beside the page's name, such as a `Button`. A false entry is left out. */
 export type PageHeaderAction<M, R = never> = View.Element<M, R> | false | null | undefined;
 
-/**
- * What the top of a page says and offers. There is no way to add classes or
- * styles, and the page decides the space around the header.
- */
 export type PageHeaderOptions<Actions> = {
-  /** The page's name, drawn as its only `h1`. */
   readonly title: string;
-  /** A short plain line under the name, such as a date range. */
   readonly subtitle?: string | undefined;
-  /** The page's main actions, in reading order. */
   readonly actions?: Actions | undefined;
   /** Set it when the page moves focus to its heading, as after navigation. */
   readonly id?: string | undefined;

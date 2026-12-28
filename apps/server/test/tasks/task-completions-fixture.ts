@@ -81,7 +81,6 @@ const tasksLayer = (url: string) =>
 
 const pg = process.env["TEST_DATABASE_URL"];
 
-/** In-process task stores backed by the same migrated DB layers as the HTTP tests. */
 export const completionDatabases = [
   { dialect: "SQLite", fixtureLayer: tasksLayer(":memory:") },
   ...(pg === undefined

@@ -17,7 +17,6 @@ const index = (seen: string[], value: string) => {
   return previous < 0 ? seen.push(value) - 1 : previous;
 };
 
-/** Project observed rows and responses. Partial records omit the model's private review bookkeeping. */
 export function rewardsTrace(
   entries: readonly RewardTraceEntry[],
   memberCount: number,

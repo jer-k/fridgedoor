@@ -41,5 +41,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the kind, text and state with Controls. */
 export const Input: StoryObj = {};

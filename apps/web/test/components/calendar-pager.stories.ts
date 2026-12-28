@@ -31,5 +31,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Swipe or page through synthetic calendar months with independent navigation buttons. */
 export const Months: StoryObj = {};

@@ -28,7 +28,6 @@ export function boardRange(now: number, timeZone: string, range: "today" | "week
   };
 }
 
-/** A clock deadline belongs to the board zone. All-day and untimed chores have none. */
 export const taskClock = (
   { due, dueInstant }: Pick<TaskOccurrence, "due" | "dueInstant">,
   timeZone: string,

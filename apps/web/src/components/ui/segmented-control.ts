@@ -16,28 +16,18 @@ const face =
 const unchecked =
   "bg-transparent text-muted group-enabled:group-hover:text-ink group-enabled:group-active:bg-fill group-enabled:group-active:text-ink group-enabled:group-active:transition-press group-enabled:group-active:duration-press group-enabled:group-active:ease-out";
 
-/** One view a segmented control can switch to. */
 export type SegmentedControlOption<Value extends string> = {
   readonly value: Value;
-  /** The visible text, which also names the radio. */
   readonly label: string;
   readonly disabled?: boolean | undefined;
 };
 
-/**
- * What a segmented control shows and does. There is no way to add classes or
- * styles: it sizes itself to its labels and its container.
- */
 export type SegmentedControlOptions<M, Value extends string> = {
   /** Stable instance key. Give each control under one parent its own. */
   readonly key: string;
-  /** The accessible name of the group, such as "Calendar view". */
   readonly label: string;
-  /** The selected option. The caller owns it. */
   readonly value: NoInfer<Value>;
-  /** Maps a pick to a message. The selection moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
-  /** The views, in reading and keyboard order. */
   readonly options: ReadonlyArray<SegmentedControlOption<Value>>;
 };
 

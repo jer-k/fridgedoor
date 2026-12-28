@@ -39,5 +39,4 @@ const meta: Meta<MonthGridProps> = {
 
 export default meta;
 
-/** Explore week numbers, event lane limits and selection on a household calendar. */
 export const HouseholdMonth: StoryObj<MonthGridProps> = {};

@@ -14,7 +14,6 @@ const notes = [pinnedNote, regularNote];
 
 const returnToEditing = ReturnToEditing({ asking: false });
 
-/** Stands for one of the library dialog's own mounts, which a scene matches by name. */
 const dialogMount = (name: string) =>
   Mount.make(name, { args: {} }, () => Effect.succeed(Component.noop));
 

@@ -20,5 +20,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Choose the rows and the container width with Controls. */
 export const ListRow: StoryObj = {};

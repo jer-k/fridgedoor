@@ -1,6 +1,5 @@
 import type { Locator } from "@playwright/test";
 
-/** Measure rendered foreground against the target's background or an opaque ancestor. */
 export async function contrast(target: Locator, backgroundSelector?: string) {
   return target.evaluate((element, selector) => {
     const backgroundElement = selector === undefined ? element : element.closest(selector);

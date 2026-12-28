@@ -8,10 +8,8 @@ const repository = resolve(import.meta.dirname, "../../../..");
 
 const directory = resolve(repository, ".agents/skills/verify-household-changes");
 
-/** Configurations checked by the suite. */
 export const configs = ["Delivery", "Reconnect", "BodyDelivery"] as const;
 
-/** Load the household changes model and the named configuration. */
 export function householdChangesSpec(config: (typeof configs)[number]) {
   return {
     root,
@@ -20,7 +18,6 @@ export function householdChangesSpec(config: (typeof configs)[number]) {
   };
 }
 
-/** The repository paths described by the coverage record. */
 export const coveredFiles = [
   "apps/web/src/services/household-changes.ts",
   "apps/web/src/queries/countdowns.ts",
@@ -30,12 +27,6 @@ export const coveredFiles = [
   "packages/domain/src/changes.ts",
 ] as const;
 
-/**
- * Fingerprint the covered files: a SHA-256 over the JSON array of each path
- * and its contents, in order, with CRLF line endings read as LF. It depends
- * only on the files, so it survives squash merges and rebases, and any edit
- * to a covered file changes it.
- */
 export function coverageFingerprint(
   files: ReadonlyArray<readonly [path: string, contents: string]> = coveredFiles.map((path) => [
     path,
@@ -48,7 +39,6 @@ export function coverageFingerprint(
   return `sha256:${digest}`;
 }
 
-/** Every fingerprint recorded in the skill's coverage record. A valid record has exactly one. */
 export function recordedFingerprints() {
   const skill = readFileSync(resolve(directory, "SKILL.md"), "utf8");
 

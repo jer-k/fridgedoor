@@ -49,7 +49,6 @@ function reviewDialog(page: Page) {
   return page.getByRole("dialog", { name: "Add to list", exact: true });
 }
 
-/** A repeated wording has one box for each line, told apart by what is read after its name. */
 function ingredient(dialog: Locator, name: string, nth = 0) {
   return dialog.getByRole("checkbox", { name, exact: true }).nth(nth);
 }

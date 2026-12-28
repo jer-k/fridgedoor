@@ -9,7 +9,6 @@ import {
   TimeGridChangeSource,
 } from "./time-grid-change.ts";
 
-/** Browser interaction updates streamed into the time grid. */
 export const TimeGridPointerResult = UiSchema.TaggedEnum({
   Previewed: { draft: Schema.NullOr(TimeGridChangeDraft) },
   Dropped: { draft: Schema.NullOr(TimeGridChangeDraft) },
@@ -139,7 +138,6 @@ function edgeSpeed(point: number, start: number, end: number) {
   return 0;
 }
 
-/** Owns pointer capture and reports changes without persisting them. */
 export const TrackTimeGridPointer = Mount.makeStream(
   "TrackTimeGridPointer",
   { args: { sources: Schema.Record(Schema.String, TimeGridChangeSource) } },

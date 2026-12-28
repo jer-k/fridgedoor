@@ -15,7 +15,6 @@ import { seriesScheduleAnchor, type SeriesEditScope } from "./series-edit.ts";
 
 type Stored = typeof StoredEvent.Type;
 
-/** Find the effective instance of a real original slot in the current master. */
 export function seriesOccurrence(stored: Stored, recurrenceId: TimeValue, timeZone: string) {
   const { event, overrides } = stored.value;
   const key = recurrenceKey(recurrenceId);
@@ -58,7 +57,6 @@ function preservesOverrides(before: ReadonlyArray<Override>, after: ReadonlyArra
   });
 }
 
-/** Preview the server's recurrence operation and preserve each original exception key and patch. */
 export function prepareSeriesEdit(
   stored: Stored,
   selection: Occurrence,

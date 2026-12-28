@@ -29,5 +29,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Resize widgets with the buttons, or move them with DragArea handles. */
 export const Workspace: StoryObj = {};

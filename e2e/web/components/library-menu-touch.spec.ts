@@ -38,7 +38,6 @@ async function drawn(page: Page) {
   );
 }
 
-/** Sends the case news from elsewhere and waits for it to be drawn. */
 async function happens(page: Page, change: string) {
   await page.evaluate(
     (detail) => window.dispatchEvent(new CustomEvent("menu-case-change", { detail })),

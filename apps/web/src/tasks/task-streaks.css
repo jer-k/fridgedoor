@@ -10,7 +10,6 @@
   visibility: hidden;
 }
 
-/* Reserve the wider status label even before a chore qualifies. */
 .task-streak-days {
   flex: 1 1 3.8em;
 }

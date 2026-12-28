@@ -15,7 +15,6 @@ const props = Schema.Struct({
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
 });
 
-/** A household list with an optional control owned by the list. */
 export const SectionHeaderExample = Html.component({
   name: "SectionHeaderExample",
   props,
@@ -58,7 +57,6 @@ export const SectionHeaderExample = Html.component({
   },
 });
 
-/** Props shared by the workbench cases and HTML scenes. */
 export const sectionHeaderFixtures = {
   chores: {
     title: "Chores",
@@ -72,7 +70,6 @@ export const sectionHeaderFixtures = {
 
 const { chores, titleOnly } = sectionHeaderFixtures;
 
-/** Cases shared by the workbench, Storybook and tests. */
 export const SectionHeaderCases = Case.make(SectionHeaderExample, {
   chores: { props: chores },
   "title-only": { props: titleOnly },

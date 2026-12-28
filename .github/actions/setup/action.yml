@@ -81,7 +81,6 @@ runs:
 
         read -ra browsers <<< "$PLAYWRIGHT_BROWSERS"
         playwright_cli=$(node -p 'require.resolve("@playwright/test/cli")')
-        # Capture the package arguments from Playwright's APT simulation.
         simulation=$(mktemp -d)
         trap 'rm -rf "$simulation"' EXIT
         export PLAYWRIGHT_APT_PACKAGES="$simulation/packages"

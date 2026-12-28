@@ -134,7 +134,6 @@ const FocusChoreTarget = Command.make(
 
 const calendarHeading = Html.ref("CalendarHeading", "h1");
 
-/** What happens on the Calendar page. */
 export const PageMessage = UiSchema.TaggedEnum({
   DismissedHiddenIssue: {},
   ...calendarClockMessageFields,
@@ -163,7 +162,6 @@ export const PageMessage = UiSchema.TaggedEnum({
   LostReviewOpener: {},
 });
 
-/** Refresh the calendar and the roster and calendar metadata it displays. */
 export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
   "calendar/RefreshCalendar",
   {
@@ -201,7 +199,6 @@ function googleDestinations(calendars: typeof ListCalendars.success.Type) {
   );
 }
 
-/** Whether a review opened from this many days lost its opener to a change of width. */
 function drawsOtherDays(review: typeof OpenScheduleReview.Type | null, compact: boolean) {
   return review !== null && review.dayCount !== 1 && review.dayCount !== (compact ? 3 : 7);
 }
@@ -210,7 +207,6 @@ function sameDestinations(opened: readonly string[] | null, current: readonly st
   return opened?.length === current.length && current.every((key, i) => key === opened[i]);
 }
 
-/** Calendar route with query and household change services supplied by its caller. */
 export const CalendarPageNoDeps = Html.component({
   name: "CalendarPage",
   props: Schema.Struct({
@@ -811,7 +807,6 @@ export const CalendarPageNoDeps = Html.component({
   },
 });
 
-/** Calendar with the household's live HTTP queries and change stream. */
 export const CalendarPage = CalendarPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(

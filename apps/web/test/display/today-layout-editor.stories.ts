@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** The per-display widget editor, opened from Today. */
 export const Editor: StoryObj = {};

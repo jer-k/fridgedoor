@@ -114,11 +114,6 @@ const sameWidgets = Schema.toEquivalence(TodayWidgets);
 const sameRevision = (draft: typeof Draft.Type, saved: typeof TodayLayout.Type) =>
   draft.id === saved.id && draft.version === saved.version;
 
-/**
- * Whether closing would lose a change. A draft that was changed and changed
- * back has nothing to lose. One made for another display, or whose saved layout
- * can't be read, counts as changed.
- */
 function hasChanges(draft: typeof Draft.Type | null, saved: typeof TodayLayout.Type | null) {
   if (draft === null) return false;
 
@@ -359,7 +354,6 @@ export const TodayLayoutEditorNoDeps = Html.component({
 
     const movedIndex = moved === null ? -1 : (widgets?.findIndex(({ id }) => id === moved) ?? -1);
 
-    /** The row and the active Save button already show an unsaved change. */
     const quiet = !saving && !saved && draft !== null && draft.widgets !== null;
 
     const canSave =

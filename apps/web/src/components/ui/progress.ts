@@ -3,14 +3,9 @@ import type { Html } from "effect/ui/html";
 import { Progress as KitProgress } from "effect/ui/kit";
 import "./progress.css";
 
-/**
- * What a progress bar shows. There is no way to add classes or styles, and
- * the value is always known.
- */
 export type ProgressOptions = {
   /** Tells this bar apart from its siblings. Use a stable name, never a list index. */
   readonly key: string;
-  /** What is being counted, such as "Chores done". It names the bar. */
   readonly label: string;
   /** How far along. Values outside 0 to `max` are held to that range, and `NaN` counts as 0. */
   readonly value: number;

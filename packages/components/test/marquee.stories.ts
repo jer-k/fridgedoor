@@ -22,5 +22,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Compare fitting and overflowing notices and adjust playback speed. */
 export const CommunityNotices: StoryObj = {};

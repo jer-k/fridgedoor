@@ -37,5 +37,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** A chore list heading with a count and a control supplied by the list. */
 export const ChoreList: StoryObj<Args> = {};

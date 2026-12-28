@@ -35,5 +35,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** A household schedule with all-day bars, timed appointments and controlled selection. */
 export const TimeGrid: StoryObj<Args> = { name: "Time grid" };

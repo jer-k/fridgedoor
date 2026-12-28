@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Choose the content with Controls, then open it. */
 export const Dialog: StoryObj = {};

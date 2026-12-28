@@ -45,13 +45,10 @@ export const ChoreAllowanceSource = Schema.TaggedStruct("Chore", {
 
 const earningSource = Schema.Union([WeeklyAllowanceSource, ChoreAllowanceSource]);
 
-/** A record of a payment made outside fridgedoor. */
 export const AllowancePaymentSource = Schema.TaggedStruct("Payment", {});
 
-/** A reversal linked to its original entry. */
 export const AllowanceCorrectionSource = Schema.TaggedStruct("Correction", { entryId: Id, reason });
 
-/** A credit cleared by the household with a recorded reason. */
 export const AllowanceCreditClearanceSource = Schema.TaggedStruct("CreditCleared", { reason });
 
 const entrySource = Schema.Union([
@@ -62,7 +59,6 @@ const entrySource = Schema.Union([
   AllowanceCreditClearanceSource,
 ]);
 
-/** A closed week or live personal chore completion with a fixed amount and review revision. */
 export const AllowanceCandidate = Schema.Struct({
   id: Id,
   version: Version,
@@ -70,7 +66,6 @@ export const AllowanceCandidate = Schema.Struct({
   source: earningSource,
 });
 
-/** A decoded review candidate. */
 export type AllowanceCandidate = typeof AllowanceCandidate.Type;
 
 /** A posted earning, offline payment record, or correction. Positive amounts increase the amount owed. */
@@ -85,10 +80,8 @@ export const AllowanceEntry = Schema.Struct({
   decline: Schema.optionalKey(Schema.Struct({ reason, earningEntryId: Id })),
 });
 
-/** A decoded immutable ledger entry. */
 export type AllowanceEntry = typeof AllowanceEntry.Type;
 
-/** A member's current balance and most recently saved weekly rate. */
 export const AllowanceAccount = Schema.Struct({
   memberId: Id,
   memberName: Schema.String,
@@ -105,7 +98,6 @@ export const AllowanceAccount = Schema.Struct({
   }),
 });
 
-/** A decoded account including its two independent review versions. */
 export type AllowanceAccount = typeof AllowanceAccount.Type;
 
 /** The selected chore's bonus settings. Only personal slots are eligible. */
@@ -119,14 +111,12 @@ export const AllowanceChore = Schema.Struct({
   version: Version,
 });
 
-/** A decoded chore bonus setting. */
 export type AllowanceChore = typeof AllowanceChore.Type;
 
 const rateWrite = Schema.Struct({ amountMinor: rate, version: Version });
 
 const selection = Schema.Struct({ id: Id, version: Version });
 
-/** Confirm the exact earnings reviewed for one member. */
 export const AllowanceApproval = Schema.Struct({
   ...confirmed,
   memberId: Id,
@@ -144,13 +134,11 @@ export const AllowancePayment = Schema.Struct({
   ),
 });
 
-/** Resolve the exact reviewed earnings as declined, with one reason for the selection. */
 export const AllowanceDecline = Schema.Struct({ ...AllowanceApproval.fields, reason });
 
 /** Clear the full reviewed credit in the ledger. The amount is its positive magnitude. */
 export const AllowanceCreditClearance = Schema.Struct({ ...AllowancePayment.fields, reason });
 
-/** Reverse an eligible ledger entry by adding a compensating entry. */
 export const AllowanceCorrection = Schema.Struct({ ...confirmed, entryId: Id, reason });
 
 /** The original durable result of a confirmed write, returned on an exact retry. */
@@ -160,7 +148,6 @@ export const AllowanceReceipt = Schema.Struct({
   balanceMinor: Schema.Int,
 });
 
-/** A decoded posting receipt. */
 export type AllowanceReceipt = typeof AllowanceReceipt.Type;
 
 const conflict = Conflict.pipe(HttpApiSchema.status(409));
@@ -173,12 +160,10 @@ const writeErrors = [conflict, missing, unavailable] as const;
 
 const strict = { onExcessProperty: "error", reportInput: false } as const;
 
-/** Prevent caching allowance reviews, balances and immutable receipt details on shared displays. */
 export class AllowanceResponsePolicy extends HttpApiMiddleware.Service<AllowanceResponsePolicy>()(
   "fridgedoor/AllowanceResponsePolicy",
 ) {}
 
-/** Household allowance settings, review and append-only bookkeeping. */
 export class AllowancesGroup extends HttpApiGroup.make("allowances").add(
   HttpApiEndpoint.get("list", "/api/allowances", {
     success: Schema.Struct({

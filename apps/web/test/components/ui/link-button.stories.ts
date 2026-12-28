@@ -30,5 +30,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the label, destination, variant and icons with Controls. */
 export const LinkButton: StoryObj = {};

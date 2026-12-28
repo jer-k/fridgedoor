@@ -31,7 +31,6 @@ const Message = UiSchema.TaggedEnum({
   ToggledEventDetails: { index: Schema.Int },
 });
 
-/** Calendar periods owned by the demo, with navigation independent of the pager. */
 const CalendarPagerExample = Html.component({
   name: "CalendarPagerExample",
   props,
@@ -133,7 +132,6 @@ const CalendarPagerExample = Html.component({
 
 const months = { direction: "ltr", acceptRequests: true, nativeScroller: false } as const;
 
-/** Parent-controlled periods, direction, and the native scrolling opt-out. */
 export const CalendarPagerCases = Case.make(CalendarPagerExample, {
   months: { props: months },
   rtl: { props: { ...months, direction: "rtl" } },

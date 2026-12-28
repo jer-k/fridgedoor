@@ -137,7 +137,6 @@ const asAccount = (row: AccountRow, now: number, latest?: RateRow): AllowanceAcc
   };
 };
 
-/** The Monday starting the local week containing the supplied time. */
 export function weekStart(at: number, timeZone: string) {
   const today = Temporal.Instant.fromEpochMilliseconds(at)
     .toZonedDateTimeISO(timeZone)

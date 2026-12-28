@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
-/** Feed signal indicating subscription readiness or a committed change that callers can refetch. */
 export const Change = Schema.Literals(["ready", "changed"]);
 
 /**

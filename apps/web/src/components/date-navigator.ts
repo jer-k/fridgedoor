@@ -8,9 +8,7 @@ import { chevronLeft } from "#components/ui/icons/chevron-left";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { Row } from "#components/ui/row";
 
-/** The caller's localized labels, navigation boundaries and messages. */
 export interface DateNavigatorOptions<M, Action> {
-  /** The formatted day or range to display and announce. */
   readonly label: string;
   /**
    * Set while `label` stands in for a date that isn't known yet. The first
@@ -18,11 +16,8 @@ export interface DateNavigatorOptions<M, Action> {
    * region says nothing about what it holds when it is inserted.
    */
   readonly loading?: boolean | undefined;
-  /** The localized name of the backward action, such as “Previous week”. */
   readonly previousLabel: string;
-  /** The localized name of the forward action, such as “Next week”. */
   readonly nextLabel: string;
-  /** The localized Today action label. Defaults to “Today”. */
   readonly todayLabel?: string | undefined;
   readonly previousDisabled?: boolean | undefined;
   readonly nextDisabled?: boolean | undefined;
@@ -30,7 +25,6 @@ export interface DateNavigatorOptions<M, Action> {
   readonly onPrevious: M;
   readonly onNext: M;
   readonly onToday: M;
-  /** An additional action alongside the day controls. */
   readonly action?: Action | undefined;
 }
 

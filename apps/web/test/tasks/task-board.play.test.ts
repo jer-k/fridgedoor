@@ -632,7 +632,6 @@ const dishesUnmarked = Locator.and(markDishes, Locator.attr("aria-checked", "fal
 
 const unconfirmed = "Couldn’t confirm the change. Check its status before trying again.";
 
-/** A board with one chore, with `overrides` in place of its fake writes. */
 const dishesBoard = <A, E, R>(overrides: Layer.Layer<A, E>, run: Effect.Effect<void, unknown, R>) =>
   run.pipe(
     Effect.provide(
@@ -640,7 +639,6 @@ const dishesBoard = <A, E, R>(overrides: Layer.Layer<A, E>, run: Effect.Effect<v
     ),
   );
 
-/** The real writes, sent to a server that takes each request and never answers. */
 const silentServer = (sent: Array<string>, store: () => void = () => {}) =>
   Layer.merge(WriteCompletion.layer, WriteTaskOrder.layer).pipe(
     Layer.provide(TasksApi.layer),

@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the title, heading level, action and contents with Controls. Turn on focusTitle to focus the heading from the action. */
 export const Card: StoryObj = {};

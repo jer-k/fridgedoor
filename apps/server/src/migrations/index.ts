@@ -103,7 +103,6 @@ const presetViews = [
   },
 ] as const satisfies ReadonlyArray<{ id: string } & typeof TaskViewDetails.Encoded>;
 
-/** Append new migrations by numeric ID. Each must run on SQLite and Postgres. */
 export const migrations = {
   "1_members_and_calendar_owners": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

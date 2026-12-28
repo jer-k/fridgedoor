@@ -1,6 +1,5 @@
 import { expect, type Page, type Request } from "@playwright/test";
 
-/** The page's own count of responses it hasn't handled yet. */
 const unhandled = "fridgedoorUnhandledResponses";
 
 /**

@@ -46,10 +46,8 @@ const sameEvent = Schema.toEquivalence(Event);
 
 const isDateValue = Predicate.isTagged("Date");
 
-/** Why a timed event still at its own time has nothing to save. */
 export const unchangedTime = "Choose a different time or day.";
 
-/** Why an all-day event still on its own day has nothing to save. */
 export const unchangedDay = "Choose a different day.";
 
 export function canReschedule(
@@ -206,7 +204,6 @@ function timedInterval(occurrence: TimedOccurrence, target: Target, zone: string
 const invalidSeriesTarget =
   "This time would not occur in the revised series. Choose This event or another time.";
 
-/** Presets inherit their clock and calendar fields from the revised master. */
 function seriesSlotMatches(start: TimeValue, candidate: TimeValue, rule: Event["rrule"]) {
   const first = Temporal.PlainDate.from(start.value.slice(0, 10));
   const selected = Temporal.PlainDate.from(candidate.value.slice(0, 10));
@@ -474,10 +471,6 @@ export function proposedSchedule(
   return Result.succeed({ value, draft, zone });
 }
 
-/**
- * The full displayed interval, with the inclusive final day for date-only spans.
- * Times read as on the grid's cards, plus any seconds, and never break inside.
- */
 export function scheduleLabel(
   occurrence: Occurrence,
   zone: string,

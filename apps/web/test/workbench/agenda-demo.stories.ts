@@ -16,5 +16,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** The home screen: today's agenda beside a photo carousel. */
 export const HomeScreen: StoryObj = {};

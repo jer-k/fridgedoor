@@ -13,15 +13,12 @@ import type { Html } from "effect/ui/html";
 import { DialogTrigger, type DialogTriggerElement } from "effect/ui/kit";
 import "./agenda.css";
 
-/** The calendar display and ownership fields used by Agenda, as returned by the API. */
 type AgendaCalendar = Pick<typeof StoredCalendar.Type, "ownerId"> & {
   readonly value: Pick<typeof StoredCalendar.Type.value, "id" | "name" | "colour">;
 };
 
-/** A calendar owner supplied by the household member list. */
 type AgendaOwner = Pick<typeof Member.Type, "id" | "name" | "colour">;
 
-/** Expanded occurrences, display context, and parent-controlled selection. The date range is half-open. */
 export interface AgendaProps extends Omit<CalendarAgendaProps, "occurrences" | "labels"> {
   readonly occurrences: ReadonlyArray<Occurrence>;
   readonly calendars?: ReadonlyArray<AgendaCalendar>;
@@ -34,10 +31,8 @@ export interface AgendaProps extends Omit<CalendarAgendaProps, "occurrences" | "
   };
 }
 
-/** A day press or an occurrence press with calendar ID, occurrence ID, and displayed date. */
 export { AgendaEvents };
 
-/** Derive the details trigger ID from the Agenda button's date and occurrence identity. */
 export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
   return Predicate.isTagged(event, "PressedDay")
     ? h.id("agenda-day-details", event.day)
@@ -47,23 +42,17 @@ export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
       );
 }
 
-/** Render an Agenda and forward its day and occurrence presses to the parent. */
 export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> & {
-  /** Use ruled schedule rows for the Calendar page. */
   readonly timetable?: boolean;
-  /** Match day headings to their surrounding section. Defaults to h2. */
   readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
   /** Optional decorative content for a known owner. Agenda includes the owner's name in the row label. */
   readonly renderOwner?: (owner: AgendaOwner) => View.Content<M>;
-  /** Assign IDs to the buttons that open a details dialog so it can return focus to them. */
   readonly detailTriggerId?: (event: AgendaEvents) => string;
-  /** Link identified buttons to the popup, marking the currently expanded trigger. */
   readonly detailsPopup?: { readonly id: string; readonly triggerId?: string | undefined };
 };
 
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
 
-/** Keep localized clocks intact and stack the two ends of a range in timetable rows. */
 function agendaTimeContent<M>(
   h: Html.H<M>,
   time: string,
@@ -111,10 +100,6 @@ function agendaTimeContent<M>(
   return [continuesBefore ? start : clock(start), separator, continuesAfter ? end : clock(end)];
 }
 
-/**
- * Draw fridgedoor's Agenda with the calendar package's native buttons and roving focus.
- * The parent supplies current time and expanded occurrences, handles presses, and passes back selection.
- */
 export function Agenda<M>(
   h: Html.H<M>,
   {

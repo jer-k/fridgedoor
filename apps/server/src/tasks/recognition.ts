@@ -1,7 +1,6 @@
 import type { SqlClient } from "effect/sql";
 import { taskCompletionsTable, taskRecognitionTable } from "../migrations/index.ts";
 
-/** Live personal completions eligible for star review or a reward credit. */
 export const liveRecognition = (sql: SqlClient.SqlClient) => sql`
   FROM ${sql(taskRecognitionTable)} r JOIN ${sql(taskCompletionsTable)} c
     ON c.task_id = r.task_id AND c.occurrence_key = r.occurrence_key

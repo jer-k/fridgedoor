@@ -85,7 +85,6 @@ const unbroken = {
   narrow: true,
 };
 
-/** Empty state props for the workbench, the story and tests. */
 export const emptyStateExamples = {
   titleOnly: { props: { title: "No reminders due" } },
   message: {
@@ -98,10 +97,8 @@ export const emptyStateExamples = {
   unbroken: { props: unbroken },
 } as const;
 
-/** Empty state shapes as cases. */
 export const EmptyStateCases = Case.make(EmptyStateExample, emptyStateExamples);
 
-/** Every variant and state of Empty state, for the library overview. */
 export const EmptyStateShowcase = Html.component({
   name: "EmptyStateShowcase",
   model,
@@ -167,7 +164,6 @@ export const EmptyStateShowcase = Html.component({
   },
 });
 
-/** Empty state's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Feedback",
   name: "Empty state",

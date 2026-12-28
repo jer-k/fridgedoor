@@ -103,4 +103,4 @@ not constitute an atomic transaction.
    from the test below, keeping one line. Repeat the suite and confirm
    the browser tests and the other affected verification skills still pass.
 
-**Covered fingerprint:** `sha256:7b88886dd0251ab91fdbba9c9ab48e04a7176be8ef4a00ba8329ec26b4c62025`
+**Covered fingerprint:** `sha256:822b1a8ddd73ff1cfd5659f1904b520881d8996d8446594e49f2ceb710f09edf`

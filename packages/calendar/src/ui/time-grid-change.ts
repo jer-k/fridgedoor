@@ -3,7 +3,6 @@ import { UiSchema } from "effect/ui";
 import { addDays } from "../layout-dates.ts";
 import { DateString } from "../model-entry.ts";
 
-/** The event button from which an occurrence action originated. */
 export const TimeGridOccurrenceTarget = Schema.Struct({
   day: DateString,
   calendarId: Schema.String,
@@ -30,10 +29,8 @@ export const TimeGridChangeRequest = Schema.Struct({
   change: TimeGridChange,
 });
 
-/** A wall-clock endpoint measured on a displayed date's 24-hour axis. */
 export const TimeGridWallPoint = Schema.Struct({ day: DateString, minutes: Schema.Finite });
 
-/** The draggable endpoints and snapshot identity of one occurrence button. */
 export const TimeGridChangeSource = Schema.Struct({
   source: TimeGridOccurrenceTarget,
   revision: Schema.String,
@@ -42,7 +39,6 @@ export const TimeGridChangeSource = Schema.Struct({
   allDay: Schema.Boolean,
 });
 
-/** The change and the source snapshot to which it applies. */
 export const TimeGridChangeDraft = Schema.Struct({
   ...TimeGridChangeRequest.fields,
   revision: Schema.String,

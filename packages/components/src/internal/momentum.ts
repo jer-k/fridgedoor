@@ -1,15 +1,12 @@
-/** Inclusive limits on one axis. */
 export interface Bounds {
   readonly min: number;
   readonly max: number;
 }
 
-/** Limit a logical position to one axis. */
 export function clampPosition(position: number, { min, max }: Bounds) {
   return Math.max(min, Math.min(max, position));
 }
 
-/** Dampen overshoot while preserving movement inside the limits. */
 export function rubberBand(position: number, bounds: Bounds, size: number) {
   const edge = clampPosition(position, bounds);
   const excess = position - edge;

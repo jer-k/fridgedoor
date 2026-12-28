@@ -32,7 +32,6 @@ export const colorPickerExamples = {
 
 export const ColorPickerCases = Case.make(ColorPickerExample, colorPickerExamples);
 
-/** Show both preset and previously saved custom colors. */
 export const ColorPickerShowcase = Html.component({
   name: "ColorPickerShowcase",
   model: Schema.Record(Schema.String, Schema.String),

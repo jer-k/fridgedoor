@@ -99,7 +99,6 @@ export const ToolbarExample = Html.component({
 
 const calendar = { label: "Calendar view", start: [], end: [], steps: true };
 
-/** Toolbar props for the workbench, the story and tests. */
 export const toolbarExamples = {
   startOnly: { props: calendar },
   startAndEnd: { props: { ...calendar, viewSwitch: true, canAdd: true } },
@@ -127,10 +126,8 @@ export const toolbarExamples = {
   },
 } as const;
 
-/** Toolbar states as cases. */
 export const ToolbarCases = Case.make(ToolbarExample, toolbarExamples);
 
-/** Every state of Toolbar, for the library overview. */
 export const ToolbarShowcase = Html.component({
   name: "ToolbarShowcase",
   model,
@@ -195,5 +192,4 @@ export const ToolbarShowcase = Html.component({
     ),
 });
 
-/** Toolbar's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Toolbar", component: ToolbarShowcase };

@@ -2,7 +2,6 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
 
-/** Drops what a finished button does on an event, whether it or a kit part on it would act. */
 const silence = <M, R>(element: ButtonElement<M, R>): ButtonElement<M, R> =>
   View.withFields(element, {
     handlers: {},

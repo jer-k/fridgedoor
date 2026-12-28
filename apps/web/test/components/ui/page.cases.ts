@@ -102,7 +102,6 @@ export const PageExample = Html.component({
   view: (h) => frame(h, h.props, false, h.props.narrow),
 });
 
-/** Page props for the workbench, the story and tests. */
 export const pageExamples = {
   full: { props: { title: "Meals" } },
   reading: { props: { title: "Settings", width: "reading" } },
@@ -111,10 +110,8 @@ export const pageExamples = {
   long: { props: { title: "Meals", long: true, narrow: true } },
 } as const;
 
-/** Page layouts as cases. */
 export const PageCases = Case.make(PageExample, pageExamples);
 
-/** Every width of Page and its awkward content, for the library overview. */
 export const PageShowcase = Html.component({
   name: "PageShowcase",
   model: Schema.Struct({}),
@@ -177,5 +174,4 @@ export const PageShowcase = Html.component({
     ),
 });
 
-/** Page's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Page", component: PageShowcase };

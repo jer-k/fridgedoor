@@ -10,7 +10,6 @@ import {
 } from "../../src/household/household-settings.ts";
 import { ada } from "./household-settings.cases.ts";
 
-/** An alert with something to say: the card's live regions stay, empty. */
 const alert = Locator.and(
   HtmlLocator.role("alert"),
   Locator.make("with text", (root) =>

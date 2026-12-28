@@ -200,7 +200,6 @@ test("disables idle return on an open wall page after a direct API write", async
   await expect(page).toHaveURL(/\/tasks\?density=wall$/u);
 });
 
-/** Picks a time in a time box's popup and closes it, on a page whose clock is paused. */
 async function pickTime(
   page: Page,
   box: Locator,

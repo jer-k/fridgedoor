@@ -19,7 +19,6 @@ export const ReturnToEditing = Mount.make(
     let last: HTMLElement | null = null;
     let asked = false;
 
-    /** The editor itself and what is drawn above its content, such as "Close". */
     const above = (element: Element) =>
       content !== null &&
       (content.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;

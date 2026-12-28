@@ -13,13 +13,8 @@ const variants = {
   danger: { rest: "bg-danger-surface text-danger", hover: "hover:bg-danger-surface-hover" },
 };
 
-/** How much a button stands out, from the page's main action to a destructive one. */
 export type ButtonVariant = keyof typeof variants;
 
-/**
- * The look and press feedback shared by everything drawn as a button. Each
- * component adds its own inline size or padding.
- */
 export const buttonClasses = (options: {
   readonly variant?: ButtonVariant | undefined;
   readonly disabled: boolean;
@@ -39,14 +34,9 @@ export const buttonClasses = (options: {
     .join(" ");
 };
 
-/**
- * An ordinary word never splits. A label with a very long unbroken one may
- * break anywhere, so it can't widen a grid or flex track.
- */
 const wrapping = (label: string) =>
   /\S{20}/u.test(label) ? "min-w-label wrap-anywhere" : "min-w-label wrap-break-word";
 
-/** A button's text with its icons. `hidden` keeps its space under a spinner. */
 export const ButtonLabel = <M>(
   h: Html.H<M>,
   options: {
@@ -71,7 +61,6 @@ export const ButtonLabel = <M>(
   );
 };
 
-/** Covers a button's contents while its work runs. */
 export const ButtonSpinner = <M>(h: Html.H<M>): View.Element<M> =>
   View.build(h.span.class("absolute inset-0 flex items-center justify-center"), [
     h.span

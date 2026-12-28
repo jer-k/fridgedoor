@@ -411,11 +411,6 @@ const GuardWeeklyPress = Mount.makeStream(
     ),
 );
 
-/**
- * Moves focus as the dialog's steps change, on the labelled content under its
- * title, and shows that content from the top. Also scrolls a control focused
- * with the keyboard out from under the status that stays at the bottom.
- */
 const FocusReviewContent = Mount.make(
   "FocusWeeklyGroceriesContent",
   {
@@ -673,7 +668,6 @@ function ingredientGroups(
   });
 }
 
-/** A review for the week selected in Meals. Opening pins that week through route and clock changes. */
 export const WeeklyGroceriesNoDeps = Html.component({
   name: "WeeklyGroceries",
   props: Props,
@@ -1008,11 +1002,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
 
     const recovering = problem !== null && !preparing;
 
-    /**
-     * One button in the footer, inside an element of the page's own for listeners.
-     * Recovery and "Review selection" share a key, so focus stays on the button
-     * when one takes the other's place.
-     */
     const action = (key: string) => h.div.key(key).attr("data-weekly-action", "");
     const reviewAction = (key: string) => action(key).attr("data-review-action", "");
 
@@ -1291,7 +1280,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
       onPress: Message.Opened(),
     });
 
-    /** Stays drawn while closed, so the library returns focus as it closes. */
     const dialog = () => {
       if (start === null) {
         return Dialog(h, {

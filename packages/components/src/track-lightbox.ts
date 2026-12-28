@@ -258,7 +258,6 @@ function trackLightbox(
   };
 }
 
-/** Track a mounted Dialog popup and tear down its photo interactions on close. */
 export const TrackLightbox = Mount.makeStream(
   "TrackLightbox",
   { args: Args },

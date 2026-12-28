@@ -260,11 +260,6 @@ const makeHouseholdCalendarStore = Effect.fnUntraced(function* (protectedAdmin: 
   };
 });
 
-/**
- * The household's view of its calendars. It joins the calendar library's
- * calendars with their owners and feed sync state, records owners and guards
- * event writes against read-only calendars.
- */
 export class HouseholdCalendarStore extends Context.Service<
   HouseholdCalendarStore,
   Effect.Success<ReturnType<typeof makeHouseholdCalendarStore>>

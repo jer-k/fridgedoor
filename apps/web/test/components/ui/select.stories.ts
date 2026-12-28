@@ -29,5 +29,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the choices, pick, state, width, direction and surroundings with Controls. */
 export const Select: StoryObj = {};

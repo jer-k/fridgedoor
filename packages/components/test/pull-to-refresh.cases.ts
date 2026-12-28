@@ -29,7 +29,6 @@ const RefreshPantry = Command.make("RefreshPantry", {}, () =>
   Effect.as(Effect.sleep(700), Message.FinishedRefresh()),
 );
 
-/** A pantry with a local, simulated refresh and an independent action inside the scroll area. */
 export const PullToRefreshExample = Html.component({
   name: "PullToRefreshExample",
   props: Schema.Struct({

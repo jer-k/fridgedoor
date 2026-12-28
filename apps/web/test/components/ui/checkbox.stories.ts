@@ -28,5 +28,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the use, the text and the state with Controls. */
 export const Checkbox: StoryObj = {};

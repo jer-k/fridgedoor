@@ -53,10 +53,8 @@ export const LightboxEvents = UiSchema.TaggedEnum({
 /** An event emitted to the Lightbox consumer. */
 export type LightboxEvents = typeof LightboxEvents.Type;
 
-/** Discrete zoom shortcuts that the mount can apply without storing pan in the model. */
 export const ZoomAction = Schema.Literals(["in", "out", "reset"]);
 
-/** Facts reported by the composed Dialog, Carousel, controls and gesture mount. */
 export const LightboxMessage = UiSchema.TaggedEnum({
   PressedTrigger: { id: Schema.NullOr(Schema.String) },
   DismissedDialog: { reason: DialogDismissReason },
@@ -70,7 +68,6 @@ export const LightboxMessage = UiSchema.TaggedEnum({
   ClosedDialog: {},
 });
 
-/** A fact processed by the Lightbox update. */
 export type LightboxMessage = typeof LightboxMessage.Type;
 
 const Model = Schema.Struct({
@@ -83,7 +80,6 @@ const Model = Schema.Struct({
   exitReady: Schema.Boolean,
 });
 
-/** Headless definition shared by the Lightbox view and update stories. */
 export const LightboxDef = Html.component({
   name: "Lightbox",
   props: LightboxProps,
@@ -93,7 +89,6 @@ export const LightboxDef = Html.component({
   restore: false,
 });
 
-/** Resolve the current index after a controlled slide list shrinks. */
 export const lightboxIndex = (props: LightboxProps) =>
   Math.min(props.index, Math.max(0, props.slides.length - 1));
 
@@ -106,7 +101,6 @@ const closeReasons = {
   "trigger-press": "button",
 } as const;
 
-/** Controlled event mapping and settled zoom state used by the controls. */
 export const lightboxBehavior: Pick<Parameters<typeof LightboxDef.make>[0], "init" | "update"> = {
   init: () => ({
     origin: null,

@@ -10,7 +10,6 @@ import type { Html } from "effect/ui/html";
 export const calendarStatus = <M>(h: Html.H<M>, message: string) =>
   Text(h, { element: h.p.attr("role", "status"), tone: "muted", children: [message] });
 
-/** A failed calendar read, with its way to try again. */
 export const calendarFailure = <M>(h: Html.H<M>, message: string, retry: M) =>
   Alert(h, {
     tone: "danger",

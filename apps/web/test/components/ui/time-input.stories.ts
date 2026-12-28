@@ -30,5 +30,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the time, locale and layout with Controls. */
 export const TimeInput: StoryObj = {};

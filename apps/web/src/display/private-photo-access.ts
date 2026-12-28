@@ -43,7 +43,6 @@ export function allowsPrivatePhotos(capability: Capability | null, id: string, v
   );
 }
 
-/** Check every asynchronous result against the latest request, including after teardown. */
 export function privatePhotoRequests() {
   let active: AbortController | undefined;
 
@@ -149,14 +148,12 @@ function openPhotoChannel() {
   }
 }
 
-/** The notification carries no data and can outlive the mount that started the write. */
 export function notifyPrivatePhotoChange() {
   const channel = openPhotoChannel();
   channel?.postMessage(null);
   channel?.close();
 }
 
-/** Keep browser storage and permission checks inside the mount scope. */
 export function observePrivatePhotos(
   node: HTMLElement,
   id: string | null,

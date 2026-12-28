@@ -373,7 +373,6 @@ const dateEntry = (model: typeof Model.Type, locale: string) => ({
   required: true,
 });
 
-/** The target with a day that is typed but not yet committed. */
 function entered(model: typeof Model.Type, locale: string) {
   const { value } = checkDate(dateEntry(model, locale));
 
@@ -655,7 +654,6 @@ export const ScheduleReviewNoDeps = Review.make({
       snapshot !== null &&
       isEditableSeries(snapshot.stored);
 
-    /** Wraps between the date and the times, so that both ends of a range stay together. */
     const unbroken = (label: string | null) =>
       label
         ?.split(" · ")
@@ -828,7 +826,6 @@ export const ScheduleReviewNoDeps = Review.make({
           ? "The save could not be confirmed. Close and check the latest schedule before making another change."
           : "The undo could not be confirmed. Close and check whether the original schedule was restored.";
 
-    /** Nothing has gone wrong: the check is running, or nothing has been changed yet. */
     const waiting = problem === checking || problem === unchangedTime || problem === unchangedDay;
     const failure = uncertain ? unconfirmed : (model.issue ?? (waiting ? null : problem));
 
@@ -857,7 +854,6 @@ export const ScheduleReviewNoDeps = Review.make({
       children: [!busy && !model.issue && waiting ? problem : again],
     });
 
-    /** Room for a line of quiet text, so the fields and buttons stay put as the check ends. */
     const reserved = [checking, unchangedTime].map((words) =>
       h.div
         .key(words)

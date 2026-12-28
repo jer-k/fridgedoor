@@ -105,7 +105,6 @@ export class PairingProofStore extends Context.Service<
 /** Gives an in-flight start time to finish before another tab can claim the proof. */
 export const pairingStartLeaseMs = 15_000;
 
-/** Each explicit start claims a new generation even when rotating the same token. */
 export function beginPairing(current: PairingProof | null, now: number): PairingProof {
   return {
     token: current?.token ?? Redacted.make(Hex.encode(crypto.getRandomValues(new Uint8Array(32)))),

@@ -45,7 +45,6 @@ const zoo = list("c", "Zoo");
 
 const missing = new ListsReadFailed({ missing: true });
 
-/** The tabs from first to last, the selected one marked. */
 const tabRow = (nodes: ReadonlyArray<Locator.Node>) =>
   nodes.map((node) => Locator.textOf(node) + (node.attrs?.["aria-selected"] === "true" ? "*" : ""));
 

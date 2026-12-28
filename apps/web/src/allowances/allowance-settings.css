@@ -49,7 +49,6 @@
   outline-offset: 2px;
 }
 
-/** Saving and failure messages stay in view above the dialog's buttons. */
 .allowance-messages {
   position: sticky;
   inset-block-end: calc(var(--fd-ui-spacing) * -1.5);

@@ -24,5 +24,4 @@ const meta: Meta<FlipClockProps> = {
 
 export default meta;
 
-/** Watch the clock tick while changing the format, time zone, and CSS layers. */
 export const WallClock: StoryObj<FlipClockProps> = { name: "FlipClock" };

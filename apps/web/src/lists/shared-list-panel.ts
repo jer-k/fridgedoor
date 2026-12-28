@@ -75,7 +75,6 @@ export { Events as SharedListPanelEvent, Message as SharedListPanelMessage };
 
 const isListName = Schema.is(ListName);
 
-/** What a name box says when the typed name can't be used. */
 export const invalidListName = "Enter a list name of 1–120 characters.";
 
 const invalidItems = "Enter 1–100 item lines of up to 500 characters each.";
@@ -275,7 +274,6 @@ export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem"
   );
 }
 
-/** Whether leaving the panel would lose sight of a draft or an item still being saved. */
 function isHolding(drafts: ReadonlyArray<typeof ListDraft.Type>, pending: ReadonlyArray<unknown>) {
   return pending.length > 0 || drafts.some(hasDraft);
 }

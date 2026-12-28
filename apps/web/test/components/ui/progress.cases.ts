@@ -64,7 +64,6 @@ export const ProgressExample = Html.component({
   },
 });
 
-/** Progress props for the workbench, the story and tests. */
 export const progressExamples = {
   empty: { props: { label: "Chores done", value: 0, max: 5, valueText: "0 of 5" } },
   partly: { props: { label: "Chores done", value: 3, max: 5, valueText: "3 of 5" } },
@@ -114,10 +113,8 @@ export const progressExamples = {
   },
 } as const;
 
-/** Progress states as cases. */
 export const ProgressCases = Case.make(ProgressExample, progressExamples);
 
-/** Every state of Progress, for the library overview. */
 export const ProgressShowcase = Html.component({
   name: "ProgressShowcase",
   model,
@@ -196,7 +193,6 @@ export const ProgressShowcase = Html.component({
   },
 });
 
-/** Progress's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Feedback",
   name: "Progress",

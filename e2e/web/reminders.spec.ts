@@ -21,7 +21,6 @@ const dismiss = (page: Page, title: string) =>
     .getByRole("complementary", { name: "Reminders", exact: true })
     .getByRole("button", { name: `Dismiss ${title}` });
 
-/** The Reminders card's own wrapper, which takes focus when a focused control goes. */
 const card = (page: Page) => page.getByRole("group", { name: "Reminders", exact: true });
 
 async function chore(
@@ -574,7 +573,6 @@ test("a rapid second tap does not dismiss the reminder that moves underneath @ph
   expect(writes).toHaveLength(2);
 });
 
-/** The task tab lying under a point, which must not be the selected one. */
 async function unselectedTabAt(page: Page, point: { x: number; y: number }) {
   const name = await page.evaluate(
     ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="tab"]')?.textContent ?? "",

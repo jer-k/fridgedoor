@@ -149,7 +149,6 @@ function editTarget(props: typeof EditActionProps.Type, stored: StoredRead, chec
   };
 }
 
-/** Use the authoritative master and exceptions to decide whether this occurrence can be edited. */
 export const EditLocalEventActionNoDeps = Html.component({
   name: "EditLocalEventAction",
   props: EditActionProps,
@@ -644,7 +643,6 @@ const EditorModel = Schema.Struct({
       failure: Schema.NullOr(EditorFailure),
     }),
   ),
-  /** Whether the editor is asking about the changes before it closes. */
   asking: Schema.Boolean,
 });
 
@@ -664,10 +662,6 @@ function matchesDestination(
 
 const sameDraft = Schema.toEquivalence(EventDraft);
 
-/**
- * Whether the draft in front, or one parked under another scope, differs from
- * the one its scope opened with.
- */
 function changedDrafts(
   { initial, original, recurrenceId, zone }: typeof EditorProps.Type,
   editor: typeof EditorModel.Type,
@@ -841,7 +835,6 @@ const StartInFirstField = Mount.makeStream("StartInFirstField", {}, (field: HTML
   ),
 );
 
-/** Brings a new message into view, since the editor's buttons stay put while its content scrolls. */
 const RevealMessage = Mount.make(
   "RevealEventEditorMessage",
   { args: { message: Schema.NullOr(Schema.String) } },
@@ -1094,7 +1087,6 @@ function scopeDescription(scope: SeriesEditScope, first: TimeValue, selected: Ti
     : following;
 }
 
-/** Keep an independent draft open while calendar views and details refetch. */
 export const LocalEventEditorNoDeps = Html.component({
   name: "LocalEventEditor",
   props: EditorProps,
@@ -1634,10 +1626,6 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const endTime = !draft.allDay && timeField(h, draft, "endTime", "End time", fieldsLocked);
 
-    /**
-     * A date stays with its time: two pairs, one under the other. All day,
-     * the two dates share a line where there is room.
-     */
     const dates = Grid(h, {
       minColumn: draft.allDay ? "medium" : "wide",
       element: h.div.key("dates"),

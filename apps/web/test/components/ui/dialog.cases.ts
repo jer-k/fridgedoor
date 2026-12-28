@@ -442,7 +442,6 @@ export const DialogExample = Html.component({
   },
 });
 
-/** Dialog props for the workbench, the story and tests. */
 export const dialogExamples = {
   short: { props: { kind: "short" } },
   titleRef: { props: { kind: "titleRef" } },
@@ -460,8 +459,6 @@ export const dialogExamples = {
   emptying: { props: { kind: "emptying" } },
 } as const;
 
-/** Dialog states as cases. */
 export const DialogCases = Case.make(DialogExample, dialogExamples);
 
-/** Dialog's entry in the library overview. */
 export const showcase: Showcase = { group: "Overlays", name: "Dialog", component: DialogExample };

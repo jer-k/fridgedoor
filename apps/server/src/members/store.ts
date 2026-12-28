@@ -116,7 +116,6 @@ const makeMemberStore = Effect.gen(function* () {
   return { list, get, create, update, remove };
 });
 
-/** Household members, with optimistic versions and change notifications. */
 export class MemberStore extends Context.Service<
   MemberStore,
   Effect.Success<typeof makeMemberStore>

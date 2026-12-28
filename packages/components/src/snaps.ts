@@ -1,6 +1,5 @@
 import { rubberBand } from "./internal/momentum.ts";
 
-/** A slide's untransformed interval on the logical axis, in CSS pixels. */
 export interface SlideBox {
   readonly start: number;
   readonly end: number;
@@ -25,7 +24,6 @@ const alignment = { start: 0, center: 0.5, end: 1 };
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-/** Measure groups in slide order, coalescing stops clamped to the same position. */
 export function measureSnaps(boxes: readonly SlideBox[], size: number, options: Options) {
   const length = boxes.at(-1)?.end ?? 0;
 
@@ -75,7 +73,6 @@ export function measureSnaps(boxes: readonly SlideBox[], size: number, options: 
   return { snaps, bySlide, period: looping ? length : 0 };
 }
 
-/** Return the requested neighbouring snap slot, wrapping only when possible. */
 export function stepSnap(slot: number, step: number, count: number, loop: boolean) {
   if (count < 2) return slot;
   const next = slot + step;
@@ -83,12 +80,10 @@ export function stepSnap(slot: number, step: number, count: number, loop: boolea
   return loop ? ((next % count) + count) % count : clamp(next, 0, count - 1);
 }
 
-/** Find the periodic copy nearest a viewport position. */
 export function nearestCopy(offset: number, reference: number, period: number): number {
   return period > 0 ? offset + Math.round((reference - offset) / period) * period : offset;
 }
 
-/** Advance from an unwrapped snap to its destination in the requested direction. */
 export function directionalDestination(
   from: number,
   previousOffset: number,
@@ -101,7 +96,6 @@ export function directionalDestination(
   return from + delta + (delta * step < 0 ? step * period : 0);
 }
 
-/** Move a slide by whole periods, with its seam outside the viewport. */
 export function slideShift(box: SlideBox, position: number, size: number, period: number) {
   const center = (box.start + box.end) / 2;
 
@@ -118,7 +112,6 @@ export function resistedOffset(position: number, min: number, max: number, size:
   return rubberBand(position, { min, max }, size);
 }
 
-/** Find the slide whose alignment point is nearest the viewport alignment point. */
 export function nearestSlide(
   boxes: readonly SlideBox[],
   position: number,
@@ -155,7 +148,6 @@ interface Release {
   readonly fade: boolean;
 }
 
-/** Project a release in its logical direction, choosing the closest eligible stop. */
 export function releaseSnap(release: Release) {
   const { origin, snaps, period, size, movement, speed, skipSnaps, fade } = release;
   let slot = 0;

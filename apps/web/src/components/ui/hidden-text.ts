@@ -1,7 +1,6 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-/** What is read out. There is no way to add classes or styles. */
 export interface HiddenTextOptions<
   M,
   R,
@@ -10,7 +9,6 @@ export interface HiddenTextOptions<
   Tag extends string,
   C extends ReadonlyArray<unknown>,
 > {
-  /** The words. */
   readonly children: C;
   /**
    * The element to draw on, when a `div` isn't right: `h.span` inside a line

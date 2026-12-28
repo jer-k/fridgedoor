@@ -23,18 +23,11 @@ const tones = {
   danger: { icon: circleAlert, name: "Error", surface: "bg-danger-surface", strong: "text-danger" },
 } satisfies Record<string, { icon: IconGlyph; name: string; surface: string; strong: string }>;
 
-/** What kind of news an alert carries. Each tone has its own color, icon and spoken name. */
 export type AlertTone = keyof typeof tones;
 
-/** Every alert tone, for showcases and controls. */
 export const alertTones: ReadonlyArray<AlertTone> = ["info", "success", "warning", "danger"];
 
-/**
- * What an alert says and offers. There is no way to add classes or styles, and
- * no way to dismiss it: it stays for as long as the page draws it.
- */
 export type AlertOptions<M, R> = {
-  /** Defaults to `info`. */
   readonly tone?: AlertTone | undefined;
   readonly title?: string | undefined;
   /**

@@ -52,7 +52,6 @@ export const EventChipExample = Html.component({
 
 const longTitle = "Community garden volunteer orientation and greenhouse tour";
 
-/** Synthetic events for visual and interaction coverage. */
 export const eventChipFixtures = {
   timed: { title: "Music lesson", time: "4:30 PM", colour: "#6756a6", inButton: true },
   allDay: { title: "School holiday", marker: true, inButton: false },
@@ -65,7 +64,6 @@ export const eventChipFixtures = {
   },
 } satisfies Record<string, typeof props.Type>;
 
-/** Workbench presets for embedded and standalone chips. */
 export const EventChipCases = Case.make(EventChipExample, {
   timed: { props: eventChipFixtures.timed },
   "all-day": { props: eventChipFixtures.allDay },

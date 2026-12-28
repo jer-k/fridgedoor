@@ -24,12 +24,10 @@ export interface CalDavCalendar {
   readonly ctag: string | null;
 }
 
-/** DAV XML namespace declarations used in request bodies. */
 export const namespaces = `xmlns:d="${dav}" xmlns:c="${caldav}" xmlns:a="${apple}" xmlns:s="${calendarServer}"`;
 
 const syncProperties = "<d:supported-report-set/><d:sync-token/><s:getctag/>";
 
-/** Ask for selected DAV properties on the resource or its immediate children. */
 export const propfind = (
   original: string,
   address: string,
@@ -83,7 +81,6 @@ const collectionResponse = (root: NonNullable<DavResponse>, url: string) =>
     return href === url || href === url.replace(/\/$/, "") || href === url + "/";
   });
 
-/** Read sync support and a collection change tag via a depth-zero PROPFIND. */
 export const readSyncMetadata = Effect.fn(function* (
   original: string,
   href: string,

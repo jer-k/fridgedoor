@@ -41,10 +41,8 @@ export const MealDetails = Schema.Struct({
   portions: Schema.optionalKey(Schema.NullOr(portions)),
 });
 
-/** Decoded details for a meal create or update. */
 export type MealDetails = typeof MealDetails.Type;
 
-/** Versioned reusable meal with optional recipe details and ordered, unparsed ingredient lines. */
 export const Meal = Schema.Struct({
   id: MealId,
   name,
@@ -55,7 +53,6 @@ export const Meal = Schema.Struct({
   version,
 });
 
-/** Decoded meal as returned by the library and by dinners referencing it. */
 export type Meal = typeof Meal.Type;
 
 const textDinner = Schema.Struct({ kind: Schema.Literal("text"), text: name });
@@ -70,7 +67,6 @@ export const DinnerWrite = Schema.Struct({
   dinner: Schema.NullOr(Schema.Union([textDinner, mealReference])),
 });
 
-/** Decoded write for a single date. */
 export type DinnerWrite = typeof DinnerWrite.Type;
 
 /** A date slot and its own revision. Meal references resolve to the current meal on each read. */
@@ -83,10 +79,8 @@ export const DinnerDay = Schema.Struct({
 /** Decoded date slot, including empty slots and cleared slots with a revision. */
 export type DinnerDay = typeof DinnerDay.Type;
 
-/** Maximum number of calendar dates returned by one dinner range read. */
 export const dinnerRangeLimit = 31;
 
-/** HTTP 400 when the half-open dinner range is empty, reversed or too long. */
 export class InvalidDinnerRange extends Schema.TaggedError<
   InvalidDinnerRange,
   { readonly brand: unique symbol }
@@ -118,7 +112,6 @@ export const WeekGroceriesReviewRequest = Schema.Struct({
   }),
 });
 
-/** Decoded inputs to the weekly groceries review. */
 export type WeekGroceriesReviewRequest = typeof WeekGroceriesReviewRequest.Type;
 
 const groceriesDay = Schema.Struct({
@@ -166,10 +159,8 @@ export const WeekGroceriesReview = Schema.Struct({
   ingredients: Schema.Array(ingredientGroup),
 });
 
-/** Decoded weekly groceries review and its opaque revision. */
 export type WeekGroceriesReview = typeof WeekGroceriesReview.Type;
 
-/** Explicit commit of individual ingredient lines against a reviewed plan and destination. */
 export const WeekGroceriesCommit = Schema.Struct({
   ...WeekGroceriesReviewRequest.fields,
   requestId: ListId,
@@ -179,25 +170,20 @@ export const WeekGroceriesCommit = Schema.Struct({
   }),
 });
 
-/** Decoded weekly groceries commit, including its replay key. */
 export type WeekGroceriesCommit = typeof WeekGroceriesCommit.Type;
 
-/** Durable result mapping the selected ingredient lines to their new list items. */
 export const WeekGroceriesReceipt = Schema.Struct({
   listId: ListId,
   added: Schema.Array(Schema.Struct({ ingredientId: groceryId, itemId: ListId })),
 });
 
-/** Decoded weekly groceries commit receipt. */
 export type WeekGroceriesReceipt = typeof WeekGroceriesReceipt.Type;
 
-/** HTTP 400 for a week outside the date range or an invalid pantry or selection ID. */
 export class InvalidWeekGroceries extends Schema.TaggedError<
   InvalidWeekGroceries,
   { readonly brand: unique symbol }
 >()("InvalidWeekGroceries", { reason: Schema.Literals(["week", "pantry", "selection"]) }) {}
 
-/** HTTP 409 when the dinner plan, recipes or destination changed since review. */
 export class WeekGroceriesChanged extends Schema.TaggedError<
   WeekGroceriesChanged,
   { readonly brand: unique symbol }
@@ -213,7 +199,6 @@ const dateParams = { date: DateString };
 
 const mealParams = { mealId: MealId };
 
-/** Date-keyed dinner planning, including reads of empty slots and conditional replacement. */
 export class DinnersGroup extends HttpApiGroup.make("dinners").add(
   HttpApiEndpoint.get("list", "/api/dinners", {
     query: { from: DateString, to: DateString },
@@ -250,7 +235,6 @@ export class DinnersGroup extends HttpApiGroup.make("dinners").add(
   ),
 ) {}
 
-/** Reusable meal library with client-generated IDs and version-checked updates. */
 export class MealsGroup extends HttpApiGroup.make("meals").add(
   HttpApiEndpoint.get("list", "/api/meals", { success: Schema.Array(Meal) }),
   HttpApiEndpoint.get("get", "/api/meals/:mealId", {

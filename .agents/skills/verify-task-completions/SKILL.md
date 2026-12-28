@@ -255,7 +255,7 @@ Files covered, in fingerprint order:
 - `apps/server/src/departure-preparation/store.ts`
 - `packages/domain/src/tasks.ts`
 
-**Covered fingerprint:** `sha256:51c6edfa26cfcab026522fe5a1b46c3c65e0c3336faf495c9564690f8318c10f`
+**Covered fingerprint:** `sha256:c7dd8cabb933e521aced25f4f5ba467863b8154ca40ef930e0b113d111a0dee9`
 
 To record a new fingerprint:
 

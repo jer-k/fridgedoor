@@ -14,7 +14,6 @@ const numericParts: ReadonlyArray<readonly [string, keyof RRule]> = [
   ["BYSETPOS", "bySetPos"],
 ];
 
-/** Remove ISO date and time separators for compact iCalendar values and UID suffixes. */
 export function compact(value: string): string {
   return value.replace(/[-:]/g, "");
 }

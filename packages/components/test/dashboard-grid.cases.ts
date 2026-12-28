@@ -126,7 +126,6 @@ const DashboardGridExample = Html.component({
     }),
 });
 
-/** Responsive and narrow dashboard fixtures with consumer-owned spans and order. */
 export const DashboardGridCases = Case.make(DashboardGridExample, {
   responsive: { props: { maxColumns: 4, minColumnWidth: 180, gap: 12, width: 880 } },
   narrow: { props: { maxColumns: 4, minColumnWidth: 180, gap: 12, width: 280 } },

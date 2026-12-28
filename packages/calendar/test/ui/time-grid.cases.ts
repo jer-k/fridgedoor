@@ -47,7 +47,6 @@ function coloured(occurrences: ReadonlyArray<Occurrence>) {
   }));
 }
 
-/** A Clock stopped at `instant`, so the now line stays put. */
 export function fixedClock(instant: string) {
   const now = Date.parse(instant);
   const nanos = BigInt(now) * 1_000_000n;
@@ -64,7 +63,6 @@ export function fixedClock(instant: string) {
   });
 }
 
-/** Empty display range used in fixtures and behavior tests. */
 export const emptyGrid: TimeGridProps = {
   view: "week",
   startDay: "2026-11-01",
@@ -73,7 +71,6 @@ export const emptyGrid: TimeGridProps = {
   occurrences: [],
 };
 
-/** Four overlapping appointments on November 1. */
 export const dense = coloured([
   timed("market", "Farmers’ market", "2026-11-01T17:00:00Z", "2026-11-01T19:00:00Z"),
   timed("piano", "Piano lesson", "2026-11-01T17:30:00Z", "2026-11-01T18:30:00Z"),
@@ -81,7 +78,6 @@ export const dense = coloured([
   timed("cafe", "Lunch at Juniper", "2026-11-01T19:00:00Z", "2026-11-01T20:30:00Z"),
 ]);
 
-/** Two distinct clusters with the same number of appointments. */
 export const groupedGrid: TimeGridProps = {
   ...emptyGrid,
   view: "day",
@@ -102,7 +98,6 @@ const multiDay = coloured([
   timed("train", "Overnight train", "2026-11-01T05:00:00Z", "2026-11-01T15:00:00Z"),
 ]);
 
-/** Day with repeated local times and an event that crosses the fold. */
 export const foldGrid: TimeGridProps = {
   ...emptyGrid,
   view: "day",
@@ -114,7 +109,6 @@ export const foldGrid: TimeGridProps = {
   ]),
 };
 
-/** Day with a skipped local hour. */
 export const gapGrid: TimeGridProps = {
   ...emptyGrid,
   view: "day",
@@ -126,7 +120,6 @@ export const gapGrid: TimeGridProps = {
   ]),
 };
 
-/** Three-day display with spanning bars and overflow. */
 export const multiDayGrid: TimeGridProps = {
   ...emptyGrid,
   dayCount: 3,
@@ -134,7 +127,6 @@ export const multiDayGrid: TimeGridProps = {
   selectedDay: "2026-11-02",
 };
 
-/** A household week of all-day and timed appointments. */
 export const demos = [
   ...multiDay,
   ...dense.filter(({ occurrence }) => occurrence.id !== "dentist"),
@@ -162,7 +154,6 @@ interface WeekFrame {
   } | null;
 }
 
-/** The fixture scrolls the whole week, including partially visible keyboard targets. */
 const RevealWeekTarget = Mount.make("RevealWeekTarget", {}, (frame: WeekFrame) =>
   Effect.callback<never>((_, signal) => {
     frame.addEventListener(
@@ -177,7 +168,6 @@ const RevealWeekTarget = Mount.make("RevealWeekTarget", {}, (frame: WeekFrame) =
   }),
 );
 
-/** Consumer markup shared by the examples, demos and Scene. */
 export function TimeGridMarkup<M>(
   h: Html.Tags<M>,
   timeGrid: Component.Headless.Parts<typeof TimeGrid>,
@@ -383,7 +373,6 @@ const TimeGridExample = Component.provide(example("TimeGridExample"), (props) =>
 
 const TimeGridDemo = Component.provide(example("TimeGridDemo", true), onDate, { local: true });
 
-/** TimeGrid workbench fixtures for layout, clock and interaction tests. */
 export const TimeGridCases = Case.make(TimeGridExample, {
   empty: { props: { grid: emptyGrid } },
   "dense-overlaps": {
@@ -415,7 +404,6 @@ export const TimeGridCases = Case.make(TimeGridExample, {
   },
 });
 
-/** A household schedule for the Workbench and Storybook. */
 export const TimeGridDemos = Case.make(TimeGridDemo, {
   household: {
     props: {

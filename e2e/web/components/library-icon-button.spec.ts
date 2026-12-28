@@ -18,7 +18,6 @@ const open = async (page: Page, density: string) => {
   return { trigger, dialog: page.getByRole("dialog", { name: "Grocery list options" }) };
 };
 
-/** Every way a person presses a trigger. `force` presses one marked disabled. */
 const pressDisabled = async (page: Page, name: string) => {
   const trigger = page.getByRole("button", { name });
 

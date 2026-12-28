@@ -13,10 +13,8 @@ import {
   trackPopupInput,
 } from "./internal/popup-look.ts";
 
-/** Turns a `Button` into the menu's trigger, as in `Button(h, { label: "More", part })`. */
 export type MenuPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
-/** One thing the menu does, such as "Skip today". */
 export type MenuAction<M> = {
   /**
    * Unique among all of the menu's actions, in every group. It names one action:
@@ -28,7 +26,6 @@ export type MenuAction<M> = {
   readonly icon?: IconGlyph | undefined;
   /** Sent once when the action is picked, before `onClose`. */
   readonly onPress: NoInfer<M>;
-  /** `"danger"` for an action that destroys something, such as "Delete". */
   readonly tone?: "danger" | undefined;
   /** Shown muted. It can be highlighted, as screen readers expect, but not picked. */
   readonly disabled?: boolean | undefined;
@@ -37,7 +34,6 @@ export type MenuAction<M> = {
   readonly choices?: never;
 };
 
-/** Actions under a heading, such as "Move to…". */
 export type MenuGroup<M> = {
   /** Unique among the menu's groups. */
   readonly key: string;
@@ -50,7 +46,6 @@ export type MenuGroup<M> = {
   readonly choices?: never;
 };
 
-/** One of the values a `MenuChoices` offers, such as "By person". */
 export type MenuChoice<M> = {
   /** Unique among all of the menu's actions and choices. */
   readonly key: string;
@@ -69,7 +64,6 @@ export type MenuChoice<M> = {
 export type MenuChoices<M> = {
   /** Unique among the menu's groups. */
   readonly key: string;
-  /** Names the group, such as "View". */
   readonly title: string;
   /** Keeps `title` for assistive technology and draws no heading. */
   readonly titleHidden?: boolean | undefined;
@@ -83,15 +77,9 @@ export type MenuChoices<M> = {
   readonly disabled?: never;
 };
 
-/**
- * What a menu shows and does. There is no way to add classes or styles, and no
- * submenus, checkboxes or free content. The only checkable items are those of a
- * `MenuChoices`.
- */
 export type MenuOptions<M, RT> = {
   /** Unique on the page and stable across renders, since lists draw many menus. */
   readonly id: string;
-  /** Whether the menu shows. The caller owns it. */
   readonly open: boolean;
   readonly onOpen: NoInfer<M>;
   /**
@@ -104,7 +92,6 @@ export type MenuOptions<M, RT> = {
   readonly trigger: (part: MenuPart<M>) => View.Element<M, RT>;
   /** In order. A separator is drawn wherever a group or a `MenuChoices` begins or ends. */
   readonly items: ReadonlyArray<MenuAction<M> | MenuGroup<M> | MenuChoices<M>>;
-  /** The edge of the trigger the menu lines up with, `"start"` by default. */
   readonly align?: "start" | "end" | undefined;
 };
 

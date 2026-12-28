@@ -113,7 +113,6 @@ const MonthPagerExample = Html.component({
     ),
 });
 
-/** Previous, current and next MonthGrid pages composed through Pager. */
 export const MonthPagerCases = Case.make(MonthPagerExample, {
   swipe: {},
 });

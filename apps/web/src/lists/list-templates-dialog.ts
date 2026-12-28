@@ -104,7 +104,6 @@ const Events = UiSchema.TaggedEnum({ OpenedTemplates: {}, CreatedList: { listId:
 
 export { Message as ListTemplatesMessage };
 
-/** The explanation shared by the confirmation buttons. */
 const explanationId = "lists-template-explanation";
 
 const TemplateTitle = Html.ref("TemplateTitle", "h2");
@@ -207,9 +206,7 @@ const Model = Schema.Struct({
   retry: Schema.NullOr(Attempt),
   error: Schema.NullOr(Schema.String),
   notice: Schema.NullOr(Schema.String),
-  /** Whether the dialog is asking about a typed name before it closes. */
   asking: Schema.Boolean,
-  /** Closed through that question, with the panel kept so it leaves with its content. */
   discarded: Schema.Boolean,
 });
 
@@ -235,7 +232,6 @@ function isOpen({ panel, discarded }: typeof Model.Type) {
   return !discarded && !Panel.guards.Closed(panel);
 }
 
-/** Whether closing would lose a name someone typed. A delete has none. */
 function hasDraft({ panel, listName }: typeof Model.Type) {
   return Panel.match(panel, {
     Closed: () => false,

@@ -278,6 +278,9 @@ importers:
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
+      oxc-parser:
+        specifier: 0.155.0
+        version: 0.155.0
       oxfmt:
         specifier: ^0.72.0
         version: 0.72.0

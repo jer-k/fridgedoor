@@ -1,9 +1,7 @@
 import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
 
-/** Calendar display time zone shared by the recipes. */
 export const zone = "America/Los_Angeles";
 
-/** Start of the first displayed week. */
 export const weekStart = "2026-11-01";
 
 const start = UtcValue.make({ value: "2026-11-02T18:00:00Z" });
@@ -47,5 +45,4 @@ const sample: ReadonlyArray<Occurrence> = [
   },
 ];
 
-/** Sample occurrences spanning two weeks, shared by the paging cases. */
 export const sampleItems = sample.map((occurrence) => ({ occurrence, colour: "#5682ce" }));

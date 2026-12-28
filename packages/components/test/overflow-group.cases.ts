@@ -86,7 +86,6 @@ const wide = { label: "Hike packing list", items: [...widths.keys()], width: 460
 
 export const narrowProps = { ...wide, width: 268 };
 
-/** Example packing list at several available widths. */
 export const OverflowGroupCases = Case.make(OverflowGroupExample, {
   wide: { props: wide },
   narrow: { props: narrowProps },

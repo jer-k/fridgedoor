@@ -107,5 +107,4 @@ const WeekPagerExample = Html.component({
     }),
 });
 
-/** Horizontal Pager whose pages contain independently scrolling time grids. */
 export const WeekPagerCases = Case.make(WeekPagerExample, { "time-grid": {} });

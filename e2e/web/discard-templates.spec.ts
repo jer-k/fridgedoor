@@ -6,7 +6,6 @@ import { settledSheet } from "../support/settled-sheet.ts";
 
 const dialogNamed = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 
-/** Checks the whole page, or only the question while the dialog behind it is inert. */
 async function axe(page: Page, only?: "question") {
   const builder = new AxeBuilder({ page });
   const results = await (only ? builder.include("[role=alertdialog]") : builder).analyze();

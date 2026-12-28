@@ -25,5 +25,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change a dashboard value with the buttons or Controls and watch the number catch up. */
 export const DashboardValue: StoryObj = {};

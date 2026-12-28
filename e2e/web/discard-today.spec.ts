@@ -43,11 +43,9 @@ function layout(page: Page) {
   };
 }
 
-/** The browser's display ID, which the page has stored once Today's layout can be customized. */
 const displayId = (page: Page) =>
   page.evaluate(() => window.localStorage.getItem("fridgedoor.display-id") ?? "");
 
-/** Checks the whole page, or only the question while the editor behind it is inert. */
 async function axe(page: Page, only?: "question") {
   const builder = new AxeBuilder({ page });
   const results = await (only ? builder.include("[role=alertdialog]") : builder).analyze();

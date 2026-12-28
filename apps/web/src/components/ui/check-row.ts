@@ -23,13 +23,10 @@ const stateTones = {
   warning: "text-warning",
 };
 
-/** What one row shows and does. There is no way to add classes or styles. */
 export type CheckRowOptions<M, R> = {
-  /** Identifies the row among its siblings. */
   readonly key: string;
   /** What gets ticked off, such as "Unload the dishwasher". Line breaks show. */
   readonly title: string;
-  /** A second line under the title, such as who and when. */
   readonly detail?: string | undefined;
   /**
    * The spoken name, when the title and detail joined by a comma don't say it
@@ -40,9 +37,7 @@ export type CheckRowOptions<M, R> = {
   readonly state?: string | undefined;
   /** Use `warning` for a state someone should act on, such as "Late" or "Missed". */
   readonly stateTone?: keyof typeof stateTones | undefined;
-  /** Whether the row is finished. The caller owns it. */
   readonly checked: boolean;
-  /** Maps a press to a message. The box moves only when `checked` does. */
   readonly onToggle: (checked: boolean) => NoInfer<M> | undefined;
   /**
    * The row can't be changed right now, as while it saves. It keeps focus and
@@ -59,11 +54,8 @@ export type CheckRowOptions<M, R> = {
    * wall display, where height is short.
    */
   readonly detailBeside?: boolean | undefined;
-  /** Leaves space above the row, such as before the first finished item of a list. */
   readonly separated?: boolean | undefined;
-  /** Buttons beside the row, such as "Move". They are not part of the checkbox. */
   readonly trailing?: View.Content<M, R> | undefined;
-  /** Gives the caller a ref to the checkbox, such as to focus it. */
   readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
   /**
    * What a press would do now, for a page that uses `GuardCompletionPress`.

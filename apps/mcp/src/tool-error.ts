@@ -25,7 +25,6 @@ export class HouseholdToolError extends Schema.TaggedError<
   issues: Schema.optionalKey(Schema.Array(DecodeIssue)),
 }) {}
 
-/** The error types depend on the endpoint invoked through the generated API client. */
 export type ApiFailure =
   | HttpClientError.HttpClientError
   | Schema.SchemaError

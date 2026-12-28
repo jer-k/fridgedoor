@@ -291,7 +291,6 @@ export const LibraryIconButtonExample = Html.component({
 
 const more = { label: "More", icon: "ellipsis", variant: "secondary" as const };
 
-/** Icon button props for the workbench, the story and tests. */
 export const iconButtonExamples = {
   secondary: { props: more },
   primary: { props: { label: "Add dinner", icon: "plus", variant: "primary" } },
@@ -320,10 +319,8 @@ export const iconButtonExamples = {
   },
 } as const;
 
-/** Icon button states as cases. */
 export const IconButtonCases = Case.make(LibraryIconButtonExample, iconButtonExamples);
 
-/** Every variant and state of Icon button, for the library overview. */
 export const IconButtonShowcase = Html.component({
   name: "IconButtonShowcase",
   model,
@@ -389,7 +386,6 @@ export const IconButtonShowcase = Html.component({
   },
 });
 
-/** Icon button's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Actions",
   name: "Icon button",

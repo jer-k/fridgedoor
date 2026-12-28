@@ -69,7 +69,6 @@ const MarqueeExample = Html.component({
     }),
 });
 
-/** A synthetic notice strip with overflowing and fitting variations. */
 export const MarqueeCases = Case.make(MarqueeExample, {
   notices: { props: { ...props, short: false } },
   fitting: { props: { ...props, short: true } },

@@ -8,7 +8,6 @@ import type { DialogPart } from "./dialog.ts";
 import { DialogPanel, dialogPopup } from "./internal/dialog-panel.ts";
 import "./confirm-dialog.css";
 
-/** Focuses the first of these that takes it, and tidies up once focus moves on. */
 const focusFirstOf = (elements: ReadonlyArray<HTMLElement>) => {
   for (const element of elements) {
     if (!element.isConnected) continue;
@@ -71,23 +70,16 @@ const KeepFocus = Mount.makeStream("ConfirmDialogKeepFocus", { args: {} }, (node
   ),
 );
 
-/**
- * What a confirm dialog asks and does. It takes no content of its own, no
- * third button, and no classes or styles.
- */
 export type ConfirmDialogOptions<M, RT> = {
   /**
    * Pairs with a kit `DialogTrigger` drawn elsewhere, as its `popupId`. Two
    * dialogs drawn by one component, nested ones included, each need their own.
    */
   readonly id?: string | undefined;
-  /** Whether the dialog shows. The caller owns it. */
   readonly open: boolean;
-  /** The question, such as "Delete this recipe?". */
   readonly title: string;
   /** What will happen, in plain words. It is read out with the question. */
   readonly message: string;
-  /** The button that does it. */
   readonly confirm: {
     /** Names the action, such as "Delete recipe". Never "OK" or "Yes". */
     readonly label: string;
@@ -95,7 +87,6 @@ export type ConfirmDialogOptions<M, RT> = {
     /** Defaults to `danger`. Use `primary` when nothing is lost. */
     readonly tone?: "danger" | "primary" | undefined;
   };
-  /** Defaults to "Cancel". */
   readonly cancelLabel?: string | undefined;
   /** Sent for Cancel, Escape and Android back. An outside press sends nothing. */
   readonly onCancel: NoInfer<M>;
@@ -111,11 +102,9 @@ export type ConfirmDialogOptions<M, RT> = {
   readonly error?: string | undefined;
   /** The `id` of the trigger drawn elsewhere that the dialog is open for. */
   readonly triggerId?: string | null | undefined;
-  /** How a trigger drawn elsewhere was pressed. */
   readonly openMethod?: DialogInteraction | null | undefined;
 } & (
   | {
-      /** Draws the button that opens the dialog. */
       readonly trigger: (part: DialogPart<M>) => View.Element<M, RT>;
       readonly onOpen: NoInfer<M>;
     }

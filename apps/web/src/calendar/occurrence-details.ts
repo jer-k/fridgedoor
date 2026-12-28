@@ -9,16 +9,13 @@ import { Text } from "#components/ui/text";
 
 type OccurrenceRead = AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown> | undefined;
 
-/** A permanent read failure can no longer support an open occurrence snapshot. */
 export const isFinalOccurrenceFailure = (result: OccurrenceRead) =>
   result !== undefined && AsyncResult.isFailure(result) && !isTransientRead(result);
 
-/** An empty settled result is distinct from a result that is still loading or failed. */
 export function settledOccurrences(result: OccurrenceRead) {
   return result && AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
 }
 
-/** Keep the opener's day when the occurrence still appears there. */
 export function occurrenceDay(
   occurrence: Occurrence,
   days: ReadonlyArray<string>,
@@ -43,7 +40,6 @@ function failedRead<M>(h: Html.H<M>, message: string, label: string, retry: M) {
   });
 }
 
-/** Explain why the saved occurrence is read-only while its replacement is unavailable. */
 export function occurrenceDetailsStatus<M>(h: Html.H<M>, result: OccurrenceRead, retry: M) {
   return result && AsyncResult.isFailure(result)
     ? failedRead(h, "Couldn’t refresh this event.", "Retry event details", retry)

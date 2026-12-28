@@ -19,7 +19,6 @@ const tones = {
  */
 export type BadgeTone = keyof typeof tones;
 
-/** Every badge tone, for showcases and controls. */
 export const badgeTones: ReadonlyArray<BadgeTone> = ["neutral", "accent", "warning", "danger"];
 
 /**
@@ -27,19 +26,11 @@ export const badgeTones: ReadonlyArray<BadgeTone> = ["neutral", "accent", "warni
  * color and icon only support it. There is no way to add classes or styles.
  */
 export interface BadgeOptions {
-  /** The visible text, such as "Done", "Late" or "3 left". */
   readonly label: string;
-  /** Defaults to `neutral`. */
   readonly tone?: BadgeTone | undefined;
-  /** A decorative icon before the label. */
   readonly icon?: IconGlyph | undefined;
 }
 
-/**
- * A short label keeps its natural width on one line, even beside a long
- * neighbor. A longer one may wrap, and a very long unbroken word may break
- * anywhere.
- */
 const sizing = (label: string) => {
   if (label.length <= 20) return { badge: "shrink-0", text: "min-w-0" };
 

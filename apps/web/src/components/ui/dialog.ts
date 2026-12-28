@@ -8,23 +8,14 @@ import {
   type DialogDescription,
 } from "./internal/dialog-panel.ts";
 
-/**
- * Turns a `Button` into the dialog's opener or a way out of it, as in
- * `Button(h, { label: "Cancel", part: close })`.
- */
 export type DialogPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
-/**
- * What a dialog shows and does. There is no way to add classes or styles:
- * the panel is centered on wide screens and a bottom sheet on phones.
- */
 export type DialogOptions<M, RC, RA, RT> = {
   /**
    * Pairs with a kit `DialogTrigger` drawn elsewhere, as its `popupId`. Two
    * dialogs drawn by one component, nested ones included, each need their own.
    */
   readonly id?: string | undefined;
-  /** Whether the dialog shows. The caller owns it, and may refuse a close. */
   readonly open: boolean;
   readonly title: string;
   /** Focus the heading after a step changes without changing initial focus or Tab order. */
@@ -33,7 +24,6 @@ export type DialogOptions<M, RC, RA, RT> = {
   readonly description?: DialogDescription | undefined;
   /** Sent for Escape, an outside press, Android back and close buttons. */
   readonly onClose: NoInfer<M>;
-  /** Sent when the form is submitted, with Enter or a submit button. */
   readonly onSubmit?: NoInfer<M> | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
   /**
@@ -45,17 +35,14 @@ export type DialogOptions<M, RC, RA, RT> = {
     close: DialogPart<M>,
     initialFocus: DialogPart<M>,
   ) => ReadonlyArray<View.Input<M, RA>>;
-  /** The `id` of the trigger drawn elsewhere that the dialog is open for. */
   readonly triggerId?: string | null | undefined;
   /** How a trigger drawn elsewhere was pressed, so touch opens no keyboard. */
   readonly openMethod?: DialogInteraction | null | undefined;
-  /** For editors, where a stray press must not close the dialog. */
   readonly keepOpenOnOutsidePress?: boolean | undefined;
   /** For read-only views: initial focus goes to the title, not the first control. */
   readonly focusTitle?: boolean | undefined;
 } & (
   | {
-      /** Draws the button that opens the dialog. */
       readonly trigger: (part: DialogPart<M>) => View.Element<M, RT>;
       readonly onOpen: NoInfer<M>;
     }

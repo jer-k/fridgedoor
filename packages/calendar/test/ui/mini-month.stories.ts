@@ -19,5 +19,4 @@ const meta: Meta<MiniMonthProps> = {
 
 export default meta;
 
-/** A compact month navigator that marks busy days. */
 export const MiniMonthNavigator: StoryObj<MiniMonthProps> = { name: "Mini month" };

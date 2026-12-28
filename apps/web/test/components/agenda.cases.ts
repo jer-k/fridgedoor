@@ -72,7 +72,6 @@ const occurrences = [
   }),
 ];
 
-/** Synthetic expanded events with the same metadata fields used by a live consumer. */
 export const agendaProps: AgendaProps = {
   range,
   zone,

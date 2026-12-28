@@ -76,7 +76,6 @@ const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: str
 
 type TaskScene = Effect.Success<ReturnType<typeof scene>>;
 
-/** The Board view picker is mounted before the individual row menus. */
 function expectRowMenus(board: TaskScene) {
   const rows = Locator.inside(
     Locator.attr("data-part", "task-slot-menu"),
@@ -501,7 +500,6 @@ const charlie = exampleOccurrence("Charlie", { assignees: ["ada"] });
 
 const threeTasks = definitions([alpha, bravo, charlie]);
 
-/** Charlie asked to move up twice, with the first save still on its way. */
 const twoStepsQueued = Effect.gen(function* () {
   const board = yield* scene(alpha);
 
@@ -591,7 +589,6 @@ it.effect("leaves every box on while a move is being saved and sends no tick", (
   }),
 );
 
-/** Alpha, Bravo and Charlie in Ada's column, before anything is saved. */
 const threeChores = Effect.gen(function* () {
   const board = yield* scene(alpha);
 

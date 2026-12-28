@@ -20,5 +20,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Move calendar occurrences onto timed slots or dates in the all-day row. */
 export const Week: StoryObj = {};

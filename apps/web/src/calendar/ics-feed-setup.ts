@@ -51,7 +51,6 @@ const issueText = {
   unconfirmed: "Couldn’t confirm the subscription. Retry with the same choices when connected.",
 } satisfies Record<typeof Issue.Type, string>;
 
-/** Actions and safe outcomes for setting up a provisioned ICS feed. */
 export const IcsFeedSetupMessage = UiSchema.TaggedEnum({
   ClickedAddSubscription: {},
   SelectedFeed: { aliasId: IcsFeedAliasId },
@@ -66,7 +65,6 @@ export const IcsFeedSetupMessage = UiSchema.TaggedEnum({
 
 const Message = IcsFeedSetupMessage;
 
-/** Refetches the provisioned feeds and members. */
 export class RefreshIcsFeedChoices extends Command.Service<RefreshIcsFeedChoices>()(
   "calendar/RefreshIcsFeedChoices",
   { args: {}, invalidates: () => [ListIcsFeedAliases, ListMembers] },
@@ -74,7 +72,6 @@ export class RefreshIcsFeedChoices extends Command.Service<RefreshIcsFeedChoices
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-/** Subscribes by opaque alias ID using the initial owner and time zone. */
 export class SubscribeIcsFeed extends Command.Service<SubscribeIcsFeed>()(
   "calendar/SubscribeIcsFeed",
   {
@@ -142,7 +139,6 @@ function selectedOwner(value: string) {
   return isMemberId(ownerId) ? Message.SelectedOwner({ ownerId }) : undefined;
 }
 
-/** Inline Calendar Settings setup for a provisioned ICS feed. */
 export const IcsFeedSetupNoDeps = Html.component({
   name: "IcsFeedSetup",
   props: Schema.Struct({
@@ -511,7 +507,6 @@ export const IcsFeedSetupNoDeps = Html.component({
   },
 });
 
-/** Guided subscription setup with the typed household API and catalog query. */
 export const IcsFeedSetup = IcsFeedSetupNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(

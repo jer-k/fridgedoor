@@ -49,7 +49,6 @@ async function settled(page: Page) {
   );
 }
 
-/** Where the divider's color is painted, as distances above the body's clipping edge. */
 async function paintedLine(page: Page) {
   const body = page.locator(".fd-dialog-body");
 

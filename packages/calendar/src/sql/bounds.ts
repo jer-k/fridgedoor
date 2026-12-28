@@ -31,7 +31,6 @@ function upper(value: TimeValue) {
   return instant(value, "UTC").epochMilliseconds + (isReadZoneTime(value) ? day : 0);
 }
 
-/** Parse instant endpoints and validate ordering, read zone and positive integer limit before querying SQL bounds. */
 export function validateRange(range: ExpandRange) {
   return Effect.try({
     try: () => {

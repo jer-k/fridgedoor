@@ -14,7 +14,6 @@ export const AdminAccess = Schema.Struct({
   householdPhotos: Schema.optionalKey(Schema.Literal(true)),
 });
 
-/** Decoded access mode without any administrator identity or credentials. */
 export type AdminAccess = typeof AdminAccess.Type;
 
 const version = Schema.Natural.check(Schema.isLessThanOrEqualTo(2_147_483_647));
@@ -24,7 +23,6 @@ const name = Schema.Trimmed.check(Schema.isBetweenLength(1, 100));
 /** One household per installation. A name is absent until the first save. */
 export const AdminHousehold = Schema.Struct({ name: Schema.NullOr(name), version });
 
-/** Household details and optimistic revision. */
 export type AdminHousehold = typeof AdminHousehold.Type;
 
 /** The browser must authenticate with the installation administrator credentials. */
@@ -39,7 +37,6 @@ export class AdminForbidden extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("AdminForbidden", {}) {}
 
-/** Server-side gate for administration and existing household mutations. */
 export class AdminGate extends HttpApiMiddleware.Service<AdminGate>()("fridgedoor/AdminGate", {
   security: { basic: HttpApiSecurity.basic },
   error: [
@@ -50,7 +47,6 @@ export class AdminGate extends HttpApiMiddleware.Service<AdminGate>()("fridgedoo
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
-/** Installation capabilities and administrator-only household details. */
 export class AdminGroup extends HttpApiGroup.make("admin").add(
   HttpApiEndpoint.get("access", "/api/admin/access", { success: AdminAccess }),
   HttpApiEndpoint.get("get", "/api/admin", {

@@ -39,7 +39,6 @@ function versionIndex(history: string[], version: string) {
   return history.push(version) - 1;
 }
 
-/** Project database rows, board reads and store responses into the bounded TLA+ workload. */
 export function completionTrace(
   entries: readonly CompletionTraceEntry[],
   mode: "personal" | "cycle",

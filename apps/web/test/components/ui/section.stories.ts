@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the title, detail, action and contents with Controls. */
 export const Section: StoryObj = {};

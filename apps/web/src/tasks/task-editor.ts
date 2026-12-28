@@ -367,9 +367,7 @@ function ScheduleFields(
 }
 
 const TaskEditorProps = Schema.Struct({
-  /** Set to false to close the editor. Keep it mounted, so it closes with its content. */
   open: Schema.optionalKey(Schema.Boolean),
-  /** The control to focus after closing. */
   triggerId: Schema.optional(Schema.String),
   readOnly: Schema.optionalKey(Schema.Boolean),
   task: Schema.Union([Task, Schema.Null, EditorItemStatus]),
@@ -396,17 +394,13 @@ const TaskEditorModel = Schema.Struct({
   deleted: Schema.Boolean,
   busy: Schema.Boolean,
   confirming: Schema.Boolean,
-  /** The name of the task this editor is deleting, so it stays shown while closing. */
   removing: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
-  /** The draft as the editor opened, to tell whether anything changed. */
   opened: Schema.String,
   dateDraft: DateDraft,
-  /** Whether the editor is asking about the changes before it closes. */
   asking: Schema.Boolean,
 });
 
-/** What a person can change here. The order of choices makes no difference. */
 function draftText({
   title,
   icon,

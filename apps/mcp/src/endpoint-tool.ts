@@ -162,7 +162,6 @@ function deriveOutput(endpoint: Endpoint, output: string | undefined) {
   return { schema, wrap: (value: ApiValue) => value };
 }
 
-/** Derive the tool schema and request mapping from a selected HttpApi endpoint. */
 export function endpointTool(
   endpoint: Endpoint,
   name: string,
@@ -200,7 +199,6 @@ export function endpointTool(
 
 type Groups = typeof FridgedoorApi.groups;
 
-/** Select endpoint and client method together, using only keys present in the household contract. */
 export function area<Group extends keyof Groups>(group: Group) {
   return <Id extends keyof Groups[Group]["endpoints"] & keyof Client[Group] & string>(
     id: Id,

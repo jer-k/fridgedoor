@@ -35,13 +35,11 @@ export const MiniMonthEvents = UiSchema.TaggedEnum({
 /** A decoded MiniMonth event. */
 export type MiniMonthEvents = typeof MiniMonthEvents.Type;
 
-/** Messages adapted from UI Kit Calendar events. */
 export const MiniMonthMessage = UiSchema.TaggedEnum({
   PressedDay: { day: DateString },
   RequestedMonth: { month: DisplayMonth },
 });
 
-/** Shared headless definition for the navigator and interaction tests. */
 export const MiniMonthDef = Html.component({
   name: "MiniMonth",
   props: MiniMonthProps,
@@ -51,7 +49,6 @@ export const MiniMonthDef = Html.component({
   restore: false,
 });
 
-/** The MiniMonth `init` and `update` handlers that miniMonthBehavior provides. */
 export type MiniMonthBehavior = {
   readonly init: () => object;
   readonly update: {
@@ -67,7 +64,6 @@ export type MiniMonthBehavior = {
   };
 };
 
-/** Wrapper behavior shared with the MiniMonth story. */
 export const miniMonthBehavior: MiniMonthBehavior = {
   init: () => ({}),
   update: {

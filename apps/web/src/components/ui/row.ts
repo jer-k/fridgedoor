@@ -4,16 +4,12 @@ import { dress, gapClasses, type Gap } from "./internal/piece.ts";
 
 export { gaps, type Gap } from "./internal/piece.ts";
 
-/** How a row's children line up from top to bottom. */
 export type RowAlign = "center" | "start" | "baseline";
 
-/** Where a row's children sit from side to side. */
 export type RowJustify = "start" | "between" | "end";
 
-/** Every alignment, for showcases and controls. */
 export const rowAligns: ReadonlyArray<RowAlign> = ["center", "start", "baseline"];
 
-/** Every justification, for showcases and controls. */
 export const rowJustifies: ReadonlyArray<RowJustify> = ["start", "between", "end"];
 
 const aligns: Record<RowAlign, string> = {
@@ -33,11 +29,8 @@ const growing = {
   last: "*:last:min-w-0 *:last:flex-1 *:last:basis-28",
 };
 
-/** What a row holds. There is no way to add classes or styles. */
 export interface RowOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
-  /** Drawn side by side in reading order, moving to a new line when they don't fit. */
   readonly children: C;
-  /** The space between children, and between lines. Defaults to `medium`. */
   readonly gap?: Gap | undefined;
   /** Use `baseline` for text of different sizes, and `start` beside text that wraps. Defaults to `center`. */
   readonly align?: RowAlign | undefined;

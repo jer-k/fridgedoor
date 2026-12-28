@@ -159,7 +159,6 @@ const closedEditor = {
 
 const focusMealPanel = HtmlCommand.focus(MealPanel, () => Component.noop);
 
-/** Scrolls the dialog's content back to its top, under the title, as a focused heading did. */
 const showMealPanelTop = HtmlCommand.scrollIntoView(MealPanel, () => Component.noop, {
   block: "start",
 });

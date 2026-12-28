@@ -23,5 +23,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Update the sample inventory by pulling down on touch or pressing Refresh pantry. */
 export const Pantry: StoryObj = {};

@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Choose the actions with Controls, then open it from its trigger. */
 export const Menu: StoryObj = {};

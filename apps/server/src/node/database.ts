@@ -27,11 +27,9 @@ export const clientLayer = (url: string): Layer.Layer<SqlClient.SqlClient, SqlEr
   return SqliteClient.layer({ filename: url });
 };
 
-/** A migrated database for tests and scripts. */
 export const layerUrl = (url: string, prefix = "calendar_") =>
   migratedDatabase(clientLayer(url), prefix);
 
-/** The SqlClient from DATABASE_URL, migrated before anything uses it. */
 export const DatabaseLive = Layer.unwrap(
   Effect.gen(function* () {
     const url = yield* DatabaseUrl;

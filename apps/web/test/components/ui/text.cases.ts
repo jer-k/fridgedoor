@@ -36,7 +36,6 @@ export const TextExample = Html.component({
 
 const sentence = "Recycling goes out on Tuesday night.";
 
-/** Text props for the workbench, the story and tests. */
 export const textExamples = {
   plain: { props: { text: sentence } },
   caption: { props: { text: "Kit · Evening", size: "caption", tone: "muted" } },
@@ -45,7 +44,6 @@ export const textExamples = {
   rtl: { props: { text: sentence, rtl: true } },
 } as const;
 
-/** Text states as cases. */
 export const TextCases = Case.make(TextExample, textExamples);
 
 const toneWords: Record<TextTone, string> = {
@@ -56,7 +54,6 @@ const toneWords: Record<TextTone, string> = {
   danger: "Couldn't save the list",
 };
 
-/** Every state of Text, for the library overview. */
 export const TextShowcase = Html.component({
   name: "TextShowcase",
   model: Schema.Struct({}),
@@ -96,8 +93,6 @@ export const TextShowcase = Html.component({
     ),
 });
 
-/** The Text showcase by itself, for browser tests and pictures. */
 export const TextShowcaseCases = Case.make(TextShowcase, { all: {} });
 
-/** Text's entry in the library overview. */
 export const showcase: Showcase = { group: "Display", name: "Text", component: TextShowcase };

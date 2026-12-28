@@ -182,7 +182,6 @@ const DraggableWeek = Html.component({
   },
 });
 
-/** A week of local and read-only events, with pointer and keyboard moves. */
 export const DraggableWeekCases = Case.make(DraggableWeek, {
   week: { props: { keyboard: true } },
 });

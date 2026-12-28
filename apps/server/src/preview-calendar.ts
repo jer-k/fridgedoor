@@ -77,7 +77,6 @@ function time(value: string) {
     : DateValue.make({ value });
 }
 
-/** This copy has no provider identifiers, account, polling schedule or write grant. */
 export function previewCalendar() {
   const events = snapshot.map(([title, location, start, end, weeks], index): Event => ({
     calendarId: previewCalendarId,

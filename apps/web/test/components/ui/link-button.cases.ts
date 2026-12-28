@@ -59,7 +59,6 @@ export const LinkButtonExample = Html.component({
 
 const plain = { label: "Open tasks", href, variant: "secondary" as const };
 
-/** Link button props for the workbench, the story and tests. */
 export const linkButtonExamples = {
   primary: { props: { ...plain, variant: "primary" } },
   secondary: { props: plain },
@@ -92,10 +91,8 @@ export const linkButtonExamples = {
   },
 } as const;
 
-/** Link button states as cases. */
 export const LinkButtonCases = Case.make(LinkButtonExample, linkButtonExamples);
 
-/** Every variant of Link button, for the library overview. */
 export const LinkButtonShowcase = Html.component({
   name: "LinkButtonShowcase",
   model,
@@ -156,7 +153,6 @@ export const LinkButtonShowcase = Html.component({
   },
 });
 
-/** Link button's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Actions",
   name: "Link button",

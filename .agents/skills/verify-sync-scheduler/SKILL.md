@@ -274,4 +274,4 @@ computed by `coverageFingerprint` in `sync-scheduler-spec.ts`.
 
 The main and PR demo snapshot has no subscription row. It never enters the scheduling set. The service rejects changes to that copy before edits or rescheduling.
 
-**Covered fingerprint:** `sha256:2c66aeedd1b17515bf0e7a8a7637fc2fcd1d021ce31aca6bee8ff5f16aecaeae`
+**Covered fingerprint:** `sha256:a90168324c27a784e4661628a026fd4978203a872312f3068d2285cf39db475c`

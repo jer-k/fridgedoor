@@ -2,7 +2,6 @@ const baseWorker = "fridgedoor";
 
 const workersDev = { enabled: true, previewsEnabled: true };
 
-/** Select the local Worker, deployed parent, or named Preview for a stack stage. */
 export function appStage(stage: string, dev: boolean) {
   if (dev) {
     const localStage = stage.toLowerCase().replaceAll("_", "-");

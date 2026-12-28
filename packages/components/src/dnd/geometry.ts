@@ -144,7 +144,6 @@ export const targetAt = (
   return { zone: best.id, placement: placementIn(best, point) };
 };
 
-/** Increases speed from zero inside the edge to maximum at the boundary. */
 const speedAlong = (
   at: number,
   start: number,

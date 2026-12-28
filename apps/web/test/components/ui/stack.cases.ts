@@ -64,7 +64,6 @@ export const StackExample = Html.component({
 
 const errands = ["Return library books", "Buy bin bags", "Water the herbs"];
 
-/** Stack props for the workbench, the story and tests. */
 export const stackExamples = {
   plain: { props: { items: errands } },
   list: { props: { items: errands, as: "list" } },
@@ -74,10 +73,8 @@ export const stackExamples = {
   rtl: { props: { items: errands, rtl: true } },
 } as const;
 
-/** Stack states as cases. */
 export const StackCases = Case.make(StackExample, stackExamples);
 
-/** Every state of Stack, for the library overview. */
 export const StackShowcase = Html.component({
   name: "StackShowcase",
   model: Schema.Struct({}),
@@ -99,8 +96,6 @@ export const StackShowcase = Html.component({
       ),
 });
 
-/** The Stack showcase by itself, for browser tests and pictures. */
 export const StackShowcaseCases = Case.make(StackShowcase, { all: {} });
 
-/** Stack's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Stack", component: StackShowcase };

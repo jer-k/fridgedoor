@@ -31,5 +31,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Open and close a thumbnail to see the viewer transition with the selected styles. */
 export const Photos: StoryObj = {};

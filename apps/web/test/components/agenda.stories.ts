@@ -23,5 +23,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Household plans with selection controlled by the parent. */
 export const HouseholdAgenda: StoryObj<Args> = { name: "Household agenda" };

@@ -18,7 +18,6 @@ export const unavailable = () =>
     { status: 503 },
   );
 
-/** What the fake household holds, and the writes it was sent. */
 interface CalendarHousehold {
   calendars: ReadonlyArray<typeof StoredCalendar.Type>;
   members: ReadonlyArray<typeof Member.Type>;
@@ -28,10 +27,6 @@ interface CalendarHousehold {
   readonly answer: (...next: Array<() => Effect.Effect<Response>>) => void;
 }
 
-/**
- * A household behind HTTP. Tests change what it holds between steps, and
- * answer each write, in order, with `answer`.
- */
 export function calendarServer() {
   const answers: Array<() => Effect.Effect<Response>> = [];
 

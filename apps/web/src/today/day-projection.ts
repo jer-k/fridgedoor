@@ -5,7 +5,6 @@ export { occurrencesOnDay };
 
 type TimedOccurrence = Extract<Occurrence, { readonly startInstant: string }>;
 
-/** The current local day as both query and Agenda bounds. */
 export function todayRange(now: string, timeZone: string) {
   const today = Temporal.Instant.from(now).toZonedDateTimeISO(timeZone).toPlainDate();
 
@@ -35,7 +34,6 @@ function compareHero(first: TimedOccurrence, second: TimedOccurrence, now: strin
   );
 }
 
-/** Select the earliest upcoming timed occurrence, falling back to the latest ongoing one. */
 export function projectToday(
   occurrences: ReadonlyArray<Occurrence>,
   now: string,

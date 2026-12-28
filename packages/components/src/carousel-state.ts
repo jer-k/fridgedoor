@@ -50,7 +50,6 @@ export const CarouselProps = Schema.Struct({
 /** The Carousel's controlled props. */
 export type CarouselProps = typeof CarouselProps.Type;
 
-/** Whether the viewport follows the height of its visible slides. */
 export const followsHeight = (props: CarouselProps) =>
   props.autoHeight === true && props.orientation !== "vertical" && props.transition !== "fade";
 
@@ -99,7 +98,6 @@ const CarouselModel = Schema.Struct({
 
 const Step = Schema.Literals([-1, 1]);
 
-/** Facts reported by the viewport mount and rendered controls. */
 export const CarouselMessage = UiSchema.TaggedEnum({
   MeasuredSlides: Geometry.fields,
   ChangedVisibility: { visible: Schema.Array(Index) },
@@ -115,10 +113,8 @@ export const CarouselMessage = UiSchema.TaggedEnum({
   PressedRotation: {},
 });
 
-/** A fact consumed by the Carousel update. */
 export type CarouselMessage = typeof CarouselMessage.Type;
 
-/** Definition shared by the headless component and its update stories. */
 export const CarouselDef = Html.component({
   name: "Carousel",
   props: CarouselProps,
@@ -129,12 +125,10 @@ export const CarouselDef = Html.component({
   restore: false,
 });
 
-/** Resolve the controlled index after the slide list shrinks. */
 export function selectedIndex(props: CarouselProps) {
   return Math.max(0, Math.min(props.index, props.slides.length - 1));
 }
 
-/** Resolve stops for the current slide identities, including before browser measurement. */
 export function stopsOf(props: CarouselProps, model: typeof CarouselModel.Type) {
   const geometry = model.geometry;
 
@@ -155,7 +149,6 @@ export function stopsOf(props: CarouselProps, model: typeof CarouselModel.Type) 
   };
 }
 
-/** Controlled navigation and the interaction state shown in headless parts. */
 export const carouselBehavior: Pick<Parameters<typeof CarouselDef.make>[0], "init" | "update"> = {
   init: () => ({
     geometry: null,

@@ -302,7 +302,6 @@ const makeRewardsStore = Effect.gen(function* () {
   };
 });
 
-/** Reward catalog, member goals, live star balances and durable redemption receipts. */
 export class RewardsStore extends Context.Service<
   RewardsStore,
   Effect.Success<typeof makeRewardsStore>

@@ -18,7 +18,6 @@ const slot = "flex h-lh shrink-0 items-center";
 
 const words = "block min-w-0 wrap-anywhere";
 
-/** Gives each set of cards its own element ids. */
 const RadioCardsIds = Html.component({
   name: "RadioCardsIds",
   model: Schema.Struct({}),
@@ -29,10 +28,8 @@ const RadioCardsIds = Html.component({
   parts: (p) => ({ id: (name: string, value: string) => p.id(name, value) }),
 });
 
-/** One choice on a radio card. */
 export type RadioCardsOption<Value extends string> = {
   readonly value: Value;
-  /** The visible text, which also names the radio. */
   readonly label: string;
   /** A line that explains the choice. It describes the radio. */
   readonly detail?: string | undefined;
@@ -46,13 +43,9 @@ export type RadioCardsOption<Value extends string> = {
  * otherwise.
  */
 export type RadioCardsOptions<M, Value extends string> = {
-  /** The control of a `Field` with `kind: "group"`, which names the set. */
   readonly field: FieldGroupControl;
-  /** The picked option, or `null` when nobody has picked yet. The caller owns it. */
   readonly value: NoInfer<Value> | null;
-  /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<RadioCardsOption<Value>>;
-  /** Maps a pick to a message. The pick moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
 };
 

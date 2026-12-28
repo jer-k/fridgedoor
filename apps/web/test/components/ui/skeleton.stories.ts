@@ -25,5 +25,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the shape and count with Controls. A block ignores the count. */
 export const Skeleton: StoryObj = {};

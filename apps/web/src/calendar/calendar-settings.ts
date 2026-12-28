@@ -84,7 +84,6 @@ const saveMessages = {
   unconfirmed: "Couldn’t confirm the save. Your changes are still here. Try again when connected.",
 } satisfies Record<typeof CalendarSaveIssue.Type, string>;
 
-/** Calendar Settings interactions and the safe outcomes of a calendar write. */
 export const CalendarSettingsMessage = UiSchema.TaggedEnum({
   ClickedAddCalendar: { id: Id },
   ClickedChangeOwner: { id: Id },
@@ -109,7 +108,6 @@ const Message = CalendarSettingsMessage;
 
 const calendarQueries = () => [ListCalendars, ListEventOccurrences, ListMembers];
 
-/** Refetches calendar metadata, filtered occurrences and the household owner choices. */
 export class RefreshCalendars extends Command.Service<RefreshCalendars>()(
   "calendar/RefreshCalendars",
   { args: {}, invalidates: calendarQueries },
@@ -117,7 +115,6 @@ export class RefreshCalendars extends Command.Service<RefreshCalendars>()(
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-/** Saves local metadata with the reviewed version, or creates with a draft ID that survives retries. */
 export class SaveCalendar extends Command.Service<SaveCalendar>()("calendar/SaveCalendar", {
   args: {
     value: Calendar,
@@ -183,7 +180,6 @@ export class SaveCalendar extends Command.Service<SaveCalendar>()("calendar/Save
   );
 }
 
-/** Refreshes the existing server-side feed and reports only a safe outcome. */
 export class RefreshIcsSubscription extends Command.Service<RefreshIcsSubscription>()(
   "calendar/RefreshIcsSubscription",
   {
@@ -284,7 +280,6 @@ function ownerName(ownerId: string | null, members: ReadonlyArray<typeof Member.
     : (members.find(({ id }) => id === ownerId)?.name ?? "Owner unavailable");
 }
 
-/** Calendar management with explicit review before applying an owner draft to a newer revision. */
 export const CalendarSettingsNoDeps = Html.component({
   name: "CalendarSettings",
   props: Schema.Struct({
@@ -913,7 +908,6 @@ export const CalendarSettingsNoDeps = Html.component({
   },
 });
 
-/** Calendar panel and its live queries and commands for Settings. */
 export const CalendarSettings = CalendarSettingsNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(

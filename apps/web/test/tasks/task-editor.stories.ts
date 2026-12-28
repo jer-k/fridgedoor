@@ -44,5 +44,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** The dialog that adds or edits a task and its schedule. */
 export const TaskEditor: StoryObj<Args> = { name: "Task editor" };

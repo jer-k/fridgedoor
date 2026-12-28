@@ -30,7 +30,6 @@ export function parseTimeInput<A>(parse: () => A): A {
   }
 }
 
-/** Read the calendar and clock fields without resolving a zone or offset. */
 export function wall(value: TimeValue): Temporal.PlainDateTime {
   const text = isUtcValue(value) ? value.value.slice(0, -1) : value.value;
 
@@ -50,7 +49,6 @@ export function instant(value: TimeValue, floatingZone: string): Temporal.Instan
   return zoned(value, floatingZone).toInstant();
 }
 
-/** Build a second-precision value with the template’s variant and named zone. */
 export function fromWall(template: TimeValue, dateTime: Temporal.PlainDateTime): TimeValue {
   const value = dateTime.toString({ smallestUnit: "second" });
 

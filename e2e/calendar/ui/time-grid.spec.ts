@@ -22,7 +22,6 @@ async function expectNoHorizontalOverflow(grid: Locator) {
   }
 }
 
-/** Measure the actual clip through the scroller and the page viewport. */
 async function expectNowLineInsideScroller(schedule: Locator, axes: "vertical" | "both") {
   await expect
     .poll(() =>

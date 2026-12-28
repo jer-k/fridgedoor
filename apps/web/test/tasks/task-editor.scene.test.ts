@@ -7,7 +7,6 @@ import { ReturnToEditing } from "../../src/components/discard-question.ts";
 import { StartInTitle, TaskEditorNoDeps } from "../../src/tasks/task-editor.ts";
 import { customTask, taskEditorProps } from "./task-editor.cases.ts";
 
-/** Stands for one of the library's own mounts, which a scene matches by name. */
 const libraryMount = (name: string) =>
   Mount.make(name, { args: {} }, () => Effect.succeed(Component.noop));
 
@@ -17,7 +16,6 @@ const RevealNotice = Mount.make(
   () => Effect.succeed(Component.noop),
 );
 
-/** A list or picker box, by its place among them, to reach the mount on it. */
 const popup = (index: number) =>
   Locator.make(`popup ${index}`, (root) =>
     Locator.className("fd-popup-root")

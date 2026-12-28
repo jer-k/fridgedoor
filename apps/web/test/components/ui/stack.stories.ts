@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the gap, element and contents with Controls. */
 export const Stack: StoryObj = {};

@@ -121,7 +121,6 @@ const MonthDemo = Html.component({
   },
 });
 
-/** Coordinated month and mini-month with the household’s plans. */
 export const MonthDemoCases = Case.make(MonthDemo, {
   household: {},
 });

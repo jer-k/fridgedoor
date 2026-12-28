@@ -237,7 +237,6 @@ async function openingScroll(page: Page) {
   await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 }
 
-/** Opens the schedule review from the event's details, before any new time is picked. */
 async function openReview(page: Page) {
   await page.getByRole("button", { name: eventName }).press("Enter");
   await page
@@ -246,7 +245,6 @@ async function openReview(page: Page) {
     .press("Enter");
 }
 
-/** Turns an open review into a resize that ends at 11:40. */
 async function pickResize(page: Page) {
   await pickOption(page.getByRole("combobox", { name: "Change" }), "Resize from end");
   const review = page.getByRole("dialog", { name: "Resize event", exact: true });

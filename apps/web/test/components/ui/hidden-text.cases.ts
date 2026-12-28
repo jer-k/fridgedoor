@@ -37,15 +37,12 @@ export const HiddenTextExample = Html.component({
     ),
 });
 
-/** HiddenText props for the workbench, the story and tests. */
 export const hiddenTextExamples = {
   status: { props: { label: "Add milk" } },
 } as const;
 
-/** HiddenText states as cases. */
 export const HiddenTextCases = Case.make(HiddenTextExample, hiddenTextExamples);
 
-/** Every state of HiddenText, for the library overview. */
 export const HiddenTextShowcase = Html.component({
   name: "HiddenTextShowcase",
   model,
@@ -75,10 +72,8 @@ export const HiddenTextShowcase = Html.component({
     ),
 });
 
-/** The HiddenText showcase by itself, for browser tests and pictures. */
 export const HiddenTextShowcaseCases = Case.make(HiddenTextShowcase, { all: {} });
 
-/** HiddenText's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Feedback",
   name: "HiddenText",

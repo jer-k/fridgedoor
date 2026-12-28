@@ -17,9 +17,7 @@ const sizes = {
  */
 export type AvatarSize = keyof typeof sizes;
 
-/** Who an avatar stands for and how it appears. Density tokens size it. */
 export interface AvatarOptions {
-  /** The person's full name, which gives the initials and the accessible name. */
   readonly name: string;
   /** The person's three or six digit hex color. Anything else uses the accent color. */
   readonly color?: string | undefined;

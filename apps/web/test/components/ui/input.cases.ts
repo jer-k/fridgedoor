@@ -111,7 +111,6 @@ const dinner = { label: "Dinner name", placeholder: "Sheet-pan chicken" } as con
 
 const filled = { ...dinner, value: "Sheet-pan chicken" } as const;
 
-/** Input props for the workbench, the story and tests. */
 export const inputExamples = {
   empty: { props: dinner },
   formOnly: { props: { label: "Pairing code", formOnly: true, hint: "Enter a sample code." } },
@@ -154,10 +153,8 @@ export const inputExamples = {
   pair: { props: { ...filled, pair: true } },
 } as const;
 
-/** Input states as cases. */
 export const InputCases = Case.make(InputExample, inputExamples);
 
-/** Every kind and state of Input, for the library overview. */
 export const InputShowcase = Html.component({
   name: "InputShowcase",
   model: Schema.Struct({}),
@@ -210,5 +207,4 @@ export const InputShowcase = Html.component({
   },
 });
 
-/** Input's entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "Input", component: InputShowcase };

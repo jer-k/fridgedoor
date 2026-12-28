@@ -51,7 +51,6 @@ export const PagerEvents = UiSchema.TaggedEnum({
 /** A request emitted by the Pager. */
 export type PagerEvents = typeof PagerEvents.Type;
 
-/** Interaction state; the rendered page itself comes from the controlled prop. */
 export const PagerModel = Schema.Struct({
   motion: Motion,
   revision: Schema.Int,
@@ -60,10 +59,8 @@ export const PagerModel = Schema.Struct({
   jumped: Schema.Boolean,
 });
 
-/** Interaction state of a Pager. */
 export type PagerModel = typeof PagerModel.Type;
 
-/** Facts reported by the Pager controls and viewport mount. */
 export const PagerMessage = UiSchema.TaggedEnum({
   PressedControl: {
     step: Schema.Literals([-1, 1]),
@@ -83,10 +80,8 @@ export const PagerMessage = UiSchema.TaggedEnum({
   },
 });
 
-/** A fact handled by the Pager. */
 export type PagerMessage = typeof PagerMessage.Type;
 
-/** Fields passed to the viewport mount on each render. */
 export const TrackPagerArgs = {
   index: Index,
   min: PagerProps.fields.min,
@@ -100,7 +95,6 @@ export const TrackPagerArgs = {
   revision: Schema.Int,
 };
 
-/** Shared definition for the headless Pager and its update Stories. */
 export const PagerDef = Html.component({
   name: "Pager",
   props: PagerProps,
@@ -116,7 +110,6 @@ export function directionOf(props: PagerProps, inherited?: "ltr" | "rtl") {
   return props.direction ?? inherited ?? "ltr";
 }
 
-/** Interpret root-scoped paging keys in logical reading order. */
 export function keyboardStep(
   props: PagerProps,
   direction: "ltr" | "rtl",
@@ -166,7 +159,6 @@ type PagerBehavior = {
   };
 };
 
-/** Controlled request, animation acknowledgement, and announcement behavior. */
 export const pagerBehavior: PagerBehavior = {
   init: () => ({ motion: "idle", revision: 0, requested: null, announced: null, jumped: false }),
   update: {

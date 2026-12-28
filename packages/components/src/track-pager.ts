@@ -15,7 +15,6 @@ const durationProperty = "--pager-settle-duration";
 
 const resistanceProperty = "--pager-resistance";
 
-/** Tracks viewport input and rebases the track transform when the controlled index changes. */
 export const TrackPager = Mount.makeStream(
   "TrackPager",
   { args: TrackArgs },

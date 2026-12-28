@@ -13,7 +13,6 @@ import "./time-input.css";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/** The words and clock a locale writes times with. */
 const clockOf = (locale: string | undefined) => {
   const cycle = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hourCycle;
   const twelve = cycle === "h11" || cycle === "h12";
@@ -87,7 +86,6 @@ type Column = {
   readonly picked: string | null;
 };
 
-/** What the popup's columns offer and which choice each shows as picked. */
 const columnsOf = (props: typeof TimeProps.Type, model: typeof Model.Type) => {
   const clock = clockOf(props.locale);
   const current = partsOf(props.value);
@@ -360,7 +358,6 @@ export const TrackTimeColumn = Mount.makeStream(
  * no way to draw one outside a `Field`.
  */
 export type TimeInputOptions<M> = {
-  /** The value a `Field` of `kind: "popup"` hands to `control`. */
   readonly field: FieldPopupControl<M>;
   /**
    * The time, or `null` for an empty box. Store what `onChange` sends and pass

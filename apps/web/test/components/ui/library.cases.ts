@@ -193,5 +193,4 @@ const LibraryOverview = Html.component({
     ),
 });
 
-/** The whole library on one page. */
 export const LibraryCases = Case.make(LibraryOverview, { overview: {} });

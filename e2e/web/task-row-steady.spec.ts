@@ -17,7 +17,6 @@ declare global {
 
 const today = () => Temporal.Now.plainDateISO("America/Los_Angeles");
 
-/** Each kind of second line: late, only the owner, shared, anyone, and one box per person. */
 const chores = [
   { title: "Take out the bins", assignees: ["ada"], completion: "each", days: -1 },
   { title: "Water the herbs", assignees: ["ada"], completion: "each", days: 0 },
@@ -27,7 +26,6 @@ const chores = [
   { title: "Sweep the porch", assignees: ["ada"], completion: "each", days: 0 },
 ] as const;
 
-/** The chores to tick. A by-time row names no member until someone is credited. */
 const ticked = [
   "Take out the bins",
   "Water the herbs",
@@ -63,7 +61,6 @@ async function seed(request: APIRequestContext, origin: string) {
     ).toBeOK();
 }
 
-/** Where every row, title and box is on every animation frame. */
 async function record(page: Page) {
   await page.evaluate(() => {
     const recorder: NonNullable<Window["rowPlaces"]> = {
@@ -118,7 +115,6 @@ async function record(page: Page) {
   });
 }
 
-/** Every row that was ever anywhere but where it began. */
 async function moved(page: Page) {
   const frames = await page.evaluate(() => window.rowPlaces?.frames ?? 0);
   await expect

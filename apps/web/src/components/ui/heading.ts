@@ -4,13 +4,10 @@ import type { Html } from "effect/ui/html";
 /** The heading's rank in the page outline. `h1` belongs to `PageHeader`. */
 export type HeadingLevel = 2 | 3 | 4 | 5 | 6;
 
-/** How large a heading is drawn, whatever its level. */
 export type HeadingSize = "heading" | "subtitle";
 
-/** Every level, for showcases and controls. */
 export const headingLevels: ReadonlyArray<HeadingLevel> = [2, 3, 4, 5, 6];
 
-/** Every size, for showcases and controls. */
 export const headingSizes: ReadonlyArray<HeadingSize> = ["heading", "subtitle"];
 
 const sizes: Record<HeadingSize, string> = {
@@ -18,15 +15,12 @@ const sizes: Record<HeadingSize, string> = {
   subtitle: "text-subtitle",
 };
 
-/** What a heading says. There is no way to add classes or styles. */
 export interface HeadingOptions<C extends ReadonlyArray<unknown>> {
   /** Follow the page's outline, skipping no level. */
   readonly level: HeadingLevel;
-  /** Defaults to `heading`. */
   readonly size?: HeadingSize | undefined;
   /** Set it when the page moves focus to this heading, or names something with it. */
   readonly id?: string | undefined;
-  /** The heading's words. */
   readonly children: C;
 }
 

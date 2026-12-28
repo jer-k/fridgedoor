@@ -36,5 +36,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Event text displayed in a native button or a date's overflow list. */
 export const CalendarEvent: StoryObj<Args> = {};

@@ -7,7 +7,6 @@ export const AnnouncementId = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u),
 );
 
-/** Nonblank, multiline plain text with a 1,000 UTF-16 code unit limit. */
 export const AnnouncementText = Schema.String.check(
   Schema.isMaxLength(1000),
   Schema.isPattern(/\S/u),
@@ -21,19 +20,14 @@ const version = Schema.String.check(Schema.isUUID());
 /** Client-assigned ID and initial text. A new announcement starts unpinned. */
 export const NewAnnouncement = Schema.Struct({ id: AnnouncementId, text: AnnouncementText });
 
-/** Decoded input for creating an announcement. */
 export type NewAnnouncement = typeof NewAnnouncement.Type;
 
-/** Replace the text using the last-read version. */
 export const AnnouncementEdit = Schema.Struct({ text: AnnouncementText, version });
 
-/** Decoded input for editing an announcement. */
 export type AnnouncementEdit = typeof AnnouncementEdit.Type;
 
-/** Set the desired pin state using the last-read version. */
 export const AnnouncementPin = Schema.Struct({ pinned: Schema.Boolean, version });
 
-/** Decoded input for pinning or unpinning an announcement. */
 export type AnnouncementPin = typeof AnnouncementPin.Type;
 
 /** Shared note with an opaque version covering both the text and pin state. */
@@ -43,7 +37,6 @@ export const Announcement = Schema.Struct({
   version,
 });
 
-/** Decoded announcement returned by reads and writes. */
 export type Announcement = typeof Announcement.Type;
 
 const params = { announcementId: AnnouncementId };
@@ -54,7 +47,6 @@ const conflict = Conflict.pipe(HttpApiSchema.status(409));
 
 const writeErrors = [NotFound.pipe(HttpApiSchema.status(404)), conflict, unavailable] as const;
 
-/** Shared household notes with version-checked writes and retry-safe creation. */
 export class AnnouncementsGroup extends HttpApiGroup.make("announcements").add(
   HttpApiEndpoint.get("list", "/api/announcements", {
     success: Schema.Array(Announcement),

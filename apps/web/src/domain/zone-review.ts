@@ -1,6 +1,5 @@
 import { Schema } from "effect";
 
-/** The revision used for board actions, including during a background check. */
 export const ZoneReview = Schema.Struct({ version: Schema.Natural, confirmed: Schema.Boolean });
 
 export const RejectedZone = Schema.Struct({

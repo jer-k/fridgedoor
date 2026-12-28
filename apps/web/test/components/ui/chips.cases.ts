@@ -205,7 +205,6 @@ const weekdays = { set: "weekdays", label: "Repeats on", multiple: true } as con
 
 const people = { set: "people", label: "Who is it for" } as const;
 
-/** Chips props for the workbench, the story and tests. */
 export const chipsExamples = {
   weekdays: { props: { ...weekdays, values: ["Mon", "Wed", "Fri"], narrow: true } },
   parts: { props: { set: "parts", label: "Part of the day", values: ["Morning"] } },
@@ -240,10 +239,8 @@ export const chipsExamples = {
   rtl: { props: { ...people, values: ["Sam"], rtl: true } },
 } as const;
 
-/** Chips states as cases. */
 export const ChipsCases = Case.make(ChipsExample, chipsExamples);
 
-/** Every variant and state of Chips, for the library overview. */
 export const ChipsShowcase = Html.component({
   name: "ChipsShowcase",
   model: Schema.Struct({}),
@@ -281,5 +278,4 @@ export const ChipsShowcase = Html.component({
   },
 });
 
-/** Chips' entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "Chips", component: ChipsShowcase };

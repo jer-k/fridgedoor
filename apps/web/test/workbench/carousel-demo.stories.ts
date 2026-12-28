@@ -13,5 +13,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Family photos as a wall slideshow, cards or a synced strip. */
 export const PhotoWall: StoryObj = {};

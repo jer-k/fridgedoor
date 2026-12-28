@@ -11,12 +11,10 @@ const member = { id: "ada", name: "Ada", colour: "#27634c" };
 
 const first = "Make the bed";
 
-/** Has a step of their own and no reward goal. */
 const other = { id: "ben", name: "Ben", colour: "#3979a8" };
 
 const reward = { id: "film", name: "Pick a film", starCost: 3 };
 
-/** What one animation frame showed of a part of the page. */
 interface Shown {
   readonly top: number;
   readonly height: number;
@@ -88,7 +86,6 @@ async function seed(request: APIRequestContext, origin: string) {
   ).toBeOK();
 }
 
-/** Delay every API answer, and count the ones still on their way. */
 async function slowAnswers(page: Page, delay: (path: string) => number = () => 180) {
   const pending = { count: 0 };
 
@@ -110,7 +107,6 @@ async function slowAnswers(page: Page, delay: (path: string) => number = () => 1
   return pending;
 }
 
-/** Sample the place, size and visible words of each part on every animation frame. */
 async function record(page: Page, parts: Readonly<Record<string, string>>) {
   await page.evaluate((selectors) => {
     const recorder: Recorder = { frames: [], running: true };
@@ -160,7 +156,6 @@ async function record(page: Page, parts: Readonly<Record<string, string>>) {
   }, parts);
 }
 
-/** Wait until no answer is on its way and the page has stopped changing, then stop recording. */
 async function recorded(page: Page, pending: { readonly count: number }) {
   await expect
     .poll(async () => {
@@ -186,7 +181,6 @@ async function recorded(page: Page, pending: { readonly count: number }) {
   });
 }
 
-/** The values a part went through, one entry for each change. A missing part reads as null. */
 function changes(frames: ReadonlyArray<Frame>, part: string, key: keyof Shown) {
   const values = frames.map((frame) => frame[part]?.[key] ?? null);
 
@@ -356,7 +350,6 @@ test("Streaks update in place after a check-off on another device @phone", async
   }
 });
 
-/** Which of the routine's three reads a path belongs to. */
 const readOf = (path: string) =>
   path === "/api/task-routine"
     ? "routine"

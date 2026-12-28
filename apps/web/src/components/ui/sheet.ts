@@ -50,23 +50,14 @@ const SheetFrame = Html.component({
   }),
 });
 
-/**
- * Turns a `Button` into the sheet's opener or a way out of it, as in
- * `Button(h, { label: "Done", part: close })`.
- */
 export type SheetPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
-/**
- * What a sheet shows and does. There is no way to add classes or styles: it
- * comes from the end side on wide screens and from the bottom on phones.
- */
 export type SheetOptions<M, RC, RA, RT> = {
   /**
    * Pairs with a kit `DialogTrigger` drawn elsewhere, as its `popupId`. Two
    * sheets drawn by one component, nested ones included, each need their own.
    */
   readonly id?: string | undefined;
-  /** Whether the sheet shows. The caller owns it, and may refuse a close. */
   readonly open: boolean;
   readonly title: string;
   readonly description?: string | undefined;
@@ -74,16 +65,13 @@ export type SheetOptions<M, RC, RA, RT> = {
   readonly onClose: NoInfer<M>;
   /** Fades the header Close button and keeps it focusable but inactive during a save. */
   readonly saving?: boolean | undefined;
-  /** Sent when the form is submitted, with Enter or a submit button. */
   readonly onSubmit?: NoInfer<M> | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
   /** Buttons that stay at the bottom. The header already has a close button. */
   readonly actions?: ((close: SheetPart<M>) => ReadonlyArray<View.Input<M, RA>>) | undefined;
-  /** The `id` of the trigger drawn elsewhere that the sheet is open for. */
   readonly triggerId?: string | null | undefined;
   /** How a trigger drawn elsewhere was pressed, so touch opens no keyboard. */
   readonly openMethod?: DialogInteraction | null | undefined;
-  /** For editors, where a stray press must not close the sheet. */
   readonly keepOpenOnOutsidePress?: boolean | undefined;
   /**
    * Initial focus goes to the title, since a sheet is mostly read. Pass `false`
@@ -92,7 +80,6 @@ export type SheetOptions<M, RC, RA, RT> = {
   readonly focusTitle?: boolean | undefined;
 } & (
   | {
-      /** Draws the button that opens the sheet. */
       readonly trigger: (part: SheetPart<M>) => View.Element<M, RT>;
       readonly onOpen: NoInfer<M>;
     }

@@ -168,7 +168,6 @@ export const TimeInputExample = Html.component({
 
 const dinner = { label: "Dinner time", value: "18:30" } as const;
 
-/** Time input props for the workbench, the story and tests. */
 export const timeInputExamples = {
   filled: { props: dinner },
   empty: { props: { label: "Pickup time" } },
@@ -200,10 +199,8 @@ export const timeInputExamples = {
   lowInDialog: { props: { ...dinner, layout: "lowDialog", opener: "Set up a feast" } },
 } as const;
 
-/** Time input states as cases. */
 export const TimeInputCases = Case.make(TimeInputExample, timeInputExamples);
 
-/** Every state of Time input, for the library overview. */
 export const TimeInputShowcase = Html.component({
   name: "TimeInputShowcase",
   model: Schema.Struct({}),
@@ -242,7 +239,6 @@ export const TimeInputShowcase = Html.component({
   },
 });
 
-/** Time input's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Forms",
   name: "Time input",

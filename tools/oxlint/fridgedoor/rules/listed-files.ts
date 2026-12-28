@@ -7,7 +7,6 @@ import { expect } from "vitest";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
-/** Lints only the listed files with the one rule, ignoring the repo's own overrides. */
 function lint(rule: string, files: ReadonlyArray<string>) {
   const folder = mkdtempSync(join(tmpdir(), "fridgedoor-lint-"));
   const config = join(folder, "oxlintrc.json");
@@ -37,7 +36,6 @@ function lint(rule: string, files: ReadonlyArray<string>) {
   }
 }
 
-/** Checks that each file excused from a rule still exists and still violates it. */
 export function expectListedFilesToViolate(rule: string, files: ReadonlyArray<string>) {
   expect(files.filter((file) => !existsSync(join(root, file)))).toEqual([]);
 

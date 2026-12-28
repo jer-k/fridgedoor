@@ -147,7 +147,6 @@ export function removePhotos(signal: AbortSignal) {
   });
 }
 
-/** Both replacement and removal advance the revision, including removal of an empty collection. */
 export function replacePhotos(
   signal: AbortSignal,
   displayId: string,
@@ -239,7 +238,6 @@ export function withPhotoApproval(
   });
 }
 
-/** Prevent late approval or revocation from modifying a replacement collection. */
 export function setPhotoApproval(
   signal: AbortSignal,
   expected: PrivatePhotoCollection,

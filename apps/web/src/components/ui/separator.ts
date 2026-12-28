@@ -2,14 +2,9 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Separator as KitSeparator } from "effect/ui/kit";
 
-/**
- * Which way a separator runs, and the optional words in the middle of a
- * horizontal one. A vertical separator takes no `label`.
- */
 export type SeparatorOptions =
   | {
       readonly orientation?: "horizontal" | undefined;
-      /** A short word or phrase between two lines, such as "or". */
       readonly label?: string | undefined;
     }
   | {
@@ -25,10 +20,6 @@ const rules = {
 
 const side = "box-border h-0 min-w-4 flex-1 border-0 border-t border-solid border-line";
 
-/**
- * An ordinary word never splits. A label with a very long unbroken one may
- * break anywhere, so it can't widen a grid or flex track.
- */
 const wrapping = (label: string) => (/\S{20}/u.test(label) ? "wrap-anywhere" : "wrap-break-word");
 
 /**

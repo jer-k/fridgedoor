@@ -66,7 +66,6 @@ export const RowExample = Html.component({
 
 const name = "Sheet-pan chicken and greens";
 
-/** Row props for the workbench, the story and tests. */
 export const rowExamples = {
   plain: { props: { text: "Bin night", control: "Done" } },
   first: { props: { text: name, control: "Edit", grow: "first" } },
@@ -81,10 +80,8 @@ export const rowExamples = {
   rtl: { props: { text: name, control: "Edit", grow: "first", narrow: true, rtl: true } },
 } as const;
 
-/** Row states as cases. */
 export const RowCases = Case.make(RowExample, rowExamples);
 
-/** Every state of Row, for the library overview. */
 export const RowShowcase = Html.component({
   name: "RowShowcase",
   model,
@@ -161,7 +158,6 @@ export const RowShowcase = Html.component({
   },
 });
 
-/** The Row showcase by itself, for browser tests and pictures. */
 export const RowShowcaseCases = Case.make(RowShowcase, { all: {} });
 
 /** Where `WordsExample` puts its words. */
@@ -290,7 +286,6 @@ export const WordsExample = Html.component({
   },
 });
 
-/** Every place with a long word, for browser tests. */
 export const WordsCases = Case.make(
   WordsExample,
   Object.fromEntries(
@@ -301,5 +296,4 @@ export const WordsCases = Case.make(
   ),
 );
 
-/** Row's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Row", component: RowShowcase };

@@ -21,5 +21,4 @@ const meta: Meta<typeof args> = {
 
 export default meta;
 
-/** A household plans panel with a working header action. */
 export const Plans: StoryObj<typeof args> = {};

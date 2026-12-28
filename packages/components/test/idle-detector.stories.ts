@@ -25,5 +25,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Wait for Idle, then type a schedule note, open a chore note, or reset the timer. */
 export const ActivityZones: StoryObj = {};

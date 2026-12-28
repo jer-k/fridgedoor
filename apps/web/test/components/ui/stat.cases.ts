@@ -72,7 +72,6 @@ const unbroken = {
   detail: "Supercalifragilisticexpialidociousmovienight",
 };
 
-/** Stat props for the workbench, the story and tests. */
 export const statExamples = {
   plain: { props: { items: [stars] } },
   detail: { props: { items: [goal] } },
@@ -84,10 +83,8 @@ export const statExamples = {
   unbroken: { props: { items: [unbroken], narrow: true } },
 } as const;
 
-/** Stat variants as cases. */
 export const StatCases = Case.make(StatExample, statExamples);
 
-/** Every form of Stat, for the library overview. */
 export const StatShowcase = Html.component({
   name: "StatShowcase",
   model,
@@ -113,5 +110,4 @@ export const StatShowcase = Html.component({
       ),
 });
 
-/** Stat's entry in the library overview. */
 export const showcase: Showcase = { group: "Display", name: "Stat", component: StatShowcase };

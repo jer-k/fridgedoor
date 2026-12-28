@@ -36,8 +36,4 @@ const meta: Meta = {
 
 export default meta;
 
-/**
- * Generated landscapes with selectable styles. Use the Slideshow preset to
- * see fade transitions and rotating dots, and use the Look toolbar to vary the countdown.
- */
 export const Photos: StoryObj = {};

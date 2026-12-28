@@ -47,12 +47,10 @@ function wallTime(instant: number, zone: string): string {
   return `${yearText}-${parts.get("month")}-${parts.get("day")}T${parts.get("hour")}:${parts.get("minute")}:${parts.get("second")}Z`;
 }
 
-/** Get the Gregorian display date for a resolved instant. */
 export function localDay(instant: number, zone: string): string {
   return wallTime(instant, zone).split("T", 1)[0] ?? "";
 }
 
-/** Shift an ISO Gregorian date by a whole number of days using UTC arithmetic. */
 export function addDays(day: string, days: number): string {
   return new Date(Date.parse(day) + days * dayMilliseconds).toISOString().split("T", 1)[0] ?? "";
 }

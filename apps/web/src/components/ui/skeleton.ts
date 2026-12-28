@@ -3,10 +3,8 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import "./skeleton.css";
 
-/** The shape of the content a skeleton stands in for. */
 export type SkeletonKind = "text" | "rows" | "block";
 
-/** Every skeleton kind, for showcases and controls. */
 export const skeletonKinds: ReadonlyArray<SkeletonKind> = ["text", "rows", "block"];
 
 /**
@@ -15,13 +13,11 @@ export const skeletonKinds: ReadonlyArray<SkeletonKind> = ["text", "rows", "bloc
  */
 export type SkeletonOptions =
   | {
-      /** What a screen reader hears, such as "Loading chores". */
       readonly label: string;
       readonly kind: "text" | "rows";
       readonly count?: number | undefined;
     }
   | {
-      /** What a screen reader hears, such as "Loading recipe picture". */
       readonly label: string;
       readonly kind: "block";
       readonly count?: never;

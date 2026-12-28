@@ -91,10 +91,6 @@ const activeDraft = (
   saved: typeof DisplayAppearance.Type | null,
 ) => (draft !== null && (saved === null || differs(draft, saved)) ? draft : null);
 
-/**
- * Whether the card still waits on a save. The saved appearance can show the
- * submitted choices before the save answers, and the save is over once it does.
- */
 const inFlight = (
   saving: boolean,
   draft: typeof DisplayAppearance.Type | null,

@@ -293,14 +293,12 @@ function currentReview(
   return reviewOf(meal.value, destination.value, model.excluded);
 }
 
-/** The content under the dialog's title, which takes focus when a pressed button goes away. */
 const ReviewStep = Html.ref("IngredientReviewStep", "div");
 
 const ReviewButton = Html.ref("IngredientReviewButton", "button");
 
 const BackButton = Html.ref("IngredientBackButton", "button");
 
-/** Scrolls the dialog's content back to its top, under the title. */
 const showStepTop = HtmlCommand.scrollIntoView(ReviewStep, () => Component.noop, {
   block: "start",
 });
@@ -325,7 +323,6 @@ function readFailure(h: Html.H<typeof Message.Type>, noun: string) {
   return Alert(h, { tone: "danger", live: true, message: `Couldn’t load ${noun}.`, action: retry });
 }
 
-/** The list and ingredients can be chosen: the meal and lists loaded and have something to add. */
 function canPick(
   model: typeof Model.Type,
   props: typeof Props.Type,
@@ -540,7 +537,6 @@ function reviewing(
   });
 }
 
-/** The buttons of the current step. At most two, so they share one row. */
 function stepActions(
   h: Html.H<typeof Message.Type>,
   model: typeof Model.Type,

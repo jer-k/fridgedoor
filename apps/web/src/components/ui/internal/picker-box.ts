@@ -89,17 +89,13 @@ export const TrackPickerRoot = Mount.makeStream("TrackPickerRoot", {}, (root: HT
   ),
 );
 
-/** What a typed box with a popup shows. */
 export type PickerBoxOptions<M> = {
   readonly field: FieldPopupControl<M>;
-  /** What `PickerState` hands to its view. */
   readonly picker: Component.Headless.Parts<typeof PickerState>;
   /** Draws the input: apply `field.part` and `picker.box` to the builder it is given. */
   readonly input: (builder: Html.H<M>["input"]) => View.Element<M>;
   readonly icon: IconGlyph;
-  /** The end button's name, such as "Choose date for Start date". */
   readonly buttonName: string;
-  /** What the popup holds. It takes the width its content asks for. */
   readonly children: ReadonlyArray<View.Input<M>>;
 };
 

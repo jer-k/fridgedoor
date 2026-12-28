@@ -19,7 +19,6 @@ interface WheelGesture extends Movement {
   readonly kind: "wheel";
 }
 
-/** Current pointer candidate or active wheel gesture. */
 export type Gesture = PointerGesture | WheelGesture;
 
 const slop = 8;
@@ -52,12 +51,10 @@ interface SwipeOptions {
   readonly release: (gesture: Gesture, speed: number) => void;
 }
 
-/** Whether a pointer or wheel gesture has taken over motion. */
 export function isSwiping(gesture: Gesture | null): gesture is Gesture {
   return gesture?.kind === "wheel" || gesture?.active === true;
 }
 
-/** Track input for one viewport until disposed, delegating motion policy to the mount. */
 export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOptions) {
   const document = node.ownerDocument;
   const listening = new AbortController();

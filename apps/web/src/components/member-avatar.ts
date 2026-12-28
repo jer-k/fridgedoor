@@ -1,12 +1,9 @@
 import type { MemberDetails } from "@fridgedoor/domain/members";
 import type { Html } from "effect/ui/html";
 
-/** The member's name and colour, plus optional sizing and accessibility settings. */
 export interface MemberAvatarOptions {
   readonly member: MemberDetails;
-  /** Defaults to the surrounding Orchard density. */
   readonly size?: "compact" | "touch" | "wall" | undefined;
-  /** Use when nearby text already names the member or a control supplies its own label. */
   readonly decorative?: boolean | undefined;
 }
 
@@ -41,7 +38,6 @@ function initialsFor(name: string) {
   return "?";
 }
 
-/** Render an initials-only member marker with the full name as its accessible label. */
 export function MemberAvatar<M>(h: Html.H<M>, { member, size, decorative }: MemberAvatarOptions) {
   const name = member.name.trim();
   const colour = member.colour.trim();

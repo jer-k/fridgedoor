@@ -36,7 +36,6 @@ interface Pull {
   distance: number | null;
 }
 
-/** Leave nested scrollers, selections and interactive descendants in charge of their input. */
 const canStart = (node: HTMLElement, view: Window, event: TouchEvent) => {
   if (!/^(auto|scroll|overlay)$/.test(view.getComputedStyle(node).overflowY)) return false;
 

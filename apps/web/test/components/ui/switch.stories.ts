@@ -27,5 +27,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the text and the state with Controls. */
 export const Switch: StoryObj = {};

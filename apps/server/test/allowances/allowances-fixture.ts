@@ -217,7 +217,6 @@ export const allowanceFixture = Effect.fnUntraced(function* (taskCount = 0) {
   };
 });
 
-/** Wait for another SQL writer while holding a real successful or rejected store call open. */
 export const overlap = Effect.fnUntraced(function* <A, E, R, B, F, S>(
   sql: SqlClient.SqlClient,
   first: Effect.Effect<A, E, R>,

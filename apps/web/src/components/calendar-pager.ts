@@ -74,7 +74,6 @@ const KeepPeriodFocus = Mount.make(
     }),
 );
 
-/** The owner supplies a stable index and renders up to one neighboring period on each side. */
 export interface CalendarPagerOptions<M, R = never> {
   readonly key: string;
   /** Use consecutive safe integers for adjacent periods. Accept requests by updating this index. */
@@ -84,7 +83,6 @@ export interface CalendarPagerOptions<M, R = never> {
   /** Defaults to the nearest Effect UI DirectionProvider, then left to right. */
   readonly direction?: PagerProps["direction"];
   readonly label: string;
-  /** Localized period name announced after the owner accepts a swipe or key request. */
   readonly periodLabel: string;
   readonly renderPeriod: (index: number) => View.Input<M, R>;
   readonly onRequestPeriod: (index: number) => NoInfer<M>;

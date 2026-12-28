@@ -9,7 +9,6 @@ interface Timing {
 
 const parts = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" } as const;
 
-/** Format actual schedule values in the household zone. Untimed chores keep their date or day part. */
 export function reminderTiming(timeZone: string, locale?: string) {
   const day = new Intl.DateTimeFormat(locale, {
     calendar: "gregory",
@@ -71,7 +70,6 @@ export function reminderTiming(timeZone: string, locale?: string) {
   };
 }
 
-/** Use the same timing in action names and announcements as in the visible row. */
 export function reminderTimingLabel({ label, date, clock }: Timing) {
   return label + (date === null ? "" : ` ${date}`) + (clock === null ? "" : ` at ${clock}`);
 }

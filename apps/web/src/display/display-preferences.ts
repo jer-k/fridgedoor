@@ -42,7 +42,6 @@ export function readCachedDisplay() {
   }
 }
 
-/** A cache write is optional once the server has confirmed the preferences. */
 function rememberDisplay(
   display: typeof DisplayPreferences.Type,
   previousVersion: number | undefined,

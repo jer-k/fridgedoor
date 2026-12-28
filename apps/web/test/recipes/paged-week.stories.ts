@@ -14,5 +14,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Weeks of time grids, swiped sideways while each page scrolls on its own. */
 export const WeekPager: StoryObj = { name: "Week pager" };

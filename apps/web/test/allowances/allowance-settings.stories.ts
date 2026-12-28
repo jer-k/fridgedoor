@@ -29,5 +29,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Open Manage allowances to compare two identically named completions, and review rates and ledger history. */
 export const Settings: StoryObj<Args> = {};

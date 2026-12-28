@@ -20,5 +20,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Choose the buttons with Controls, then press one. */
 export const Toast: StoryObj = {};

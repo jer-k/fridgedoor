@@ -20,11 +20,8 @@ const markClass = "fd-checkbox-mark flex";
 
 const tick = <M>(h: Html.H<M>) => Icon(h, { icon: check, size: 1 });
 
-/** What a checkbox shows and does. There is no way to add classes or styles. */
 export type CheckboxOptions<M> = {
-  /** Whether the box is ticked. The caller owns it. */
   readonly checked: boolean;
-  /** Maps a press to a message. The box moves only when `checked` does. */
   readonly onToggle: (checked: boolean) => NoInfer<M>;
   /**
    * Tells checkboxes under one parent apart. It defaults to the `id` or
@@ -33,14 +30,12 @@ export type CheckboxOptions<M> = {
   readonly key?: string | undefined;
 } & (
   | {
-      /** From a `Field`, which names, describes and disables the box. */
       readonly field: FieldControl;
       readonly label?: never;
       readonly disabled?: never;
       readonly id?: never;
     }
   | {
-      /** The accessible name of a box on its own, such as "Done: Set the table". */
       readonly label: string;
       readonly disabled?: boolean | undefined;
       readonly id?: string | undefined;
@@ -70,36 +65,24 @@ export const Checkbox = <M>(h: Html.H<M>, options: CheckboxOptions<M>): View.Nod
   });
 };
 
-/** Labels this short sit side by side and wrap. Longer ones stack. */
 const shortLabel = 12;
 
 const choice = "m-0 box-border flex min-w-0 items-start gap-3 font-sans text-body font-semibold";
 
-/** One choice in a checkbox group. */
 export type CheckboxGroupOption = {
   readonly value: string;
-  /** The visible text, which also names the box. */
   readonly label: string;
   readonly disabled?: boolean | undefined;
 };
 
-/** What a checkbox group shows and does. There is no way to add classes or styles. */
 export type CheckboxGroupOptions<M> = {
-  /** From a `Field` with `kind: "group"`, which names the set. */
   readonly field: FieldGroupControl;
-  /** The ticked values. The caller owns them. */
   readonly value: ReadonlyArray<string>;
-  /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<CheckboxGroupOption>;
   /** Maps a press to a message carrying the ticked values, in the order of `options`. */
   readonly onChange: (value: ReadonlyArray<string>) => NoInfer<M>;
 };
 
-/**
- * A set of choices to tick, such as the days a chore repeats. Put it in a
- * `Field` with `kind: "group"`. Short labels wrap in a row, and longer ones
- * stack in a column.
- */
 export const CheckboxGroup = <M>(h: Html.H<M>, options: CheckboxGroupOptions<M>): View.Node<M> => {
   const { field, onChange, value } = options;
   const items = options.options;

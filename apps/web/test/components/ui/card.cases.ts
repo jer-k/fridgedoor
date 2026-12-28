@@ -89,7 +89,6 @@ export const CardExample = Html.component({
 
 const tonight = { title: "Tonight", items: chores };
 
-/** Card props for the workbench, the story and tests. */
 export const cardExamples = {
   titled: { props: tonight },
   untitled: { props: { items: chores } },
@@ -105,10 +104,8 @@ export const cardExamples = {
   },
 } as const;
 
-/** Card states as cases. */
 export const CardCases = Case.make(CardExample, cardExamples);
 
-/** Every state of Card, for the library overview. */
 export const CardShowcase = Html.component({
   name: "CardShowcase",
   model,
@@ -171,5 +168,4 @@ export const CardShowcase = Html.component({
   },
 });
 
-/** Card's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Card", component: CardShowcase };

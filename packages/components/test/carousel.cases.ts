@@ -313,7 +313,6 @@ const CarouselExample = Html.component({
   },
 });
 
-/** Base photo props for the workbench and component tests. */
 export const photoProps = {
   index: 0,
   slides: names.map((id) => ({ id })),
@@ -324,7 +323,6 @@ export const photoProps = {
   keyboard: true,
 } satisfies CarouselProps;
 
-/** Photo props for a looping, fading slideshow that plays. */
 export const slideshowProps = {
   ...photoProps,
   transition: "fade",
@@ -335,7 +333,6 @@ export const slideshowProps = {
   pauseLabel: "Pause slideshow",
 } satisfies CarouselProps;
 
-/** Carousel workbench variants with generated artwork. */
 export const CarouselCases = Case.make(CarouselExample, {
   photo: { props: photoProps },
   fade: { props: slideshowProps },
@@ -415,7 +412,6 @@ const CarouselInPager = Html.component({
     }),
 });
 
-/** A Carousel mounted inside each rendered Pager page. */
 export const CarouselInPagerCases = Case.make(CarouselInPager, {
   nested: { props: photoProps },
 });

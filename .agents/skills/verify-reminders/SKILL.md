@@ -255,4 +255,4 @@ projection and store, the calendar and task inputs, travel revision, household
 zone, app shell, reminder UI and query code. Re-run the model, replays and
 conformance before updating it. The wall suite also covers the browser wake path.
 
-**Covered fingerprint:** `sha256:99fdbc6db2923899a8abfd9d6e8b1ee73f631a2334f628fd1b452b0635b9331f`
+**Covered fingerprint:** `sha256:df2f769309bb2aacafd36a57a1feaa98652a00bf1670760b2e82b021b546ae6b`

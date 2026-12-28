@@ -5,7 +5,6 @@ import { Case } from "effect/ui/testing";
 import { Schema } from "effect";
 import { MiniMonth, MiniMonthProps } from "../../src/ui/mini-month.ts";
 
-/** A selected busy day and a separate today for the mini-month fixtures. */
 export const busyMonth: MiniMonthProps = {
   month: "2026-11",
   zone: "America/Los_Angeles",
@@ -16,7 +15,6 @@ export const busyMonth: MiniMonthProps = {
   weekStartsOn: 0,
 };
 
-/** Example table markup for the composed Calendar parts. */
 export function MiniMonthMarkup<M>(
   h: Html.Tags<M>,
   miniMonth: Component.Headless.Parts<typeof MiniMonth>,
@@ -90,7 +88,6 @@ const MiniMonthExample = Html.component({
   },
 });
 
-/** Mini-month navigator fixtures. */
 export const MiniMonthCases = Case.make(MiniMonthExample, {
   "busy-days": { props: busyMonth },
 });

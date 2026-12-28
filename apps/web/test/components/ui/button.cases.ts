@@ -145,7 +145,6 @@ export const ButtonExample = Html.component({
 
 const plain = { label: "Save", variant: "secondary" as const };
 
-/** Button props for the workbench, the story and tests. */
 export const buttonExamples = {
   primary: { props: { label: "Save", variant: "primary" } },
   secondary: { props: plain },
@@ -178,7 +177,6 @@ export const buttonExamples = {
   },
 } as const;
 
-/** Button states as cases. */
 export const ButtonCases = Case.make(ButtonExample, buttonExamples);
 
 const DisabledMessage = UiSchema.TaggedEnum({
@@ -349,7 +347,6 @@ export const ButtonDisabledExample = Html.component({
   },
 });
 
-/** Disabled button props for tests. */
 export const buttonDisabledExamples = {
   plainForm: { props: { kind: "plainForm" } },
   kitForm: { props: { kind: "kitForm" } },
@@ -359,10 +356,8 @@ export const buttonDisabledExamples = {
   enabledParts: { props: { kind: "parts", enabled: true } },
 } as const;
 
-/** Disabled button setups as cases. */
 export const ButtonDisabledCases = Case.make(ButtonDisabledExample, buttonDisabledExamples);
 
-/** Every variant and state of Button, for the library overview. */
 export const ButtonShowcase = Html.component({
   name: "ButtonShowcase",
   model,
@@ -435,5 +430,4 @@ export const ButtonShowcase = Html.component({
   },
 });
 
-/** Button's entry in the library overview. */
 export const showcase: Showcase = { group: "Actions", name: "Button", component: ButtonShowcase };

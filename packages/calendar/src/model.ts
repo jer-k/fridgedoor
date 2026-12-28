@@ -74,16 +74,12 @@ export const TimeValue = Schema.Union([DateValue, ZonedValue, UtcValue, Floating
 /** Decoded calendar time. Date and floating variants need an external zone to resolve to an instant. */
 export type TimeValue = typeof TimeValue.Type;
 
-/** Narrow a tagged time to its all-day date variant. */
 export const isDateValue = Predicate.isTagged("Date");
 
-/** Narrow a tagged time to its read-zone-relative wall time variant. */
 export const isFloatingValue = Predicate.isTagged("Floating");
 
-/** Narrow a tagged time to its absolute UTC variant. */
 export const isUtcValue = Predicate.isTagged("Utc");
 
-/** Narrow a tagged time to its named-zone wall time variant. */
 export const isZonedValue = Predicate.isTagged("ZonedDateTime");
 
 /** Nonnegative RFC 5545 duration in weeks or days, hours, minutes and seconds. Days and weeks are nominal and can span offset transitions. */
@@ -113,10 +109,8 @@ export const RDate = Schema.Union([TimeValue, RDatePeriod]);
 /** Decoded additional start. A bare time inherits the master duration. */
 export type RDate = typeof RDate.Type;
 
-/** Check whether an additional date has its own end or duration. */
 export const isPeriod = Predicate.isTagged("Period");
 
-/** Get the original start of an additional date, including one expressed as a period. */
 export function rdateStart(date: RDate): TimeValue {
   return isPeriod(date) ? date.start : date;
 }

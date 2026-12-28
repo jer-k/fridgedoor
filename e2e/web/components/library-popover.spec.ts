@@ -17,7 +17,6 @@ const open = async (page: Page, kind: "dialog" | "sheet", host: string, trigger:
   return { outer, button, panel };
 };
 
-/** Presses a bare spot of the host that the panel doesn't cover. */
 const pressBeside = async (page: Page, host: string, title: string) => {
   const panel = await page.getByRole("dialog", { name: title }).elementHandle();
 

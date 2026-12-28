@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Pick with arrows, open the native chooser or try a saved color outside the palette. */
 export const ColorPicker: StoryObj = {};

@@ -132,7 +132,6 @@ const stars = { label: "Star cost", min: 1, max: 2147483647 } as const;
 
 const minutes = { label: "Minutes", min: 0, max: 1440 } as const;
 
-/** Number input props for the workbench, the story and tests. */
 export const numberInputExamples = {
   filled: { props: { ...minutes, value: 25 } },
   empty: { props: minutes },
@@ -151,12 +150,10 @@ export const numberInputExamples = {
   lockedOnSave: { props: { ...minutes, value: 25, form: true, locksOnSave: true } },
 } as const;
 
-/** Number input states as cases. */
 export const NumberInputCases = Case.make(NumberInputExample, numberInputExamples);
 
 const RewardMessage = UiSchema.TaggedEnum({ ChangedReward: { value: Schema.String } });
 
-/** Every state of Number input, for the library overview. */
 export const NumberInputShowcase = Html.component({
   name: "NumberInputShowcase",
   model: Schema.Struct({ reward: Schema.String }),
@@ -212,7 +209,6 @@ export const NumberInputShowcase = Html.component({
   },
 });
 
-/** Number input's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Forms",
   name: "Number input",

@@ -36,5 +36,4 @@ const meta: Meta<MemberPickerExampleProps> = {
 
 export default meta;
 
-/** Choose whose plans and chores to show on Today. */
 export const PersonFilter: StoryObj<MemberPickerExampleProps> = {};

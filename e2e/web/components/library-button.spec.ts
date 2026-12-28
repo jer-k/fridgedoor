@@ -9,7 +9,6 @@ const open = async (page: Page, id: string) => {
   return page.getByRole("status");
 };
 
-/** Every way a person presses a button. `force` presses one marked disabled. */
 const press = async (page: Page, name: string) => {
   const button = page.getByRole("button", { name, exact: true });
 

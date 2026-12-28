@@ -245,11 +245,6 @@ const makeCalendarService = Effect.gen(function* () {
   };
 });
 
-/**
- * Calendar lifecycle rules shared by every client. It routes feed-backed calendars to their sync
- * service, keeps calendar rows, ownership and polling consistent in one transaction, and decides
- * which local events may be removed or cancelled. Failures are API errors.
- */
 export class CalendarService extends Context.Service<
   CalendarService,
   Effect.Success<typeof makeCalendarService>

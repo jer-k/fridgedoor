@@ -31,5 +31,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the text, lines and state with Controls. */
 export const Textarea: StoryObj = {};

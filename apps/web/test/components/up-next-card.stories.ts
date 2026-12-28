@@ -32,5 +32,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** The selected event as the Today clock approaches and passes its start. */
 export const UpNext: StoryObj<Args> = { name: "Up next card" };

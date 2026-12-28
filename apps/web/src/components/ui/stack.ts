@@ -4,11 +4,8 @@ import { dress, gapClasses, type Gap } from "./internal/piece.ts";
 
 export { gaps, type Gap } from "./internal/piece.ts";
 
-/** What a stack holds. There is no way to add classes or styles. */
 export interface StackOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
-  /** Drawn top to bottom, each as wide as the stack. */
   readonly children: C;
-  /** The space between children. Defaults to `medium`. */
   readonly gap?: Gap | undefined;
   /**
    * The element to draw on, when a `div` isn't enough: `h.ul`, a `form` with

@@ -17,7 +17,6 @@ function resolve(field: JsonSchema.JsonSchema, definitions: Definitions): JsonSc
   return target === undefined ? field : resolve(target, definitions);
 }
 
-/** The JSON Schemas a field may take, with `null` left out. */
 function branches(
   field: JsonSchema.JsonSchema,
   definitions: Definitions,
@@ -52,7 +51,6 @@ const isNonFinite = (branch: JsonSchema.JsonSchema) =>
 const bound = (value: JsonSchema.JsonSchema[string]) =>
   Predicate.isNumber(value) && Math.abs(value) < Number.MAX_SAFE_INTEGER ? value : undefined;
 
-/** The literal values of a field made only of `const` and `enum` branches. */
 function literals(options: ReadonlyArray<JsonSchema.JsonSchema>) {
   const values: Array<unknown> = [];
 

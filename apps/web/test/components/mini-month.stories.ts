@@ -27,5 +27,4 @@ const meta: Meta<MiniMonthProps> = {
 
 export default meta;
 
-/** Browse months and select dates in a compact household calendar. */
 export const MiniMonth: StoryObj<MiniMonthProps> = { name: "Mini month" };

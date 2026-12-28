@@ -69,7 +69,6 @@ const arbitraryVariant = /^\[(?:@|.*&)|^@?[a-z0-9-]+-(?:\[.*\]|\(.*\))(?:\/[\w-]
 
 const attributeVariant = /^(?:(?:group|peer|in|has|not)-)*(?:data|aria)-\[[^\]]*\](?:\/[\w-]+)?$/u;
 
-/** Splits a class name at the colons between its variants and its utility. */
 function segments(token: string) {
   const parts = [""];
   let depth = 0;

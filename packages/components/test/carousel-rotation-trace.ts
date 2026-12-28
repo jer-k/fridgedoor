@@ -8,7 +8,6 @@ import {
   RotationHold,
 } from "../src/carousel-state.ts";
 
-/** An encoded Wire frame, or a viewport input that has no Wire frame of its own. */
 export type RotationTraceEntry = MessageLog.WireEntry | { readonly environment: Observation };
 
 const decodeProps = Schema.decodeUnknownSync(CarouselProps);

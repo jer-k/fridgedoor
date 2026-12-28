@@ -33,10 +33,6 @@ async function open(page: Page, path: string, setting: Omit<Setting, "name">) {
   );
 }
 
-/**
- * How far anything reaches past the screen's sides, or spills out of its own
- * box, in pixels.
- */
 const overflow = (page: Page) =>
   page.evaluate(() => {
     const width = document.documentElement.clientWidth;
@@ -55,7 +51,6 @@ const overflow = (page: Page) =>
     );
   });
 
-/** How far a Row's children reach outside it, and where its two children sit. */
 const measureRow = (page: Page) =>
   page.locator(".fd-piece").evaluate((row) => {
     const outer = row.getBoundingClientRect();

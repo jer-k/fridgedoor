@@ -438,7 +438,6 @@ export const MenuExample = Html.component({
   },
 });
 
-/** Menu props for the workbench, the story and tests. */
 export const menuExamples = {
   plain: { props: { kind: "plain" } },
   icons: { props: { kind: "icons" } },
@@ -457,8 +456,6 @@ export const menuExamples = {
   live: { props: { kind: "live" } },
 } as const;
 
-/** Menu states as cases. */
 export const MenuCases = Case.make(MenuExample, menuExamples);
 
-/** Menu's entry in the library overview. */
 export const showcase: Showcase = { group: "Overlays", name: "Menu", component: MenuExample };

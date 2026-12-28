@@ -964,7 +964,6 @@ function trackCarousel(
   };
 }
 
-/** Measure and animate a single viewport and report browser input and visibility. */
 export const TrackCarousel = Mount.makeStream(
   "TrackCarousel",
   { args: TrackArgs },

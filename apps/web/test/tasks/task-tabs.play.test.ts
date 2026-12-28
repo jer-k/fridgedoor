@@ -135,7 +135,6 @@ it.effect("confirms a saved order without an error while another tab is open", (
   ),
 );
 
-/** Opens Ada's routine and checks off a step whose save waits for `finish`. */
 const duringStepSave = (
   issue: "unavailable" | null,
   run: (play: Play, finish: Effect.Effect<void>) => Effect.Effect<void, unknown>,

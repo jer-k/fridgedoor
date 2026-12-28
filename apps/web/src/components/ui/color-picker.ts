@@ -65,7 +65,6 @@ export const OpenColorChooser = Mount.makeStream("OpenColorChooser", {}, (root: 
   ),
 );
 
-/** Named color swatches with a single Tab stop and arrow navigation, plus a native chooser. */
 export const ColorPicker = <M>(h: Html.H<M>, options: ColorPickerOptions<M>): View.Node<M> => {
   const { value, onSelect } = options;
   const hex = nativeColor(value);

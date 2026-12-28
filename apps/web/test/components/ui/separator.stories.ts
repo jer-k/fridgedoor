@@ -22,5 +22,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the direction, label and surroundings with Controls. A vertical line has no label. */
 export const Separator: StoryObj = {};

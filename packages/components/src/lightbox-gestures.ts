@@ -50,7 +50,6 @@ const relativeTo = (point: Point, area: DOMRect): Point => ({
 
 const editable = "input, select, textarea, [contenteditable], [role=textbox]";
 
-/** Attach photo gestures until the popup closes or unmounts. */
 export function lightboxGestures(
   popup: HTMLElement,
   root: HTMLElement,

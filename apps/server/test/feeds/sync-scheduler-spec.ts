@@ -12,7 +12,6 @@ const repository = resolve(import.meta.dirname, "../../../..");
 
 const directory = resolve(repository, ".agents/skills/verify-sync-scheduler");
 
-/** The checked-in scheduler configurations. */
 export const configs = [
   "Node",
   "Cloudflare",
@@ -24,7 +23,6 @@ export const configs = [
 
 type SchedulerConfig = (typeof configs)[number];
 
-/** Load the checked-in scheduler model and one of its runtime configurations. */
 export function schedulerSpec(config: SchedulerConfig) {
   return {
     root,
@@ -53,7 +51,6 @@ export async function checkNatively(config: SchedulerConfig): Promise<CheckResul
   return JSON.parse(stdout.trim().split("\n").at(-1) ?? "");
 }
 
-/** The repository paths the scheduler model's coverage record describes. */
 export const coveredFiles = [
   "apps/server/src/feeds/sync-scheduler.ts",
   "apps/server/src/node/sync-driver.ts",
@@ -65,12 +62,6 @@ export const coveredFiles = [
   "apps/server/src/feeds/caldav-calendars.ts",
 ] as const;
 
-/**
- * Fingerprint the covered files: a SHA-256 over the JSON array of each path
- * and its contents, in order, with CRLF line endings read as LF. It depends
- * only on the files, so it survives squash merges and rebases, and any edit
- * to a covered file changes it.
- */
 export function coverageFingerprint(
   files: ReadonlyArray<readonly [path: string, contents: string]> = coveredFiles.map((path) => [
     path,
@@ -83,7 +74,6 @@ export function coverageFingerprint(
   return `sha256:${digest}`;
 }
 
-/** Every fingerprint recorded in the skill's coverage record. A valid record has exactly one. */
 export function recordedFingerprints() {
   const skill = readFileSync(resolve(directory, "SKILL.md"), "utf8");
 

@@ -14,5 +14,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** A household calendar page: the month, a mini month and the day's plans. */
 export const HouseholdCalendar: StoryObj = {};

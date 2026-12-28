@@ -147,7 +147,6 @@ interface HorizontalFrame extends HorizontalBox {
   readonly scrollWidth: number;
 }
 
-/** Ref for the nested scrolling element. */
 export const TimeGridScrollerRef = Renderer.ref<ScrollBox>("TimeGridScroller");
 
 /** Ref for the axis element spanning exactly 1440 wall-clock minutes. */
@@ -156,13 +155,11 @@ export const TimeGridAxisRef = Renderer.ref<MeasuredBox>("TimeGridAxis");
 /** Ref for the frame when the consumer opts into horizontal scrolling. */
 export const TimeGridFrameRef = Renderer.ref<HorizontalFrame>("TimeGridFrame");
 
-/** Ref family for the columns inside the scrolling frame. */
 export const TimeGridColumnRef = Renderer.ref<HorizontalBox>("TimeGridColumn");
 
 /** Ref family for buttons participating in roving focus. */
 export const TimeGridTargetRef = Renderer.ref("TimeGridTarget");
 
-/** Reveal the largest visible portion of the column with the smallest horizontal move. */
 function revealColumn(frame: HorizontalFrame, column: HorizontalBox) {
   if (
     !("getBoundingClientRect" in frame) ||
@@ -231,7 +228,6 @@ export const ScrollTimeGrid = Command.make(
     ),
 );
 
-/** Check whether a key is used for grid navigation. */
 export const isNavigationKey = Schema.is(NavigationKey);
 
 function dates(props: TimeGridProps) {
@@ -304,7 +300,6 @@ export function changeSource(
   };
 }
 
-/** Identify a slot within the grid. */
 export function slotKey(day: string, minutes: number) {
   return JSON.stringify([day, minutes]);
 }
@@ -505,7 +500,6 @@ function scroll(props: TimeGridProps, now: number | null, initial = false) {
   }).pipe(Command.asNoop);
 }
 
-/** Read the current clock when the user activates the scroll control. */
 export const ReadTimeGridScrollTime = Command.make(
   "ReadTimeGridScrollTime",
   { args: { clockKey: Schema.String } },
@@ -564,7 +558,6 @@ function visibleClock(key: string, days: ReadonlyArray<string>, zone: string) {
   );
 }
 
-/** Shared definition for the TimeGrid parts and interaction tests. */
 export const TimeGridDef = Html.component({
   name: "TimeGrid",
   props: TimeGridProps,
@@ -589,7 +582,6 @@ type TimeGridBehavior = {
   ) => TimeGridModel | Component.Step<TimeGridModel, TimeGridMessage, TimeGridEvents>;
 };
 
-/** TimeGrid's clock, focus, activation and scrolling behavior. */
 export const timeGridBehavior: TimeGridBehavior = {
   init: TimeGridDef.init(() => ({ now: null, clockKey: null, tabStop: null })),
   subscriptions: TimeGridDef.subscriptions(({ props }) => {

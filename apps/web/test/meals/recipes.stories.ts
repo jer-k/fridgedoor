@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Search, read and edit recipes with an in-memory meal library. */
 export const RecipeLibrary: StoryObj = { name: "Recipe library" };

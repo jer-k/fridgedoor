@@ -3,10 +3,8 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { CalendarErrors } from "./calendar.ts";
 import { Id } from "./shared.ts";
 
-/** A built-in iCloud account or a user-supplied CalDAV endpoint. */
 export const CalDavKind = Schema.Literals(["icloud", "generic"]);
 
-/** A connected CalDAV account with public fields only. */
 export const CalDavAccount = Schema.Struct({
   id: Id,
   kind: CalDavKind,
@@ -16,7 +14,6 @@ export const CalDavAccount = Schema.Struct({
   updatedAt: Schema.String,
 });
 
-/** Decoded CalDAV account as exposed by the API. */
 export type CalDavAccount = typeof CalDavAccount.Type;
 
 /** Connection settings. iCloud takes the preset URL and generic accounts supply their endpoint. */
@@ -37,7 +34,6 @@ export const ConnectCalDavAccount = Schema.Union([
 /** Decoded connection settings with a redacted password. */
 export type ConnectCalDavAccount = typeof ConnectCalDavAccount.Type;
 
-/** A discovered calendar that can be linked to fridgedoor. */
 export const CalDavCalendar = Schema.Struct({
   href: Id,
   displayName: Schema.String,
@@ -45,7 +41,6 @@ export const CalDavCalendar = Schema.Struct({
   supportsSyncCollection: Schema.Boolean,
 });
 
-/** HTTP 422 for a rejected CalDAV connection or discovery request. */
 export class CalDavRequestFailed extends Schema.TaggedError<
   CalDavRequestFailed,
   { readonly brand: unique symbol }

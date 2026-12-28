@@ -86,7 +86,6 @@ export const SkeletonExample = Html.component({
 
 const rows = { label: "Loading chores", kind: "rows" } as const;
 
-/** Skeleton props for the workbench, the story and tests. */
 export const skeletonExamples = {
   text: { props: { label: "Loading announcements", kind: "text" } },
   rows: { props: rows },
@@ -101,10 +100,8 @@ export const skeletonExamples = {
   swapBlock: { props: { label: "Loading recipe picture", kind: "block", swaps: true } },
 } as const;
 
-/** Skeleton states as cases. */
 export const SkeletonCases = Case.make(SkeletonExample, skeletonExamples);
 
-/** Every shape of Skeleton, for the library overview. */
 export const SkeletonShowcase = Html.component({
   name: "SkeletonShowcase",
   model,
@@ -151,7 +148,6 @@ export const SkeletonShowcase = Html.component({
       ),
 });
 
-/** Skeleton's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Feedback",
   name: "Skeleton",

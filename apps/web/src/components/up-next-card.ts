@@ -11,22 +11,16 @@ import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
 import "./up-next-card.css";
 
-/** An expanded occurrence with resolved UTC start and end instants. */
 export type UpNextOccurrence = Extract<Occurrence, { readonly startInstant: string }>;
 
-/** The parent selects the occurrence and supplies the display's clock and time zone. */
 export interface UpNextCardOptions<M> {
-  /** The default wall pairs the event with an illustration on the page background. */
   readonly illustrated?: boolean;
   readonly action?: View.Element<M>;
   readonly occurrence: UpNextOccurrence;
   /** Current instant in epoch milliseconds. */
   readonly now: number;
-  /** Display time zone, already validated as an IANA zone by the caller. */
   readonly timeZone: string;
-  /** Locale used to format times and durations. Defaults to the runtime locale. */
   readonly locale?: string | undefined;
-  /** The calendar's owner, when known. A household member may be passed directly. */
   readonly owner?: MemberDetails | null | undefined;
 }
 
@@ -52,7 +46,6 @@ function durationLabel(elapsed: number, locale: string | undefined) {
   ]);
 }
 
-/** Render today's selected timed event as a standalone panel under the page heading. */
 export function UpNextCard<M>(
   h: Html.H<M>,
   { occurrence, now, timeZone, locale, owner, illustrated, action }: UpNextCardOptions<M>,

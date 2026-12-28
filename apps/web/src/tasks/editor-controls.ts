@@ -49,7 +49,6 @@ export function memberOptions(members: ReadonlyArray<typeof Member.Type>, disabl
   return members.map(({ id, name, colour }) => ({ value: id, label: name, dot: colour, disabled }));
 }
 
-/** Brings a new message into view, since the editor's buttons stay put while its content scrolls. */
 const RevealNotice = Mount.make(
   "RevealEditorNotice",
   { args: { message: Schema.NullOr(Schema.String) } },
@@ -61,7 +60,6 @@ const RevealNotice = Mount.make(
     ).pipe(Effect.as(Component.noop)),
 );
 
-/** What an editor says about its last write: why it needs attention, and that it is saving. */
 export function EditorNotice<Msg>(h: Html.H<Msg>, message: string | null, busy: boolean) {
   const element = h.div.key("notice").onMount(RevealNotice({ message }));
 

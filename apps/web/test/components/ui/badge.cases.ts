@@ -46,7 +46,6 @@ export const BadgeExample = Html.component({
       ),
 });
 
-/** Badge props for the workbench, the story and tests. */
 export const badgeExamples = {
   neutral: { props: { label: "Weekly" } },
   accent: { props: { label: "Done", tone: "accent" } },
@@ -57,7 +56,6 @@ export const badgeExamples = {
   unbroken: { props: { label: unbrokenLabel, tone: "danger", narrow: true } },
 } as const;
 
-/** Badge states as cases. */
 export const BadgeCases = Case.make(BadgeExample, badgeExamples);
 
 const toneExamples = {
@@ -72,7 +70,6 @@ const beside = <M>(h: Html.H<M>, title: string, badge: View.Input<M, never>) =>
     .style({ display: "flex", alignItems: "center", gap: "0.75rem", alignSelf: "stretch" })
     .children(h.span.style({ flex: "1 1 auto", minInlineSize: "0" }).children(title), badge);
 
-/** Every tone and size of label of Badge, for the library overview. */
 export const BadgeShowcase = Html.component({
   name: "BadgeShowcase",
   model: Schema.Struct({}),
@@ -131,5 +128,4 @@ export const BadgeShowcase = Html.component({
     ),
 });
 
-/** Badge's entry in the library overview. */
 export const showcase: Showcase = { group: "Feedback", name: "Badge", component: BadgeShowcase };

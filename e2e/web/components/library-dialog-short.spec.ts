@@ -3,7 +3,6 @@ import { workbenchURL } from "../../../playwright.config.ts";
 
 test.use({ hasTouch: true });
 
-/** Gives the page a visual viewport that `keyboard` can shorten, as an on-screen keyboard does. */
 const fakeKeyboard = () => {
   const viewport = new EventTarget();
   let covered = 0;
@@ -28,7 +27,6 @@ const keyboard = (page: Page, height: number) =>
     window.dispatchEvent(new CustomEvent("fake-keyboard", { detail }));
   }, height);
 
-/** Whether nothing covers any row of the element and it all sits above the keyboard. */
 const wholly = (locator: Locator) =>
   expect.poll(
     () =>

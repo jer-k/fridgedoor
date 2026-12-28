@@ -79,13 +79,10 @@ export const MonthGridMessage = UiSchema.TaggedEnum({
   SyncedMonth: {},
 });
 
-/** Ref family for date buttons. */
 export const MonthDayRef = Renderer.ref("MonthDay");
 
-/** Determine whether a key belongs to the date grid. */
 export const isMonthNavigationKey = Schema.is(NavigationKey);
 
-/** Whole week rows, with an explicit weekday overriding locale defaults. */
 export function weeksOf(props: MonthGridProps) {
   return monthWeeks(
     props.month,
@@ -95,7 +92,6 @@ export function weeksOf(props: MonthGridProps) {
   );
 }
 
-/** Determine the roving tab stop, preferring an in-month selection or today on entry. */
 export function tabStopOf(
   props: MonthGridProps,
   model: typeof MonthGridModel.Type,
@@ -139,7 +135,6 @@ function dateAfter(props: MonthGridProps, day: string, move: typeof NavigationKe
 const focusDay = (day: string) =>
   HtmlCommand.Focus.make({ ref: MonthDayRef.at(day) }).pipe(Command.asNoop);
 
-/** Shared headless definition for the grid and interaction tests. */
 export const MonthGridDef = Html.component({
   name: "MonthGrid",
   props: MonthGridProps,
@@ -149,7 +144,6 @@ export const MonthGridDef = Html.component({
   restore: false,
 });
 
-/** The MonthGrid `init` and `update` handlers that monthGridBehavior provides. */
 export type MonthGridBehavior = {
   readonly init: () => typeof MonthGridModel.Type;
   readonly update: {
@@ -171,7 +165,6 @@ export type MonthGridBehavior = {
   }) => ReadonlyArray<false | undefined | Subscription.Subscription<typeof MonthGridMessage.Type>>;
 };
 
-/** Grid interaction logic, independent of the consumer markup. */
 export const monthGridBehavior: MonthGridBehavior = {
   init: () => ({ tabStop: null, pending: null }),
   update: {

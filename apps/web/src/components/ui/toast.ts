@@ -17,16 +17,13 @@ const tones = {
   loading: { icon: loaderCircle, name: "In progress", color: "text-muted" },
 } satisfies Record<string, { icon: IconGlyph; name: string; color: string }>;
 
-/** What happened: it worked, it failed, or it is still going. */
 export type ToastTone = keyof typeof tones;
 
-/** Every toast tone, for showcases and controls. */
 export const toastTones: ReadonlyArray<ToastTone> = ["success", "danger", "loading"];
 
 const toneOf = (type: string | undefined) =>
   type === "success" || type === "danger" || type === "loading" ? tones[type] : undefined;
 
-/** What one toast says. */
 export type ToastOptions = {
   /**
    * Names the toast. Posting the same `id` again replaces it, so build it from
@@ -71,10 +68,8 @@ export const showToast = (options: ToastOptions) => {
   };
 };
 
-/** The request that closes the toast `id`, such as a loading one that has nothing to say. */
 export const closeToast = (id: string) => ({ _tag: "RequestedClose" as const, id });
 
-/** What `$.send` names to post a toast. It is the kit's `ToastProvider`. */
 export const Toasts = ToastProvider;
 
 const card = `fd-toast ease-out duration-menu data-ending-style:duration-menu-exit rounded-card flex items-start gap-2 py-2 ps-4 pe-2 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
@@ -136,10 +131,6 @@ export const ToastPreview = <M>(h: Html.H<M>, options: Omit<ToastOptions, "id">)
 const isRtl = (node: Element) =>
   node.ownerDocument.defaultView?.getComputedStyle(node).direction === "rtl";
 
-/**
- * Sends whether text around the node runs right to left, at first and when a
- * `dir` above it changes.
- */
 const TrackTextDirection = Mount.makeStream(
   "TrackTextDirection",
   { args: {} },
@@ -286,7 +277,6 @@ const ToastOverflow = Html.component({
   view: () => View.text(""),
 });
 
-/** Where the toasts go. It takes the app and draws nothing else to configure. */
 export type ToastRegionOptions<M, R> = {
   readonly children: ReadonlyArray<View.Input<M, R>>;
 };

@@ -27,5 +27,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the label, value and value text with Controls. */
 export const Progress: StoryObj = {};

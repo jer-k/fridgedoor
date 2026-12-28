@@ -1,7 +1,6 @@
 import { defineRule, type ESTree, type Scope, type Variable } from "@oxlint/plugins";
 import { posix } from "node:path";
 
-/** App code, and the cases that Storybook shows as examples. */
 const checked = /(?:^|\/)apps\/web\/(?:src\/|test\/.*\.cases\.ts$)/u;
 
 const librarySource = /(?:^|\/)apps\/web\/src\/components\/ui\//u;
@@ -16,22 +15,15 @@ const mainVariants = new Set(["primary", "danger"]);
 
 const manyCalls = new Set(["map", "flatMap"]);
 
-/** One set of buttons that can show together. */
 type Footer = {
-  /** Buttons with the `primary` or `danger` look. */
   readonly main: number;
-  /** Buttons with any other look. */
   readonly plain: number;
-  /** Buttons whose look can't be read from the code. */
   readonly unclear: number;
-  /** Whether a main action comes before a plain button, which is the way out. */
   readonly mainFirst: boolean;
 };
 
-/** Every set of buttons that some state can show. */
 type Footers = ReadonlyArray<Footer>;
 
-/** What the parameters of the functions being read stand for. */
 type Bindings = ReadonlyMap<Variable, ESTree.Node>;
 
 type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
@@ -54,7 +46,6 @@ function distinct(footers: Footers): Footers {
   ];
 }
 
-/** Buttons that show at the same time, in the order of the parts. */
 function together(parts: ReadonlyArray<Footers>): Footers {
   return parts.reduce(
     (all, part) =>
@@ -110,7 +101,6 @@ function property(node: ESTree.ObjectExpression, name: string) {
   return undefined;
 }
 
-/** The first thing a chain such as `h.div.class("row").children(save)` is built on. */
 function chainRoot(node: ESTree.Node): ESTree.MemberExpression | undefined {
   const current = unwrap(node);
 
@@ -171,7 +161,6 @@ export const dialogFooterButtonsRule = defineRule({
       return undefined;
     }
 
-    /** What a name stands for, when the file shows it. */
     function definition(node: ESTree.Node, bindings: Bindings): ESTree.Node | undefined {
       if (node.type !== "Identifier") return undefined;
 
@@ -274,7 +263,6 @@ export const dialogFooterButtonsRule = defineRule({
         : unclear;
     }
 
-    /** The buttons an expression can draw. */
     function read(
       expression: ESTree.Node,
       bindings: Bindings,
@@ -363,7 +351,6 @@ export const dialogFooterButtonsRule = defineRule({
       return element(node, bindings, seen) ?? unclear;
     }
 
-    /** Reads `h.button` and `h.div.children(…)` chains, and parts such as `dialog.close(…)`. */
     function element(
       node: ESTree.CallExpression,
       bindings: Bindings,
@@ -394,7 +381,6 @@ export const dialogFooterButtonsRule = defineRule({
       return owner.type === "Identifier" ? read(owner, bindings, seen) : undefined;
     }
 
-    /** The arguments a chain passes to one of its methods. */
     function chainCalls(node: ESTree.Node, method: string): ReadonlyArray<ESTree.Node> {
       const current = unwrap(node);
 
@@ -427,7 +413,6 @@ export const dialogFooterButtonsRule = defineRule({
       }
     }
 
-    /** Whether an element of a hand-built dialog holds buttons and nothing else. */
     function isRow(node: ESTree.Node): boolean {
       const current = unwrap(node);
 
