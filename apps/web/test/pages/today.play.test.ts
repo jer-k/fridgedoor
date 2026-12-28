@@ -724,7 +724,7 @@ it.effect("keeps a delayed chore time-zone rejection visible across midnight and
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
       const date = Locator.className("today-overview-date");
-      const toggle = chore("Chore for everyone");
+      const toggle = HtmlLocator.role("checkbox", { name: /^Chore for everyone(?:, Saving…)?$/u });
       const alert = HtmlLocator.role("alert");
 
       yield* play.expect(date).toHaveAttribute("datetime", "2026-12-01");

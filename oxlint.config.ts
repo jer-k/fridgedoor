@@ -13,7 +13,6 @@ export const rawControlFiles = [
   "apps/web/src/calendar/time-views.ts",
   "apps/web/src/components/agenda.ts",
   "apps/web/src/components/calendar-details.ts",
-  "apps/web/src/components/chore-progress-card.ts",
   "apps/web/src/components/mini-month.ts",
   "apps/web/src/components/month-grid.ts",
   "apps/web/src/components/time-grid.ts",
@@ -33,7 +32,7 @@ export const rawControlFiles = [
  * file when it converts. A test fails for an entry that no longer violates,
  * so the list only shrinks.
  */
-export const kitControlFiles = ["apps/web/src/components/chore-progress-card.ts"];
+export const kitControlFiles: Array<string> = [];
 
 /**
  * Files with a dialog whose footer holds more than a way out and one main

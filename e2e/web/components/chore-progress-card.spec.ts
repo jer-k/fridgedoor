@@ -12,7 +12,10 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
 
   const chores = page.getByRole("region", { name: "Chores" });
   const shared = chores.getByRole("checkbox", { name: "Set the table, Ada, Max" });
-  const progress = chores.getByRole("progressbar", { name: "Chore progress" });
+  const progress = chores.getByRole("progressbar", { includeHidden: true });
+  await expect(chores.getByRole("progressbar")).toHaveCount(0);
+  const count = chores.getByRole("status");
+  await expect(count).toHaveText("1 of 6 done");
   await expect(progress).toHaveAttribute("aria-valuetext", "1 of 6 done");
   const labelId = await progress.getAttribute("aria-labelledby");
 
@@ -30,6 +33,7 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
   await shared.tap();
   await expect(shared).toBeChecked();
   await expect(progress).toHaveAttribute("aria-valuetext", "2 of 6 done");
+  await expect(count).toHaveText("2 of 6 done");
 
   await expect
     .poll(
@@ -62,9 +66,9 @@ test("sizes wall targets and distinguishes completed, skipped and missed slots",
   const done = chores.getByRole("checkbox", { name: "Pack swim bag, Ada · Morning" });
   const rows = chores.getByRole("checkbox");
   await expect(rows.nth(0)).toHaveAccessibleName("Set the table, Ada, Max");
-  await expect(rows.nth(1)).toHaveAccessibleName("Pack swim bag, Max · Morning");
-  await expect(rows.nth(2)).toHaveAccessibleName("Take out recycling");
-  await expect(rows.nth(3)).toHaveAccessibleName("Pack swim bag, Ada · Morning");
+  await expect(rows.nth(1)).toHaveAccessibleName("Pack swim bag, Ada · Morning");
+  await expect(rows.nth(2)).toHaveAccessibleName("Pack swim bag, Max · Morning");
+  await expect(rows.nth(5)).toHaveAccessibleName("Take out recycling, Late");
   await expect(done).toBeChecked();
   expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(56);
 
@@ -75,12 +79,26 @@ test("sizes wall targets and distinguishes completed, skipped and missed slots",
   await expect(missed).toBeDisabled();
   await expect(missed).toHaveAccessibleDescription("Missed");
 
+  await page.evaluate(() => document.fonts.ready);
+
+  const positions = () =>
+    rows.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { top, height } = button.getBoundingClientRect();
+
+        return [top + window.scrollY, height];
+      }),
+    );
+
   await done.focus();
+  const initial = await positions();
   await page.keyboard.press("Space");
   await expect(done).not.toBeChecked();
   await expect(done).toBeFocused();
+  expect(await positions()).toEqual(initial);
   await expect(rows.nth(1)).toHaveAccessibleName("Pack swim bag, Ada · Morning");
   await page.keyboard.press("Space");
   await expect(done).toBeChecked();
   await expect(done).toBeFocused();
+  expect(await positions()).toEqual(initial);
 });

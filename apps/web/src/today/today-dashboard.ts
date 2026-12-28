@@ -14,6 +14,8 @@ import { ChoreProgressCard } from "#components/chore-progress-card";
 import { DashboardGrid } from "#components/dashboard-grid";
 import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
+import { Grid } from "#components/ui/grid";
+import { Stack } from "#components/ui/stack";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListCountdowns } from "#queries/countdowns";
@@ -879,7 +881,7 @@ export const TodayDashboardNoDeps = Html.component({
             )
         : ChoreProgressCard(h, {
             occurrences: choreRows,
-            unfinishedFirst: wall,
+            wall,
             members: roster ?? [],
             completionAction: (target, occurrence) =>
               JSON.stringify([
@@ -1043,15 +1045,12 @@ export const TodayDashboardNoDeps = Html.component({
           : null;
 
     const withTonight = (agenda: View.Content<typeof Message.Type>) =>
-      h.div.class("today-agenda-stack").children(departureCard, tonight, countdown, agenda);
+      h.div
+        .key("today-agenda-stack")
+        .class("today-agenda-stack")
+        .children(departureCard, tonight, countdown, agenda);
 
     const choresWidget = h.div.key("today-chores").class("today-chores").children(choresCard);
-
-    const supportingCards = (agenda: View.Content<typeof Message.Type>) =>
-      h.div
-        .key("today-supporting")
-        .class("today-supporting")
-        .children(withTonight(agenda), choresWidget);
 
     const calendar = () => {
       if (
@@ -1356,12 +1355,14 @@ export const TodayDashboardNoDeps = Html.component({
         h.props.showLayoutEditor && h.slots.layoutFeedback,
         !loadingLayout &&
           (visibleWidgets === undefined
-            ? h.div
-                .class("today-calendar")
-                .children(
-                  schedule.upNext,
-                  schedule.blockedMember ? withTonight(agenda) : supportingCards(agenda),
-                )
+            ? Grid(h, {
+                minColumn: wall ? "wide" : "medium",
+                gap: "xlarge",
+                children: [
+                  Stack(h, { children: [schedule.upNext, withTonight(agenda)] }),
+                  !schedule.blockedMember && choresWidget,
+                ],
+              })
             : [
                 !widgetShown(widgets, "agenda") && schedule.feedback,
                 visibleWidgets.length > 0

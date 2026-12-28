@@ -1,15 +1,25 @@
 import { Card } from "#components/ui/card";
+import { CheckRow } from "#components/ui/check-row";
+import { Heading } from "#components/ui/heading";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import { LinkButton } from "#components/ui/link-button";
+import { List } from "#components/ui/list-row";
+import { Progress } from "#components/ui/progress";
+import { Row } from "#components/ui/row";
+import { Stack } from "#components/ui/stack";
+import { Text } from "#components/ui/text";
 import type { Member } from "@fridgedoor/domain/members";
 import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/tasks";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { Checkbox, Progress } from "effect/ui/kit";
+
 import "./chore-progress-card.css";
 
 type Slot = TaskOccurrence["slots"][number];
 
 type Assignee = Pick<typeof Member.Type, "id" | "name">;
+
+const savingLabel = "Saving…";
 
 const slotLabels: Partial<Record<Slot["status"], string>> = {
   skipped: "Skipped",
@@ -23,8 +33,7 @@ const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Eveni
  * Renders the completion slots supplied by Today, in caller order. Shared chores
  * count once and individual assignments count separately. Skipped and missed
  * slots remain in the total. Repeated slots use their first appearance.
- * Set `unfinishedFirst` on the wall to list pending and late slots first,
- * keeping the caller's order within each group and completed slots available for undo.
+ * Wall rows can display the assignee beside the title without reordering on completion.
  *
  * `onToggle` receives a completion target, the requested checked state and
  * the occurrence used to render the checkbox.
@@ -35,7 +44,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
   h: Html.H<M>,
   {
     occurrences,
-    unfinishedFirst = false,
+    wall = false,
     members,
     onToggle,
     completionAction,
@@ -45,7 +54,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     taskBoardHref,
   }: {
     readonly occurrences: ReadonlyArray<O>;
-    readonly unfinishedFirst?: boolean;
+    readonly wall?: boolean;
     readonly members: ReadonlyArray<Assignee>;
     readonly onToggle: (
       target: TaskCompletionTarget,
@@ -59,6 +68,12 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     readonly taskBoardHref?: string | undefined;
   },
 ) {
+  const reserved = (text: string | undefined, widest: string) =>
+    h.span
+      .class("chore-progress-state")
+      .attr("data-reserve", widest)
+      .children(h.span.children(text));
+
   const names = new Map(members.map(({ id, name }) => [id, name]));
   const slots = new Map<string, { occurrence: O; slot: Slot }>();
 
@@ -71,12 +86,6 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
   }
 
   const ordered = Array.from(slots);
-
-  if (unfinishedFirst) {
-    const priority = ({ status }: Slot) => (status === "pending" || status === "late" ? 0 : 1);
-
-    ordered.sort(([, a], [, b]) => priority(a.slot) - priority(b.slot));
-  }
 
   const rows = ordered.map(([key, { occurrence, slot }]) => {
     const { taskId, occurrenceKey, partOfDay, title, assignees } = occurrence;
@@ -97,78 +106,96 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     const pending = isPending?.(target) ?? false;
     const locked = pending || (readOnly?.(target) ?? false);
     const disabled = status === "skipped" || status === "missed";
-    const description = pending ? "Saving…" : slotLabels[status];
+    const description = pending ? savingLabel : slotLabels[status];
 
-    return h.li.key(key).children(
-      Checkbox(h, {
-        key: `chore-${key}`,
-        props: { checked: status === "done", disabled, readOnly: locked },
-        onEmit: { Toggled: ({ checked }) => onToggle(target, checked, occurrence) },
-        view: (checkbox) =>
-          checkbox
-            .root(h.button.class("chore-progress-toggle"))
-            .attrs({
-              "aria-label": metadata === "" ? title : `${title}, ${metadata}`,
-              "aria-description": description,
-              "aria-disabled": locked ? "true" : undefined,
-              "data-state": status,
-              "data-pending": pending ? "" : undefined,
-              "data-completion-action": completionAction?.(target, occurrence),
-            })
-            .children(
-              checkbox.indicator(h.span.class("chore-progress-check")),
-              h.span
-                .class("chore-progress-chore")
-                .children(
-                  h.span.class("chore-progress-title").children(title),
-                  metadata === "" ? null : h.span.class("chore-progress-detail").children(metadata),
-                ),
-              description === undefined
-                ? null
-                : h.span.class("chore-progress-detail chore-progress-state").children(description),
-            ),
-      }),
-    );
+    return CheckRow(h, {
+      key,
+      title,
+      accessibleLabel:
+        disabled || !description
+          ? undefined
+          : [title, metadata, description].filter(Boolean).join(", "),
+      detail: metadata || undefined,
+      detailBeside: wall,
+      checked: status === "done",
+      locked,
+      disabled,
+      state: disabled ? description : undefined,
+      stateTone: status === "missed" ? "warning" : "muted",
+      trailing: disabled
+        ? undefined
+        : Text(h, {
+            element: h.span.attr("aria-hidden", "true"),
+            tone: !pending && status === "late" ? "warning" : "muted",
+            size: "caption",
+            strong: true,
+            children: [reserved(description, savingLabel)],
+          }),
+      completionAction: completionAction?.(target, occurrence),
+      onToggle: (checked) => onToggle(target, checked, occurrence),
+    });
   });
 
   const total = rows.length;
   const done = ordered.filter(([, { slot }]) => slot.status === "done").length;
   const summary = `${done} of ${total} done`;
 
-  const link =
-    taskBoardHref !== undefined &&
-    h.div
-      .class("chore-progress-link")
-      .children(LinkButton(h, { label: "Open task board", href: taskBoardHref }));
+  const progress =
+    total > 0 &&
+    h.div.attr("aria-hidden", "true").children(
+      Progress(h, {
+        key: "chore-progress",
+        label: "Chore progress",
+        labelHidden: true,
+        valueHidden: true,
+        value: done,
+        valueText: summary,
+        max: total,
+      }),
+    );
 
-  const body = h.div.class("chore-progress-body").children(
-    h.header
-      .class("chore-progress-header")
-      .children(
-        h.h2.children("Chores"),
-        h.span.class("chore-progress-count").attr("role", "status").children(summary),
-      ),
-    feedback,
-    total === 0
-      ? h.p.class("chore-progress-empty").children("No chores to show.")
-      : [
-          Progress(h, {
-            key: "chore-progress",
-            props: { value: done, max: total, valueText: summary },
-            view: (progress) =>
-              progress
-                .root(h.div.class("chore-progress-track"))
-                .children(
-                  progress.label(h.span.attr("hidden", "")).children("Chore progress"),
-                  progress.indicator(h.div.class("chore-progress-fill")),
-                ),
+  const heading = Row(h, {
+    align: "baseline",
+    justify: "between",
+    gap: "small",
+    children: [
+      Heading(h, { level: 2, children: ["Chores"] }),
+      Text(h, {
+        element: h.span.attr("role", "status"),
+        size: "caption",
+        tone: "muted",
+        numbers: true,
+        strong: true,
+        children: [reserved(summary, `${total} of ${total} done`)],
+      }),
+    ],
+  });
+
+  return h.section.attr("aria-label", "Chores").children(
+    Card(h, {
+      children: [
+        Stack(h, {
+          gap: "xsmall",
+          children: [
+            wall && progress ? Row(h, { grow: "last", children: [heading, progress] }) : heading,
+            ...(feedback ?? []),
+            !wall && progress,
+            total === 0
+              ? Text(h, { tone: "muted", children: ["No chores to show."] })
+              : List(h, { children: rows }),
+          ],
+        }),
+        taskBoardHref !== undefined &&
+          Row(h, {
+            children: [
+              LinkButton(h, {
+                label: "Open task board",
+                href: taskBoardHref,
+                trailingIcon: chevronRight,
+              }),
+            ],
           }),
-          h.ul.key("chore-rows").class("chore-progress-list").attr("role", "list").children(rows),
-        ],
-    link,
+      ],
+    }),
   );
-
-  const card = Card(h, { children: [body] });
-
-  return h.section.class("chore-progress-card").attr("aria-label", "Chores").children(card);
 }

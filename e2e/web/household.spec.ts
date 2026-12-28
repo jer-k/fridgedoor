@@ -1572,7 +1572,7 @@ test.describe("Today dashboard", () => {
     await expect(remaining.getByText("Nothing is scheduled today.")).toBeVisible();
     await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
     await expect(chores.getByRole("checkbox")).toHaveCount(3);
-    await expect(ada).toHaveAttribute("data-state", "late");
+    await expect(ada).toHaveAccessibleName("Pack lunches, Ada · Morning, Late");
     await expect(chores.getByRole("link", { name: "Open task board" })).toHaveAttribute(
       "href",
       "/tasks?view=by-person&density=wall",
@@ -1583,16 +1583,16 @@ test.describe("Today dashboard", () => {
     await expect(ada).toBeChecked();
     await expect(ada).toBeEnabled();
     const rows = chores.getByRole("checkbox");
-    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Max · Morning");
-    await expect(rows.last()).toHaveAccessibleName("Pack lunches, Ada · Morning");
+    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning");
+    await expect(rows.nth(1)).toHaveAccessibleName("Pack lunches, Max · Morning, Late");
     await page.reload();
     await expect(ada).toBeChecked();
     await expect(max).not.toBeChecked();
-    await expect(rows.last()).toBeChecked();
+    await expect(rows.first()).toBeChecked();
     await ada.tap();
     await expect(ada).not.toBeChecked();
     await expect(ada).toBeEnabled();
-    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning");
+    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning, Late");
 
     await plants.tap();
     await expect(plants).toBeChecked();
@@ -1739,7 +1739,7 @@ test.describe("Today dashboard", () => {
 
         const idleBlocker = page.locator(".today-dashboard[data-prevent-idle]");
         await expect(idleBlocker).toHaveCount(1);
-        await expect(check).toHaveAttribute("aria-description", "Saving…");
+        await expect(check).toHaveAccessibleName(/, Saving…$/u);
 
         if (recovery === "repeated live updates") {
           for (const id of ["bea", "pat"]) {
@@ -1757,7 +1757,7 @@ test.describe("Today dashboard", () => {
 
           await expect(idleBlocker).toHaveCount(0);
           await expect(check).toBeDisabled();
-          await expect(check).not.toHaveAttribute("aria-description", "Saving…");
+          await expect(check).not.toHaveAccessibleName(/, Saving…$/u);
           await expect(chores.getByRole("alert")).toContainText("Chore saved");
           await check.press("Space");
           expect(writes).toBe(1);
