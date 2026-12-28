@@ -21,10 +21,6 @@
   }
 }
 
-.meals-empty {
-  color: var(--fd-orchard-muted);
-}
-
 .meals-week {
   display: grid;
   grid-template-columns: fit-content(46%) minmax(0, 1fr) auto;

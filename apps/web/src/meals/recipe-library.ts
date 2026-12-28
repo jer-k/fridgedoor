@@ -280,44 +280,78 @@ export function RecipeSearch(h: Html.H<Message>, search: string) {
     );
 }
 
+/** Keep the same ingredients and numbered steps in the reader and the editor's peer review. */
+export function RecipeSections<M>(h: Html.H<M>, meal: Meal, headingLevel: 2 | 4) {
+  return Grid(h, {
+    minColumn: "wide",
+    children: [
+      Card(h, {
+        title: "Ingredients",
+        headingLevel,
+        children: [
+          meal.ingredients.length === 0
+            ? Text(h, { tone: "muted", children: ["No ingredients saved."] })
+            : Stack(h, {
+                element: h.ul.attr("role", "list"),
+                children: meal.ingredients.map((line) =>
+                  Text(h, {
+                    element: h.li,
+                    children: [h.span.class("recipe-line").children(line)],
+                  }),
+                ),
+              }),
+        ],
+      }),
+      Card(h, {
+        title: "Cooking steps",
+        headingLevel,
+        children: [
+          meal.instructions?.length
+            ? Stack(h, {
+                element: h.ol.attr("role", "list"),
+                children: meal.instructions.map((step, index) =>
+                  Text(h, {
+                    element: h.li,
+                    children: [
+                      h.strong(`${index + 1}. `),
+                      h.span.class("recipe-line").children(step),
+                    ],
+                  }),
+                ),
+              })
+            : Text(h, { tone: "muted", children: ["No cooking steps saved."] }),
+        ],
+      }),
+    ],
+  });
+}
+
 export function RecipeContent(h: Html.H<Message>, meal: Meal, locale: string) {
   const number = new Intl.NumberFormat(locale);
-  const heading = h.h4;
 
-  return h.div
-    .class("recipe-content")
-    .children(
-      h.dl
-        .class("recipe-facts")
-        .children(
-          h.div(
-            h.dt("Prep time"),
-            h.dd(meal.prepMinutes === undefined ? "—" : `${number.format(meal.prepMinutes)} min`),
+  const fact = (name: string, value: string) =>
+    Stack(h, {
+      gap: "xsmall",
+      children: [
+        Text(h, { element: h.dt, size: "caption", tone: "muted", children: [name] }),
+        Text(h, { element: h.dd, strong: true, numbers: true, children: [value] }),
+      ],
+    });
+
+  return Stack(h, {
+    children: [
+      Row(h, {
+        element: h.dl,
+        gap: "large",
+        children: [
+          fact(
+            "Prep time",
+            meal.prepMinutes === undefined ? "—" : `${number.format(meal.prepMinutes)} min`,
           ),
-          h.div(
-            h.dt("Portions"),
-            h.dd(meal.portions === undefined ? "—" : number.format(meal.portions)),
-          ),
-        ),
-      h.div
-        .class("recipe-content-columns")
-        .children(
-          h.section
-            .class("recipe-ingredients")
-            .children(
-              heading.children("Ingredients"),
-              meal.ingredients.length === 0
-                ? h.p.class("meals-empty").children("No ingredients saved.")
-                : h.ul.attr("role", "list").children(meal.ingredients.map((line) => h.li(line))),
-            ),
-          h.section
-            .class("recipe-method")
-            .children(
-              heading.children("Cooking steps"),
-              meal.instructions?.length
-                ? h.ol.children(meal.instructions.map((step) => h.li(step)))
-                : h.p.class("meals-empty").children("No cooking steps saved."),
-            ),
-        ),
-    );
+          fact("Portions", meal.portions === undefined ? "—" : number.format(meal.portions)),
+        ],
+      }),
+      RecipeSections(h, meal, 4),
+    ],
+  });
 }
