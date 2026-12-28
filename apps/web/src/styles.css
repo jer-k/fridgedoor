@@ -12,15 +12,6 @@ body {
   color: var(--fd-orchard-ink);
 }
 
-[data-task-board] button {
-  font: inherit;
-}
-
-[data-task-board] button:focus-visible {
-  outline: 3px solid var(--fd-orchard-accent);
-  outline-offset: -3px;
-}
-
 .app {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);

@@ -10,7 +10,6 @@ leaves unset, so these rules still need removing. The ones that matter first:
 
 - `.app :is(a, button, input):focus-visible` draws an accent outline at
   -3px. The library's focus ring beats it, so only raw controls keep it.
-- `[data-task-board] button { font: inherit }` and its focus rule.
 - `.editor-panel` rules for buttons, legends, headings, paragraphs and
   focus, and `.editor-field` inputs and selects.
 - `.app-nav[data-density="wall"] + .app-main` sizes every control.
@@ -41,7 +40,7 @@ rules select by element, so they can reach library elements:
 - `lists/lists.css`: `.lists-page h2`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`
 - `meals/recipes.css`: `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`
 - `reminders/reminders.css`: `.reminder-toggle input`
-- `styles.css`: `[data-task-board] button`, `[data-task-board] button:focus-visible`, `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.onboarding h2`, `.onboarding p`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`, `.editor-panel :is(button, legend)`, `.editor-panel h2`, `.editor-panel legend`, `.editor-panel p`, `.editor-field input`, `.editor-field select`, `:is( .editor-field, .event-editor-field, .event-preparation-editor ) select:not([multiple], [size])`, `.editor-panel :is(button, input, select):focus-visible`, `.editor-checkbox input`
+- `styles.css`: `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.onboarding h2`, `.onboarding p`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`, `.editor-panel :is(button, legend)`, `.editor-panel h2`, `.editor-panel legend`, `.editor-panel p`, `.editor-field input`, `.editor-field select`, `:is( .editor-field, .event-editor-field, .event-preparation-editor ) select:not([multiple], [size])`, `.editor-panel :is(button, input, select):focus-visible`, `.editor-checkbox input`
 - `today/today-departure.css`: `.today-preparation-details p`, `.today-preparation-details > a`
 - `today/today.css`: `.today-overview h1`, `.today-dashboard[data-density="wall"] .today-overview h1`, `.today-supporting > *`, `.today-tonight h2`, `.today-chore-message p`, `.today-agenda > h2`, `.today-chores .today-feedback > h2`, `.today-feedback > p`, `.today-countdown h2`
 - `weather/today-weather.css`: `.today-weather p`, `.today-weather-credit a`
