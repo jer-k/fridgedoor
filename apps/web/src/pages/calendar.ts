@@ -133,7 +133,8 @@ const FocusChoreTarget = Command.make(
 
 const calendarHeading = Html.ref("CalendarHeading", "h1");
 
-const PageMessage = UiSchema.TaggedEnum({
+/** What happens on the Calendar page. */
+export const PageMessage = UiSchema.TaggedEnum({
   DismissedHiddenIssue: {},
   ...calendarClockMessageFields,
   ReceivedHouseholdChange: {},
@@ -199,6 +200,11 @@ function googleDestinations(calendars: typeof ListCalendars.success.Type) {
   );
 }
 
+/** Whether a review opened from this many days lost its opener to a change of width. */
+function drawsOtherDays(review: typeof OpenScheduleReview.Type | null, compact: boolean) {
+  return review !== null && review.dayCount !== 1 && review.dayCount !== (compact ? 3 : 7);
+}
+
 function sameDestinations(opened: readonly string[] | null, current: readonly string[]) {
   return opened?.length === current.length && current.every((key, i) => key === opened[i]);
 }
@@ -250,7 +256,11 @@ export const CalendarPageNoDeps = Html.component({
   },
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
-    ChangedCalendarWidth: ($, { compact }) => $.evolve({ compact }),
+    ChangedCalendarWidth: ($, { compact }) =>
+      $.evolve({
+        compact,
+        returnToCalendar: $.model.returnToCalendar || drawsOtherDays($.model.review, compact),
+      }),
     SampledCalendarClock: ($, { now }) => $.evolve({ now, visible: true }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
@@ -275,7 +285,7 @@ export const CalendarPageNoDeps = Html.component({
         : $.evolve({ editor, editorOpen: true, editorCount: $.model.editorCount + 1 }),
     OpenedReview: ($, { _tag, ...review }) =>
       $.model.review === null && !$.model.editorOpen
-        ? $.evolve({ review, returnToCalendar: false })
+        ? $.evolve({ review, returnToCalendar: drawsOtherDays(review, $.model.compact) })
         : $.model,
     LostReviewOpener: ($) =>
       $.model.review === null ? $.model : $.evolve({ returnToCalendar: true }),
@@ -368,7 +378,6 @@ export const CalendarPageNoDeps = Html.component({
     model.review !== null &&
       !model.returnToCalendar &&
       (model.review.zone !== props.timeZone ||
-        (model.review.dayCount !== 1 && model.review.dayCount !== (model.compact ? 3 : 7)) ||
         shownReadValue(queries.calendars) === undefined ||
         shownReadValue(queries.members) === undefined) &&
       Subscription.make("lost-schedule-opener", Stream.succeed(PageMessage.LostReviewOpener())),
