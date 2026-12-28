@@ -1,159 +1,47 @@
-name: E2E
+name: Timing experiment
 
 on:
   pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: "23 9 * * *"
-  workflow_dispatch:
 
 env:
-  E2E_MATRIX: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'quick' }}
+  E2E_MATRIX: quick
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
-
 jobs:
-  components:
-    name: Components (${{ matrix.browser }}, ${{ matrix.shard }})
+  timing:
+    name: ${{ matrix.version }} run ${{ matrix.run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: >-
-        ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && '{"browser":["chromium","webkit"],"shard":["1/5","2/5","3/5","4/5","5/5"]}'
-          || '{"include":[{"browser":"chromium","shard":"1/1"},{"browser":"webkit","shard":"1/2"},{"browser":"webkit","shard":"2/2"}]}') }}
+      matrix:
+        version: [main, main-without-event-card, branch]
+        run: [1, 2, 3]
     steps:
       - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-        id: setup
         with:
-          browsers: ${{ matrix.browser }}
+          ref: ${{ matrix.version == 'branch' && '56e3ad96c942a805f50ac01509295192886faccd' || '28c79bb872ea397c42b3ab89ecf2554bbdfc30fb' }}
+      - uses: ./.github/actions/setup
+        with:
+          browsers: webkit
+      - name: Keep every trace
+        run: |
+          sed -i 's/trace: "retain-on-failure"/trace: "on"/' playwright.config.ts
+          grep -n 'trace: "on"' playwright.config.ts
+      - name: Skip the event card tests
+        if: matrix.version == 'main-without-event-card'
+        run: |
+          sed -i 's/^test(/test.skip(/' e2e/web/components/event-card.spec.ts
+          grep -c '^test.skip(' e2e/web/components/event-card.spec.ts
       - name: Run browser shard
         env:
           E2E_SUITE: components
-          BROWSER: ${{ matrix.browser }}
-          SHARD: ${{ matrix.shard }}
-        run: &browser-shard |
-          if [[ "$E2E_MATRIX" == quick ]]; then
-            node tools/ci/quick-shard.ts "$BROWSER" "$SHARD"
-          else
-            pnpm test:e2e --workers=2 --global-timeout=900000 --project "$BROWSER / *" --shard "$SHARD"
-          fi
+        run: node tools/ci/quick-shard.ts webkit 2/2
       - uses: actions/upload-artifact@v6
-        if: failure() && hashFiles('playwright-report/index.html') != ''
+        if: always()
         with:
-          name: playwright-report-components-${{ matrix.browser }}-${{ strategy.job-index }}
+          name: report-${{ matrix.version }}-${{ matrix.run }}
           path: playwright-report/
-      - name: Test the themed static workbench
-        id: static
-        if: >-
-          !cancelled() && steps.setup.outcome == 'success' &&
-          matrix.browser == 'chromium' && startsWith(matrix.shard, '1/')
-        run: pnpm test:e2e --workers=2
-        env:
-          E2E_SUITE: static
-          E2E_MATRIX: full
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-static
-      - uses: actions/upload-artifact@v6
-        if: failure() && steps.static.outcome == 'failure' && hashFiles('playwright-report-static/index.html') != ''
-        with:
-          name: playwright-report-static
-          path: playwright-report-static/
-
-  app-chromium:
-    name: App (${{ matrix.browser }}, ${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium]
-        shard: >-
-          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-            && '["1/10","2/10","3/10","4/10","5/10","6/10","7/10","8/10","9/10","10/10"]'
-            || '["1/3","2/3","3/3"]') }}
-    steps: &app-steps
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-        with:
-          browsers: ${{ matrix.browser }}
-      - run: pnpm build
-      - name: Run browser shard
-        env:
-          E2E_SUITE: app
-          BROWSER: ${{ matrix.browser }}
-          SHARD: ${{ matrix.shard }}
-        run: *browser-shard
-      - uses: actions/upload-artifact@v6
-        if: failure() && hashFiles('playwright-report/index.html') != ''
-        with:
-          name: playwright-report-app-${{ matrix.browser }}-${{ strategy.job-index }}
-          path: playwright-report/
-
-  app-webkit:
-    name: App (${{ matrix.browser }}, ${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [webkit]
-        shard: >-
-          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-            && '["1/10","2/10","3/10","4/10","5/10","6/10","7/10","8/10","9/10","10/10"]'
-            || '["1/7","2/7","3/7","4/7","5/7","6/7","7/7"]') }}
-    steps: *app-steps
-
-  workers:
-    name: workerd (${{ matrix.store }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        store: [sqlite, hyperdrive]
-    services:
-      postgres:
-        image: ${{ matrix.store == 'hyperdrive' && 'postgres:18' || '' }}
-        env:
-          POSTGRES_USER: fridgedoor
-          POSTGRES_PASSWORD: fridgedoor
-          POSTGRES_DB: fridgedoor_worker
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fridgedoor -d fridgedoor_worker"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      E2E_SUITE: cloudflare
-      E2E_MATRIX: full
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-      - run: pnpm build
-      - name: Configure Hyperdrive
-        if: matrix.store == 'hyperdrive'
-        run: |
-          {
-            echo "FRIDGEDOOR_STORE=hyperdrive"
-            echo "FRIDGEDOOR_PG_HOST=127.0.0.1"
-            echo "FRIDGEDOOR_PG_PORT=5432"
-            echo "FRIDGEDOOR_PG_DATABASE=fridgedoor_worker"
-            echo "FRIDGEDOOR_PG_USER=fridgedoor"
-            echo "FRIDGEDOOR_PG_PASSWORD=fridgedoor"
-          } >> "$GITHUB_ENV"
-      - run: pnpm test:e2e --workers=2
-      - uses: actions/upload-artifact@v6
-        if: failure() && hashFiles('playwright-report/index.html') != ''
-        with:
-          name: playwright-report-workerd-${{ matrix.store }}
-          path: playwright-report/
+          retention-days: 3
