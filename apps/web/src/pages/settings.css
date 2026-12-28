@@ -19,11 +19,6 @@
   margin-block: 1.25rem;
 }
 
-.settings-card-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .settings-card-heading {
   margin: 0;
   min-inline-size: 0;
