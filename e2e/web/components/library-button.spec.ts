@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { settledSheet } from "../../support/settled-sheet.ts";
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -121,6 +122,7 @@ test("closes nothing from a disabled close button", async ({ page }) => {
 
   const dialog = page.getByRole("dialog", { name: "Closers" });
 
+  await settledSheet(dialog);
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
   await press(page, "Cancel");
   await expect(log).toHaveText("Log: open closers");
