@@ -44,3 +44,22 @@ for (const { width, height, density } of [
     }
   });
 }
+
+test("reversing tabs without resizing the strip keeps the selection visible and focus on the action", async ({
+  page,
+}) => {
+  await page.goto(`${workbenchURL}TabsExample/eight?bare`);
+  const selected = page.getByRole("tab", { name: "Pets", selected: true });
+  const reverse = page.getByRole("button", { name: "Reverse order" });
+
+  await expect(selected).toBeInViewport({ ratio: 0.99 });
+  await page.evaluate(() => document.fonts.ready);
+  await reverse.focus();
+
+  for (const first of ["Errands", "Kitchen"]) {
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab").first()).toHaveText(first);
+    await expect(selected).toBeInViewport({ ratio: 0.99 });
+    await expect(reverse).toBeFocused();
+  }
+});

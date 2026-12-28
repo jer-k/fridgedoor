@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
+import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
 import { Tabs } from "../../../src/components/ui/tabs.ts";
@@ -14,11 +15,15 @@ const Item = Schema.Struct({
 });
 
 const Message = UiSchema.TaggedEnum({
+  ReversedOrder: {},
   SelectedSection: { set: Schema.String, value: Schema.String },
   PickedView: { set: Schema.String, value: Schema.String },
 });
 
-const model = Schema.Struct({ chosen: Schema.Record(Schema.String, Schema.String) });
+const model = Schema.Struct({
+  reversed: Schema.Boolean,
+  chosen: Schema.Record(Schema.String, Schema.String),
+});
 
 interface Set {
   readonly key: string;
@@ -27,6 +32,7 @@ interface Set {
   readonly initial?: string | undefined;
   readonly nested?: Set | undefined;
   readonly action?: boolean | undefined;
+  readonly reorder?: boolean | undefined;
   readonly card?: boolean | undefined;
 }
 
@@ -59,20 +65,25 @@ const panelText = <M>(h: Html.H<M>, set: Set, value: string) => {
 
 const example = (
   h: Html.H<typeof Message.Type>,
-  chosen: Readonly<Record<string, string>>,
+  state: typeof model.Type,
   set: Set,
 ): ReturnType<typeof Tabs<typeof Message.Type, string>> =>
   Tabs(h, {
     key: set.key,
     label: set.label,
-    value: chosen[set.key] ?? set.initial ?? set.tabs[0]?.value ?? "",
+    value: state.chosen[set.key] ?? set.initial ?? set.tabs[0]?.value ?? "",
     onSelect: (value) => Message.SelectedSection({ set: set.key, value }),
-    tabs: set.tabs,
-    action: set.action === true ? viewSwitch(h, chosen, set.key) : null,
+    tabs: set.reorder && state.reversed ? set.tabs.toReversed() : set.tabs,
+    action:
+      set.action === true
+        ? viewSwitch(h, state.chosen, set.key)
+        : set.reorder === true
+          ? Button(h, { label: "Reverse order", onPress: Message.ReversedOrder() })
+          : null,
     panel: (value) => [
       panelText(h, set, value),
       set.nested !== undefined && value === set.tabs[0]?.value
-        ? example(h, chosen, set.nested)
+        ? example(h, state, set.nested)
         : null,
     ],
   });
@@ -89,19 +100,24 @@ export const TabsExample = Html.component({
     rtl: Schema.optional(Schema.Boolean),
     action: Schema.optional(Schema.Boolean),
     card: Schema.optional(Schema.Boolean),
+    reorder: Schema.optional(Schema.Boolean),
   }),
   model,
   message: Message,
 }).make({
-  init: () => ({ chosen: {} }),
+  init: () => ({ chosen: {}, reversed: false }),
   update: {
+    ReversedOrder: ($) => $.evolve({ reversed: !$.model.reversed }),
     SelectedSection: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [set]: value } }),
     PickedView: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
-  view: (h, { chosen }) => {
-    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, rtl, action, card } = h.props;
+  view: (h, state) => {
+    const { rtl, reorder } = h.props;
+
+    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, action, card } =
+      reorder === true ? { ...h.props, ...tabsExamples.eight.props } : h.props;
 
     return h.div
       .class("fd-showcase")
@@ -109,10 +125,11 @@ export const TabsExample = Html.component({
       .attr("dir", rtl === true ? "rtl" : "ltr")
       .children(
         h.div.class(narrow === true ? "fd-showcase-narrow" : "").children(
-          example(h, chosen, {
+          example(h, state, {
             key: "example",
             label,
             tabs,
+            reorder,
             initial,
             action,
             card,
@@ -167,7 +184,7 @@ export const tabsExamples = {
       ],
     },
   },
-  eight: { props: { label: "Rooms", tabs: rooms, initial: "pets", narrow: true } },
+  eight: { props: { label: "Rooms", tabs: rooms, initial: "pets", narrow: true, reorder: true } },
   long: { props: { label: "Plans", tabs: awkward, initial: "unbroken", narrow: true } },
   nested: {
     props: { label: "Tasks", tabs: tasks, nestedLabel: "Rooms", nestedTabs: rooms, narrow: true },
@@ -214,7 +231,7 @@ const showcaseSets: ReadonlyArray<readonly [string, Set, "narrow"?]> = [
   ],
   [
     "Eight tabs in 320px, a late one selected",
-    { key: "eight", label: "Rooms", tabs: rooms, initial: "pets" },
+    { key: "eight", label: "Rooms", tabs: rooms, initial: "pets", reorder: true },
     "narrow",
   ],
   ["Long and unbroken labels in 320px", { key: "long", label: "Plans", tabs: awkward }, "narrow"],
@@ -226,19 +243,20 @@ export const TabsShowcase = Html.component({
   model,
   message: Message,
 }).make({
-  init: () => ({ chosen: {} }),
+  init: () => ({ chosen: {}, reversed: false }),
   update: {
+    ReversedOrder: ($) => $.evolve({ reversed: !$.model.reversed }),
     SelectedSection: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [set]: value } }),
     PickedView: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
-  view: (h, { chosen }) =>
+  view: (h, state) =>
     h.div
       .class("fd-showcase")
       .children(
         showcaseSets.map(([title, set, narrow]) =>
-          ShowcaseRow(h, title, fill(h, narrow === "narrow", example(h, chosen, set))),
+          ShowcaseRow(h, title, fill(h, narrow === "narrow", example(h, state, set))),
         ),
       ),
 });

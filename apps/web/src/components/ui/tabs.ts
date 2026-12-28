@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { Component, Mount, type View } from "effect/ui";
+import { Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Tabs as KitTabs } from "effect/ui/kit";
 import "./tabs.css";
@@ -66,23 +66,48 @@ const reveal = (tab: HTMLElement) => {
 };
 
 /**
- * Brings a selected tab into view. It runs once when a tab is drawn selected or
- * becomes selected, then ends. It measures a second time once fonts are ready,
- * since measuring is what starts a font loading. A scene test acknowledges it
- * with `expectMount(RevealTab({}))`.
+ * Earlier tabs can arrive, change labels or trade places without changing the
+ * selection. Observe the strip while this tab is selected. Layout offsets
+ * ignore manual scrolling, so browsing other tabs doesn't pull this one back.
  */
 export const RevealTab = Mount.make("RevealTab", {}, (tab: HTMLButtonElement) =>
-  Effect.gen(function* () {
-    const { fonts } = tab.ownerDocument;
+  Effect.callback<never>((_, signal) => {
+    const list = tab.parentElement;
+    const scroller = list?.parentElement;
+    const view = tab.ownerDocument.defaultView;
 
-    reveal(tab);
+    if (!list || !scroller || !view) return;
 
-    if (fonts !== undefined) {
-      yield* Effect.promise(() => fonts.ready);
+    let left: number | undefined;
+    let width: number | undefined;
+    let available: number | undefined;
+
+    const update = () => {
+      if (
+        left === tab.offsetLeft &&
+        width === tab.offsetWidth &&
+        available === scroller.clientWidth
+      )
+        return;
+
+      left = tab.offsetLeft;
+      width = tab.offsetWidth;
+      available = scroller.clientWidth;
       reveal(tab);
-    }
+    };
 
-    return Component.noop;
+    const sizes = new view.ResizeObserver(update);
+    sizes.observe(scroller);
+    sizes.observe(list);
+    sizes.observe(tab);
+
+    const order = new view.MutationObserver(update);
+    order.observe(list, { childList: true, subtree: true, characterData: true });
+    signal.addEventListener("abort", () => {
+      sizes.disconnect();
+      order.disconnect();
+    });
+    update();
   }),
 );
 

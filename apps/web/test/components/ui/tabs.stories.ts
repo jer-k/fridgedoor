@@ -18,10 +18,11 @@ const meta: Meta = {
     narrow: { control: "boolean" },
     rtl: { control: "boolean" },
     action: { control: "boolean" },
+    reorder: { control: "boolean" },
   },
 };
 
 export default meta;
 
-/** Change the tabs, their width and their direction with Controls. */
+/** Turn on reorder to reverse eight rooms in a narrow strip while the selected room stays in view. */
 export const Tabs: StoryObj = {};

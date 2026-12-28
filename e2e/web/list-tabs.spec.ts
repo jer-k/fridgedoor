@@ -1,13 +1,15 @@
 import { expect } from "@playwright/test";
 import { test } from "../support/isolated-household.ts";
 
-test("keeps Add items in place while the lists arrive late @phone", async ({
+test("keeps the selected tab visible and Add items in place when earlier lists arrive @phone", async ({
   page,
   request,
   emptyHousehold,
 }) => {
   for (const [id, name] of [
-    ["errands", "Errands"],
+    ["birthday", "Birthday supplies"],
+    ["errands", "Weekend errands"],
+    ["garden", "Garden supplies"],
     ["groceries", "Groceries"],
   ]) {
     await expect(
@@ -45,9 +47,20 @@ test("keeps Add items in place while the lists arrive late @phone", async ({
     return seen;
   });
 
+  const scroll = await page.evaluate(() => window.scrollY);
+
   held.resolve();
 
-  await expect(tabs).toHaveText(["Errands", "Groceries"]);
+  await expect(tabs).toHaveText([
+    "Birthday supplies",
+    "Weekend errands",
+    "Garden supplies",
+    "Groceries",
+  ]);
+  await expect(page.getByRole("tab", { name: "Groceries", selected: true })).toBeInViewport({
+    ratio: 0.99,
+  });
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
   await expect(items).toBeFocused();
   await page.keyboard.type("milk");
   await expect(items).toHaveValue("Oat milk");
