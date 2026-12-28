@@ -251,6 +251,6 @@ test("scrolls a very short dialog by its frame", async ({ page }) => {
   await page.keyboard.press("Home");
   await scrolled(frame).toBe(0);
   await expect(names.first()).toBeInViewport({ ratio: 1 });
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown", scrollKey);
   await scrolled(frame).toBeGreaterThan(0);
 });

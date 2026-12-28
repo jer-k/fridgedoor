@@ -280,6 +280,7 @@ export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
   readonly key?: string | undefined;
   readonly title: string;
+  readonly titleRef?: Parameters<Html.H<M>["h2"]["ref"]>[0] | undefined;
   readonly description?: DialogDescription | undefined;
   /** Puts initial focus on the title, for a panel that is read rather than filled in. */
   readonly focusTitle?: boolean | undefined;
@@ -308,9 +309,14 @@ export const DialogPanel = <M, RC = never, RA = never>(
   const { actions, children, description, key, onSubmit, title } = options;
   const instant = isInstant(parts) ? "" : undefined;
 
-  const heading = h.h2.class(
+  const titleElement = h.h2.class(
     "m-0 rounded-inner font-serif text-subtitle font-heading wrap-anywhere focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus",
   );
+
+  const heading =
+    options.titleRef === undefined
+      ? titleElement
+      : titleElement.ref(options.titleRef).attr("tabindex", "-1");
 
   const content = [
     h.div

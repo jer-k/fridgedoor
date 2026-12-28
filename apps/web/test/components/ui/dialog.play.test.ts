@@ -70,6 +70,19 @@ describe("Dialog with the real kit", () => {
     }).pipe(Effect.provide(TestHost.layer())),
   );
 
+  it.effect("can focus the title later without making it the initial focus target", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.titleRef);
+      const title = HtmlLocator.role("heading", { name: "Shopping list" });
+
+      yield* play.click(button("Show list"));
+      yield* play.expect(title).toHaveAttribute("tabindex", "-1");
+      yield* play.expect(title).toHaveAttribute("autofocus", false);
+      yield* play.click(button("Focus title"));
+      yield* play.expect(title).toBeFocused();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
   it.effect("starts long text on its title", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(DialogCases.longText);

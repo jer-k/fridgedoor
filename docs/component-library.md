@@ -188,6 +188,10 @@ argument of `actions(close, initialFocus)`. For example, give Cancel
 Without either, keyboard users start on the first control and touch users
 can read the dialog without opening the on-screen keyboard.
 
+Pass an `h2` ref as `titleRef` to focus the Dialog heading with
+`HtmlCommand.focus` after changing steps. This leaves the opening focus
+and Tab order alone. Try “Focus title” in the Dialog story’s `titleRef` case.
+
 ## Dialog descriptions
 
 Use `description` for the message read with the title. It scrolls with the
