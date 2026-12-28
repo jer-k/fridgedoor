@@ -408,7 +408,21 @@ test("keeps the joined wall and phone readable with a departure and long weather
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(evening.epochMilliseconds);
+  const layout = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/displays/*/today-layout",
+    async (route) => {
+      await layout.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto(`${demoHousehold}/today?view=by-person&density=wall`);
+  const customize = page.getByRole("button", { name: "Customize Today" });
+  await expect(customize).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const target = await customize.boundingBox();
+  layout.resolve();
   const weather = page.getByRole("group", { name: "Weather", exact: true });
   await expect(weather).toContainText("Thunderstorms with heavy hail");
   await expect(weather).toContainText("High 123° · Low -123°");
@@ -420,6 +434,11 @@ test("keeps the joined wall and phone readable with a departure and long weather
   const picker = page.getByRole("radio", { name: "Everyone" });
   await expect(countdown).toContainText("Family trip");
   await expect(dinner).toContainText("Vegetable tacos");
+  await expect(page.getByRole("button", { name: /Kitchen timers/ })).toBeVisible();
+  expect(
+    await customize.boundingBox(),
+    "Kitchen timers must not take over the Customize tap target",
+  ).toEqual(target);
 
   for (const item of [weather, attribution, picker, leaveBy, dinner, countdown, hero])
     await expect(item).toBeInViewport({ ratio: 1 });

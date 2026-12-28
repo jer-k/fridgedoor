@@ -19,7 +19,6 @@ export const rawControlFiles = [
   "apps/web/src/reminders/reminder-settings.ts",
   "apps/web/src/shell/app-shell.ts",
   "apps/web/src/tasks/task-board.ts",
-  "apps/web/src/today/today-dashboard.ts",
 ];
 
 /**

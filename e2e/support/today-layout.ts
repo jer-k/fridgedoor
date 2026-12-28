@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-/** The timer summary can move into the button's tap target when the layout arrives. */
+/** Wait for the saved layout before editing its widgets. */
 export function customizeTodayButton(page: Page) {
   const loading = page.getByRole("status").filter({ hasText: "Loading Today layout…" });
 

@@ -1,5 +1,6 @@
 import { reportReadOutage } from "#components/read-outage-notice";
 import { Row } from "#components/ui/row";
+import { Skeleton } from "#components/ui/skeleton";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { shownReadValue } from "#domain/read-outage";
@@ -53,6 +54,11 @@ const Message = UiSchema.TaggedEnum({
 });
 
 const WeatherEvents = UiSchema.TaggedEnum({ DetectedNewerWeather: {} });
+
+export const LoadingWeather = <M>(h: Html.H<M>) =>
+  h.div
+    .class("today-weather-pending")
+    .children(Skeleton(h, { kind: "text", count: 2, label: "Loading weather" }));
 
 export const TodayWeather = Html.component({
   name: "TodayWeather",
@@ -113,6 +119,8 @@ export const TodayWeather = Html.component({
 
     const reading = shownReadValue(result);
     const { version, locale, now } = h.props;
+
+    if (AsyncResult.isInitial(result)) return LoadingWeather(h);
 
     if (reading === undefined || reading.version !== version || !("fetchedAt" in reading))
       return View.text("");

@@ -23,8 +23,10 @@ import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { x } from "#components/ui/icons/x";
+import { PageHeader } from "#components/ui/page-header";
 import { Row } from "#components/ui/row";
 import { Text } from "#components/ui/text";
+import { Skeleton } from "#components/ui/skeleton";
 import { Stack } from "#components/ui/stack";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
@@ -78,7 +80,7 @@ import {
   TaskCompletionObservation,
   writeTaskCompletion,
 } from "../tasks/task-completion.ts";
-import { TodayWeather } from "../weather/today-weather.ts";
+import { LoadingWeather, TodayWeather } from "../weather/today-weather.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
 import { TodayDeparture, preparationForDeparture } from "./today-departure.ts";
 import orchardLandscape from "./orchard-landscape.svg?url";
@@ -498,7 +500,7 @@ export const TodayDashboardNoDeps = Html.component({
     showAnnouncements: Schema.optional(Schema.Boolean),
     showLayoutEditor: Schema.optional(Schema.Boolean),
     loadingLayout: Schema.optional(Schema.Boolean),
-    focusAfterTimers: Schema.optional(Schema.String),
+    headingId: Schema.optional(Schema.String),
     widgets: Schema.optional(TodayWidgets),
   }),
   model: Schema.Struct({
@@ -1346,7 +1348,21 @@ export const TodayDashboardNoDeps = Html.component({
           })
         : null;
 
-    const headerWeather = !loadingLayout && widgets === undefined && weather;
+    const title = [
+      PageHeader(h, { title: "Today", id: h.props.headingId }),
+      h.div
+        .class("today-clock")
+        .children(now && h.time.attrs({ datetime: now, "aria-live": "off" }).children(clockLabel)),
+    ];
+
+    const headerWeather =
+      widgets === undefined &&
+      (AsyncResult.isInitial(h.queries.weatherSettings)
+        ? h.div.class("today-weather-pending").attr("aria-hidden", "true").children()
+        : weatherSettings?.canConfigure &&
+          weatherSettings.location !== null &&
+          (loadingLayout || !now ? LoadingWeather(h) : weather));
+
     const timers = h.props.showKitchenTimers && h.slots.kitchenTimers;
     const timersInHeader = widgets === undefined || !widgetShown(widgets, "kitchen-timers");
     const announcements = h.props.showAnnouncements && h.slots.announcements;
@@ -1406,38 +1422,41 @@ export const TodayDashboardNoDeps = Html.component({
       .attr("data-prevent-idle", pendingChores.length > 0 ? "" : undefined)
       .children(
         outage,
-        h.header.class("today-overview").children(
-          h.div.class("today-overview-copy").children(
-            h.h1
-              .attrs({
-                tabindex: h.props.focusAfterTimers === undefined ? undefined : "-1",
-                "data-final-focus": h.props.focusAfterTimers,
-              })
-              .children("Today"),
-            range &&
-              h.time
-                .class("today-overview-date")
-                .attr("datetime", range.dates.from)
-                .children(dateLabel),
-            now &&
-              h.time
-                .class("today-clock")
-                .attrs({ datetime: now, "aria-live": "off" })
-                .children(clockLabel),
-            !wall && headerWeather,
-            timersInHeader && timers,
-            wall && headerWeather,
-          ),
-          !wall && OrchardIllustration(h),
-          h.div.class("today-overview-controls").children(
-            roster &&
-              roster.length > 0 &&
-              MemberPicker(h, {
-                props: { members: roster, value: memberId },
-                onEmit: { PickedMember: Message.PickedMember },
-              }),
-            h.props.showLayoutEditor && h.slots.layoutEditor,
-          ),
+        h.div.class("today-overview").children(
+          h.div
+            .class("today-masthead")
+            .children(
+              ...(wall
+                ? title
+                : [Stack(h, { gap: "xsmall", children: title }), OrchardIllustration(h)]),
+            ),
+          (h.props.showLayoutEditor || (timersInHeader && timers)) &&
+            h.div
+              .class("today-tools")
+              .children(
+                h.props.showLayoutEditor && h.slots.layoutEditor,
+                timersInHeader && timers,
+                loadingLayout && h.div.attr("aria-hidden", "true").children(),
+              ),
+          roster === undefined &&
+            members.waiting &&
+            h.div
+              .class("today-pending-members")
+              .children(Skeleton(h, { kind: "text", count: 1, label: "Loading people" })),
+          roster &&
+            roster.length > 0 &&
+            MemberPicker(h, {
+              props: { members: roster, value: memberId },
+              onEmit: { PickedMember: Message.PickedMember },
+            }),
+          range &&
+            !loadingLayout &&
+            (widgets !== undefined || !schedule.loading) &&
+            h.time
+              .class("today-overview-date")
+              .attr("datetime", range.dates.from)
+              .children(dateLabel),
+          headerWeather,
         ),
         choreTimeZoneError,
         h.props.showLayoutEditor && h.slots.layoutFeedback,
