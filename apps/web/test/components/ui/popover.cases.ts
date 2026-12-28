@@ -375,7 +375,6 @@ export const PopoverExample = Html.component({
   },
 });
 
-/** Popover props for the workbench, the story and tests. */
 export const popoverExamples = {
   text: { props: { kind: "text" } },
   people: { props: { kind: "people" } },
@@ -390,8 +389,6 @@ export const popoverExamples = {
   rows: { props: { kind: "rows" } },
 } as const;
 
-/** Popover states as cases. */
 export const PopoverCases = Case.make(PopoverExample, popoverExamples);
 
-/** Popover's entry in the library overview. */
 export const showcase: Showcase = { group: "Overlays", name: "Popover", component: PopoverExample };

@@ -28,7 +28,6 @@ export const ReminderQuietExceptions = Schema.Struct({
   chore: Schema.Boolean,
 });
 
-/** Existing displays start with no type exceptions. */
 export const defaultReminderQuietExceptions: typeof ReminderQuietExceptions.Type = {
   event: false,
   departure: false,
@@ -49,7 +48,6 @@ export const ReminderOptions = Schema.Struct({
   ),
 });
 
-/** Initial options for a display that has never saved reminders. */
 export const defaultReminderOptions: typeof ReminderOptions.Type = {
   enabled: false,
   eventLeadMinutes: 15,
@@ -59,14 +57,12 @@ export const defaultReminderOptions: typeof ReminderOptions.Type = {
   quietExceptions: defaultReminderQuietExceptions,
 };
 
-/** Entire reminder settings replacement with the observed revision. */
 export const ReminderSettingsWrite = Schema.Struct({
   version: DisplayVersion,
   ...ReminderOptions.fields,
   quietExceptions: Schema.optionalKey(ReminderQuietExceptions),
 });
 
-/** Reminder settings and revision for one display installation. */
 export const ReminderSettings = Schema.Struct({
   id: DisplayId,
   version: DisplayVersion,
@@ -85,7 +81,6 @@ const reminderInstant = Schema.String.check(
   }),
 );
 
-/** A due reminder derived from a current occurrence. */
 export const Reminder = Schema.Struct({
   reminderId,
   version,
@@ -104,7 +99,6 @@ export const Reminder = Schema.Struct({
   ),
 });
 
-/** A display's currently actionable reminders and the effective household schedule zone. */
 export const ReminderInbox = Schema.Struct({
   items: Schema.Array(Reminder),
   timeZone: TimeZone,
@@ -126,7 +120,6 @@ export const ReminderAction = Schema.Struct({
   snoozedUntil: Schema.NullOr(reminderInstant),
 });
 
-/** Applies the cache policy to time-sensitive, display-specific reminder responses. */
 export class ReminderResponsePolicy extends HttpApiMiddleware.Service<ReminderResponsePolicy>()(
   "fridgedoor/ReminderResponsePolicy",
 ) {}

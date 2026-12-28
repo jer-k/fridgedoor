@@ -92,7 +92,6 @@ export const AvatarExample = Html.component({
 
 const kit = { name: "Kit Alvarez", color: "#ba5c46" };
 
-/** Avatar props for the workbench, the story and tests. */
 export const avatarExamples = {
   medium: { props: kit },
   small: { props: { ...kit, size: "small" } },
@@ -110,12 +109,10 @@ export const avatarExamples = {
   "wrapping-row": { props: { ...kit, layout: "row" } },
 } as const;
 
-/** Avatar states as cases. */
 export const AvatarCases = Case.make(AvatarExample, avatarExamples);
 
 const sizes: ReadonlyArray<AvatarSize> = ["medium", "small"];
 
-/** Every size and state of Avatar, for the library overview. */
 export const AvatarShowcase = Html.component({
   name: "AvatarShowcase",
   model: Schema.Struct({}),
@@ -156,5 +153,4 @@ export const AvatarShowcase = Html.component({
     ),
 });
 
-/** Avatar's entry in the library overview. */
 export const showcase: Showcase = { group: "Display", name: "Avatar", component: AvatarShowcase };

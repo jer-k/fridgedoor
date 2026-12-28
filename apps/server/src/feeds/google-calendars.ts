@@ -929,7 +929,6 @@ const makeGoogleCalendars = Effect.gen(function* () {
   };
 });
 
-/** Google accounts, linked Google calendars and their polling. Disabled until a client ID and secret are configured. */
 export class GoogleCalendars extends Context.Service<
   GoogleCalendars,
   Effect.Success<typeof makeGoogleCalendars>

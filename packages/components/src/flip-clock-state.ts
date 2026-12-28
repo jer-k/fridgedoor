@@ -24,14 +24,12 @@ const Model = Schema.Struct({
   format: Schema.String,
 });
 
-/** Visibility, motion preference, and samples from the wall clock. */
 export const FlipClockMessage = UiSchema.TaggedEnum({
   ChangedVisibility: { visible: Schema.Boolean },
   ChangedMotionPreference: { reducedMotion: Schema.Boolean },
   SampledTime: { now: Schema.Finite, previous: Timestamp },
 });
 
-/** Identifies the display options associated with a sample for digit transitions. */
 export const formatKey = ({ locale, timeZone, hour12, showSeconds }: FlipClockProps) =>
   JSON.stringify([locale, timeZone, hour12, showSeconds]);
 
@@ -91,7 +89,6 @@ const updateClock: ($: ClockUpdate, message: typeof FlipClockMessage.Type) => ty
     }),
   });
 
-/** Samples the clock while visible, tracks motion preference, and retains adjacent readings. */
 export const flipClockBehavior = {
   init: FlipClockDef.init(() => ({
     visible: false,

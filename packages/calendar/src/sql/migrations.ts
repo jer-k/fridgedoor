@@ -6,7 +6,6 @@ export interface CalendarSqlOptions {
   readonly tablePrefix?: string;
 }
 
-/** SQL namespace prefix of up to 32 lowercase letters, digits or underscores, starting with a letter. */
 export const TablePrefix = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,31}$/));
 
 /** The configured calendar table prefix is outside the supported identifier syntax. */

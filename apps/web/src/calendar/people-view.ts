@@ -53,7 +53,6 @@ const colourValue = (colour: string) =>
 export const peopleDetailTriggerId = <M>(h: Html.H<M>, event: PeopleEvent) =>
   h.id("people-event-details", JSON.stringify([event.day, event.calendarId, event.occurrenceId]));
 
-/** Mark both ends of each overlap in a column ordered by actual start time. */
 function conflicts(entries: ReadonlyArray<Entry>) {
   const overlapping = new Set<Occurrence>();
   let latest: { readonly occurrence: Occurrence; readonly end: string } | undefined;
@@ -80,7 +79,6 @@ function conflicts(entries: ReadonlyArray<Entry>) {
   return overlapping;
 }
 
-/** Draw one day's events as written member columns with a separate ownerless schedule. */
 export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
   const { date, range, timeZone, locale, members, calendars, occurrences, member } = props;
   const calendarsById = new Map(calendars.map((calendar) => [calendar.value.id, calendar]));

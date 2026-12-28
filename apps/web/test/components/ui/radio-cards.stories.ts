@@ -27,5 +27,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the choices, pick, state, width and direction with Controls. */
 export const RadioCards: StoryObj = {};

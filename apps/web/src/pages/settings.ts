@@ -70,11 +70,6 @@ const Message = UiSchema.TaggedEnum({
 
 const AdministrationHeading = Html.ref("SettingsAdministrationHeading", "h3");
 
-/**
- * What the household cards can do with the reads so far: draw at their final
- * height, wait for an answer, or be held after a failed one. Members and the
- * time zone only have a card where anyone can edit them.
- */
 const householdCardReads = (
   access: AsyncResult.AsyncResult<{ readonly mode: string }, unknown>,
   members: AsyncResult.AsyncResult<unknown, unknown>,
@@ -93,11 +88,6 @@ const householdCardReads = (
   return AsyncResult.isSuccess(members) && !timeZone.failed ? "drawn" : "held";
 };
 
-/**
- * Whether the reads that size a lower card have all answered, so the lower cards
- * can draw at their final height. `null` stands for a read this device can't
- * make. A failed read has answered too.
- */
 const lowerCardReadsAnswered = (
   reads: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown> | null>,
 ) => reads.every((read) => read === null || !AsyncResult.isInitial(read));

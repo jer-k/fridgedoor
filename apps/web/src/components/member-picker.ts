@@ -5,13 +5,10 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Chips } from "./ui/chips.ts";
 
-/** The household roster in display order and the caller's current filter. */
 export const MemberPickerProps = Schema.Struct({
-  /** Member IDs are unique. Only the ID, name and colour are needed. */
   members: Schema.Array(Schema.Struct({ id: Id, ...MemberDetails.fields })),
   /** Use null for Everyone. Reset to null after the roster loads if the selected ID has disappeared. */
   value: Schema.NullOr(Id),
-  /** Accessible name of the group. Defaults to "Filter by person". */
   label: Schema.optional(Schema.String),
 });
 

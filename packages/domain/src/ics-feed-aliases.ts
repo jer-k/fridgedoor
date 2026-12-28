@@ -15,13 +15,11 @@ export const IcsFeedAliasId = Schema.String.check(
   Schema.isPattern(/^[a-f0-9-]+$/u),
 );
 
-/** The only public fields of a provisioned ICS feed alias. */
 export const IcsFeedAlias = Schema.Struct({
   id: IcsFeedAliasId,
   label: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,58}[A-Za-z0-9])?$/u)),
 });
 
-/** Initial alias subscription ownership and optional time zone for floating event times. */
 export const IcsFeedAliasSubscription = Schema.Struct({
   ownerId: Schema.NullOr(Id),
   timeZone: Schema.optionalKey(TimeZone),
@@ -29,7 +27,6 @@ export const IcsFeedAliasSubscription = Schema.Struct({
 
 export type IcsFeedAliasSubscription = typeof IcsFeedAliasSubscription.Type;
 
-/** Browse provisioned private ICS aliases and create their subscriptions using stable alias IDs. */
 export class IcsFeedAliasesGroup extends HttpApiGroup.make("icsFeedAliases").add(
   HttpApiEndpoint.get("list", "/api/ics-feed-aliases", {
     success: Schema.Array(IcsFeedAlias),

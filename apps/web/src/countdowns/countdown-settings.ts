@@ -236,7 +236,6 @@ function ConflictReview(
 
 const countdownEditorId = (h: Html.H<Message>) => h.id("countdown-editor");
 
-/** What the editor shows: the open draft, or the one still fading out. */
 interface EditorState {
   readonly dateDraft: typeof DateDraft.Type;
   readonly draft: typeof Draft.Type | null;
@@ -260,7 +259,6 @@ function dateOptions(shown: typeof Draft.Type, draft: typeof DateDraft.Type, loc
   };
 }
 
-/** Explain the range only when the text already describes a calendar day. */
 function dateError(options: ReturnType<typeof dateOptions>) {
   const bounded = checkDate(options);
 

@@ -50,15 +50,12 @@ const volunteer = timed(
 
 const park = timed("park", "Walk at the park", "2026-11-02T00:00:00Z", "2026-11-02T01:00:00Z");
 
-/** An all-day birthday on November 1. */
 export const birthday = allDay("birthday", "Maya’s birthday", "2026-11-01", "2026-11-02");
 
-/** A three-day visit spanning the fall-back transition. */
 export const visit = allDay("visit", "Grandparents visiting", "2026-10-31", "2026-11-03");
 
 const drive = timed("drive", "Overnight train", "2026-11-02T05:00:00Z", "2026-11-02T15:00:00Z");
 
-/** Agenda input for November 1–2 with the given occurrences, coloured in turn. */
 export function exampleProps(...occurrences: Occurrence[]): AgendaProps {
   return {
     range: { from: "2026-11-01", to: "2026-11-03" },
@@ -72,10 +69,8 @@ export function exampleProps(...occurrences: Occurrence[]): AgendaProps {
   };
 }
 
-/** Shared Agenda input for the multi-day workbench case and interaction tests. */
 export const multiDay = exampleProps(visit, birthday, volunteer, drive);
 
-/** A busy November 1 with overlapping appointments. */
 export const dense = exampleProps(
   birthday,
   volunteer,
@@ -86,7 +81,6 @@ export const dense = exampleProps(
   park,
 );
 
-/** Agenda input covering both sides of the Los Angeles fall-back transition. */
 export const dstDay = exampleProps(
   timed("first-hour", "First 1:30 AM", "2026-11-01T08:30:00Z", "2026-11-01T08:45:00Z"),
   timed("crosses-fold", "Fall-back walk", "2026-11-01T08:50:00Z", "2026-11-01T09:10:00Z"),
@@ -98,7 +92,6 @@ const ExampleMessage = UiSchema.TaggedEnum({
   PressedAgendaOccurrence: { day: Schema.String, occurrenceId: Schema.String },
 });
 
-/** Example consumer markup shared by the workbench and headless Scene tests. */
 export function AgendaMarkup<M>(
   h: Html.Tags<M>,
   agenda: Component.Headless.Parts<typeof Agenda>,
@@ -172,7 +165,6 @@ const AgendaExample = Html.component({
     ),
 });
 
-/** Agenda states registered in the web workbench. */
 export const AgendaCases = Case.make(AgendaExample, {
   empty: { props: { agenda: exampleProps(), density: "standard" } },
   "dense-day": { props: { agenda: dense, density: "standard" } },

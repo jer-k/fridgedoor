@@ -18,7 +18,6 @@ export interface TimerTraceEntry {
 const relativeDeadline = (deadline: string | number | null) =>
   deadline === null ? 0 : Number(deadline) - epoch;
 
-/** Intern SQL UUIDs in observed order and project the actual rows, reply and publications. */
 export function kitchenTimerTrace(entries: readonly TimerTraceEntry[]): Observation[] {
   const revisions: string[] = [];
 

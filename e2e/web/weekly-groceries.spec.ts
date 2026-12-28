@@ -20,11 +20,9 @@ const launch = (page: Page) =>
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: /weekly groceries/i });
 
-/** The content under the dialog's title. The dialog's own box around it scrolls. */
 const scroller = (page: Page) =>
   dialog(page).getByRole("region", { name: "Review details" }).locator("..");
 
-/** A line's two boxes are named "Add" and "In pantry", inside a group named for the line. */
 const lineBox = (review: Locator, choice: "Add" | "In pantry", line: RegExp) =>
   review.getByRole("group", { name: line }).getByRole("checkbox", { name: choice, exact: true });
 

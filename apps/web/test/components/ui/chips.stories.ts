@@ -42,5 +42,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the choices, picks, state, width and direction with Controls. */
 export const Chips: StoryObj = {};

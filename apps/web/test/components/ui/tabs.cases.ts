@@ -166,7 +166,6 @@ const awkward = [
   { value: "short", label: "All" },
 ];
 
-/** Tabs props for the workbench, the story and tests. */
 export const tabsExamples = {
   three: { props: { label: "Tasks", tabs: tasks } },
   disabled: {
@@ -196,7 +195,6 @@ export const tabsExamples = {
   rtl: { props: { label: "Rooms", tabs: rooms, initial: "pets", narrow: true, rtl: true } },
 } as const;
 
-/** Tabs states as cases. */
 export const TabsCases = Case.make(TabsExample, tabsExamples);
 
 const fill = <M>(h: Html.H<M>, narrow: boolean, content: View.Input<M, never>) =>
@@ -237,7 +235,6 @@ const showcaseSets: ReadonlyArray<readonly [string, Set, "narrow"?]> = [
   ["Long and unbroken labels in 320px", { key: "long", label: "Plans", tabs: awkward }, "narrow"],
 ];
 
-/** Every state of Tabs, for the library overview. */
 export const TabsShowcase = Html.component({
   name: "TabsShowcase",
   model,
@@ -261,5 +258,4 @@ export const TabsShowcase = Html.component({
       ),
 });
 
-/** Tabs' entry in the library overview. */
 export const showcase: Showcase = { group: "Actions", name: "Tabs", component: TabsShowcase };

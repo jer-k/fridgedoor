@@ -125,7 +125,6 @@ export const googleGet = Effect.fn(function* (
   return (yield* attempt).response;
 });
 
-/** A decoding failure for an otherwise successful Calendar API response. */
 export const unreadable = () =>
   calendarError("response", "Google Calendar returned an unreadable response");
 
@@ -398,7 +397,6 @@ const master = (event: typeof WriteReceipt.Type, series: boolean) =>
     ? event.recurrence?.length === 1 && /^RRULE:[^\r\n]+$/i.test(event.recurrence[0] ?? "")
     : !event.recurrence?.length);
 
-/** Check the unexpanded provider inventory, including exceptions that could not be imported. */
 const soleMaster = Effect.fn(function* (
   url: string,
   current: GoogleEvent,

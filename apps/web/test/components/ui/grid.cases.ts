@@ -37,7 +37,6 @@ const days = ["Mon · Tacos", "Tue · Soup", "Wed · Pasta", "Thu · Curry", "Fr
 
 const long = [unbroken, "Tacos", "Soup", "Pasta"];
 
-/** Grid props for the workbench, the story and tests. */
 export const gridExamples = {
   narrow: { props: { minColumn: "narrow", items: days } },
   medium: { props: { minColumn: "medium", items: days } },
@@ -46,10 +45,8 @@ export const gridExamples = {
   rtl: { props: { minColumn: "narrow", items: days, rtl: true } },
 } as const;
 
-/** Grid states as cases. */
 export const GridCases = Case.make(GridExample, gridExamples);
 
-/** Every state of Grid, for the library overview. */
 export const GridShowcase = Html.component({
   name: "GridShowcase",
   model: Schema.Struct({}),
@@ -71,8 +68,6 @@ export const GridShowcase = Html.component({
       ),
 });
 
-/** The Grid showcase by itself, for browser tests and pictures. */
 export const GridShowcaseCases = Case.make(GridShowcase, { all: {} });
 
-/** Grid's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Grid", component: GridShowcase };

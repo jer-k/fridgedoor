@@ -25,5 +25,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the level, size and words with Controls. */
 export const Heading: StoryObj = {};

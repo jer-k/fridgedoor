@@ -160,7 +160,6 @@ export const TimeGridColumnRef = Renderer.ref<HorizontalBox>("TimeGridColumn");
 /** Ref family for buttons participating in roving focus. */
 export const TimeGridTargetRef = Renderer.ref("TimeGridTarget");
 
-/** Reveal the largest visible portion of the column with the smallest horizontal move. */
 function revealColumn(frame: HorizontalFrame, column: HorizontalBox) {
   if (
     !("getBoundingClientRect" in frame) ||
@@ -501,7 +500,6 @@ function scroll(props: TimeGridProps, now: number | null, initial = false) {
   }).pipe(Command.asNoop);
 }
 
-/** Read the current clock when the user activates the scroll control. */
 export const ReadTimeGridScrollTime = Command.make(
   "ReadTimeGridScrollTime",
   { args: { clockKey: Schema.String } },
@@ -584,7 +582,6 @@ type TimeGridBehavior = {
   ) => TimeGridModel | Component.Step<TimeGridModel, TimeGridMessage, TimeGridEvents>;
 };
 
-/** TimeGrid's clock, focus, activation and scrolling behavior. */
 export const timeGridBehavior: TimeGridBehavior = {
   init: TimeGridDef.init(() => ({ now: null, clockKey: null, tabStop: null })),
   subscriptions: TimeGridDef.subscriptions(({ props }) => {

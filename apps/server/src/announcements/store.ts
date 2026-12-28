@@ -139,7 +139,6 @@ const makeAnnouncementStore = Effect.gen(function* () {
   return { list, create, update, setPinned, remove };
 });
 
-/** Public store for shared announcements. All writes signal changes after commit. */
 export class AnnouncementStore extends Context.Service<
   AnnouncementStore,
   Effect.Success<typeof makeAnnouncementStore>

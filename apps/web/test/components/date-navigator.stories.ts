@@ -39,5 +39,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** A controlled navigation header for a day, week or month. */
 export const DateNavigator: StoryObj<Args> = { name: "Date navigator" };

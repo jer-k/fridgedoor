@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 
-/** The question an editor asks before it loses a change, and its two answers. */
 export function asked(page: Page) {
   const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
 
@@ -11,7 +10,6 @@ export function asked(page: Page) {
   };
 }
 
-/** Where an element is drawn, which also tells how far its editor is scrolled. */
 export async function measure(target: Locator) {
   const box = await target.boundingBox();
 
@@ -20,7 +18,6 @@ export async function measure(target: Locator) {
   return box;
 }
 
-/** Whether the sheet sits beside the page, so it is swiped to the right and not down. */
 async function beside(page: Page, sheet: Locator) {
   return (await measure(sheet)).width < (page.viewportSize()?.width ?? 0) - 1;
 }
@@ -70,7 +67,6 @@ export async function swipe(page: Page, sheet: Locator, browserName: string, fro
   await session.detach();
 }
 
-/** Taps the page beside or above a sheet. */
 export async function tapOutside(page: Page, sheet: Locator) {
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
 
@@ -78,7 +74,6 @@ export async function tapOutside(page: Page, sheet: Locator) {
   else await page.touchscreen.tap(viewport.width / 2, 20);
 }
 
-/** Every way of closing a sheet by accident, apart from Android's Back. */
 export const ways = {
   Escape: (page: Page) => page.keyboard.press("Escape"),
   "the X": (_: Page, sheet: Locator) =>

@@ -309,7 +309,6 @@ const makeTravelService = Effect.gen(function* () {
   };
 });
 
-/** Household event settings and the departure times derived from travel minutes. */
 export class TravelService extends Context.Service<
   TravelService,
   Effect.Success<typeof makeTravelService>

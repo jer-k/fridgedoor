@@ -39,5 +39,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the groups and the width with Controls. */
 export const Toolbar: StoryObj = {};

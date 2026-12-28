@@ -16,5 +16,4 @@ const meta: Meta<PagerProps> = {
 
 export default meta;
 
-/** Swipe or page through days. Use orientation and styles to compare the two axes and CSS layers. */
 export const DayPager: StoryObj<PagerProps> = { name: "Pager" };

@@ -15,7 +15,6 @@ const dateLabel = (index: number) => dateFormat.format(epoch + index * 86_400_00
 
 const hours = Array.from({ length: 24 }, (_, hour) => timeFormat.format(epoch + hour * 3_600_000));
 
-/** Workbench copy and defaults shared by the Pager tests. */
 export const dayProps: PagerProps = {
   index: 0,
   label: "Day calendar",
@@ -23,7 +22,6 @@ export const dayProps: PagerProps = {
   keyboard: true,
 };
 
-/** Consumer-rendered example using the native controls and polite live region. */
 export function PagerMarkup<M, R = never>(
   h: Html.Tags<M>,
   pager: Component.Headless.Parts<typeof Pager>,
@@ -183,7 +181,6 @@ const PagerExample = Html.component({
     }),
 });
 
-/** Pager inputs registered with the web workbench. */
 export const PagerCases = Case.make(PagerExample, {
   unbounded: { props: dayProps },
   bounded: { props: { ...dayProps, min: 0, max: 4 } },
@@ -222,7 +219,6 @@ const NestedPagerExample = Html.component({
     }),
 });
 
-/** A horizontal Pager with an independent vertical Pager on each page. */
 export const NestedPagerCases = Case.make(NestedPagerExample, {
   nested: { props: { ...dayProps, mouse: true } },
 });

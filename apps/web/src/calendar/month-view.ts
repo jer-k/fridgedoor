@@ -56,7 +56,6 @@ const lastPage = pageOfMonth(firstCalendarDate, lastCalendarDate);
 
 const isCalendarDate = Schema.is(CalendarDate);
 
-/** Use the same month index and end-of-month clamping in the navigator and pager. */
 export function calendarMonthPeriod(date: string) {
   const index = pageOfMonth(firstCalendarDate, date);
 
@@ -67,7 +66,6 @@ export function calendarMonthPeriod(date: string) {
   };
 }
 
-/** Name the given date's Gregorian month in the display locale. */
 export function calendarMonthLabel(date: string, locale: string) {
   return new Intl.DateTimeFormat(locale, {
     calendar: "gregory",
@@ -77,7 +75,6 @@ export function calendarMonthLabel(date: string, locale: string) {
   }).format(Date.parse(date));
 }
 
-/** Calendar page inputs, with the parent supplying the current clock and roster. */
 export const MonthViewProps = Schema.Struct({
   editorOpen: Schema.optional(Schema.Boolean),
   zoneReview: Schema.optional(ZoneReview),
@@ -553,7 +550,6 @@ export const MonthViewNoDeps = Html.component({
   },
 });
 
-/** Read-only month view with the HTTP occurrence query supplied. */
 export const MonthView = MonthViewNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(

@@ -42,5 +42,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Today's progress across shared chores and individual assignments. */
 export const HouseholdChores: StoryObj<Args> = {};

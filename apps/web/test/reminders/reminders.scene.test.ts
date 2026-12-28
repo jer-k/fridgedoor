@@ -29,7 +29,6 @@ import {
 import { activeInbox, inboxProps, sameTitle } from "./reminder-inbox.cases.ts";
 import { defaultSettings, overnightSettings, settingsProps } from "./reminder-settings.cases.ts";
 
-/** Stands for the library picker's own mount, which a scene matches by name. */
 const TrackPickerRoot = Mount.make("TrackPickerRoot", {}, () => Effect.succeed(Component.noop));
 
 const timePicker = (index: number) =>

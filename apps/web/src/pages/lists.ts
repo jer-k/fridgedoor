@@ -60,17 +60,11 @@ const NewListDraft = Schema.Struct({
 
 const isListName = Schema.is(ListName);
 
-/** The list the page shows: the address's, or else the first one that loaded. */
 const openListId = (
   route: { readonly search: { readonly list?: typeof ListId.Type | undefined } },
   initialListId: typeof ListId.Type | null,
 ) => route.search.list ?? initialListId;
 
-/**
- * The lists with a tab, in the server's order, by id. The open list has one
- * even while the lists lack it, as long as its name is known: its panel then
- * stays in one tabpanel, so a field someone is typing in never moves.
- */
 const tabbedLists = (
   lists: ReadonlyArray<SharedList>,
   open: SharedList | undefined,
@@ -396,7 +390,6 @@ export const ListsPageNoDeps = Html.component({
 
     const { openList } = h.queries;
 
-    /** The last list was deleted elsewhere and nothing typed for it is left to show. */
     const emptied =
       h.props.route.search.list === undefined &&
       !holding &&

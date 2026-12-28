@@ -18,11 +18,6 @@ const makeHouseholdChanges = Effect.gen(function* () {
   return { notify, changes };
 });
 
-/**
- * The process-local household change signal. `notify` publishes `changed` after the current
- * transaction commits. `changes` merges these signals with the calendar store's own, so it
- * sends `ready` once subscribed and `changed` after any committed household write.
- */
 export class HouseholdChanges extends Context.Service<
   HouseholdChanges,
   Effect.Success<typeof makeHouseholdChanges>

@@ -84,7 +84,6 @@ export function dayKey(day: string): string {
   return JSON.stringify([day]);
 }
 
-/** Identify an occurrence by calendar, occurrence and rendered day. */
 export function occurrenceTarget(
   day: string,
   occurrence: Occurrence,
@@ -165,7 +164,6 @@ export type AgendaBehavior = {
   };
 };
 
-/** Agenda interaction logic, independent of the consumer's markup. */
 export const agendaBehavior: AgendaBehavior = {
   init: () => ({ tabStop: null, focused: null }),
   update: {

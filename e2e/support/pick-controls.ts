@@ -10,14 +10,12 @@ export async function pressOption(option: Locator) {
   await option.click();
 }
 
-/** Picks one choice from a library `Select`. */
 export async function pickOption(box: Locator, name: string | RegExp) {
   await box.click();
   await pressOption(box.page().getByRole("option", { name, exact: true }));
   await expect(box).toHaveAttribute("aria-expanded", "false");
 }
 
-/** Picks a time such as "10:45 AM" in a library `TimeInput`'s popup and closes it. */
 export async function pickTime(box: Locator, time: string) {
   const [clock = "", period = ""] = time.split(" ");
   const [hour = "", minute = ""] = clock.split(":");
@@ -38,7 +36,6 @@ export async function pickTime(box: Locator, time: string) {
   await expect(popup).toBeHidden();
 }
 
-/** The box of a library `TimeInput`, which shows its time and is named by its label and that time. */
 export function timeBox(scope: Page | Locator, label: string | RegExp) {
   return scope.getByRole("button", {
     name: label instanceof RegExp ? label : new RegExp(`^${label} `, "u"),

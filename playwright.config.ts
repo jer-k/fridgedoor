@@ -37,7 +37,6 @@ const calendarVerificationContracts = [
   "roundtrip-contract.spec.ts",
 ];
 
-/** App specs exercise the built app against a database. Component specs use the workbench. */
 const appSpecs = [
   calendarHarnessSpec,
   "smoke.spec.ts",

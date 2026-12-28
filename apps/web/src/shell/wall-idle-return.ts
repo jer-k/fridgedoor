@@ -101,7 +101,6 @@ function hasBlocker() {
   return document.querySelector(blockers) !== null;
 }
 
-/** The shell also renders in standalone workbench cases. */
 const optionalRouter = Effect.map(Effect.serviceOption(Router.Router), Option.getOrUndefined);
 
 const sameAvailability = Schema.toEquivalence(Availability);

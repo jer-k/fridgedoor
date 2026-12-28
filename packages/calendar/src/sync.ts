@@ -350,7 +350,6 @@ function referenceText(token: string, start: RegExpExecArray) {
   return candidate;
 }
 
-/** Check a raw parameter before the enclosing link's next field or closing parenthesis. */
 function rawParameter(token: string, start: RegExpExecArray, candidate: string) {
   if (start[1] !== "://" || !/[=#(]/u.test(token.charAt(start.index - 1))) return undefined;
 
@@ -449,7 +448,6 @@ function privateTokens(
   );
 }
 
-/** Match complete feed paths with their required query parameters in any order. */
 function feedReferences(
   urls: ReadonlyArray<string>,
   privateAddress?: IcsFeedOptions["privateAddress"],

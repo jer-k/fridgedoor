@@ -8,14 +8,12 @@ import { pinFilled } from "#components/ui/icons/pin-filled";
 
 const Message = UiSchema.TaggedEnum({ ToggledHold: {} });
 
-/** A recipe has its own page. Changing week or filtering a plan keeps the hold. */
 export function wallHoldKey(route: typeof AppRoute.Type) {
   return AppRoute.guards.Meals(route) && route.search.recipe !== undefined
     ? `recipe:${route.search.recipe}`
     : route._tag;
 }
 
-/** Mounted only on an eligible page, keyed by page rather than by search filters. */
 export const WallHold = Html.component({
   name: "WallHold",
   model: Schema.Boolean,

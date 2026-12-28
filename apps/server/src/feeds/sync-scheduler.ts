@@ -29,7 +29,6 @@ interface Source {
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
 }
 
-/** Calendars of one source kind, with attempts ordered by time and then by calendar ID. */
 export interface PollSource<E1, E2> {
   readonly name: string;
   readonly scheduled: (limit: number) => Effect.Effect<ReadonlyArray<Attempt>, E1>;

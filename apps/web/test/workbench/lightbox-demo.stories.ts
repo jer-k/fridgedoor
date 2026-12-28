@@ -16,5 +16,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** A family album that opens photos in a viewer with a filmstrip. */
 export const FamilyAlbum: StoryObj = {};

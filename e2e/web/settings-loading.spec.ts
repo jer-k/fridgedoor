@@ -14,7 +14,6 @@ async function addMembers(page: Page, origin: string) {
   }
 }
 
-/** Keep one read unanswered until `release` is called. */
 async function hold(page: Page, origin: string, path: string) {
   const gate = Promise.withResolvers<void>();
 
@@ -54,7 +53,6 @@ async function holdReadLimit(page: Page) {
   });
 }
 
-/** Wait until both household cards hold their data, drawn or not, and a frame has passed. */
 async function householdCardsLoaded(page: Page) {
   await expect(page.getByRole("button", { name: "Edit Ada", includeHidden: true })).toBeAttached();
   await expect(
@@ -71,7 +69,6 @@ async function place(element: Locator) {
   return box!;
 }
 
-/** Record every place the element is drawn, one sample per frame. */
 async function watch(element: Locator) {
   const handle = await element.evaluateHandle((node) => {
     const places = new Set<string>();
@@ -90,7 +87,6 @@ async function watch(element: Locator) {
   return async () => expect(await handle.evaluate((places) => [...places])).toHaveLength(1);
 }
 
-/** Tap where the button was when the finger started moving. */
 async function tapWhereItWas(page: Page, box: Awaited<ReturnType<typeof place>>) {
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.getByRole("dialog", { name: "Household stars" })).toBeVisible();
@@ -247,7 +243,6 @@ test("draws the cards as soon as the reads answer, and at once when they are cac
   await expect(page.locator("body")).not.toHaveAttribute("data-placeholder-seen");
 });
 
-/** Record where "Review stars" is in every frame it is drawn in, from the first one. */
 async function recordReviewStars(page: Page) {
   await page.addInitScript(() => {
     const places: number[] = [];
@@ -437,7 +432,6 @@ async function useDisplay(page: Page) {
   await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), displayId);
 }
 
-/** Record the height of the Reminders card in every frame it is drawn in, from the first one. */
 async function recordReminderHeights(page: Page) {
   await page.addInitScript(() => {
     const heights: number[] = [];
@@ -528,7 +522,6 @@ const calendarReads = {
   "member list": { path: "/api/members", json: [{ ...longOwner, version: "1" }] },
 };
 
-/** What the hidden Calendars card holds once each of its reads has been drawn. */
 const drawnByCalendarRead = (page: Page) => {
   const card = page.getByRole("region", { name: "Calendars", includeHidden: true });
 
@@ -558,7 +551,6 @@ function waitForFrames(page: Page, count: number) {
   );
 }
 
-/** Answer the Calendars card's reads, all but `held`, which waits for `release`. */
 async function answerCalendarReads(page: Page, origin: string, held?: keyof typeof calendarReads) {
   const gate = Promise.withResolvers<void>();
 
@@ -572,7 +564,6 @@ async function answerCalendarReads(page: Page, origin: string, held?: keyof type
   return () => gate.resolve();
 }
 
-/** Record where the Reminders card is in every frame it is drawn in, from the first one. */
 async function recordReminderPlaces(page: Page) {
   await page.addInitScript(() => {
     const places: number[] = [];
@@ -744,7 +735,6 @@ for (const width of cardWidths) {
   });
 }
 
-/** Record where the Countdowns card, below Calendars, is in every frame it is drawn in. */
 async function recordCountdownPlaces(page: Page) {
   await page.addInitScript(() => {
     const places: number[] = [];
@@ -764,7 +754,6 @@ async function recordCountdownPlaces(page: Page) {
   return () => page.evaluate<number[]>("window.countdownPlaces");
 }
 
-/** A protected installation reveals the lower cards without waiting for the household section. */
 const calendarReadWidths = [320, 390, 1920];
 
 for (const width of calendarReadWidths) {

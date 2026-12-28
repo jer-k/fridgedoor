@@ -75,7 +75,6 @@ const busy: MonthGridProps = {
   ],
 };
 
-/** Synthetic schedules for the workbench, Storybook and interaction tests. */
 export const MonthGridCases = Case.make(MonthGrid, {
   family: { props: family },
   busy: { props: busy },
@@ -106,7 +105,6 @@ const MonthGridExample = Html.component({
     ),
 });
 
-/** A parent that accepts the grid's requests and exposes its overflow callback. */
 export const MonthGridExampleCases = Case.make(MonthGridExample, {
   controlled: { props: busy },
 } as const);

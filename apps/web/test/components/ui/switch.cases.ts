@@ -86,7 +86,6 @@ const remind = { label: "Remind me", checked: true } as const;
 
 const longLabel = "Remind everyone to take the recycling and the garden waste out tonight";
 
-/** Switch props for the workbench, the story and tests. */
 export const switchExamples = {
   on: { props: remind },
   off: { props: { ...remind, checked: false } },
@@ -110,7 +109,6 @@ export const switchExamples = {
   },
 } as const;
 
-/** Switch states as cases. */
 export const SwitchCases = Case.make(SwitchExample, switchExamples);
 
 const examples: ReadonlyArray<readonly [string, typeof exampleProps.Type]> = [
@@ -129,7 +127,6 @@ const settings = [
   { key: "walk", label: "Dog walk", checked: true },
 ];
 
-/** Every state of Switch, for the library overview. */
 export const SwitchShowcase = Html.component({
   name: "SwitchShowcase",
   model: Schema.Struct({ settings: Settings }),
@@ -181,5 +178,4 @@ export const SwitchShowcase = Html.component({
   },
 });
 
-/** Switch's entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "Switch", component: SwitchShowcase };

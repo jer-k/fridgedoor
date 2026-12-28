@@ -17,28 +17,21 @@ export {
   timeGridOccurrenceKey,
 } from "@fridgedoor/calendar/ui/time-grid";
 
-/** Inputs and event handlers for a controlled calendar. Give sibling grids distinct stable keys. */
 export type TimeGridOptions<M> = View.Child.Options<
   TimeGridProps,
   typeof TimeGridEvents.Type,
   M
 > & {
-  /** Fit dates inside a swipe pager. Dense groups open the day schedule. */
   readonly pagedSchedule?: boolean;
-  /** Optional action beside the jump to now. */
   readonly toolbarAction?: View.Content<M> | undefined;
-  /** Point annotations in local minutes, focusable by an explicit jump from the list. */
   readonly points?: ReadonlyMap<string, ReadonlyMap<number, string>> | undefined;
-  /** Attach a ref to each date header or slot for focus after the owning pager moves. */
   readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
-  /** Restore a dialog opener, the group containing it, or its day header. */
   readonly detailsFinalFocus?: {
     readonly day: string;
     readonly key: string;
     readonly dialogId: string;
     readonly handle?: boolean;
   };
-  /** Assign stable dialog opener IDs to day, overflow, slot and occurrence buttons. */
   readonly detailTriggerId?: (key: string) => string;
 };
 

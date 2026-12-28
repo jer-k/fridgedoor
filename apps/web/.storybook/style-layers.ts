@@ -4,7 +4,6 @@ const defaultMode = "Base + default";
 
 const modes = ["Headless", "Base", defaultMode];
 
-/** Registers optional styles for stories with a matching `parameters.styleLayers` entry. */
 export function styleLayers({
   bases,
   themes,

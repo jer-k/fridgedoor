@@ -20,5 +20,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Open Manage rewards to see the catalog, a reached goal, and a prior member’s receipt. */
 export const MemberRewards: StoryObj<Args> = {};

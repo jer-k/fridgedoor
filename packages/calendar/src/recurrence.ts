@@ -261,7 +261,6 @@ export function applyPatch(event: Event, patch: OccurrencePatch): Event {
   return { ...event, ...patch };
 }
 
-/** Check explicit starts and ends without traversing a recurrence rule. */
 export function validateSeriesTimes(
   event: Event,
   overrides: ReadonlyArray<Override>,

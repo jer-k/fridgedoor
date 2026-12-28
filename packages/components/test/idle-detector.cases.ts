@@ -101,7 +101,6 @@ const IdleDetectorExample = Html.component({
     }),
 });
 
-/** Workbench fixtures shared by the tests and Storybook. */
 export const IdleDetectorCases = Case.make(IdleDetectorExample, {
   zones: { props: { idleAfterMs: 1500, enabled: true, secondZone: true } },
   disabled: { props: { idleAfterMs: 1500, enabled: false, secondZone: true } },

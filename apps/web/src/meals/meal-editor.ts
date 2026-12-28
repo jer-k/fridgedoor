@@ -39,7 +39,6 @@ export const MealWriteFailure = Html.ref("MealWriteFailure", "div");
 /** Library dialog titles take no ref, so the content under the title takes its focus. */
 export const MealPanel = Html.ref("MealPanel", "div");
 
-/** A peer update inserts a review above the draft and can push the current control below the panel. */
 const KeepRecipeFocusVisible = Mount.make(
   "KeepRecipeFocusVisible",
   { args: { revision: Schema.NullOr(Schema.String) } },

@@ -45,5 +45,4 @@ const meta: Meta<AgendaProps> = {
 
 export default meta;
 
-/** Days of appointments, grouped by local date, with selectable days and events. */
 export const AgendaList: StoryObj<AgendaProps> = { name: "Agenda" };

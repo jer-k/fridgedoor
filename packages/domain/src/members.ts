@@ -3,7 +3,6 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { AdminGate } from "./admin.ts";
 import { AllowanceReviewRequired, Conflict, Id, NotFound, Version } from "./shared.ts";
 
-/** Editable member display name and colour. The display name must be nonempty. */
 export const MemberDetails = Schema.Struct({
   name: Schema.String.check(Schema.isNonEmpty()),
   colour: Schema.String,
@@ -11,7 +10,6 @@ export const MemberDetails = Schema.Struct({
 
 export type MemberDetails = typeof MemberDetails.Type;
 
-/** Household member response with identity, display details and current revision token. */
 export const Member = Schema.Struct({ id: Id, ...MemberDetails.fields, version: Version });
 
 const memberParams = { memberId: Id };
@@ -23,7 +21,6 @@ const memberErrors = [
 
 const precondition = { version: Version };
 
-/** Household member endpoints with version-checked updates and deletion. */
 export class MembersGroup extends HttpApiGroup.make("members").add(
   HttpApiEndpoint.get("list", "/api/members", { success: Schema.Array(Member) }),
   HttpApiEndpoint.get("get", "/api/members/:memberId", {

@@ -9,7 +9,6 @@ import { Html } from "effect/ui/html";
 import "@fridgedoor/calendar/ui/base.css";
 import "./month-grid.css";
 
-/** Calendar display, expanded occurrences and controlled selection. Omit density to inherit Orchard sizing. */
 export const MonthGridProps = Schema.Struct({
   ...CalendarMonthGridProps.fields,
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
@@ -17,24 +16,20 @@ export const MonthGridProps = Schema.Struct({
 
 export type MonthGridProps = typeof MonthGridProps.Type;
 
-/** Date, occurrence and overflow presses, plus keyboard requests for a different month. */
 export const MonthGridEvents = CalendarMonthGridEvents;
 
 export type MonthGridEvents = typeof MonthGridEvents.Type;
 
 export { calendarOccurrenceId } from "@fridgedoor/calendar/ui/month";
 
-/** Optional controls for drawing the grid in a parent such as a pager. */
 type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M> & {
   readonly dayFocus?: {
     readonly day: string;
     readonly ref: Renderer.Ref<HTMLButtonElement>;
   };
-  /** Assign IDs to event buttons that open a dialog so the dialog can restore focus. */
   readonly detailTriggerId?: (day: string, occurrenceId: string) => string;
   readonly responsiveSchedule?: boolean;
   readonly loadingEvents?: boolean;
-  /** Completed and scheduled chore slots, keyed by the local due date. */
   readonly progress?:
     | ReadonlyMap<string, { readonly done: number; readonly total: number }>
     | "loading"
@@ -42,7 +37,6 @@ type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M
     | undefined;
 };
 
-/** Draw the Orchard grid with optional parent-owned date focus and event dialog triggers. */
 export function renderMonthGrid<M>(
   h: Html.H<M>,
   {

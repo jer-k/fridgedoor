@@ -8,7 +8,6 @@ import { ReturnToEditing } from "../../src/components/discard-question.ts";
 import { SaveTodayLayout, TodayLayoutEditorNoDeps } from "../../src/display/today-layout-editor.ts";
 import { defaultLayout } from "./today-layout-editor.cases.ts";
 
-/** A scene matches the library's overlay mounts by name. */
 const dialogMount = (name: string) =>
   Mount.make(name, { args: {} }, () => Effect.succeed(Component.noop))({});
 

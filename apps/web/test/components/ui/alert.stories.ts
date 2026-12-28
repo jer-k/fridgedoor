@@ -26,5 +26,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the tone, text, action and arrival with Controls. */
 export const Alert: StoryObj = {};

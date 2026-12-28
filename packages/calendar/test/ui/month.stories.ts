@@ -36,5 +36,4 @@ const meta: Meta<MonthGridProps> = {
 
 export default meta;
 
-/** The month grid with a household's appointments. */
 export const Month: StoryObj<MonthGridProps> = {};

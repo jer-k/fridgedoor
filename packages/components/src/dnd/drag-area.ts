@@ -168,13 +168,11 @@ const HANDLE = "data-dnd-handle";
 
 const HAS_HANDLE = "data-dnd-has-handle";
 
-/** Distance from a pane edge where scrolling starts, in pixels. */
 const SCROLL_EDGE = 40;
 
 /** Maximum scroll speed in pixels per frame. */
 const SCROLL_MAX = 20;
 
-/** Motion that cancels a pending touch hold, in pixels. */
 const TOUCH_TOLERANCE = 5;
 
 interface Held {
@@ -186,11 +184,6 @@ const pointOf = (event: PointerEvent): Point => ({ x: event.clientX, y: event.cl
 
 const isPickKey = (key: string): boolean => key === " " || key === "Enter";
 
-/**
- * The enabled item `target` grabs, within `root`: any part of an item, or for
- * an item with a handle, only its handle. `grip` is the element that takes the
- * keyboard: the handle, or the item itself.
- */
 const itemAt = (
   root: HTMLElement,
   target: EventTarget | null,
@@ -275,7 +268,6 @@ const paneRect = (pane: HTMLElement): DOMRect => {
     : pane.getBoundingClientRect();
 };
 
-/** Scrolls the innermost pane that can move as `point` asks. Whether anything moved. */
 const scrollTowards = (panes: ReadonlyArray<HTMLElement>, point: Point): boolean => {
   for (const pane of panes) {
     const speed = scrollSpeed(point, paneRect(pane), SCROLL_EDGE, SCROLL_MAX);
@@ -324,14 +316,12 @@ const visiblePart = (element: HTMLElement, rect: Rect): Rect | null => {
   return shown;
 };
 
-/** Drop zones owned by this area in document order, excluding descendants of the held item and zones of nested areas. */
 const zoneElements = (root: HTMLElement, held: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>(`[${ZONE}]`)).filter(
     (element) =>
       (element === held || !held.contains(element)) && element.closest(`[${ROOT}]`) === root,
   );
 
-/** Drop zones with hit boxes clipped to the visible portions of their scroll panes. */
 const zonesIn = (root: HTMLElement, held: HTMLElement): Array<ZoneBox> =>
   zoneElements(root, held).flatMap((element) => {
     const id = element.getAttribute(ZONE);
@@ -365,11 +355,6 @@ const zonesIn = (root: HTMLElement, held: HTMLElement): Array<ZoneBox> =>
     ];
   });
 
-/**
- * The keyboard's stops, in document order. A sortable zone before the item's
- * own lands before it and one after lands after it, so each arrow press moves
- * the item one place.
- */
 const keyboardStops = (root: HTMLElement, held: Held) => {
   const zones = zoneElements(root, held.element).flatMap((element) => {
     const zone = element.getAttribute(ZONE);
@@ -412,7 +397,6 @@ interface Press {
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
-/** Tracks input, then reports events to the drag model. */
 const TrackDrag = Mount.makeStream(
   "TrackDrag",
   {
@@ -475,7 +459,6 @@ const TrackDrag = Mount.makeStream(
           );
         };
 
-        /** Scrolls and measures the target again under the stationary pointer. */
         const autoScroll = () => {
           frame = undefined;
 
@@ -828,7 +811,6 @@ const previewStyle = (drag: Drag): string =>
     "z-index:2147483647",
   ].join(";");
 
-/** Moves the item from its layout position to the pointer. */
 const followStyle = (drag: Drag): string =>
   [
     `transform:translate3d(${drag.x - drag.grabX - drag.left}px,${drag.y - drag.grabY - drag.top}px,0)`,

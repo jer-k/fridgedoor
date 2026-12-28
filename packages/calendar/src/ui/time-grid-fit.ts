@@ -41,7 +41,6 @@ interface TimeColumn extends ColumnElement {
 
 type ColumnObservation = { readonly lanes: number } | { readonly key: string };
 
-/** Observe available lane width and detect when a focused timed button is removed. */
 export const ObserveTimeGridColumn = Mount.makeStream(
   "ObserveTimeGridColumn",
   { args: {} },

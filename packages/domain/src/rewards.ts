@@ -12,7 +12,6 @@ const requestId = Schema.String.check(Schema.isUUID(), Schema.isLowercased());
 
 const rewardDetails = { name, starCost };
 
-/** A household reward with its current price, availability and revision. */
 export const Reward = Schema.Struct({
   id: Id,
   ...rewardDetails,
@@ -23,13 +22,10 @@ export const Reward = Schema.Struct({
 /** Decoded catalog entry. Archived entries retain their IDs. */
 export type Reward = typeof Reward.Type;
 
-/** A new reward with a client-generated ID. */
 export const RewardCreate = Schema.Struct({ id: Id, ...rewardDetails });
 
-/** Replacement name and cost, guarded by the last-read reward version. */
 export const RewardUpdate = Schema.Struct({ ...rewardDetails, version: Version });
 
-/** Live credits and recorded spending for a single member incarnation. */
 export const RewardBalance = Schema.Struct({
   earned: starCount,
   spent: starCount,
@@ -40,7 +36,6 @@ export const RewardBalance = Schema.Struct({
 
 export type RewardBalance = typeof RewardBalance.Type;
 
-/** Progress toward the member's selected reward at its current price. */
 export const RewardGoal = Schema.Struct({
   reward: Reward,
   starsToGo: starCount,
@@ -55,7 +50,6 @@ export const MemberRewards = Schema.Struct({
   goalVersion: Version,
 });
 
-/** Decoded reward account for the current member incarnation. */
 export type MemberRewards = typeof MemberRewards.Type;
 
 /** Select a reviewed reward or clear the goal, using the last-read goal revision. */
@@ -66,7 +60,6 @@ export const RewardGoalWrite = Schema.Struct({
 
 export type RewardGoalWrite = typeof RewardGoalWrite.Type;
 
-/** Confirmation of the exact reward and balance reviewed for a member. */
 export const RewardRedemption = Schema.Struct({
   requestId,
   memberId: Id,
@@ -93,13 +86,11 @@ export const RewardReceipt = Schema.Struct({
 
 export type RewardReceipt = typeof RewardReceipt.Type;
 
-/** The reviewed member balance or reward has changed or is no longer available. */
 export class RewardReviewChanged extends Schema.TaggedError<
   RewardReviewChanged,
   { readonly brand: unique symbol }
 >()("RewardReviewChanged", { memberId: Id, rewardId: Id }) {}
 
-/** The current reviewed balance cannot cover the reward cost. */
 export class InsufficientRewardStars extends Schema.TaggedError<
   InsufficientRewardStars,
   { readonly brand: unique symbol }
@@ -113,7 +104,6 @@ const conflict = Conflict.pipe(HttpApiSchema.status(409));
 
 const changed = RewardReviewChanged.pipe(HttpApiSchema.status(409));
 
-/** Catalog, individual goals and confirmed spending of explicit task stars. */
 export class RewardsGroup extends HttpApiGroup.make("rewards").add(
   HttpApiEndpoint.get("list", "/api/rewards", {
     success: Schema.Array(Reward),

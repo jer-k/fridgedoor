@@ -32,7 +32,6 @@ export const OnceSchedule = Schema.TaggedStruct("Once", {
   due: Schema.optionalKey(Schema.Union([DateValue, ZonedValue, UtcValue])),
 });
 
-/** Calendar recurrence in wall time with optional excluded starts. */
 export const RepeatingSchedule = Schema.TaggedStruct("Repeating", {
   start: TimeValue,
   rrule: RRule,
@@ -79,7 +78,6 @@ export const TaskDetails = Schema.Struct({
 
 export type TaskDetails = typeof TaskDetails.Type;
 
-/** Stored task and opaque revision token. */
 export const Task = Schema.Struct({ id: Id, ...TaskDetails.fields, version: Version });
 
 export type Task = typeof Task.Type;
@@ -108,7 +106,6 @@ export type TaskOrder = typeof TaskOrder.Type;
 
 export const TaskSlotStatus = Schema.Literals(["pending", "done", "skipped", "late", "missed"]);
 
-/** Completion slot and its recorded actor and timestamp, when finished. */
 export const TaskSlot = Schema.Struct({
   memberId: Schema.NullOr(Id),
   status: TaskSlotStatus,
@@ -116,7 +113,6 @@ export const TaskSlot = Schema.Struct({
   completedBy: Schema.NullOr(Id),
 });
 
-/** A task's occurrence on a local date, with assignment and completion state. */
 export const TaskOccurrence = Schema.Struct({
   id: Id,
   taskId: Id,
@@ -135,7 +131,6 @@ export type TaskOccurrence = typeof TaskOccurrence.Type;
 
 const versionedTaskSlot = Schema.Struct({ ...TaskSlot.fields, slotVersion: Version });
 
-/** Occurrence snapshot used to make conditional completion writes. */
 export const VersionedTaskOccurrence = Schema.Struct({
   ...TaskOccurrence.fields,
   taskVersion: Version,
@@ -153,7 +148,6 @@ export const TaskOccurrenceQuery = OccurrenceQuery.mapFields((fields) => ({
   projection: Schema.optionalKey(Schema.Literal("calendar")),
 }));
 
-/** A personal routine for one member on a calendar date in the caller's time zone. */
 export const TaskRoutineQuery = Schema.Struct({
   memberId: Id,
   day: DateString,
@@ -178,7 +172,6 @@ export const TaskRoutine = Schema.Struct({
 
 export type TaskRoutine = typeof TaskRoutine.Type;
 
-/** Personal routine step with the same task and slot revisions as the task-occurrences API. */
 export const VersionedTaskRoutineStep = Schema.Struct({
   occurrence: Schema.Struct({ ...TaskRoutineStep.fields.occurrence.fields, taskVersion: Version }),
   slot: versionedTaskSlot.mapFields((fields) => ({ ...fields, memberId: Id })),
@@ -186,7 +179,6 @@ export const VersionedTaskRoutineStep = Schema.Struct({
 
 export type VersionedTaskRoutineStep = typeof VersionedTaskRoutineStep.Type;
 
-/** A routine snapshot with revisions on every step, including current and next. */
 export const VersionedTaskRoutine = Schema.Struct({
   ...TaskRoutine.fields,
   steps: Schema.Array(VersionedTaskRoutineStep),
@@ -242,18 +234,15 @@ export const TaskViewDetails = Schema.Struct({
 
 export type TaskViewDetails = typeof TaskViewDetails.Type;
 
-/** Saved task board view and opaque revision token. */
 export const TaskView = Schema.Struct({ id: Id, ...TaskViewDetails.fields, version: Version });
 
 export type TaskView = typeof TaskView.Type;
 
-/** HTTP 400 for invalid task occurrence ranges, keys, or completion targets. */
 export class InvalidTaskRequest extends Schema.TaggedError<
   InvalidTaskRequest,
   { readonly brand: unique symbol }
 >()("InvalidTaskRequest", { message: Schema.String }) {}
 
-/** HTTP 400 when a task references a member that does not exist. */
 export class UnknownTaskMember extends Schema.TaggedError<
   UnknownTaskMember,
   { readonly brand: unique symbol }
@@ -292,7 +281,6 @@ const completionQuery = {
   ),
 };
 
-/** Read streaks for one member or the household in the board's time zone. */
 export const TaskStreaksQuery = Schema.Struct({
   timeZone: TimeZone,
   memberId: Schema.optionalKey(Id),
@@ -300,7 +288,6 @@ export const TaskStreaksQuery = Schema.Struct({
 
 export type TaskStreaksQuery = typeof TaskStreaksQuery.Type;
 
-/** The lengths of one member's current and best runs of qualifying days. */
 export const TaskStreak = Schema.Struct({
   memberId: Id,
   current: Schema.Natural,
@@ -310,7 +297,6 @@ export const TaskStreak = Schema.Struct({
 
 export type TaskStreak = typeof TaskStreak.Type;
 
-/** Personal streaks and the local date used to calculate the current runs. */
 export const TaskStreaks = Schema.Struct({
   today: DateString,
   streaks: Schema.Array(TaskStreak),
@@ -384,7 +370,6 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
   }),
 ) {}
 
-/** Saved household task board views, including the two editable presets. */
 export class TaskViewsGroup extends HttpApiGroup.make("taskViews").add(
   HttpApiEndpoint.get("list", "/api/task-views", { success: Schema.Array(TaskView) }),
   HttpApiEndpoint.post("create", "/api/task-views", {

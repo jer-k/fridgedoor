@@ -11,7 +11,6 @@ import { PairingGate } from "./display-pairing.ts";
 import { DisplayId, DisplayVersion } from "./displays.ts";
 import { Conflict, DatabaseUnavailable } from "./shared.ts";
 
-/** Server resource and active display link identifiers are random v4 UUIDs. */
 const id = DisplayId;
 
 const name = Schema.Trimmed.check(Schema.isBetweenLength(1, 64), Schema.isPattern(/^[^\p{Cc}]+$/u));
@@ -40,7 +39,6 @@ const playback = { ...credentials, ...grant };
 
 const media = Schema.Struct({ jpeg });
 
-/** Protected administrator snapshot with album membership and active grants. */
 export const PhotoLibrary = Schema.Struct({
   revision,
   photos: Schema.Array(id),
@@ -57,10 +55,8 @@ export const PhotoLibrary = Schema.Struct({
   ),
 });
 
-/** Metadata for the protected administrator, without any photo bytes or proofs. */
 export type PhotoLibrary = typeof PhotoLibrary.Type;
 
-/** Album and membership changes require the last reviewed revision. */
 export const PhotoChange = Schema.Union([
   Schema.Struct({ action: Schema.Literal("create"), name }),
   Schema.Struct({ action: Schema.Literal("edit"), ...album, name, shuffle: Schema.Boolean }),
@@ -110,7 +106,6 @@ export class PhotoGate extends HttpApiMiddleware.Service<PhotoGate>()("fridgedoo
   error: forbidden,
 }) {}
 
-/** Only the authenticated administrator can browse or change the private library. */
 export class PhotoLibraryGroup extends HttpApiGroup.make("photoLibrary")
   .add(
     HttpApiEndpoint.post("library", "/api/admin/photos/library", {

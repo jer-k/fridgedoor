@@ -89,7 +89,6 @@ const readMeal = Effect.fn(function* (id: string, data: string, version: string)
   return { id, ...content, version };
 });
 
-/** Match the applied revision and recipe field presence before comparing the saved values. */
 const replayMeal = Effect.fn(function* (
   row: MealRow,
   details: MealDetails,

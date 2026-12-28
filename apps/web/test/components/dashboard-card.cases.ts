@@ -55,7 +55,6 @@ const DashboardCardExample = Html.component({
 
 const plans = { title: "Later today", showAction: true };
 
-/** Sample plans for the dashboard card's workbench, story, and scene tests. */
 export const DashboardCardCases = Case.make(DashboardCardExample, {
   plans: { props: plans },
   summary: { props: { ...plans, showAction: false, headingLevel: 3 } },

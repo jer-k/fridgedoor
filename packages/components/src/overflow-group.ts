@@ -32,7 +32,6 @@ function inlineInsets(style: CSSStyleDeclaration) {
   );
 }
 
-/** Observes layout widths and requests one measurement for a batch of changes. */
 const MeasureOverflow = Mount.makeStream(
   "MeasureOverflow",
   { args: { gap: Gap } },

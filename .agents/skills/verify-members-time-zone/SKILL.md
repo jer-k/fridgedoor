@@ -66,4 +66,4 @@ Each temporary change to shipped code failed the behavioral test shown below wit
 
 Review the covered paths in `apps/server/test/members/household-spec.ts` and update the models and replays before refreshing the fingerprint.
 
-**Covered fingerprint:** `sha256:37f93aa2be96393ac96dcd7ffc11baa7bf78aa2ed4791449008d54905f45f02b`
+**Covered fingerprint:** `sha256:ffff29c6769adeb16b4e14cb0029e4680656ce54d7d1fae0d355d01368c486c8`

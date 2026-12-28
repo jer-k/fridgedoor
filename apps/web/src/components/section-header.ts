@@ -9,13 +9,11 @@ import { Text } from "./ui/text.ts";
 export interface SectionHeaderOptions<Msg, ActionRequirements = never> {
   readonly title: string;
   readonly level: 1 | 2 | 3 | 4 | 5 | 6;
-  /** Set this when the containing section uses `aria-labelledby`. */
   readonly headingId?: string;
   readonly secondary?: string;
   readonly action?: View.Element<Msg, ActionRequirements> | undefined;
 }
 
-/** Renders a native heading, followed in reading order by its metadata and action. */
 export function SectionHeader<Msg, ActionRequirements = never>(
   h: Html.H<Msg>,
   { title, level, headingId, secondary, action }: SectionHeaderOptions<Msg, ActionRequirements>,

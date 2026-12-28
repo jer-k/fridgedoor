@@ -27,7 +27,6 @@ const groceries = { id: "a", name: "Groceries", version: "1" };
 
 const template = { id: "template", name: "Weekly", version: "1" };
 
-/** Answers reads at once. A write gets `status`, or no answer at all. */
 function server(status: 201 | 503 | "silent") {
   const writes: Array<string> = [];
 

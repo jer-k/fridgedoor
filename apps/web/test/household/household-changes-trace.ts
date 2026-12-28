@@ -1,11 +1,9 @@
 import type { Observation } from "everystate";
 
-/** Events observed at the fake transport and the real subscriber. */
 export type ConnectionFrame =
   | { readonly kind: "request" | "headers" | "aborted" }
   | { readonly kind: "event"; readonly event: "ready" | "changed" | "disconnected" };
 
-/** Recorded input, transport and screen events, with the state available at each boundary. */
 export type Frame = (
   | ConnectionFrame
   | {
@@ -42,7 +40,6 @@ const observations = {
   rendered: { action: "FinishRead", params: [false] },
 };
 
-/** Match the recorded observations while leaving internal scheduler and bus state unconstrained. */
 export const householdChangesTrace = (frames: readonly Frame[]): Observation[] =>
   frames.map((frame) => {
     if (frame.kind === "event") {

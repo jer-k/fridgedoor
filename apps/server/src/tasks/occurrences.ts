@@ -509,7 +509,6 @@ export function compareOccurrences(a: PositionedOccurrence, b: PositionedOccurre
   );
 }
 
-/** Projects personal slots and preserves metadata carried by the occurrences and slots. */
 export function projectRoutine<
   Occurrence extends Omit<TaskOccurrence, "slots">,
   Slot extends TaskOccurrence["slots"][number],

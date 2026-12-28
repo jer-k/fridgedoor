@@ -20,5 +20,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the values, labels and details with Controls. */
 export const Stat: StoryObj = {};

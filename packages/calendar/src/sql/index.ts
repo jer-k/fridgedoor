@@ -446,7 +446,6 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
     return [yield* saveSeries(result, true, timeZone)];
   }, write);
 
-  /** Load every override for each candidate series. Optional scopes select calendars by id and series by (calendar_id, uid). */
   const occurrences = Effect.fn(function* (
     input: ExpandRange,
     calendarScope?: ReadonlyArray<string> | Statement.Fragment,
@@ -712,7 +711,6 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
       new Map(next.overrides.map((entry) => [recurrenceKey(entry.recurrenceId), entry])),
     );
 
-  /** Commit feed bookkeeping and an optional authoritative snapshot under the calendar and state preconditions. */
   const applyIcsFeed = Effect.fn(function* (
     calendarId: string,
     expectedCalendar: string,

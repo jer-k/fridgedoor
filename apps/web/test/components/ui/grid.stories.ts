@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the column width, gap and contents with Controls. */
 export const Grid: StoryObj = {};

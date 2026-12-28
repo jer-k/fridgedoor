@@ -63,7 +63,6 @@ const StepAction = Schema.Struct({
   }),
 });
 
-/** The write in flight, naming its step so only that step's button shows progress. */
 const PendingWrite = Schema.Struct({ ...WriteScope.fields, occurrenceId: Id });
 
 const WriteIssue = Schema.Literals(["changed", "unavailable"]);

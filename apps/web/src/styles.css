@@ -342,10 +342,6 @@ body {
   line-height: normal;
 }
 
-/*
- * The picker takes the same room for any name that fits in it, so the tabs' row wraps the same way
- * before the name is known and after: a row of its own on a phone, and the row's end elsewhere.
- */
 .task-view-picker {
   display: flex;
   inline-size: 100vw;
@@ -361,7 +357,6 @@ body {
   }
 }
 
-/* Holds the picker's place until the saved view's name is known. */
 .task-view-picker[data-unnamed] {
   visibility: hidden;
 }
@@ -381,7 +376,6 @@ body {
 
 @media (max-width: 600px) and (orientation: portrait) {
   [data-part="task-sections"][data-layout="columns"] {
-    /* Keep the next column visible without letting large text spend the title's room on a gap. */
     --lane-gap: min(var(--task-gap), 5vw);
     column-gap: var(--lane-gap);
     grid-auto-columns: minmax(calc(100% - var(--lane-gap) - 24px), 1fr);
@@ -401,7 +395,6 @@ body {
   background: currentColor;
 }
 
-/* The first line shares space with the dot even when the name has to break. */
 [data-part="task-member-dot"][data-heading] {
   float: inline-start;
   margin-block-start: calc((1lh - 0.65em) / 2);
@@ -427,21 +420,14 @@ body {
   initial-value: 0;
 }
 
-/*
- * The box, the title with its second line, and the menu. The space above the title equals the space
- * under the second line, and the title's press area overlaps that line so the two read as one.
- */
 [data-part="task-row"] {
   --task-line: 1.25em;
   --task-space: max(0.6em, calc((var(--fd-orchard-target-size) - var(--task-line)) / 2));
   --task-first-line: calc(var(--task-line) + 2 * var(--task-space));
   --task-line-gap: 0.125rem;
   --task-box-size: calc(6 * var(--fd-ui-spacing));
-  /* The box's press area reaches this far past the box, into the card's padding. */
   --task-box-inset: calc((var(--fd-orchard-target-size) - var(--task-box-size)) / 2);
-  /* The menu takes this much of the row; the rest of it is in the card's padding. */
   --task-side: calc(var(--fd-orchard-target-size) - var(--task-box-inset));
-  /* The box, which grows with the text, and a space after it that doesn't shrink as it does. */
   --task-box-side: calc(var(--task-box-size) + max(var(--task-box-inset), calc(14px - 0.25rem)));
   display: grid;
   grid-template-columns: var(--task-box-side) minmax(0, 1fr) var(--task-side);
@@ -458,7 +444,6 @@ body {
   min-inline-size: 0;
 }
 
-/* Leave the first line and the details clear of the menu. Later title lines get the full width. */
 @container task-card (inline-size >= 9em) {
   [data-part="task-row"]:not([data-multi-slot]) [data-part="task-title-text"]::before {
     content: "";
@@ -476,7 +461,6 @@ body {
   display: flow-root;
 }
 
-/* Where a press-and-hold or a mouse drag picks a task up. */
 [data-part="task-description"][data-task-handle] {
   -webkit-touch-callout: none;
   user-select: none;
@@ -490,7 +474,6 @@ body {
   margin-block-end: calc(var(--task-line-gap) - var(--task-space));
 }
 
-/* Drawn over the title's press area, and lets a press through to it. */
 [data-part="task-description"] > [data-part="task-detail"] {
   pointer-events: none;
   line-height: 1.25;
@@ -602,7 +585,6 @@ body {
   margin-inline-start: calc(-1 * var(--task-box-inset));
 }
 
-/* Drawn over a title that runs under it. */
 [data-part="task-slot-menu"] {
   position: relative;
   grid-area: 1 / 3;

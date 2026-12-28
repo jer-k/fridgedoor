@@ -455,7 +455,6 @@ test.describe("Google writes", () => {
     const { question, keep, discard } = asked(page);
     const warning = "This may already be saved. You can’t try again after closing.";
 
-    /** Every line the question shows from now until it has left the page. */
     const lines = () =>
       question.evaluate(
         (element) =>

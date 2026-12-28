@@ -19,7 +19,6 @@ const controls = [
   "button[aria-label^='Actions for']",
 ].join(", ");
 
-/** The opacity each control was drawn with, through its ancestors, and whether it looked off. */
 type Looks = Record<string, ReadonlyArray<string>>;
 
 declare global {
@@ -68,7 +67,6 @@ async function slowWrites(page: Page, delay: number) {
   return pending;
 }
 
-/** Look at every tab, header, box and row menu control on every animation frame. */
 async function record(page: Page) {
   await page.evaluate((selector) => {
     const recorder: NonNullable<Window["controlLooks"]> = { seen: {}, frames: 0, running: true };
@@ -101,7 +99,6 @@ async function record(page: Page) {
   }, controls);
 }
 
-/** Every control that was ever anything but solid and on, once the save has fully landed. */
 async function faded(page: Page, pending: { readonly count: number }): Promise<Looks> {
   await expect.poll(() => pending.count).toBe(0);
   const frames = await page.evaluate(() => window.controlLooks?.frames ?? 0);
@@ -173,7 +170,6 @@ test("My routine tabs and header stay solid through a check-off, 1000 ms save @p
   }
 });
 
-/** Acts, then records until the write is answered and the board has been read again. */
 async function throughSave(
   page: Page,
   pending: { readonly count: number },
@@ -218,7 +214,6 @@ test("Board boxes and row menus stay solid through a tick, an undo and a move @p
     .toEqual({});
 });
 
-/** Opens Ada's routine and checks off the first step, holding its save until `finish`. */
 async function duringStepSave(page: Page, request: APIRequestContext, origin: string) {
   await seed(request, origin);
   const held = Promise.withResolvers<void>();

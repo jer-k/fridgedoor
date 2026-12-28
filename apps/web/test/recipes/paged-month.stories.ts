@@ -14,5 +14,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Previous, current and next months, swiped or paged with buttons. */
 export const MonthPager: StoryObj = { name: "Month pager" };

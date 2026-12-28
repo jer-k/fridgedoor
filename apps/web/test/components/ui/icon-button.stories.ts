@@ -29,9 +29,4 @@ const meta: Meta = {
 
 export default meta;
 
-/**
- * Change the label, icon, variant and state with Controls. "disclosure" opens in
- * place. In "lockable", F2 on
- * "List options" turns it and the menu trigger off and on.
- */
 export const IconButton: StoryObj = {};

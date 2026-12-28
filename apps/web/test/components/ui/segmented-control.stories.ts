@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the options, selection, width and direction with Controls. */
 export const SegmentedControl: StoryObj = {};

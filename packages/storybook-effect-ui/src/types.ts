@@ -13,7 +13,6 @@ import type {
   WebRenderer,
 } from "storybook/internal/types";
 
-/** Brands the values that `headlessStory` and `componentStory` return. */
 export const StoryComponentTypeId = "~@fridgedoor/storybook-effect-ui/StoryComponent" as const;
 
 /** The args and toolbar globals of one render, readable by a story's view. */

@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the name, subtitle and actions with Controls. */
 export const PageHeader: StoryObj = {};

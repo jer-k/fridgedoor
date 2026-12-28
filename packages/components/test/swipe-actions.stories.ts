@@ -31,5 +31,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** A reminder row with two actions and a toggle that stays available at either snap. */
 export const Reminder: StoryObj = {};

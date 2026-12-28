@@ -10,7 +10,6 @@ const makeWeekGroceriesStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const receipts = sql(weekGroceriesReceiptsTable);
 
-  /** Claim the request before reading mutable state, and save its result with the list writes. */
   const commit = <E>(
     requestId: string,
     fingerprint: string,

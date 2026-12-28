@@ -76,7 +76,6 @@ function review(page: Page) {
   };
 }
 
-/** Opens the dialog from the event's details, as a touch screen does. */
 async function open(page: Page) {
   const { dialog, event } = review(page);
   await event.tap();

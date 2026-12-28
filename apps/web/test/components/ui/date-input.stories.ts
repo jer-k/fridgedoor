@@ -33,5 +33,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Type a partial date and press Enter to check it, then reselect the original day to replace it. */
 export const DateInput: StoryObj = {};

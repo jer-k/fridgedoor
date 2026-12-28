@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Turn on reorder to reverse eight rooms in a narrow strip while the selected room stays in view. */
 export const Tabs: StoryObj = {};

@@ -30,5 +30,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the number, limits and state with Controls. */
 export const NumberInput: StoryObj = {};

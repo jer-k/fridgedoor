@@ -13,7 +13,6 @@ import { Conflict, DatabaseUnavailable } from "./shared.ts";
 /** Human-readable pairing alphabet without the ambiguous digits zero and one or letters I and O. */
 export const pairingAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-/** Name chosen by the administrator, independent of the browser identity. */
 export const DisplayName = Schema.Trimmed.check(Schema.isBetweenLength(1, 64));
 
 const proof = {
@@ -59,7 +58,6 @@ export const PairingStatus = Schema.Union([
 /** A status check also reports that this browser is present. */
 export type PairingStatus = typeof PairingStatus.Type;
 
-/** The installation's short-term pairing budget is exhausted. */
 export class PairingLimited extends Schema.TaggedError<
   PairingLimited,
   { readonly brand: unique symbol }
@@ -102,7 +100,6 @@ export class DisplayPairingGroup extends HttpApiGroup.make("displayPairing")
   .middleware(PairingGate)
   .annotateEndpoints(HttpApi.PayloadParseOptions, strict) {}
 
-/** Administrator association and configuration, separate from the browser proof. */
 export class NamedDisplaysGroup extends HttpApiGroup.make("namedDisplays")
   .add(
     HttpApiEndpoint.get("list", "/api/admin/displays", {

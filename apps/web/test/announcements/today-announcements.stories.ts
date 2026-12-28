@@ -18,5 +18,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Preview pinned notes and manage the shared announcements list. */
 export const AnnouncementBoard: StoryObj = { name: "Announcement board" };

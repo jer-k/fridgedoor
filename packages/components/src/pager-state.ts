@@ -51,7 +51,6 @@ export const PagerEvents = UiSchema.TaggedEnum({
 /** A request emitted by the Pager. */
 export type PagerEvents = typeof PagerEvents.Type;
 
-/** Interaction state; the rendered page itself comes from the controlled prop. */
 export const PagerModel = Schema.Struct({
   motion: Motion,
   revision: Schema.Int,
@@ -111,7 +110,6 @@ export function directionOf(props: PagerProps, inherited?: "ltr" | "rtl") {
   return props.direction ?? inherited ?? "ltr";
 }
 
-/** Interpret root-scoped paging keys in logical reading order. */
 export function keyboardStep(
   props: PagerProps,
   direction: "ltr" | "rtl",
@@ -161,7 +159,6 @@ type PagerBehavior = {
   };
 };
 
-/** Controlled request, animation acknowledgement, and announcement behavior. */
 export const pagerBehavior: PagerBehavior = {
   init: () => ({ motion: "idle", revision: 0, requested: null, announced: null, jumped: false }),
   update: {

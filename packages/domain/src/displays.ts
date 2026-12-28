@@ -11,7 +11,6 @@ import { Conflict, DatabaseUnavailable } from "./shared.ts";
 /** Random UUID generated once by a browser installation or direct client. */
 export const DisplayId = Schema.String.check(Schema.isUUID(4), Schema.isLowercased());
 
-/** The page to open from the household's home URL. */
 export const DisplayLaunch = Schema.Literals(["today", "calendar", "tasks"]);
 
 /** Initial layout at the home URL. Explicit links carry their own density. */
@@ -23,7 +22,6 @@ export const DisplayDetails = Schema.Struct({
   wallIdleReturn: Schema.Boolean,
 });
 
-/** Defaults served for any valid installation ID with no saved preferences. */
 export const defaultDisplayDetails: typeof DisplayDetails.Type = {
   launch: "tasks",
   density: "standard",
@@ -33,14 +31,12 @@ export const defaultDisplayDetails: typeof DisplayDetails.Type = {
 /** Revision zero represents the absence of a saved row. */
 export const DisplayVersion = Schema.Natural.check(Schema.isLessThanOrEqualTo(2_147_483_647));
 
-/** Preferences and their current revision, suitable for a version-checked write. */
 export const DisplayPreferences = Schema.Struct({
   id: DisplayId,
   version: DisplayVersion,
   ...DisplayDetails.fields,
 });
 
-/** Full replacement of preferences with the expected revision. */
 export const DisplayWrite = Schema.Struct({
   version: DisplayVersion,
   ...DisplayDetails.fields,
@@ -63,7 +59,6 @@ const distinctTimes = Schema.makeFilter<{ readonly start: string; readonly end: 
   { expected: "different start and end times" },
 );
 
-/** Default dim clock schedule for a display that has never saved one. */
 export const defaultNightSchedule = { enabled: false, start: "22:00", end: "07:00" } as const;
 
 /** Daily dim clock schedule and its revision, independent of display preferences. */
@@ -142,25 +137,20 @@ export const TodayLayoutWrite = Schema.Struct({
   widgets: Schema.NullOr(writableTodayWidgets),
 });
 
-/** Whether a display follows its device's color scheme or chooses light or dark. */
 export const DisplayColorScheme = Schema.Literals(["system", "light", "dark"]);
 
-/** Named Orchard palettes available in both light and dark schemes. */
 export const DisplayPalette = Schema.Literals(["orchard", "cider", "plum", "slate"]);
 
 const appearanceFields = { colorScheme: DisplayColorScheme, palette: DisplayPalette };
 
-/** Appearance of a display that has never saved a choice. */
 export const defaultDisplayAppearance = { colorScheme: "system", palette: "orchard" } as const;
 
-/** A display's appearance and its independent revision. */
 export const DisplayAppearance = Schema.Struct({
   id: DisplayId,
   version: DisplayVersion,
   ...appearanceFields,
 });
 
-/** Full appearance replacement with the expected appearance revision. */
 export const DisplayAppearanceWrite = Schema.Struct({
   version: DisplayVersion,
   ...appearanceFields,
@@ -172,27 +162,23 @@ const screensaverFields = {
   slideSeconds: Schema.Int.check(Schema.isBetween({ minimum: 10, maximum: 120 })),
 };
 
-/** Demo photo screensaver settings returned before the first save. */
 export const defaultDisplayScreensaver = {
   enabled: false,
   idleSeconds: 300,
   slideSeconds: 30,
 } as const;
 
-/** A display's demo photo screensaver settings and their independent revision. */
 export const DisplayScreensaver = Schema.Struct({
   id: DisplayId,
   version: DisplayVersion,
   ...screensaverFields,
 });
 
-/** Full replacement of the demo photo screensaver settings at the expected revision. */
 export const DisplayScreensaverWrite = Schema.Struct({
   version: DisplayVersion,
   ...screensaverFields,
 });
 
-/** Current screensaver revision and the operator's permission for device-local photos. */
 export const DisplayScreensaverCapability = Schema.Struct({
   id: DisplayId,
   version: DisplayVersion,
@@ -200,7 +186,6 @@ export const DisplayScreensaverCapability = Schema.Struct({
   privatePhotosAllowed: Schema.Boolean,
 });
 
-/** Prevents browsers and intermediaries from caching a screensaver capability. */
 export class ScreensaverCapabilityResponsePolicy extends HttpApiMiddleware.Service<ScreensaverCapabilityResponsePolicy>()(
   "fridgedoor/ScreensaverCapabilityResponsePolicy",
 ) {}
@@ -209,7 +194,6 @@ const params = { id: DisplayId };
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
-/** Read or update one installation by ID. */
 export class DisplaysGroup extends HttpApiGroup.make("displays").add(
   HttpApiEndpoint.get("get", "/api/displays/:id", {
     params,

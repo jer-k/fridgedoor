@@ -33,7 +33,6 @@ export const HeadingExample = Html.component({
   },
 });
 
-/** Heading props for the workbench, the story and tests. */
 export const headingExamples = {
   plain: { props: { text: "This week's dinners", level: 2 } },
   subtitle: { props: { text: "This week's dinners", level: 2, size: "subtitle" } },
@@ -43,10 +42,8 @@ export const headingExamples = {
   rtl: { props: { text: "This week's dinners", level: 2, rtl: true } },
 } as const;
 
-/** Heading states as cases. */
 export const HeadingCases = Case.make(HeadingExample, headingExamples);
 
-/** Every state of Heading, for the library overview. */
 export const HeadingShowcase = Html.component({
   name: "HeadingShowcase",
   model: Schema.Struct({}),
@@ -78,8 +75,6 @@ export const HeadingShowcase = Html.component({
     ),
 });
 
-/** The Heading showcase by itself, for browser tests and pictures. */
 export const HeadingShowcaseCases = Case.make(HeadingShowcase, { all: {} });
 
-/** Heading's entry in the library overview. */
 export const showcase: Showcase = { group: "Display", name: "Heading", component: HeadingShowcase };

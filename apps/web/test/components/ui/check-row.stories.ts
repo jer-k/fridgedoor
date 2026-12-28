@@ -29,5 +29,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the rows, the text and the state with Controls. The text ones apply to `one`. */
 export const CheckRow: StoryObj = {};

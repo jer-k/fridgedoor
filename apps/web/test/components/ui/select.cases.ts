@@ -256,7 +256,6 @@ const zones = Intl.supportedValuesOf("timeZone").map((zone) => ({ value: zone, l
 
 const repeat = { label: "Repeat", value: "weekly", options: repeats };
 
-/** Select props for the workbench, the story and tests. */
 export const selectExamples = {
   picked: { props: repeat },
   placeholder: { props: { ...repeat, value: null } },
@@ -283,10 +282,8 @@ export const selectExamples = {
   timeZones: { props: { label: "Time zone", value: "Europe/London", options: zones } },
 } as const;
 
-/** Select states as cases. */
 export const SelectCases = Case.make(SelectExample, selectExamples);
 
-/** Every variant and state of Select, for the library overview. */
 export const SelectShowcase = Html.component({
   name: "SelectShowcase",
   model: Schema.Struct({
@@ -383,7 +380,6 @@ export const SelectShowcase = Html.component({
   },
 });
 
-/** Select's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Forms",
   name: "Select",

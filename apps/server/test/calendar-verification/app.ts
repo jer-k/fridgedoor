@@ -69,7 +69,6 @@ const restrict = (revision: string) =>
     { global: true },
   );
 
-/** Only the private launcher and a restarted, pre-linked provider fixture use this composition. */
 export const verificationApp = (revision: string) =>
   HttpRouter.serve(Layer.mergeAll(apiLayer(manual), assets, restrict(revision)), {
     disableListenLog: true,

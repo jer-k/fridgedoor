@@ -19,5 +19,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Press the button with a screen reader on to hear the hidden status. */
 export const HiddenText: StoryObj = {};

@@ -18,7 +18,6 @@ export function seriesEditorZone(event: Event, calendarZone: string): string {
   });
 }
 
-/** Draft from the master or its unmodified split slot. */
 export function seriesScheduleAnchor(
   stored: Stored,
   recurrenceId: TimeValue,

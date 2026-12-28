@@ -1,17 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
 
-/**
- * Put focus back where it was in a dialog after the page moves it, as when a
- * peer reorders or hides Today's widgets. A move drops focus to the page, and
- * the library's dialog and fields can't mark one to take it again. Focus that
- * leaves any other way, such as by closing an on-screen keyboard, is left
- * alone. Mount it on an element inside the dialog. For a form that accepts
- * typing on opening, restore a moved input before the dialog's initial
- * focus frame can choose its first field. Removing a focused node may emit blur
- * before the browser queues its removal record. Give the move observer that
- * mutation delivery, then forget the input before another task can move it.
- */
 export const KeepFocusThroughMove = Mount.make(
   "KeepFocusThroughMove",
   { args: { restoreInputImmediately: Schema.optionalKey(Schema.Boolean) } },

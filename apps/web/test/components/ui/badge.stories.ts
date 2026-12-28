@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the label, tone and icon with Controls. */
 export const Badge: StoryObj = {};

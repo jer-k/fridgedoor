@@ -12,9 +12,7 @@ export interface EventCardOptions {
   readonly occurrence: Occurrence;
   /** A valid display time zone. All-day dates keep their original calendar days. */
   readonly timeZone: string;
-  /** Defaults to the runtime locale. */
   readonly locale?: string | undefined;
-  /** The calendar's resolved owner. Pass null to show the unowned label. */
   readonly owner?: MemberDetails | null | undefined;
   readonly calendarName?: string | undefined;
   readonly labels?: {

@@ -207,7 +207,6 @@ const Model = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   notice: Schema.NullOr(Schema.String),
   asking: Schema.Boolean,
-  /** Closed through that question, with the panel kept so it leaves with its content. */
   discarded: Schema.Boolean,
 });
 
@@ -233,7 +232,6 @@ function isOpen({ panel, discarded }: typeof Model.Type) {
   return !discarded && !Panel.guards.Closed(panel);
 }
 
-/** Whether closing would lose a name someone typed. A delete has none. */
 function hasDraft({ panel, listName }: typeof Model.Type) {
   return Panel.match(panel, {
     Closed: () => false,

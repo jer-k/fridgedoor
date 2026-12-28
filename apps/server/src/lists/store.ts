@@ -338,7 +338,6 @@ const makeListStore = Effect.gen(function* () {
     return result;
   }, write);
 
-  /** Build entries under the list write lock and insert every entry in order. */
   const addReviewedItems = <E>(
     listId: string,
     review: (list: typeof SharedListDetail.Type) => Effect.Effect<readonly NewListItem[], E>,

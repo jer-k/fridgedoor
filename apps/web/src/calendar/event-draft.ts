@@ -88,7 +88,6 @@ function localParts(value: Temporal.Instant, zone: string) {
   ] as const;
 }
 
-/** Seed timing from the saved master, resolving implicit ends and durations through the calendar model. */
 export function existingEventDraft(
   { value: { event } }: typeof StoredEvent.Type,
   zone: string,

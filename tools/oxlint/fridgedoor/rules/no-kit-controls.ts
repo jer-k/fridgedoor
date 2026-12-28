@@ -45,7 +45,6 @@ function nameOf(node: ESTree.Node) {
   return node.type === "Literal" ? String(node.value) : undefined;
 }
 
-/** Whether taking the whole module, rather than named exports, takes a control with it. */
 function holdsControls(module: string) {
   const match = kitModule.exec(module);
 
@@ -95,7 +94,6 @@ export const noKitControlsRule = defineRule({
       }
     }
 
-    /** Follows each use of a namespace import to the controls taken from it. */
     function namespaceUses(specifier: ESTree.ImportNamespaceSpecifier, module: string) {
       for (const variable of context.sourceCode.getDeclaredVariables(specifier)) {
         for (const { identifier } of variable.references) {

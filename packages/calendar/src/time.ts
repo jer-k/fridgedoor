@@ -25,12 +25,10 @@ export function previousGapOffset(current: Temporal.ZonedDateTime): number | und
     : undefined;
 }
 
-/** Check whether a forward transition could project a nonexistent wall time onto this instant. */
 export function isGapProjection(at: Temporal.Instant, zone: string): boolean {
   return previousGapOffset(at.toZonedDateTimeISO(zone)) !== undefined;
 }
 
-/** Check whether instant comparison can identify an alias between different timed representations or zones. */
 export function comparableTimedValue(value: TimeValue, template: TimeValue): boolean {
   return (
     !isDateValue(value) &&
@@ -39,7 +37,6 @@ export function comparableTimedValue(value: TimeValue, template: TimeValue): boo
   );
 }
 
-/** Order two calendar starts by their resolved instants in the supplied read zone. */
 export function compareStarts(a: TimeValue, b: TimeValue, floatingZone: string): number {
   return Temporal.Instant.compare(instant(a, floatingZone), instant(b, floatingZone));
 }

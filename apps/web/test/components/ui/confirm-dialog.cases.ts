@@ -307,7 +307,6 @@ export const ConfirmDialogExample = ConfirmDialogExampleNoDeps.pipe(
   Component.provide(SimulatedWork.layer),
 );
 
-/** Confirm dialog props for the workbench, the story and tests. */
 export const confirmDialogExamples = {
   delete: { props: { kind: "delete" } },
   primary: { props: { kind: "primary" } },
@@ -320,10 +319,8 @@ export const confirmDialogExamples = {
   elsewhere: { props: { kind: "elsewhere" } },
 } as const;
 
-/** Confirm dialog states as cases. */
 export const ConfirmDialogCases = Case.make(ConfirmDialogExample, confirmDialogExamples);
 
-/** Confirm dialog's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Overlays",
   name: "Confirm dialog",

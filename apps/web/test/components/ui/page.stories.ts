@@ -25,5 +25,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the width and content with Controls. */
 export const Page: StoryObj = {};

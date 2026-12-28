@@ -22,18 +22,14 @@ import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.t
 
 export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav"]);
 
-/** Decoded source identifier persisted with household calendar metadata. */
 export type CalendarSource = typeof CalendarSource.Type;
 
-/** A Google calendar, identified by its calendar list ID, read through a connected Google account. */
 export const GoogleLink = Schema.Struct({ accountId: Id, calendarId: Id });
 
 export type GoogleLink = typeof GoogleLink.Type;
 
-/** A discovered CalDAV calendar and the account to use to read it. */
 export const CalDavLink = Schema.Struct({ accountId: Id, href: Id });
 
-/** Allowed poll interval in seconds for an external calendar. */
 export const PollIntervalSeconds = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 86_400 }),
 );
@@ -50,10 +46,8 @@ export const CalendarWrite = Schema.Struct({
   enabled: Schema.optionalKey(Schema.Boolean),
 });
 
-/** Decoded calendar write payload, excluding the separate revision precondition. */
 export type CalendarWrite = typeof CalendarWrite.Type;
 
-/** Calendar metadata and subscription edits with a revision precondition. */
 export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
 
 /** Public external calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
@@ -65,7 +59,6 @@ export const SubscriptionStatus = Schema.Struct({
   nextAttemptAt: Schema.NullOr(Schema.String),
 });
 
-/** Calendar metadata and ownership with the revision token for a later conditional write. */
 export const StoredCalendar = Schema.Struct({
   value: Calendar,
   source: CalendarSource,
@@ -79,10 +72,8 @@ export const StoredCalendar = Schema.Struct({
   caldav: Schema.optionalKey(CalDavLink),
 });
 
-/** Event master and complete set of exceptions keyed by their original recurrence times. */
 export const Series = Schema.Struct({ event: Event, overrides: Schema.Array(Override) });
 
-/** Stored series with the revision token needed to update, edit or delete it. */
 export const StoredEvent = Schema.Struct({ value: Series, version: Version });
 
 /** Supply the reviewed checklist revision, null to require no revision, or omit to skip that check. */
@@ -99,24 +90,20 @@ export function allocateAppEventUid(): string {
   return `${appEventUidPrefix}${SecureRandom.uuidV4Unsafe()}`;
 }
 
-/** Match the app UID convention independently of source and event provenance. */
 export function isAppEventUid(uid: string): boolean {
   return uid.startsWith(appEventUidPrefix) && isUuidV4(uid.slice(appEventUidPrefix.length));
 }
 
-/** The frequency-only recurrence presets supported by the local editor. */
 export const RepeatFrequency = Schema.Literals(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
 
 const isRepeatFrequency = Schema.is(RepeatFrequency);
 
-/** Match a frequency-only recurrence rule whose weekday or date comes from the series start. */
 export function isRepeatPresetRule(
   rule: RRule,
 ): rule is { readonly freq: typeof RepeatFrequency.Type } {
   return isRepeatFrequency(rule.freq) && Object.keys(rule).length === 1;
 }
 
-/** Check the source and provider links independently of the stored event's provenance. */
 export function isLocalEditCalendar(calendar: typeof StoredCalendar.Type, calendarId: string) {
   return (
     calendar.source === "local" &&
@@ -135,7 +122,6 @@ function hasLocalEventProvenance(event: Pick<Event, "provider" | "dtstamp" | "ex
   );
 }
 
-/** Check event eligibility independently of calendar source and recurrence rules. */
 export function isEligibleForLocalEditor(event: Event): boolean {
   return (
     event.rdates === undefined &&
@@ -145,12 +131,10 @@ export function isEligibleForLocalEditor(event: Event): boolean {
   );
 }
 
-/** A local one-off can be edited or deleted only when it has no recurrence or exceptions. */
 export function isEditableEvent({ value: { event, overrides } }: typeof StoredEvent.Type): boolean {
   return event.rrule === undefined && overrides.length === 0 && isEligibleForLocalEditor(event);
 }
 
-/** Only app series using a supported preset and local exceptions are eligible for local editing or removal. */
 export function isEditableSeries({
   value: { event, overrides },
 }: typeof StoredEvent.Type): boolean {
@@ -163,7 +147,6 @@ export function isEditableSeries({
   );
 }
 
-/** Each action requires the event revision. Whole-series removal also requires the number of saved exceptions reviewed. */
 export const LocalEventRemoval = Schema.Union([
   Schema.Struct({
     scope: Schema.Literal("one-off"),
@@ -206,7 +189,6 @@ export const OccurrenceQuery = Schema.Struct({
   members: Schema.optionalKey(OccurrenceFilter),
 });
 
-/** Household reminder exception for a series, with its own revision and the observed event revision. */
 export const EventReminderException = Schema.Struct({
   allowed: Schema.Boolean,
   version: Schema.NullOr(Version),
@@ -236,32 +218,27 @@ export const Departure = Schema.Struct({
   departureInstant: UtcDateTime,
 });
 
-/** HTTP 400 with a diagnostic for invalid calendar data or an unsupported operation. */
 export class InvalidCalendarRequest extends Schema.TaggedError<
   InvalidCalendarRequest,
   { readonly brand: unique symbol }
 >()("InvalidCalendarRequest", { message: Schema.String }) {}
 
-/** HTTP 413 reporting the configured maximum ICS upload size in bytes. */
 export class IcsUploadTooLarge extends Schema.TaggedError<
   IcsUploadTooLarge,
   { readonly brand: unique symbol }
 >()("IcsUploadTooLarge", { limit: Schema.Int }) {}
 
-/** HTTP 500 when a stored calendar cannot be exported as a text/calendar feed. */
 export class CalendarFeedUnavailable extends Schema.TaggedError<
   CalendarFeedUnavailable,
   { readonly brand: unique symbol }
 >()("CalendarFeedUnavailable", {}) {}
 
-/** Shared API mapping for missing resources, version conflicts and invalid calendar requests. */
 export const CalendarErrors = [
   NotFound.pipe(HttpApiSchema.status(404)),
   Conflict.pipe(HttpApiSchema.status(409)),
   InvalidCalendarRequest.pipe(HttpApiSchema.status(400)),
 ] as const;
 
-/** HTTP 422 when the remote calendar could not be downloaded or parsed. */
 export class SubscriptionFeedError extends Schema.TaggedError<
   SubscriptionFeedError,
   { readonly brand: unique symbol }
@@ -326,7 +303,6 @@ export const GoogleCreate = Schema.Struct({
   event: GoogleAppointment,
 });
 
-/** The reviewed link and event revision must still match for an edit. */
 export const GoogleUpdate = Schema.Struct({
   ...GoogleTarget.fields,
   linkId: Id,
@@ -334,7 +310,6 @@ export const GoogleUpdate = Schema.Struct({
   event: GoogleAppointment,
 });
 
-/** Administrator approval is bound to the reviewed link and account revision. */
 export const GoogleWriteAccess = Schema.Struct({
   linkId: Id,
   accountUpdatedAt: Id,
@@ -355,7 +330,6 @@ const googleWriteErrors = [
 
 const ics = Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/calendar" }));
 
-/** Calendar metadata, membership associations and text/calendar import and export endpoints. */
 export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.get("list", "/api/calendars", { success: Schema.Array(StoredCalendar) }),
   HttpApiEndpoint.get("get", "/api/calendars/:calendarId", {

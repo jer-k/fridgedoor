@@ -21,5 +21,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Start a timer with the selected duration and optionally show elapsed progress. */
 export const Timer: StoryObj = {};

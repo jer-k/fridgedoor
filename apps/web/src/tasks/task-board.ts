@@ -88,7 +88,6 @@ const BoardEditor = UiSchema.TaggedEnum({
   View: { id: TaskView.fields.id },
 });
 
-/** Where the open editor came from, so that focus can go back there or nearby. */
 const EditorOpener = UiSchema.TaggedEnum({
   Add: { empty: Schema.Boolean },
   Task: {
@@ -642,7 +641,6 @@ function planDrop(board: BoardState, source: typeof DragSource.Type, target: Dro
   };
 }
 
-/** The row "Move up" or "Move down" would swap with. A row never leaves its late or finished group. */
 function neighborRow(rows: ReadonlyArray<BoardRow>, index: number, after: boolean) {
   const row = rows[index];
 
@@ -654,7 +652,6 @@ function neighborRow(rows: ReadonlyArray<BoardRow>, index: number, after: boolea
   return after ? rows.slice(index + 1).find(fits) : rows.slice(0, index).findLast(fits);
 }
 
-/** The drop that does one step, when its row still has a neighbor to trade places with. */
 function stepDrop($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["model"]) {
   const board = readBoard($.queries, $.props, model);
 
@@ -678,7 +675,6 @@ function stepDrop($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["mo
   };
 }
 
-/** Whether a queued step would still save something. */
 function canStep($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["model"]) {
   const drop = stepDrop($, step, model);
   const plan = drop === undefined ? null : planSave($, drop.source, drop.target, model);
@@ -686,7 +682,6 @@ function canStep($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["mod
   return plan !== null && !Predicate.isString(plan) && plan.entries.length > 0;
 }
 
-/** Saves one step, or queues it behind the move still being saved. */
 function takeStep($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["model"]) {
   const closed = $.evolve({ openMenu: null });
 
@@ -701,7 +696,6 @@ function takeStep($: BoardUpdate, step: typeof Step.Type, model: BoardUpdate["mo
   return saveDrop($, drop.source, drop.target, model).evolve({ step });
 }
 
-/** Where a stepped row ended up, as in "Walk the dog is 2 of 5 in Robin." */
 function stepAnnouncement(board: BoardState | null, step: typeof Step.Type) {
   const section = board?.sections.find(({ id }) => id === step.sectionId);
   const rows = section?.rows ?? [];
@@ -715,7 +709,6 @@ function stepAnnouncement(board: BoardState | null, step: typeof Step.Type) {
   return `${title} is ${index + 1} of ${rows.length}${within}.`;
 }
 
-/** Shows an editor, closing the menu. A new revision gives it a fresh draft. */
 function openEditor(
   $: BoardUpdate,
   editor: typeof BoardEditor.Type,
@@ -731,7 +724,6 @@ function openEditor(
   });
 }
 
-/** What a drop would save, a reason it can't be saved, or null when there is nothing to do. */
 function planSave(
   $: BoardUpdate,
   source: typeof DragSource.Type,
@@ -755,7 +747,6 @@ function planSave(
   };
 }
 
-/** Saves a drop. `model` may be ahead of the current Model, and its queue of steps is kept. */
 function saveDrop(
   $: BoardUpdate,
   source: typeof DragSource.Type,
@@ -810,7 +801,6 @@ function saveDrop(
     );
 }
 
-/** Recheck the displayed slot and revisions before acting on a menu choice. */
 const pickRowAction = Board.update("PickedRowAction", ($, { viewId, sectionId, slot, action }) => {
   if ($.model.editorOpen) return $.model;
 
@@ -892,7 +882,6 @@ interface RowContext {
   readonly busySlots: ReadonlySet<string>;
   readonly source: typeof DragSource.Type | null;
   readonly destinations: ReadonlyArray<Section>;
-  /** Whether the row has another to trade places with, above and below. */
   readonly steps: { readonly up: boolean; readonly down: boolean };
   readonly dragArea?: DragParts | undefined;
   readonly landing?: DropTarget | null | undefined;
@@ -913,7 +902,6 @@ const slotLabels: Partial<Record<Slot["status"], string>> = {
   missed: "Missed",
 };
 
-/** Who a shared task is for, or who finished it. A task with one owner names only someone else. */
 const sharedWith = (current: Slot, { occurrence, credit }: BoardRow, { byId }: RowContext) => {
   const names = (ids: ReadonlyArray<string>, last: string) => {
     const known = ids.flatMap((id) => byId.get(id)?.name ?? []);
@@ -949,10 +937,6 @@ const sharedWith = (current: Slot, { occurrence, credit }: BoardRow, { byId }: R
       )}`;
 };
 
-/**
- * The one line under a title. The time and the status word are never cut; names give way. Ticking
- * a task swaps words here and never takes the line away or adds it.
- */
 const SecondLine = (
   h: BoardHtml,
   row: BoardRow,
@@ -1002,7 +986,6 @@ const SecondLine = (
   );
 };
 
-/** One person's part of a task that each of them does. */
 const SlotDetails = (h: BoardHtml, current: Slot, { byId }: RowContext) => {
   const member = current.memberId === null ? undefined : byId.get(current.memberId);
   const status = slotLabels[current.status];
@@ -1202,7 +1185,6 @@ export const ReadFirstBoardTime = Mount.make(
   () => Clock.currentTimeMillis,
 );
 
-/** Mounted on the board's header, which outlasts every editor. */
 export const ReturnEditorFocus = Mount.make(
   "ReturnEditorFocus",
   { args: { open: Schema.Boolean, targetId: Schema.NullOr(Schema.String) } },

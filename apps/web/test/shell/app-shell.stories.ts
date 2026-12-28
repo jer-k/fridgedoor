@@ -39,5 +39,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** The navigation and main area around the task board. */
 export const AppShell: StoryObj<Args> = { name: "App shell" };

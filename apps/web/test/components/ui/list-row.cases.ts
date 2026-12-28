@@ -212,7 +212,6 @@ export const ListRowExample = Html.component({
       ),
 });
 
-/** List row props for the workbench, the story and tests. */
 export const listRowExamples = {
   plain: { props: { scenario: "plain" } },
   adorned: { props: { scenario: "adorned" } },
@@ -223,7 +222,6 @@ export const listRowExamples = {
   tonight: { props: { scenario: "tonight", narrow: true } },
 } as const;
 
-/** List row states as cases. */
 export const ListRowCases = Case.make(ListRowExample, listRowExamples);
 
 const titles = {
@@ -236,7 +234,6 @@ const titles = {
   tonight: "A card in 320px",
 } as const;
 
-/** Every state of List and ListRow, for the library overview. */
 export const ListRowShowcase = Html.component({
   name: "ListRowShowcase",
   model,
@@ -262,5 +259,4 @@ export const ListRowShowcase = Html.component({
     ),
 });
 
-/** List row's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "List row", component: ListRowShowcase };

@@ -27,5 +27,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the alignment, growing child and words with Controls. */
 export const Row: StoryObj = {};

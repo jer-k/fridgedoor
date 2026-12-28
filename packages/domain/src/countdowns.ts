@@ -25,12 +25,10 @@ export const NewCountdown = Schema.Struct({ id: CountdownId, ...details });
 
 export type NewCountdown = typeof NewCountdown.Type;
 
-/** Full replacement of a countdown's name and date, guarded by its last-read version. */
 export const CountdownWrite = Schema.Struct({ ...details, version });
 
 export type CountdownWrite = typeof CountdownWrite.Type;
 
-/** Shared countdown with an opaque version that changes when its name or date changes. */
 export const Countdown = Schema.Struct({ ...NewCountdown.fields, version });
 
 export type Countdown = typeof Countdown.Type;
@@ -43,7 +41,6 @@ const conflict = Conflict.pipe(HttpApiSchema.status(409));
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
-/** Shared one-off countdowns with retry-safe creation and version-checked edits and deletion. */
 export class CountdownsGroup extends HttpApiGroup.make("countdowns").add(
   HttpApiEndpoint.get("list", "/api/countdowns", {
     success: Schema.Array(Countdown),

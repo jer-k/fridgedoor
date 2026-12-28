@@ -55,7 +55,6 @@ export interface CalDavOptions {
 /** The HTTPS endpoint used by the iCloud preset. */
 export const iCloudCalDavUrl = "https://caldav.icloud.com";
 
-/** Normalize an HTTP(S) DAV URL without user info, a query, or a fragment. */
 export function davUrl(address: string, base?: string) {
   const url = Result.getOrUndefined(Url.fromString(address, base));
 

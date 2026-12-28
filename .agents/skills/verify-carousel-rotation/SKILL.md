@@ -258,7 +258,7 @@ recording the new fingerprint (below). Otherwise update the model first.
 Files covered: `packages/components/src/carousel-state.ts`,
 `packages/components/src/track-carousel.ts`, `packages/components/src/carousel.ts`.
 
-**Covered fingerprint:** `sha256:b4deb98a3c5d18a32d00cf220389289f67531485fb8896f210ee766359144393`
+**Covered fingerprint:** `sha256:0422768538978274fa39ff19cd8c4bf94c10b50f696e8d48a63f9e318ac7c820`
 
 To record a new fingerprint:
 

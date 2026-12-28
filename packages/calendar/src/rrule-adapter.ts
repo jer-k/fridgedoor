@@ -79,7 +79,6 @@ function makeEngine(rule: RRule, dtstart: Temporal.ZonedDateTime, budget = workL
   });
 }
 
-/** A bounded attempt to find a COUNT rule's last wall time on the neutral axis. */
 export function countedRuleEnd(event: Event): Temporal.ZonedDateTime | undefined {
   const rule = event.rrule;
 

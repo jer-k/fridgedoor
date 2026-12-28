@@ -24,5 +24,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** The dialog that adds or edits a saved board view. */
 export const TaskViewEditor: StoryObj = { name: "Task view editor" };

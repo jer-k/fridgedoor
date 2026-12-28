@@ -110,7 +110,6 @@ const SwipeActionsExample = Html.component({
 
 const props = { revealWidth: 152, initiallyOpen: false };
 
-/** One reminder with synthetic actions, used by component tests and Storybook. */
 export const SwipeActionsCases = Case.make(SwipeActionsExample, {
   closed: { props },
   open: { props: { ...props, initiallyOpen: true } },
@@ -166,7 +165,6 @@ const PagedSwipeActionsExample = Html.component({
     }),
 });
 
-/** A swipe row nested in the first page of a vertical Pager. */
 export const PagedSwipeActionsCases = Case.make(PagedSwipeActionsExample, {
   vertical: { props: {} },
 });

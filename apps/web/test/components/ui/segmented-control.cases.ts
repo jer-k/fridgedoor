@@ -94,7 +94,6 @@ const unbroken = [
 
 const calendar = { label: "Calendar view", value: "week", options: three };
 
-/** SegmentedControl props for the workbench, the story and tests. */
 export const segmentedControlExamples = {
   three: { props: calendar },
   two: { props: { label: "Task layout", value: "board", options: two } },
@@ -110,10 +109,8 @@ export const segmentedControlExamples = {
   rtl: { props: { ...calendar, rtl: true } },
 } as const;
 
-/** SegmentedControl states as cases. */
 export const SegmentedControlCases = Case.make(SegmentedControlExample, segmentedControlExamples);
 
-/** Every variant and state of SegmentedControl, for the library overview. */
 export const SegmentedControlShowcase = Html.component({
   name: "SegmentedControlShowcase",
   model: Schema.Struct({ picks: Picks }),
@@ -186,7 +183,6 @@ export const SegmentedControlShowcase = Html.component({
   },
 });
 
-/** SegmentedControl's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Actions",
   name: "Segmented control",

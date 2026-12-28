@@ -224,7 +224,6 @@ export const DateInputExample = Html.component({
 
 const party = { label: "Party date", value: "2026-12-22" } as const;
 
-/** Date input props for the workbench, the story and tests. */
 export const dateInputExamples = {
   filled: { props: party },
   empty: { props: { label: "Appointment date" } },
@@ -260,10 +259,8 @@ export const dateInputExamples = {
   lowInDialog: { props: { ...party, layout: "lowDialog", opener: "Arrange a sleepover" } },
 } as const;
 
-/** Date input states as cases. */
 export const DateInputCases = Case.make(DateInputExample, dateInputExamples);
 
-/** Every state of Date input, for the library overview. */
 export const DateInputShowcase = Html.component({
   name: "DateInputShowcase",
   model: Schema.Struct({}),
@@ -300,7 +297,6 @@ export const DateInputShowcase = Html.component({
   },
 });
 
-/** Date input's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Forms",
   name: "Date input",

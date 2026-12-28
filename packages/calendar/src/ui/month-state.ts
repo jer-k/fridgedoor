@@ -83,7 +83,6 @@ export const MonthDayRef = Renderer.ref("MonthDay");
 
 export const isMonthNavigationKey = Schema.is(NavigationKey);
 
-/** Whole week rows, with an explicit weekday overriding locale defaults. */
 export function weeksOf(props: MonthGridProps) {
   return monthWeeks(
     props.month,
@@ -93,7 +92,6 @@ export function weeksOf(props: MonthGridProps) {
   );
 }
 
-/** Determine the roving tab stop, preferring an in-month selection or today on entry. */
 export function tabStopOf(
   props: MonthGridProps,
   model: typeof MonthGridModel.Type,
@@ -167,7 +165,6 @@ export type MonthGridBehavior = {
   }) => ReadonlyArray<false | undefined | Subscription.Subscription<typeof MonthGridMessage.Type>>;
 };
 
-/** Grid interaction logic, independent of the consumer markup. */
 export const monthGridBehavior: MonthGridBehavior = {
   init: () => ({ tabStop: null, pending: null }),
   update: {

@@ -1,7 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { type CSSOptions, normalizePath, type Plugin } from "vite";
 
-/** The folder whose stylesheets are the component library's and stay as written. */
 const library = normalizePath(fileURLToPath(new URL("./src/components/ui/", import.meta.url)));
 
 /**
@@ -60,10 +59,6 @@ const wrap: PostcssPlugin = {
   },
 };
 
-/**
- * Puts the app's and packages' stylesheets in a cascade layer below the
- * component library, so library utilities win over the older rules.
- */
 export const legacyLayer = (): Plugin => ({
   name: "fridgedoor-legacy-layer",
   config: () => ({ css: { postcss: { plugins: [wrap] } } }),

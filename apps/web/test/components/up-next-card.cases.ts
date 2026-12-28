@@ -102,7 +102,6 @@ export const upcomingCard = {
   timeZone,
 } satisfies typeof UpNextExampleProps.Type;
 
-/** Workbench cases exercised by Storybook and browser tests. */
 export const UpNextCardCases = Case.make(UpNextCardExample, {
   upcoming: { props: upcomingCard },
   ongoing: { props: { ...upcomingCard, minutesFromStart: 20 } },

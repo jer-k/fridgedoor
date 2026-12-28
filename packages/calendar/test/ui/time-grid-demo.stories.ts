@@ -17,5 +17,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** A household's week. */
 export const HouseholdWeek: StoryObj = {};

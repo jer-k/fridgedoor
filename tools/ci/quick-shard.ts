@@ -16,7 +16,6 @@ type Shard = {
   milliseconds: number;
 };
 
-/** Put the longest files on the lightest shard first, keeping each file's projects together. */
 function planShards(
   suites: readonly JSONReportSuite[],
   millisecondsPerCase: Readonly<Record<string, number>>,

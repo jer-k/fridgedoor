@@ -29,5 +29,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Browse one day by household member and open appointment details. */
 export const DailySchedule: StoryObj<Args> = {};

@@ -27,5 +27,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the text, icon and action with Controls. */
 export const EmptyState: StoryObj = {};

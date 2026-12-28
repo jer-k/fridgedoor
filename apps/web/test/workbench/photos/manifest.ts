@@ -22,7 +22,6 @@ function source(url: URL, width: number, height: number): PhotoSource {
   return { url: url.href, width, height };
 }
 
-/** Local workbench photos with natural dimensions and three responsive sources. */
 export const photos = {
   "1001": {
     id: "1001",

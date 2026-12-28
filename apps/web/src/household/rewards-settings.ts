@@ -143,7 +143,6 @@ function readPending() {
   }
 }
 
-/** Keep the request in the live model when the browser blocks session storage. */
 function writePending(pending: typeof Pending.Type | null) {
   try {
     if (pending === null) window.sessionStorage.removeItem(pendingKey);
@@ -294,7 +293,6 @@ class RedeemReward extends Command.Service<RedeemReward>()("household/RedeemRewa
   );
 }
 
-/** Mounted on the element around "Spend stars" or "Retry redemption". */
 const GuardSpendPress = Mount.makeStream("GuardSpendPress", {}, (wrapper: HTMLElement) =>
   Stream.callback<Message>((queue) =>
     Effect.callback<never>((_, signal) => {
@@ -1421,7 +1419,6 @@ function HistoryView(h: RewardsH) {
   });
 }
 
-/** The dialog's way out, and the button that spends inside the element that guards it. */
 function RedemptionActions(
   h: Html.H<Message>,
   redemption: NonNullable<Model["redemption"]>,

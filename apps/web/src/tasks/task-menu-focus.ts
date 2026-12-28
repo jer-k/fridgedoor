@@ -1,10 +1,6 @@
 import { Effect } from "effect";
 import { Component, Mount } from "effect/ui";
 
-/**
- * Keep focus on a task's menu button when a render moves its row, as after "Move up" or a change
- * from another device. A press or a focus move elsewhere lets it go.
- */
 export const KeepTaskMenuFocus = Mount.make("KeepTaskMenuFocus", {}, (board: HTMLElement) =>
   Effect.gen(function* () {
     const document = board.ownerDocument;

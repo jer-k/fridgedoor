@@ -1,10 +1,8 @@
 import { Schema } from "effect";
 import { addDays } from "../layout-dates.ts";
 
-/** First Gregorian day available for display and navigation. */
 export const firstDisplayDay = "0001-01-01";
 
-/** Last Gregorian day available for display and navigation. */
 export const lastDisplayDay = "9998-12-31";
 
 const firstDisplayMonth = firstDisplayDay.slice(0, 7);
@@ -25,7 +23,6 @@ export function clampDisplayDay(day: string): string {
   return day > lastDisplayDay ? lastDisplayDay : day;
 }
 
-/** Sunday is zero, Saturday is six. */
 export const WeekdayIndex = Schema.Literals([0, 1, 2, 3, 4, 5, 6]);
 
 interface WeekLocale extends Intl.Locale {
@@ -49,5 +46,4 @@ export function isoWeek(day: string): number {
   return Math.floor((Date.parse(thursday) - Date.parse(january)) / (7 * 86_400_000)) + 1;
 }
 
-/** Represent independent styling states with presence attributes. */
 export const flag = (condition: boolean) => (condition ? "" : undefined);

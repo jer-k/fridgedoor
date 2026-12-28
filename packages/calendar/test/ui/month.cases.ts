@@ -52,7 +52,6 @@ function timed(
   };
 }
 
-/** Empty month used as a baseline for workbench interaction tests. */
 export const emptyMonth: MonthGridProps = {
   month: "2026-11",
   zone: "America/Los_Angeles",
@@ -62,7 +61,6 @@ export const emptyMonth: MonthGridProps = {
   occurrences: [],
 };
 
-/** Calendar fixtures spanning several weeks and two months. */
 export const householdMonth: MonthGridProps = {
   ...emptyMonth,
   selectedDay: "2026-11-19",
@@ -85,7 +83,6 @@ export const householdMonth: MonthGridProps = {
   ],
 };
 
-/** Calendar with four appointments on the same date, two hidden by default. */
 export const denseMonth: MonthGridProps = {
   ...emptyMonth,
   maxVisible: 2,
@@ -95,7 +92,6 @@ export const denseMonth: MonthGridProps = {
   ],
 };
 
-/** A daily reading challenge, a true span, and separate appointments on the busiest date. */
 export const decemberMonth: MonthGridProps = {
   ...emptyMonth,
   month: "2026-12",
@@ -122,7 +118,6 @@ export const decemberMonth: MonthGridProps = {
   ],
 };
 
-/** Month containing a timed event over Samoa's skipped date. */
 export const apiaMonth: MonthGridProps = {
   ...emptyMonth,
   month: "2011-12",
@@ -139,7 +134,6 @@ export const apiaMonth: MonthGridProps = {
   ],
 };
 
-/** Example consumer markup used in workbench cases and headless tests. */
 export function MonthMarkup<M>(
   h: Html.Tags<M>,
   monthGrid: Component.Headless.Parts<typeof MonthGrid>,
@@ -225,7 +219,6 @@ const MonthExample = Html.component({
 
 const { weekStartsOn: _weekStartsOn, ...localeMonth } = householdMonth;
 
-/** Month grid fixtures for visual and interaction tests. */
 export const MonthCases = Case.make(MonthExample, {
   empty: { props: { calendar: emptyMonth } },
   "dense-overflow": { props: { calendar: denseMonth } },

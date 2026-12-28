@@ -24,7 +24,6 @@ import {
 } from "./private-photo-store.ts";
 import "./private-photo-settings.css";
 
-/** What the card shows. The mount that guards the photos reports it. */
 const Shown = Schema.Struct({
   hidden: Schema.Boolean,
   actions: Schema.Boolean,
@@ -42,7 +41,6 @@ const Message = UiSchema.TaggedEnum({ ReportedPhotos: Shown.fields });
 
 type Action = NonNullable<typeof Shown.Type.running>;
 
-/** A press counts only on the button itself, never on the space around it. */
 const onButton = (event: Event) =>
   event.target instanceof Element && event.target.closest("button") !== null;
 

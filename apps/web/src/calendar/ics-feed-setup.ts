@@ -72,7 +72,6 @@ export class RefreshIcsFeedChoices extends Command.Service<RefreshIcsFeedChoices
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-/** Subscribes by opaque alias ID using the initial owner and time zone. */
 export class SubscribeIcsFeed extends Command.Service<SubscribeIcsFeed>()(
   "calendar/SubscribeIcsFeed",
   {

@@ -88,7 +88,6 @@ const libraryVisit = {
   owner: { name: "Celia Vale", colour: "#ba5c46" },
 };
 
-/** Sample occurrences shared by the workbench, Storybook, and scene tests. */
 export const EventCardCases = Case.make(EventCardExample, {
   timed: { props: libraryVisit },
   "all-day": { props: { ...display, occurrence: allDay("2026-06-15") } },

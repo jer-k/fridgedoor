@@ -34,7 +34,6 @@ const clockTicks = Stream.unfold<number | null, typeof CalendarClockMessage.Type
     }),
 );
 
-/** Store visibility in the component model, initially false until the host provides its value. */
 export function calendarClockSubscriptions(visible: boolean) {
   return [
     HtmlSubscription.onVisibility((visible) => CalendarClockMessage.ChangedVisibility({ visible })),
@@ -57,7 +56,6 @@ const visibilityChanges = Stream.unwrap(
   ),
 );
 
-/** Report a fresh clock sample on wake so Calendar adopts the new day and resumes live updates together. */
 export const visibleCalendarClock = Subscription.make(
   "calendar-clock",
   visibilityChanges.pipe(

@@ -43,7 +43,6 @@ const scrollKey = { delay: 80 };
 
 const tall = { width: 820, height: 1180 };
 
-/** Opens an overlay from the keyboard and waits for it to take focus. */
 const open = async (page: Page, path: string, opener: string) => {
   await page.goto(`${workbenchURL}${path}?bare`);
   await page.getByRole("button", { name: opener }).press("Enter");
@@ -62,7 +61,6 @@ const scrolled = (scroller: Locator) => expect.poll(() => scroller.evaluate((n) 
 const fromEnd = (scroller: Locator) =>
   expect.poll(() => scroller.evaluate((n) => n.scrollHeight - n.clientHeight - n.scrollTop));
 
-/** Waits until the scroll position has stayed the same for ten frames in a row. */
 const scrollStopped = (scroller: Locator) =>
   scroller.evaluate(
     (n) =>
@@ -82,7 +80,6 @@ const scrollStopped = (scroller: Locator) =>
       }),
   );
 
-/** Tabs until the content has focus. */
 const tabTo = async (page: Page, target: Locator) => {
   await expect(target).toHaveAttribute("tabindex", "0");
 

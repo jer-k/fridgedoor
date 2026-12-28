@@ -19,7 +19,6 @@ export const SwipeActionsProps = Schema.Struct({
 /** Props for one controlled swipe-to-reveal row. */
 export type SwipeActionsProps = typeof SwipeActionsProps.Type;
 
-/** Space kept for the foreground when the viewport can fit it beside the tray. */
 export const swipeActionsContentReserve = 120;
 
 const revealProperty = "--swipe-actions-reveal";
@@ -27,7 +26,6 @@ const revealProperty = "--swipe-actions-reveal";
 /** The base stylesheet leaves a trailing pixel for rounding at the scroll limit. */
 const scrollEndSlack = 1;
 
-/** Scroll only the tray, aligning the closest edge of the focused control. */
 function revealFocusedAction(tray: HTMLElement, action: Element) {
   const { left, right } = action.getBoundingClientRect();
   const visibleLeft = tray.getBoundingClientRect().left + tray.clientLeft;
@@ -41,7 +39,6 @@ function revealFocusedAction(tray: HTMLElement, action: Element) {
   }
 }
 
-/** Tracks viewport dragging, tray overflow, and focus in the action tray. */
 export const TrackSwipeActions = Mount.makeStream(
   "TrackSwipeActions",
   { args: SwipeActionsProps },

@@ -280,7 +280,6 @@ export function RecipeSearch(h: Html.H<Message>, search: string) {
     );
 }
 
-/** Keep the same ingredients and numbered steps in the reader and the editor's peer review. */
 export function RecipeSections<M>(h: Html.H<M>, meal: Meal, headingLevel: 2 | 4) {
   return Grid(h, {
     minColumn: "wide",

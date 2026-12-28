@@ -82,7 +82,6 @@ const failed = {
   message: "Check the connection and try again.",
 };
 
-/** Alert props for the workbench, the story and tests. */
 export const alertExamples = {
   info: { props: { tone: "info", message: "Dinners repeat every week until you change them." } },
   success: { props: { tone: "success", title: "Saved", message: "Tacos are on Thursday." } },
@@ -113,7 +112,6 @@ export const alertExamples = {
   appears: { props: { ...failed, action: "Try again", afterPress: true } },
 } as const;
 
-/** Alert states as cases. */
 export const AlertCases = Case.make(AlertExample, alertExamples);
 
 type Sample = { readonly title: string; readonly message: string; readonly action: string };
@@ -129,7 +127,6 @@ const samples: Record<AlertTone, Sample> = {
   danger: { title: failed.title, message: failed.message, action: "Try again" },
 };
 
-/** Every tone and layout of Alert, for the library overview. */
 export const AlertShowcase = Html.component({
   name: "AlertShowcase",
   model,
@@ -215,5 +212,4 @@ export const AlertShowcase = Html.component({
   },
 });
 
-/** Alert's entry in the library overview. */
 export const showcase: Showcase = { group: "Feedback", name: "Alert", component: AlertShowcase };

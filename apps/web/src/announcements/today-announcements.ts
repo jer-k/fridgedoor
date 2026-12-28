@@ -183,7 +183,6 @@ function dirty(panel: typeof Panel.Type, text: string) {
   );
 }
 
-/** The opening words of a note, which tell its buttons apart from the other rows'. */
 function noteName(notes: ReadonlyArray<Announcement>, note: Announcement) {
   const snippet = ({ text }: Announcement) => {
     const line = Array.from(text.trim().replace(/\s+/gu, " "));

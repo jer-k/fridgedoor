@@ -77,10 +77,8 @@ async function expectCompactNavigation(navigation: Locator) {
   }
 }
 
-/** A plain date as a library `DateInput` shows it. */
 const shown = (value: string) => value.replace(/^(\d{4})-(\d{2})-(\d{2})$/u, "$2/$3/$1");
 
-/** Pick one choice from a library `Select`. */
 async function pick(box: Locator, name: string) {
   await box.click();
   await box.page().getByRole("option", { name, exact: true }).click();
@@ -3003,10 +3001,6 @@ test.describe("Calendar month view", () => {
 
 const idleMs = 120_000;
 
-/**
- * Counts the idle countdowns the app starts, so a test can wait for one before it moves the clock.
- * A countdown that starts while the clock runs is slightly shorter than the full interval.
- */
 async function trackIdleDeadlines(page: Page) {
   await page.addInitScript((idleMs) => {
     document.addEventListener(

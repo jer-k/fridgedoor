@@ -53,7 +53,6 @@ export const LightboxEvents = UiSchema.TaggedEnum({
 /** An event emitted to the Lightbox consumer. */
 export type LightboxEvents = typeof LightboxEvents.Type;
 
-/** Discrete zoom shortcuts that the mount can apply without storing pan in the model. */
 export const ZoomAction = Schema.Literals(["in", "out", "reset"]);
 
 export const LightboxMessage = UiSchema.TaggedEnum({
@@ -90,7 +89,6 @@ export const LightboxDef = Html.component({
   restore: false,
 });
 
-/** Resolve the current index after a controlled slide list shrinks. */
 export const lightboxIndex = (props: LightboxProps) =>
   Math.min(props.index, Math.max(0, props.slides.length - 1));
 
@@ -103,7 +101,6 @@ const closeReasons = {
   "trigger-press": "button",
 } as const;
 
-/** Controlled event mapping and settled zoom state used by the controls. */
 export const lightboxBehavior: Pick<Parameters<typeof LightboxDef.make>[0], "init" | "update"> = {
   init: () => ({
     origin: null,

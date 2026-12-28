@@ -5,10 +5,6 @@ import { HttpApiClient } from "effect/http-api";
 
 type Groups = HttpApiClient.ForApi<typeof FridgedoorApi>;
 
-/**
- * A client limited to one household area's API groups. Each area's client
- * is its own service, so a query or Command names the areas it reaches.
- */
 type AreaClient<Name extends keyof Groups> = Pick<Groups, Name>;
 
 const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
@@ -16,7 +12,6 @@ const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
 ): Effect.Effect<AreaClient<Names[number]>, never, HttpClient.HttpClient> =>
   Effect.map(HttpApiClient.make(FridgedoorApi), Struct.pick(names));
 
-/** Administration and display association requests carry the deliberate-write marker. Authentication stays in the browser. */
 const adminClient = <
   Name extends
     | "calendars"
@@ -86,7 +81,6 @@ export class SystemApi extends Context.Service<SystemApi, AreaClient<"system">>(
   static readonly layer = Layer.effect(this, areaClient("system"));
 }
 
-/** Build the household stream client with a transport scoped to a single connection. */
 export const changesEndpoint = <E, R>(httpClient: HttpClient.HttpClient.With<E, R>) =>
   HttpApiClient.endpoint(FridgedoorApi, { group: "changes", endpoint: "stream", httpClient });
 

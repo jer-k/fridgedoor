@@ -272,7 +272,6 @@ const name = { fixture: "input", label: "Dinner name" } as const;
 const longError =
   "A dinner called this is already planned for Wednesday, so pick another name or move that one first.";
 
-/** Field props for the workbench, the story and tests. */
 export const fieldExamples = {
   input: { props: name },
   textarea: { props: { fixture: "textarea", label: "Cooking notes" } },
@@ -331,10 +330,8 @@ export const fieldExamples = {
   },
 } as const;
 
-/** Field states as cases. */
 export const FieldCases = Case.make(FieldExample, fieldExamples);
 
-/** Every arrangement and state of Field, for the library overview. */
 export const FieldShowcase = Html.component({
   name: "FieldShowcase",
   model: Schema.Struct({}),
@@ -399,5 +396,4 @@ export const FieldShowcase = Html.component({
   },
 });
 
-/** Field's entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "Field", component: FieldShowcase };

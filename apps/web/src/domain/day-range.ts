@@ -6,17 +6,14 @@ export const firstCalendarDate = "0001-01-01";
 
 export const lastCalendarDate = "9998-12-31";
 
-/** A Gregorian date whose full local day fits the calendar range. */
 export const CalendarDate = DateString.check(
   Schema.makeFilter((date) => date >= firstCalendarDate && date <= lastCalendarDate),
 );
 
-/** Express a local day as half-open instant bounds for queries and date bounds for Agenda. */
 export function calendarDayRange(date: Temporal.PlainDate, timeZone: string) {
   return calendarDateRange(date, 1, timeZone);
 }
 
-/** Express consecutive local dates as half-open date and instant bounds. */
 export function calendarDateRange(date: Temporal.PlainDate, dayCount: number, timeZone: string) {
   const end = date.add({ days: dayCount });
 
@@ -30,7 +27,6 @@ export function calendarDateRange(date: Temporal.PlainDate, dayCount: number, ti
   };
 }
 
-/** Keep occurrences that belong to the requested local day, including those that continue into it. */
 export function occurrencesOnDay(
   occurrences: ReadonlyArray<Occurrence>,
   day: ReturnType<typeof calendarDayRange>,
@@ -45,7 +41,6 @@ export function occurrencesOnDay(
   });
 }
 
-/** Partition dates into consecutive pager periods, with Monday as the first day of a full week. */
 export function calendarPeriod(date: string, dayCount: number) {
   const firstDay = Temporal.PlainDate.from(firstCalendarDate);
   const lastOffset = firstDay.until(Temporal.PlainDate.from(lastCalendarDate)).days;
@@ -62,7 +57,6 @@ export function calendarPeriod(date: string, dayCount: number) {
   return { index, max, dateAt, daysAt, dateIn };
 }
 
-/** Label a date in the display locale while keeping its Gregorian day. */
 export function calendarDateLabel(date: string, locale: string) {
   return new Intl.DateTimeFormat(locale, {
     calendar: "gregory",
@@ -71,7 +65,6 @@ export function calendarDateLabel(date: string, locale: string) {
   }).format(Date.parse(date));
 }
 
-/** Label the first and last date shown in a time view. */
 export function calendarPeriodLabel(startDay: string, count: number, locale: string) {
   if (count === 1) return calendarDateLabel(startDay, locale);
 

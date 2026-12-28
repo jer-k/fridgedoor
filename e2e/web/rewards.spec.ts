@@ -44,7 +44,6 @@ async function earn(request: APIRequestContext, origin: string) {
   await expect(await request.put(url, { data: { ...review, starred: true } })).toBeOK();
 }
 
-/** Wait for a phone's sheet to finish sliding up before reading where a button is. */
 async function atRest(target: Locator) {
   let last = "";
 

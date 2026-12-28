@@ -39,7 +39,6 @@ const server = () =>
     ),
   );
 
-/** Keep the imported modules warm while giving each household its own layer scope. */
 const serveRepeatedly = Effect.gen(function* () {
   const requests = on(process, "message", { close: ["disconnect"] });
   const receive = Effect.promise(() => requests.next());

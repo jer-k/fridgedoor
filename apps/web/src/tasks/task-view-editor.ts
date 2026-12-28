@@ -127,7 +127,6 @@ const visibility = [
 ] as const;
 
 const TaskViewEditorProps = Schema.Struct({
-  /** Set to false to close the editor. Keep it mounted, so it closes with its content. */
   open: Schema.optionalKey(Schema.Boolean),
   triggerId: Schema.optional(Schema.String),
   view: Schema.Union([TaskView, Schema.Null, EditorItemStatus]),
@@ -143,15 +142,12 @@ const TaskViewEditorModel = Schema.Struct({
   deleted: Schema.Boolean,
   busy: Schema.Boolean,
   confirming: Schema.Boolean,
-  /** The name of the view this editor is deleting, so it stays shown while closing. */
   removing: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
-  /** The draft as the editor opened, to tell whether anything changed. */
   opened: Schema.String,
   asking: Schema.Boolean,
 });
 
-/** What a person can change here. The order of choices makes no difference. */
 function draftText({
   name,
   groupBy,

@@ -23,5 +23,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the name, color, size and surroundings with Controls. */
 export const Avatar: StoryObj = {};

@@ -199,7 +199,6 @@ const days = { fixture: "weekdays", label: "Repeat on" } as const;
 
 const evening = { fixture: "chores", label: "Kit's evening chores" } as const;
 
-/** Checkbox props for the workbench, the story and tests. */
 export const checkboxExamples = {
   setting: { props: setting },
   ticked: { props: { ...setting, checked: true } },
@@ -231,10 +230,8 @@ export const checkboxExamples = {
   choresRefused: { props: { ...evening, refuses: true } },
 } as const;
 
-/** Checkbox states as cases. */
 export const CheckboxCases = Case.make(CheckboxExample, checkboxExamples);
 
-/** Every use and state of Checkbox, for the library overview. */
 export const CheckboxShowcase = Html.component({
   name: "CheckboxShowcase",
   model: Schema.Struct({}),
@@ -288,5 +285,4 @@ export const CheckboxShowcase = Html.component({
   },
 });
 
-/** Checkbox's entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "Checkbox", component: CheckboxShowcase };

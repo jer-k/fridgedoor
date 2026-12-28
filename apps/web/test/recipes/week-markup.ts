@@ -13,7 +13,6 @@ interface WeekMarkupOptions {
   readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
 }
 
-/** Compose the grid with optional drag parts and consumer focus refs. */
 export function WeekMarkup<M>(
   h: Html.Tags<M>,
   grid: Component.Headless.Parts<typeof TimeGrid>,

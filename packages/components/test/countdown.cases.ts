@@ -4,7 +4,6 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Countdown } from "../src/countdown.ts";
 
-/** Consumer markup for the timer, optional progress and completion announcement. */
 export function CountdownMarkup<M>(
   h: Html.Tags<M>,
   countdown: Component.Headless.Parts<typeof Countdown>,

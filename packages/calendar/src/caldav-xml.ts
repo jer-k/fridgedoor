@@ -18,7 +18,6 @@ interface XmlNode {
   text: string;
 }
 
-/** Safe error used when a DAV response cannot be interpreted. */
 export const invalidResponse = () =>
   new CalDavError({ kind: "response", message: "CalDAV server returned an invalid DAV response" });
 
@@ -69,15 +68,12 @@ export const parseXml = (text: string) =>
     catch: invalidResponse,
   });
 
-/** Read matching child elements by expanded name. */
 export const children = (node: XmlNode | undefined, uri: string, local: string) =>
   node?.children.filter((element) => element.uri === uri && element.local === local) ?? [];
 
-/** Read the first child with the given expanded name. */
 export const child = (node: XmlNode | undefined, uri: string, local: string) =>
   node?.children.find((element) => element.uri === uri && element.local === local);
 
-/** Read the first matching child's trimmed text. */
 export const value = (node: XmlNode | undefined, uri: string, local: string) =>
   child(node, uri, local)?.text.trim() || undefined;
 
@@ -86,7 +82,6 @@ export const status = (node: XmlNode) =>
 
 export const successfulStatus = (code: number) => code >= 200 && code < 300;
 
-/** Read a property from a successful DAV property block. */
 export function property(response: XmlNode | undefined, uri: string, local: string) {
   for (const entry of children(response, dav, "propstat")) {
     if (!successfulStatus(status(entry))) continue;
@@ -99,7 +94,6 @@ export function property(response: XmlNode | undefined, uri: string, local: stri
   return undefined;
 }
 
-/** Check that the document is a DAV multistatus and return its root. */
 export const multistatus = (text: string) =>
   parseXml(text).pipe(
     Effect.flatMap((root) =>

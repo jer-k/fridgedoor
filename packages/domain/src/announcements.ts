@@ -7,7 +7,6 @@ export const AnnouncementId = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u),
 );
 
-/** Nonblank, multiline plain text with a 1,000 UTF-16 code unit limit. */
 export const AnnouncementText = Schema.String.check(
   Schema.isMaxLength(1000),
   Schema.isPattern(/\S/u),
@@ -23,12 +22,10 @@ export const NewAnnouncement = Schema.Struct({ id: AnnouncementId, text: Announc
 
 export type NewAnnouncement = typeof NewAnnouncement.Type;
 
-/** Replace the text using the last-read version. */
 export const AnnouncementEdit = Schema.Struct({ text: AnnouncementText, version });
 
 export type AnnouncementEdit = typeof AnnouncementEdit.Type;
 
-/** Set the desired pin state using the last-read version. */
 export const AnnouncementPin = Schema.Struct({ pinned: Schema.Boolean, version });
 
 export type AnnouncementPin = typeof AnnouncementPin.Type;
@@ -50,7 +47,6 @@ const conflict = Conflict.pipe(HttpApiSchema.status(409));
 
 const writeErrors = [NotFound.pipe(HttpApiSchema.status(404)), conflict, unavailable] as const;
 
-/** Shared household notes with version-checked writes and retry-safe creation. */
 export class AnnouncementsGroup extends HttpApiGroup.make("announcements").add(
   HttpApiEndpoint.get("list", "/api/announcements", {
     success: Schema.Array(Announcement),

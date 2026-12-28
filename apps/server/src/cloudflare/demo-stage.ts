@@ -1,4 +1,3 @@
-/** Resolve the demo default for the deployment stage and its database. */
 export function demoDataForStage(
   stage: string,
   store: "do-sqlite" | "hyperdrive",

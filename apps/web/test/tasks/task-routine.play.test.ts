@@ -250,7 +250,6 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
   }),
 );
 
-/** Shows one current and one finished step, then answers each later routine read with `later`. */
 const openSteps = (later: () => Effect.Effect<void, BoardReadFailed>) => {
   let reads = 0;
 

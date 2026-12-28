@@ -206,7 +206,6 @@ export const ToastExample = Html.component({
   },
 });
 
-/** Toast props for the workbench, the story and tests. */
 export const toastExamples = {
   tones: { props: { kind: "tones" } },
   saving: { props: { kind: "saving" } },
@@ -216,7 +215,6 @@ export const toastExamples = {
   rtl: { props: { kind: "rtl", rtl: true } },
 } as const;
 
-/** Toast states as cases. */
 export const ToastCases = Case.make(ToastExample, toastExamples);
 
 const titles: Record<(typeof toastTones)[number], string> = {
@@ -225,7 +223,6 @@ const titles: Record<(typeof toastTones)[number], string> = {
   loading: "Importing calendar…",
 };
 
-/** Every state of Toast, for the library overview. */
 export const ToastShowcase = Html.component({
   name: "ToastShowcase",
   model: Schema.Struct({}),
@@ -257,5 +254,4 @@ export const ToastShowcase = Html.component({
     ),
 });
 
-/** Toast's entry in the library overview. */
 export const showcase: Showcase = { group: "Feedback", name: "Toast", component: ToastShowcase };

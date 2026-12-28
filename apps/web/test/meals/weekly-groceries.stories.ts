@@ -18,5 +18,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Review a week with empty dates, matching list items, and repeated lines. */
 export const Review: StoryObj = {};

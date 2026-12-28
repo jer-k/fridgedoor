@@ -12,13 +12,11 @@ export const HouseholdTimeZone = Schema.Struct({
 
 export type HouseholdTimeZone = typeof HouseholdTimeZone.Type;
 
-/** HTTP 409 when a new board write supplies a different zone from the current household setting. */
 export class HouseholdTimeZoneMismatch extends Schema.TaggedError<
   HouseholdTimeZoneMismatch,
   { readonly brand: unique symbol }
 >()("HouseholdTimeZoneMismatch", { timeZone: TimeZone }) {}
 
-/** Applies the household time-zone cache policy to reads, writes and their errors. */
 export class HouseholdTimeZoneResponsePolicy extends HttpApiMiddleware.Service<HouseholdTimeZoneResponsePolicy>()(
   "fridgedoor/HouseholdTimeZoneResponsePolicy",
 ) {}

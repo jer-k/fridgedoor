@@ -1,6 +1,5 @@
 import { Effect, Stream } from "effect";
 
-/** Probe once during a continuous loss. A reconnect cancels a pending probe. */
 export const outageProbes = <R>(
   events: Stream.Stream<"ready" | "changed" | "disconnected", never, R>,
 ) =>

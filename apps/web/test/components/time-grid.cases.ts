@@ -223,7 +223,6 @@ const TimeGridExample = Html.component({
   },
 });
 
-/** Synthetic schedules for testing the app's styled calendar and controlled selection. */
 export const OrchardTimeGridCases = Case.make(TimeGridExample, {
   week: { props: householdWeek, layer: clock },
   narrow: {

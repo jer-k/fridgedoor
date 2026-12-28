@@ -32,5 +32,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Household members: add, rename, recolour and remove them. */
 export const Settings: StoryObj<Args> = {};

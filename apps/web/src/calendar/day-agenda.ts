@@ -96,7 +96,6 @@ const DayAgendaProps = Schema.Struct({
   calendars: Schema.Array(StoredCalendar),
 });
 
-/** Use the same visible rows to render the agenda and decide whether details can stay open. */
 function visibleDay(
   { date, timeZone, member, members, calendars }: typeof DayAgendaProps.Type,
   results: ReadonlyArray<Occurrence>,
@@ -151,7 +150,6 @@ export function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry:
     : calendarFailure(h, error, onRetry);
 }
 
-/** Scope Agenda and People details and occurrence results to the active date and member. */
 export const DayAgenda = Html.component({
   name: "DayAgenda",
   props: DayAgendaProps,

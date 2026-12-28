@@ -23,7 +23,6 @@ export const registrations = (baseUrl: string | URL) =>
 
 const staticList = { ttl: "1 hour", cacheScope: "private" } as const;
 
-/** Serve the MCP transport with the host's HttpClient and configured household API origin. */
 export const mcpWebHandler = (baseUrl: string | URL, client: Layer.Layer<HttpClient.HttpClient>) =>
   HttpRouter.toWebHandler(
     McpServer.layerHttpRequestScoped({

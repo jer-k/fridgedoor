@@ -66,5 +66,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Today's chores and routines for a household, in saved views. */
 export const TaskBoard: StoryObj<Args> = { name: "Task board" };

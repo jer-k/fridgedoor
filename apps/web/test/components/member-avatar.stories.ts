@@ -41,5 +41,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** A household member marker with editable name, colour and size. */
 export const MemberAvatar: StoryObj<Args> = { name: "Member avatar" };

@@ -65,5 +65,4 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** A scrolling week or day of timed events, with all-day bars above. */
 export const TimeGridView: StoryObj<Args> = { name: "Time grid" };

@@ -81,7 +81,6 @@ const twoActions = { secondaryAction: "Templates", primaryAction: "Add dinner" }
 
 const longTitle = "Grandma and Grandpa’s holiday visit packing and grocery lists";
 
-/** PageHeader props for the workbench, the story and tests. */
 export const pageHeaderExamples = {
   titleOnly: { props: { title: "Settings" } },
   subtitle: { props: meals },
@@ -108,10 +107,8 @@ export const pageHeaderExamples = {
   },
 } as const;
 
-/** PageHeader states as cases. */
 export const PageHeaderCases = Case.make(PageHeaderExample, pageHeaderExamples);
 
-/** Every state of PageHeader, for the library overview. */
 export const PageHeaderShowcase = Html.component({
   name: "PageHeaderShowcase",
   model,
@@ -187,7 +184,6 @@ export const PageHeaderShowcase = Html.component({
   },
 });
 
-/** PageHeader's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Layout",
   name: "Page header",

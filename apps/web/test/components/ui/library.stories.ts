@@ -16,5 +16,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Foundations and every component's variants and states on one page. */
 export const Overview: StoryObj = {};

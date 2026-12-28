@@ -160,7 +160,6 @@ export const CheckRowExample = Html.component({
   },
 });
 
-/** CheckRow props for the workbench, the story and tests. */
 export const checkRowExamples = {
   one: { props: { fixture: "one", detail: "Robin, Jules · Morning" } },
   chores: { props: { fixture: "chores" } },
@@ -181,10 +180,8 @@ export const checkRowExamples = {
   },
 } as const;
 
-/** CheckRow states as cases. */
 export const CheckRowCases = Case.make(CheckRowExample, checkRowExamples);
 
-/** Every use and state of CheckRow, for the library overview. */
 export const CheckRowShowcase = Html.component({
   name: "CheckRowShowcase",
   model: Schema.Struct({}),
@@ -214,5 +211,4 @@ export const CheckRowShowcase = Html.component({
   },
 });
 
-/** CheckRow's entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "CheckRow", component: CheckRowShowcase };

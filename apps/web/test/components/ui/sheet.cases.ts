@@ -478,7 +478,6 @@ export const LibrarySheetExample = Html.component({
   },
 });
 
-/** Sheet props for the workbench, the story and tests. */
 export const sheetExamples = {
   details: { props: { kind: "details" } },
   content: { props: { kind: "content" } },
@@ -495,10 +494,8 @@ export const sheetExamples = {
   asking: { props: { kind: "asking" } },
 } as const;
 
-/** Sheet states as cases. */
 export const SheetCases = Case.make(LibrarySheetExample, sheetExamples);
 
-/** Sheet's entry in the library overview. */
 export const showcase: Showcase = {
   group: "Overlays",
   name: "Sheet",

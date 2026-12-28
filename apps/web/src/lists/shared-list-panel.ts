@@ -274,7 +274,6 @@ export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem"
   );
 }
 
-/** Whether leaving the panel would lose sight of a draft or an item still being saved. */
 function isHolding(drafts: ReadonlyArray<typeof ListDraft.Type>, pending: ReadonlyArray<unknown>) {
   return pending.length > 0 || drafts.some(hasDraft);
 }

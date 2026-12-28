@@ -9,7 +9,6 @@ const styling = new Set(["class", "className", "style"]);
 
 const stylingMethods = new Set(["class", "style", "attr", "attrs"]);
 
-/** Builder methods whose arguments are never the builder that gets drawn. */
 const settingMethods = new Set([
   "class",
   "style",
@@ -45,7 +44,6 @@ function hasStylingKey(node: ESTree.Node | undefined) {
   );
 }
 
-/** Whether a builder method call puts a class or style on the builder. */
 function restyles(method: string, argument: ESTree.Node | undefined) {
   if (method === "class" || method === "style") return true;
 
@@ -54,7 +52,6 @@ function restyles(method: string, argument: ESTree.Node | undefined) {
   return (method === "attrs" || method === "props") && hasStylingKey(argument);
 }
 
-/** What a function body returns, not counting functions inside it. */
 function returned(node: ESTree.Node | null | undefined): Array<ESTree.Node> {
   if (node === null || node === undefined) return [];
 
@@ -137,7 +134,6 @@ export const noLibraryRestyleRule = defineRule({
       );
     }
 
-    /** Whether the node sits inside the `part` option of a library call. */
     function inPart(node: ESTree.Node) {
       let current: ESTree.Node | null = node;
 
@@ -166,7 +162,6 @@ export const noLibraryRestyleRule = defineRule({
       }
     }
 
-    /** Every value a name in this file is given. */
     function valuesOf(node: ESTree.Node & { readonly type: "Identifier" }) {
       let scope: ReturnType<typeof context.sourceCode.getScope> | null =
         context.sourceCode.getScope(node);
@@ -259,7 +254,6 @@ export const noLibraryRestyleRule = defineRule({
       }
     }
 
-    /** Checks the `element` option of a library call, however its options are written. */
     function checkElementOption(options: ESTree.Node, seen: Set<ESTree.Node>) {
       if (options.type === "Identifier") {
         for (const value of valuesOf(options)) {

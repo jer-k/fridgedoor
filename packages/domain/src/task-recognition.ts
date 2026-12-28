@@ -5,14 +5,12 @@ import { TaskCompletionTarget } from "./tasks.ts";
 
 const revision = Schema.String.check(Schema.isUUID());
 
-/** A personal slot and the exact done completion being reviewed. */
 export const TaskRecognitionTarget = Schema.Struct({
   ...TaskCompletionTarget.fields,
   memberId: Id,
   completionVersion: revision,
 });
 
-/** Desired star state for a completion, guarded by its last-read recognition revision. */
 export const TaskRecognitionWrite = Schema.Struct({
   ...TaskRecognitionTarget.fields,
   recognitionVersion: revision,
@@ -31,7 +29,6 @@ export const TaskRecognition = Schema.Struct({
 
 export type TaskRecognition = typeof TaskRecognition.Type;
 
-/** Optional filters for reading reviewable completions and credited stars. */
 export const TaskRecognitionQuery = Schema.Struct({
   taskId: Schema.optionalKey(Id),
   memberId: Schema.optionalKey(Id),
@@ -41,7 +38,6 @@ export type TaskRecognitionQuery = typeof TaskRecognitionQuery.Type;
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
-/** Household review of recorded personal completions and retry-safe star updates. */
 export class TaskRecognitionGroup extends HttpApiGroup.make("taskRecognition").add(
   HttpApiEndpoint.get("list", "/api/task-recognition", {
     query: TaskRecognitionQuery,

@@ -44,7 +44,6 @@ const GalleryMessage = UiSchema.TaggedEnum({
   ClosedPhoto: { reason: Schema.String },
 });
 
-/** Localized photo data shared by the workbench and component tests. */
 export const galleryProps = {
   open: false,
   index: 0,
@@ -231,7 +230,6 @@ const LightboxExample = Html.component({
   },
 });
 
-/** Thumbnail grid and mixed-orientation photo viewer workbench cases. */
 export const LightboxCases = Case.make(LightboxExample, {
   gallery: { props: galleryProps },
   "thumbnail-strip": { props: { ...galleryProps, strip: true } },

@@ -155,7 +155,6 @@ const people = [
 
 const whoProps = { label: "Who completes it", value: "anyone", options: who };
 
-/** RadioCards props for the workbench, the story and tests. */
 export const radioCardsExamples = {
   three: { props: whoProps },
   two: { props: { label: "Grocery layout", value: "one", options: list } },
@@ -182,10 +181,8 @@ export const radioCardsExamples = {
   rtl: { props: { ...whoProps, rtl: true } },
 } as const;
 
-/** RadioCards states as cases. */
 export const RadioCardsCases = Case.make(RadioCardsExample, radioCardsExamples);
 
-/** Every variant and state of RadioCards, for the library overview. */
 export const RadioCardsShowcase = Html.component({
   name: "RadioCardsShowcase",
   model: Schema.Struct({ picks: Schema.Record(Schema.String, Schema.String) }),
@@ -249,7 +246,6 @@ export const RadioCardsShowcase = Html.component({
   },
 });
 
-/** RadioCards' entry in the library overview. */
 export const showcase: Showcase = {
   group: "Forms",
   name: "Radio cards",

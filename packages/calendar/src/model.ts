@@ -76,7 +76,6 @@ export type TimeValue = typeof TimeValue.Type;
 
 export const isDateValue = Predicate.isTagged("Date");
 
-/** Narrow a tagged time to its read-zone-relative wall time variant. */
 export const isFloatingValue = Predicate.isTagged("Floating");
 
 export const isUtcValue = Predicate.isTagged("Utc");
@@ -110,10 +109,8 @@ export const RDate = Schema.Union([TimeValue, RDatePeriod]);
 /** Decoded additional start. A bare time inherits the master duration. */
 export type RDate = typeof RDate.Type;
 
-/** Check whether an additional date has its own end or duration. */
 export const isPeriod = Predicate.isTagged("Period");
 
-/** Get the original start of an additional date, including one expressed as a period. */
 export function rdateStart(date: RDate): TimeValue {
   return isPeriod(date) ? date.start : date;
 }

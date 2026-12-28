@@ -12,7 +12,6 @@ export function chorePeriod(date: string, dayCount: number) {
   };
 }
 
-/** The list and the active grid observe the same cached occurrence range. */
 export function scheduledChoreQuery({
   date,
   dayCount,

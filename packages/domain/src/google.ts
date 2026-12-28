@@ -3,7 +3,6 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/ht
 import { CalendarErrors, GoogleNotConfigured } from "./calendar.ts";
 import { Id } from "./shared.ts";
 
-/** Whether Google Calendar is configured on the server, and whether the web redirect flow is available. */
 export const GoogleStatus = Schema.Struct({
   enabled: Schema.Boolean,
   webFlow: Schema.Boolean,
@@ -24,7 +23,6 @@ export const ConnectGoogleAccount = Schema.Struct({
   refreshToken: Schema.Redacted(Schema.String.check(Schema.isNonEmpty())),
 });
 
-/** A calendar in a connected account's Google calendar list. */
 export const GoogleCalendarEntry = Schema.Struct({
   id: Schema.String,
   summary: Schema.String,
@@ -41,14 +39,12 @@ export const StartGoogleAuthorization = Schema.Struct({
 
 export const GoogleAuthorization = Schema.Struct({ authorizationUrl: Schema.String });
 
-/** The query Google sends to the web flow's redirect URI. */
 export const GoogleCallbackQuery = Schema.Struct({
   code: Schema.optionalKey(Schema.String),
   state: Schema.optionalKey(Schema.String),
   error: Schema.optionalKey(Schema.String),
 });
 
-/** HTTP 422 when Google rejected a connection or a request, with a diagnostic free of tokens and secrets. */
 export class GoogleRequestFailed extends Schema.TaggedError<
   GoogleRequestFailed,
   { readonly brand: unique symbol }

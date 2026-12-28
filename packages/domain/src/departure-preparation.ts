@@ -24,7 +24,6 @@ export const PreparationTarget = Schema.Struct({
   memberVersion: Version,
 });
 
-/** One actionable personal slot offered by the task occurrence service. */
 export const PreparationChoice = Schema.Struct({
   target: PreparationTarget,
   title: Schema.String,
@@ -36,14 +35,12 @@ export const PreparationSlotState = Schema.Struct({
   slotVersion: Schema.NullOr(Version),
 });
 
-/** A linked personal slot and its current status from the task's canonical completion record. */
 export const PreparationItem = Schema.Struct({
   ...PreparationChoice.fields,
   ...PreparationSlotState.fields,
   linkId: Id,
 });
 
-/** A timed nonrecurring departure addressable from the ordinary departures API. */
 export const PreparationDeparture = Schema.Struct({
   ...eventParams,
   recurrenceKey: Id,
@@ -53,7 +50,6 @@ export const PreparationDeparture = Schema.Struct({
   travelMinutes: TravelMinutes,
 });
 
-/** Full checklist and compact status totals for one departure. */
 export const PreparationChecklist = Schema.Struct({
   ...eventRevisions,
   departure: PreparationDeparture,
@@ -83,7 +79,6 @@ const available = {
   canLink: Schema.Boolean,
 };
 
-/** The checklist and current link mutation preconditions for a supported event. */
 export const PreparationAvailable = Schema.TaggedStruct("Available", {
   ...available,
   ...PreparationChecklist.fields,
@@ -91,20 +86,17 @@ export const PreparationAvailable = Schema.TaggedStruct("Available", {
 
 export const DeparturePreparation = Schema.Union([PreparationUnavailable, PreparationAvailable]);
 
-/** The available slots and current link mutation preconditions for a supported event. */
 export const PreparationChoicesAvailable = Schema.TaggedStruct("Available", {
   ...available,
   ...eventRevisions,
   choices: Schema.Array(PreparationChoice),
 });
 
-/** Eligible unlinked personal chore slots and the plan revisions used when choosing them. */
 export const PreparationChoices = Schema.Union([
   PreparationUnavailable,
   PreparationChoicesAvailable,
 ]);
 
-/** The board read zone and optional filter on personal chore assignees. */
 export const PreparationChoicesQuery = Schema.Struct({ timeZone: TimeZone, members: memberFilter });
 
 /** Half-open departure instant range. Members filter event calendars and assignees filter checklist slots. */
@@ -122,14 +114,12 @@ export const PreparationLink = Schema.TaggedStruct("Link", {
 /** Remove a link from the departure checklist, including after leave-by. */
 export const PreparationUnlink = Schema.TaggedStruct("Unlink", { linkId: Id });
 
-/** Mutation of one link with the exact event, travel and checklist revisions observed by the client. */
 export const PreparationChange = Schema.Struct({
   ...eventRevisions,
   ...planRevision,
   change: Schema.Union([PreparationLink, PreparationUnlink]),
 });
 
-/** A successful change and the checklist revision it produced. */
 export const PreparationChanged = Schema.Struct({ version: Version, linkId: Id });
 
 /** Check off or undo one current link using its exact observed slot state and a caller-generated UUID for retries. */
@@ -147,7 +137,6 @@ export const PreparationCompletionChanged = Schema.Struct({
   linkId: Id,
 });
 
-/** HTTP 400 when a link request points outside the supported preparation scope. */
 export class InvalidPreparationRequest extends Schema.TaggedError<
   InvalidPreparationRequest,
   { readonly brand: unique symbol }
@@ -160,7 +149,6 @@ const boardWriteErrors = [
   DatabaseUnavailable.pipe(HttpApiSchema.status(503)),
 ];
 
-/** Versioned preparation checklists, eligible choices and links to existing chores. */
 export class DeparturePreparationGroup extends HttpApiGroup.make("departurePreparation").add(
   HttpApiEndpoint.get("get", "/api/calendars/:calendarId/events/:uid/preparation", {
     params: eventParams,

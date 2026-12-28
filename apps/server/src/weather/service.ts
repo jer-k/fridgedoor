@@ -192,7 +192,6 @@ const make = Effect.gen(function* () {
   return { getSettings, updateSettings, get };
 });
 
-/** Household weather settings and cached readings from the configured provider. */
 export class WeatherService extends Context.Service<WeatherService, Effect.Success<typeof make>>()(
   "@fridgedoor/server/WeatherService",
 ) {

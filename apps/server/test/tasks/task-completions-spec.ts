@@ -31,7 +31,6 @@ export const coveredFiles = [
   "packages/domain/src/tasks.ts",
 ] as const;
 
-/** Match the Carousel fingerprint format, including newline normalization and path order. */
 export function coverageFingerprint(
   files: ReadonlyArray<readonly [path: string, contents: string]> = coveredFiles.map((path) => [
     path,

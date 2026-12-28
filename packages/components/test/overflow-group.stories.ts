@@ -32,5 +32,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the width and gap to see which packing-list items fit. */
 export const PackingList: StoryObj = {};

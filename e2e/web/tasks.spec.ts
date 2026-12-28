@@ -1951,7 +1951,6 @@ test("returns focus near the edited task and leaves it where the person moved on
   }
 });
 
-/** What the top of the task board shows in one frame. Positions are in whole pixels. */
 interface BoardFrame {
   readonly heading: number;
   readonly date: string | null;
@@ -1968,7 +1967,6 @@ declare global {
   }
 }
 
-/** Records every frame that shows the board's heading, from before the page's code runs. */
 const recordBoardFrames = () => {
   window.boardFrames = [];
 
@@ -2006,7 +2004,6 @@ const recordBoardFrames = () => {
   requestAnimationFrame(read);
 };
 
-/** Waits until the browser has drawn what is on the page now. */
 const drawn = (page: Page) =>
   page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -2019,7 +2016,6 @@ const boardReads = [
   /\/api\/task-occurrences\?/u,
 ];
 
-/** Holds the board's reads so that each stage of loading is drawn before the next one. */
 const holdBoardReads = async (page: Page) => {
   await page.unrouteAll({ behavior: "wait" });
 
@@ -2052,7 +2048,6 @@ const onlyValues = <A>(values: ReadonlyArray<A | null>) => [
   ...new Set(values.filter((value) => value !== null)),
 ];
 
-/** Nothing in the recorded frames changed its place, and the picker never showed a made-up name. */
 const expectStillBoard = (frames: ReadonlyArray<BoardFrame>, viewName: string) => {
   expect(frames.filter((frame) => frame.date === null)).toEqual([]);
 

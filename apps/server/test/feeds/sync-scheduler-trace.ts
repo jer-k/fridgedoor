@@ -1,6 +1,5 @@
 import type { Observation } from "everystate";
 
-/** An observed event at a scheduler checkpoint. */
 export type SchedulerEvent =
   | { readonly event: "initial" | "alarm-written" | "alarm-delivered" }
   | { readonly event: "schedule-read"; readonly source: 1 | 2 }
@@ -8,7 +7,6 @@ export type SchedulerEvent =
   | { readonly event: "committed" | "poll-started"; readonly id: string }
   | { readonly event: "poll-finished"; readonly id: string; readonly failed: boolean };
 
-/** A checkpoint from the fake schedule table, in-flight fetches and Durable Object alarm. */
 export type SchedulerFrame = SchedulerEvent & {
   readonly now: number;
   readonly attempts: ReadonlyMap<string, number>;

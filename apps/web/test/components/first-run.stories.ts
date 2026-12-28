@@ -9,5 +9,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** The welcome shown to a household with no members yet. */
 export const FirstRun: StoryObj = { name: "First run" };

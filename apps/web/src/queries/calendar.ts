@@ -41,7 +41,6 @@ export class ListCalendars extends Query.Service<ListCalendars>()("calendar/List
   );
 }
 
-/** An omitted filter allows every ID in that scope. An empty filter selects none. */
 export class ListEventOccurrences extends Query.Service<ListEventOccurrences>()(
   "calendar/ListEventOccurrences",
   {
@@ -70,7 +69,6 @@ export class ListEventOccurrences extends Query.Service<ListEventOccurrences>()(
   );
 }
 
-/** Load the master and all exceptions before offering to edit an occurrence. */
 export class GetStoredEvent extends Query.Service<GetStoredEvent>()("calendar/GetStoredEvent", {
   args: { calendarId: Id, uid: Id },
   success: StoredEvent,
@@ -102,7 +100,6 @@ export const CheckedSeriesOccurrence = Schema.Struct({
   occurrence: Occurrence,
 });
 
-/** Validate the selected slot against one pinned stored series snapshot. */
 export class CheckSeriesOccurrence extends Query.Service<CheckSeriesOccurrence>()(
   "calendar/CheckSeriesOccurrence",
   {

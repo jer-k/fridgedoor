@@ -48,7 +48,6 @@ function normalizeValue(value: ArgValue): ArgValue {
   return isPlainObject(value) ? normalizeArgs(value) : value;
 }
 
-/** The fields of a Struct props Schema, or `undefined` for any other Schema. */
 export function structFields(schema: Schema.Top): Readonly<Record<string, Schema.Top>> | undefined {
   // SAFETY: a Schema with an object of `fields` is a Struct, whose fields are Schemas.
   return Predicate.hasProperty(schema, "fields") && Predicate.isObject(schema.fields)
@@ -107,7 +106,6 @@ export function propsFromArgs<Props>(schema: Schema.Codec<Props, any>, args: Arg
   return Schema.decodeUnknownSync(Schema.toType(schema))(props);
 }
 
-/** The `effect` parameters of a story, or none. */
 export function effectParameters(parameters: Parameters): EffectParameters {
   const effect: EffectParameters | undefined = parameters["effect"];
 
@@ -133,7 +131,6 @@ export function presetUpdate(
   return { ...update, ...presets[name], [presetArg]: name };
 }
 
-/** The name of the preset a story starts from: `args.preset`, or the first. */
 function startingPresetName(
   presets: Readonly<Record<string, Readonly<Args>>>,
   initialArgs: Readonly<Args>,
@@ -143,7 +140,6 @@ function startingPresetName(
   return Predicate.isString(chosen) ? chosen : Object.keys(presets)[0];
 }
 
-/** The args of the preset a story starts from, or none. */
 export function startingPreset(
   presets: Readonly<Record<string, Readonly<Args>>> | undefined,
   initialArgs: Readonly<Args>,
@@ -175,7 +171,6 @@ export const presetArgsEnhancer: ArgsEnhancer<EffectRenderer> = ({ parameters, i
   );
 };
 
-/** Copies the toolbar globals named in `globalArgs` into the args. */
 export function withGlobalArgs(
   args: Args,
   globalArgs: EffectParameters["globalArgs"],

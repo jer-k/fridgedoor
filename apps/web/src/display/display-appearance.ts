@@ -21,7 +21,6 @@ export function readCachedAppearance(id: string) {
 
 const wrongDisplay = () => new DisplayReadFailed({ reason: "storage" });
 
-/** A read started before another tab's save may arrive after that save. */
 function rememberAppearance(appearance: typeof DisplayAppearance.Type, previousVersion?: number) {
   const { id } = appearance;
 

@@ -41,5 +41,4 @@ const meta: Meta = {
 
 export default meta;
 
-/** Change the control inside, the text and the state with Controls. */
 export const Field: StoryObj = {};

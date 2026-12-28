@@ -19,7 +19,6 @@ type AgendaCalendar = Pick<typeof StoredCalendar.Type, "ownerId"> & {
 
 type AgendaOwner = Pick<typeof Member.Type, "id" | "name" | "colour">;
 
-/** Expanded occurrences, display context, and parent-controlled selection. The date range is half-open. */
 export interface AgendaProps extends Omit<CalendarAgendaProps, "occurrences" | "labels"> {
   readonly occurrences: ReadonlyArray<Occurrence>;
   readonly calendars?: ReadonlyArray<AgendaCalendar>;
@@ -32,7 +31,6 @@ export interface AgendaProps extends Omit<CalendarAgendaProps, "occurrences" | "
   };
 }
 
-/** A day press or an occurrence press with calendar ID, occurrence ID, and displayed date. */
 export { AgendaEvents };
 
 export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
@@ -45,21 +43,16 @@ export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
 }
 
 export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> & {
-  /** Use ruled schedule rows for the Calendar page. */
   readonly timetable?: boolean;
-  /** Match day headings to their surrounding section. Defaults to h2. */
   readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
   /** Optional decorative content for a known owner. Agenda includes the owner's name in the row label. */
   readonly renderOwner?: (owner: AgendaOwner) => View.Content<M>;
-  /** Assign IDs to the buttons that open a details dialog so it can return focus to them. */
   readonly detailTriggerId?: (event: AgendaEvents) => string;
-  /** Link identified buttons to the popup, marking the currently expanded trigger. */
   readonly detailsPopup?: { readonly id: string; readonly triggerId?: string | undefined };
 };
 
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
 
-/** Keep localized clocks intact and stack the two ends of a range in timetable rows. */
 function agendaTimeContent<M>(
   h: Html.H<M>,
   time: string,
@@ -107,10 +100,6 @@ function agendaTimeContent<M>(
   return [continuesBefore ? start : clock(start), separator, continuesAfter ? end : clock(end)];
 }
 
-/**
- * Draw fridgedoor's Agenda with the calendar package's native buttons and roving focus.
- * The parent supplies current time and expanded occurrences, handles presses, and passes back selection.
- */
 export function Agenda<M>(
   h: Html.H<M>,
   {

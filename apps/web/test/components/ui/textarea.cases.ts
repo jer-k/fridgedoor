@@ -158,7 +158,6 @@ const groceries = [
   "Napkins",
 ].join("\n");
 
-/** Textarea props for the workbench, the story and tests. */
 export const textareaExamples = {
   empty: { props: notes },
   filled: { props: filled },
@@ -190,13 +189,8 @@ export const textareaExamples = {
   dialog: { props: { label: "Notes", value: groceries, dialog: true } },
 } as const;
 
-/** Textarea states as cases. */
 export const TextareaCases = Case.make(TextareaExample, textareaExamples);
 
-/**
- * Every state of Textarea, for the library overview. Text past the limit is in
- * the dialog, since axe can't judge the contrast of a box that scrolls.
- */
 export const TextareaShowcase = Html.component({
   name: "TextareaShowcase",
   model: Schema.Struct({}),
@@ -245,5 +239,4 @@ export const TextareaShowcase = Html.component({
   },
 });
 
-/** Textarea's entry in the library overview. */
 export const showcase: Showcase = { group: "Forms", name: "Textarea", component: TextareaShowcase };

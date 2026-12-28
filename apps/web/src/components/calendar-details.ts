@@ -52,23 +52,17 @@ export function dayDetails<M, R = never>(
   };
 }
 
-/** The stable popup ID shared by this dialog and its triggers. */
 export function calendarDetailsId<M>(h: Html.H<M>) {
   return h.id("calendar-details");
 }
 
 export interface CalendarDetailsOptions<M, Content, RE = never> {
-  /** The `id` of the control the details are open for, which gets focus back. */
   readonly triggerId?: string | undefined;
-  /** For focusing "Close" after the content that had focus is replaced. */
   readonly closeRef?: ButtonOptions<M, never, "Close">["ref"];
-  /** Status, secondary actions and editors, under the details. */
   readonly content?: Content | undefined;
-  /** The one action beside "Close". */
   readonly edit?: View.Content<M, RE> | false | undefined;
   /** A nested question so Keep editing returns to the same details. */
   readonly discard?: Parameters<typeof DiscardQuestion<M>>[1];
-  /** For details that hold a draft, which a stray press must not close. */
   readonly keepOpenOnOutsidePress?: boolean | undefined;
 }
 

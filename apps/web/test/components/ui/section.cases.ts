@@ -58,7 +58,6 @@ export const SectionExample = Html.component({
 
 const items = ["Sheet-pan chicken and greens", "Tacos"];
 
-/** Section props for the workbench, the story and tests. */
 export const sectionExamples = {
   title: { props: { title: "Recipes", items } },
   detail: { props: { title: "Recipes", detail: "24 saved", items } },
@@ -84,10 +83,8 @@ export const sectionExamples = {
   },
 } as const;
 
-/** Section states as cases. */
 export const SectionCases = Case.make(SectionExample, sectionExamples);
 
-/** Every state of Section, for the library overview. */
 export const SectionShowcase = Html.component({
   name: "SectionShowcase",
   model,
@@ -152,5 +149,4 @@ export const SectionShowcase = Html.component({
   },
 });
 
-/** Section's entry in the library overview. */
 export const showcase: Showcase = { group: "Layout", name: "Section", component: SectionShowcase };

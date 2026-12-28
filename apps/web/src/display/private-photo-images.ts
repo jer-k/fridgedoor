@@ -20,7 +20,6 @@ const encodes = [
   [640, 0.45],
 ] as const;
 
-/** Read the JPEG frame before handing compressed bytes to the browser decoder. */
 export function jpegDimensions(bytes: Uint8Array) {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -110,7 +109,6 @@ export async function decodePhoto(photo: Blob | ArrayBuffer, signal: AbortSignal
   return image;
 }
 
-/** Encode serially so a detailed image can use less quality or a smaller canvas. */
 export async function encodePhoto(
   canvas: HTMLCanvasElement,
   context: CanvasRenderingContext2D,

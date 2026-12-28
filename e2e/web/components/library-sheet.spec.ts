@@ -7,7 +7,6 @@ const sizes = {
   tablet: { width: 820, height: 1180 },
 };
 
-/** Gives the page a visual viewport that `keyboard` can shorten, as an on-screen keyboard does. */
 const fakeKeyboard = () => {
   const viewport = new EventTarget();
   let covered = 0;
@@ -52,7 +51,6 @@ const open = async (page: Page, kind: string, trigger: string, density = "standa
   return sheet;
 };
 
-/** Whether nothing covers the element's edges and it sits above the keyboard. */
 const uncovered = (locator: Locator) =>
   expect
     .poll(() =>

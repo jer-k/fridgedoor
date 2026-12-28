@@ -7,7 +7,6 @@ export const KitchenTimerId = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u),
 );
 
-/** Maximum duration of a kitchen timer in milliseconds (24 hours). */
 export const kitchenTimerMaxDurationMs = 86_400_000;
 
 const name = Schema.String.check(
@@ -58,19 +57,16 @@ export const KitchenTimer = Schema.Union([
 
 export type KitchenTimer = typeof KitchenTimer.Type;
 
-/** A timer and the Unix time in milliseconds used to compute its effective state. */
 export const KitchenTimerSnapshot = Schema.Struct({
   serverNowMs: Schema.Natural,
   timer: KitchenTimer,
 });
 
-/** All visible timers with a single server time sampled for the response. */
 export const KitchenTimerList = Schema.Struct({
   serverNowMs: Schema.Natural,
   timers: Schema.Array(KitchenTimer),
 });
 
-/** Prevents intermediaries and browsers from caching timer snapshots. */
 export class KitchenTimersResponsePolicy extends HttpApiMiddleware.Service<KitchenTimersResponsePolicy>()(
   "fridgedoor/KitchenTimersResponsePolicy",
 ) {}
@@ -89,7 +85,6 @@ const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
 const transition = { params, payload, error: [missing, conflict, unavailable] } as const;
 
-/** Household-wide kitchen timers with server-authoritative deadlines and version-checked actions. */
 export class KitchenTimersGroup extends HttpApiGroup.make("kitchenTimers")
   .add(
     HttpApiEndpoint.get("list", "/api/kitchen-timers", {

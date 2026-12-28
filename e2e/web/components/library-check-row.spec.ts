@@ -8,7 +8,6 @@ const box = (page: Page, name: string) => page.getByRole("checkbox", { name, exa
 const wall = (page: Page) =>
   page.evaluate(() => document.documentElement.setAttribute("data-density", "wall"));
 
-/** The square, the title and the row, as drawn. */
 const layout = (row: Locator) =>
   row.evaluate((node) => {
     const square = node.querySelector(".fd-checkbox")?.getBoundingClientRect();

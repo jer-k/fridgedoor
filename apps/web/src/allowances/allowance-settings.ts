@@ -143,7 +143,6 @@ const RestoreAllowanceFocus = Mount.makeStream(
     ),
 );
 
-/** Mounted on the element around the button that confirms or retries a review. */
 const GuardAllowancePress = Mount.makeStream("GuardAllowancePress", {}, (wrapper: HTMLDivElement) =>
   Stream.callback<Message>((queue) =>
     Effect.callback<never>((_, signal) => {

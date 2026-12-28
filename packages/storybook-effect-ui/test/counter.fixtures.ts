@@ -3,19 +3,15 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { componentStory, type StoryComponent } from "../src/index.ts";
 
-/** A counter's messages. */
 export const CounterMessage = UiSchema.TaggedEnum({ ClickedCounter: {}, ClickedFail: {} });
 
-/** A counter's events. */
 export const CounterEvents = UiSchema.TaggedEnum({ Pressed: { count: Schema.Finite } });
 
-/** The props of a counter. */
 export const CounterProps = Schema.Struct({
   label: Schema.String,
   count: Schema.Finite,
 });
 
-/** A button that shows its props and reports presses. */
 export const Counter = Html.component({
   name: "Counter",
   props: CounterProps,
@@ -39,7 +35,6 @@ export const Counter = Html.component({
     ),
 });
 
-/** Two counters, `a` then `b`, sharing the props. */
 export const CounterPair = Html.component({
   name: "CounterPair",
   props: CounterProps,
@@ -55,12 +50,10 @@ export const CounterPair = Html.component({
     ),
 });
 
-/** A greeting a story's Layer provides. */
 export class Greeting extends Context.Service<Greeting, { readonly text: string }>()(
   "@fridgedoor/storybook-effect-ui/test/Greeting",
 ) {}
 
-/** A counter story that needs a `Greeting` to mount and labels itself with it. */
 export const greetedCounter: StoryComponent<typeof CounterProps.Type> = {
   ...componentStory(Counter),
   mount: (props, env, container) =>
@@ -75,5 +68,4 @@ export const greetedCounter: StoryComponent<typeof CounterProps.Type> = {
     }),
 };
 
-/** The counter as a story component. */
 export const counterStory = componentStory(Counter);

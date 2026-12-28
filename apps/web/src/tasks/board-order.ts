@@ -67,7 +67,6 @@ export function sectionMove(
   return "This view only supports reordering within a section.";
 }
 
-/** Map a row boundary to the position it can occupy within its ordering tier. */
 export function dropPlacement(
   section: Section,
   taskId: string,
@@ -191,7 +190,6 @@ export function positionChanges(
   });
 }
 
-/** Project the pending definition edit onto the loaded occurrences until the server refetches. */
 export function projectMove(
   occurrences: ReadonlyArray<TaskOccurrence>,
   task: Task,

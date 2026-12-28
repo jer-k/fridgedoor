@@ -3,11 +3,9 @@ import "./event-chip.css";
 
 export interface EventChipOptions {
   readonly title: string;
-  /** A time label formatted by the caller for the display locale and time zone. */
   readonly time?: string | undefined;
   /** A CSS hex colour for the calendar marker. Other values use Orchard's accent. */
   readonly colour?: string | undefined;
-  /** Show the marker, which defaults to visible when a colour is supplied. */
   readonly marker?: boolean | undefined;
 }
 

@@ -35,7 +35,6 @@ export const MiniMonthEvents = UiSchema.TaggedEnum({
 /** A decoded MiniMonth event. */
 export type MiniMonthEvents = typeof MiniMonthEvents.Type;
 
-/** Messages adapted from UI Kit Calendar events. */
 export const MiniMonthMessage = UiSchema.TaggedEnum({
   PressedDay: { day: DateString },
   RequestedMonth: { month: DisplayMonth },
@@ -65,7 +64,6 @@ export type MiniMonthBehavior = {
   };
 };
 
-/** Wrapper behavior shared with the MiniMonth story. */
 export const miniMonthBehavior: MiniMonthBehavior = {
   init: () => ({}),
   update: {
