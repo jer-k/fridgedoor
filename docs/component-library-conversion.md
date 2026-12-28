@@ -27,7 +27,6 @@ rules select by element, so they can reach library elements:
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
 - `lists/lists.css`: `.lists-page h2`
 - `meals/recipes.css`: `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`
-- `reminders/reminders.css`: `.reminder-toggle input`
 - `styles.css`: `.app-nav a`, `.app-nav a[aria-current="page"]`, `.app :is(a, button, input):focus-visible`, `.app-nav[data-density="wall"] a`, `.app[data-wall] .app-nav a`, `.app-nav[data-density="wall"] + .app-main :is(a, button, input, select, textarea, [tabindex]):not( [role="dialog"] *, [role="alertdialog"] * )`, `.app:not([data-wall]) .app-nav a`, `.app:not([data-wall]) .app-nav a:focus-visible`, `.app .app-nav[data-density="wall"] a`
 - `packages/components/src/carousel/default.css`: `:where([data-carousel-root]) :where(button:disabled)`
 - `packages/components/src/dashboard-grid/base.css`: `:where([data-dashboard-grid] button[data-dashboard-resize])`
