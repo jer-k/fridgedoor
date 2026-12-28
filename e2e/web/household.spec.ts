@@ -1435,13 +1435,13 @@ test.describe("Today dashboard", () => {
     );
 
     expect(adaTop).toBe(everyoneTop);
-    expect(robinTop).toBe(julesTop);
+    expect(julesTop).toBe(everyoneTop);
 
     if (testInfo.project.name.includes("phone portrait")) {
-      expect(julesTop).toBeGreaterThan(adaTop!);
+      expect(robinTop).toBeGreaterThan(everyoneTop!);
       await expect(initials).toBeHidden();
     } else {
-      expect(julesTop).toBe(adaTop);
+      expect(robinTop).toBe(everyoneTop);
       await expect(initials).toBeVisible();
     }
 

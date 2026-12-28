@@ -105,7 +105,7 @@ test("keeps checked and unchecked labels readable in both household themes", asy
       root.dataset.theme = value;
     }, theme);
 
-    expect((await contrast(sam)).ratio).toBeGreaterThanOrEqual(4.5);
-    expect((await contrast(everyone)).ratio).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(async () => (await contrast(sam)).ratio).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(async () => (await contrast(everyone)).ratio).toBeGreaterThanOrEqual(4.5);
   }
 });
