@@ -8,7 +8,6 @@ import { Button, type ButtonOptions } from "./ui/button.ts";
 import { Dialog } from "./ui/dialog.ts";
 import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
-import "./calendar-details.css";
 
 type Details<M, R = never> = { readonly title: string; readonly content: View.Input<M, R> };
 
