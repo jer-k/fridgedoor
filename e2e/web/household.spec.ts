@@ -1448,8 +1448,9 @@ test.describe("Today dashboard", () => {
 
     const dialog = page.getByRole("dialog", { name: "Library pickup" });
     const close = dialog.getByRole("button", { name: "Close" });
+    const pickupTitle = dialog.getByRole("heading", { name: "Library pickup" });
     await pickupRow.tap();
-    await expect(close).toBeFocused();
+    await expect(pickupTitle).toBeFocused();
     await expect(dialog.getByRole("heading", { name: "Library pickup" })).toHaveCount(1);
     await expect(dialog.getByText("Ada", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Family", { exact: true })).toBeVisible();
@@ -1486,7 +1487,7 @@ test.describe("Today dashboard", () => {
     await expectOrchardBeside(hero, heroHeading);
     await expectOrchardBeside(hero, details);
     await details.press("Enter");
-    await expect(close).toBeFocused();
+    await expect(pickupTitle).toBeFocused();
     await expect(dialog.getByText("Ada", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Family", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -2302,7 +2303,9 @@ test.describe("Calendar Agenda route", () => {
     await sleepoverRow.tap();
     const sleepoverDetails = page.getByRole("dialog", { name: "Cousins' sleepover" });
     const close = sleepoverDetails.getByRole("button", { name: "Close" });
-    await expect(close).toBeFocused();
+    await expect(
+      sleepoverDetails.getByRole("heading", { name: "Cousins' sleepover" }),
+    ).toBeFocused();
     await close.tap();
     await expect(sleepoverDetails).toHaveCount(0);
     await expect(sleepoverRow).toBeFocused();
@@ -2925,7 +2928,7 @@ test.describe("Calendar month view", () => {
     const details = page.getByRole("dialog", { name: "New Year brunch" });
     await expect(details.getByText("Ada", { exact: true })).toBeVisible();
     await expect(details.getByText("Calendar: Family")).toBeVisible();
-    await expect(details.getByRole("button", { name: "Close" })).toBeFocused();
+    await expect(details.getByRole("heading", { name: "New Year brunch" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(brunch).toBeFocused();
 

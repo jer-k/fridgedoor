@@ -229,6 +229,7 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const complete = region.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: false });
   await expect(complete).toBeEnabled();
   await complete.focus();
+  await complete.evaluate((node) => node.scrollIntoView({ block: "end" }));
   const beforeTick = await complete.boundingBox();
   await complete.press("Space");
   const undo = region.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true });

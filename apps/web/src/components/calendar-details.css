@@ -46,14 +46,6 @@
   margin: 0;
 }
 
-.calendar-details > .fd-event-card {
-  justify-self: stretch;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 @media (max-width: 36rem) {
   .calendar-viewport {
     align-items: end;

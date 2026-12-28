@@ -1297,7 +1297,7 @@ export const TodayDashboardNoDeps = Html.component({
       return {
         upNext,
         agenda,
-        details: CalendarDetails(h, details, Message.ClosedDetails(), triggerId),
+        details: CalendarDetails(h, details, Message.ClosedDetails(), { triggerId }),
       };
     };
 

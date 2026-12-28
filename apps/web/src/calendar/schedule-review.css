@@ -11,12 +11,6 @@
 .schedule-reserve {
   visibility: hidden;
 }
-.calendar-details .schedule-owner {
-  display: block;
-  font-variant-numeric: tabular-nums;
-  font-weight: 400;
-  margin-block-start: 0.25em;
-}
 .schedule-submit {
   display: grid;
 }

@@ -323,9 +323,9 @@ it.effect("keeps focus across accepted grid page requests and a read-only event 
     const dialog = HtmlLocator.getByRole(document, "dialog", { name: "Morning swim" });
     expect(dialog.textContent).toContain("Max");
     expect(dialog.textContent).toContain("Pool calendar");
-    const close = HtmlLocator.getByRole(dialog, "button", { name: "Close" });
-    yield* Effect.promise(() => expect.poll(() => document.activeElement === close).toBe(true));
-    close.click();
+    const title = HtmlLocator.getByRole(dialog, "heading", { name: "Morning swim" });
+    yield* Effect.promise(() => expect.poll(() => document.activeElement === title).toBe(true));
+    HtmlLocator.getByRole(dialog, "button", { name: "Close" }).click();
     yield* Effect.promise(() =>
       expect.poll(() => document.activeElement === eventButton).toBe(true),
     );

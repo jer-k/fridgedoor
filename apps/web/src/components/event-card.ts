@@ -2,7 +2,10 @@ import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { MemberDetails } from "@fridgedoor/domain/members";
 import { DateTime } from "effect";
 import type { Html } from "effect/ui/html";
-import { MemberAvatar } from "./member-avatar.ts";
+import { Avatar } from "./ui/avatar.ts";
+import { Row } from "./ui/row.ts";
+import { Stack } from "./ui/stack.ts";
+import { Text } from "./ui/text.ts";
 import "./event-card.css";
 
 /** The selected calendar occurrence and its display settings. */
@@ -15,11 +18,8 @@ export interface EventCardOptions {
   /** The calendar's resolved owner. Pass null to show the unowned label. */
   readonly owner?: MemberDetails | null | undefined;
   readonly calendarName?: string | undefined;
-  /** A document-unique ID if the caller uses the heading to label a container. */
-  readonly headingId?: string | undefined;
   readonly labels?: {
     readonly allDay?: string;
-    readonly untitled?: string;
     readonly unknownOwner?: string;
   };
 }
@@ -31,15 +31,14 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
     const last = DateTime.max(start, DateTime.subtract(end, { days: 1 }));
     const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 
-    return h.p
-      .class("fd-event-card-timing")
-      .children(
-        h.span
-          .class("fd-event-card-date")
-          .attr("dir", "auto")
-          .children(date.formatRange(start.epochMilliseconds, last.epochMilliseconds)),
-        h.bdi.children(labels?.allDay ?? "All day"),
-      );
+    return [
+      Text(h, {
+        strong: true,
+        element: h.p.attr("dir", "auto"),
+        children: [date.formatRange(start.epochMilliseconds, last.epochMilliseconds)],
+      }),
+      Text(h, { tone: "muted", children: [h.bdi.children(labels?.allDay ?? "All day")] }),
+    ];
   }
 
   const { startInstant, endInstant } = occurrence;
@@ -87,35 +86,42 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
       return joinsClock ? "\u00a0" : value;
     });
 
-  return h.p.class("fd-event-card-timing").children(
+  return [
     sameDay &&
-      h.time
-        .class("fd-event-card-date")
-        .attrs({ datetime: startDate, dir: "auto" })
-        .children(
-          new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
-            start.epochMilliseconds,
-          ),
-        ),
-    h.time
-      .attrs({ datetime: startInstant, dir: "auto" })
-      .children(clock(startClock, start.epochMilliseconds)),
-    !singleInstant && [
-      " – ",
-      h.time
-        .attrs({ datetime: endInstant, dir: "auto" })
-        .children(clock(clockWithOffset, end.epochMilliseconds)),
-    ],
-  );
+      Text(h, {
+        strong: true,
+        children: [
+          h.time
+            .attrs({ datetime: startDate, dir: "auto" })
+            .children(
+              new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
+                start.epochMilliseconds,
+              ),
+            ),
+        ],
+      }),
+    Text(h, {
+      tone: "muted",
+      children: [
+        h.time
+          .attrs({ datetime: startInstant, dir: "auto" })
+          .children(clock(startClock, start.epochMilliseconds)),
+        !singleInstant && " – ",
+        !singleInstant &&
+          h.time
+            .attrs({ datetime: endInstant, dir: "auto" })
+            .children(clock(clockWithOffset, end.epochMilliseconds)),
+      ],
+    }),
+  ];
 }
 
 /**
- * Render the full details for a selected occurrence. Pass the expanded occurrence and display zone.
- * In a detail dialog, give the card a `headingId` and set the popup's `aria-labelledby` to that ID
- * so the card's visible heading names the dialog.
+ * Render the details of a selected occurrence, without its title or a box around them: whatever
+ * holds the card, such as a dialog, names the event. Pass the expanded occurrence and display zone.
  */
 export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
-  const { occurrence, owner, headingId, labels } = options;
+  const { occurrence, owner, labels } = options;
   const { event } = occurrence;
   const location = event.location?.trim();
   const description = event.description?.trim();
@@ -123,22 +129,26 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
   const calendarName = options.calendarName?.trim();
   const ownerFallback = owner === null ? "Unowned" : labels?.unknownOwner;
 
-  return h.article.class("fd-event-card").children(
-    h.h2
-      .class("fd-event-card-title")
-      .attrs({ id: headingId, dir: "auto" })
-      .children(event.title.trim() || (labels?.untitled ?? "Untitled event")),
-    EventTiming(h, options),
-    location && h.p.attr("dir", "auto").children(location),
-    owner && ownerName
-      ? h.p
-          .class("fd-event-card-owner")
-          .children(
-            MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
-            h.bdi.children(ownerName),
-          )
-      : ownerFallback && h.p.class("fd-event-card-owner").children(ownerFallback),
-    calendarName && h.p.children("Calendar: ", h.bdi.children(calendarName)),
-    description && h.p.class("fd-event-card-description").attr("dir", "auto").children(description),
-  );
+  return Stack(h, {
+    element: h.article,
+    children: [
+      Stack(h, { gap: "xsmall", children: [EventTiming(h, options)] }),
+      location && Text(h, { element: h.p.attr("dir", "auto"), children: [location] }),
+      owner && ownerName
+        ? Row(h, {
+            gap: "small",
+            children: [
+              Avatar(h, { name: ownerName, color: owner.colour, size: "small", decorative: true }),
+              Text(h, { element: h.span, children: [h.bdi.children(ownerName)] }),
+            ],
+          })
+        : ownerFallback && Text(h, { children: [ownerFallback] }),
+      calendarName && Text(h, { children: ["Calendar: ", h.bdi.children(calendarName)] }),
+      description &&
+        Text(h, {
+          element: h.p.attr("dir", "auto"),
+          children: [h.span.class("fd-event-card-description").children(description)],
+        }),
+    ],
+  });
 }

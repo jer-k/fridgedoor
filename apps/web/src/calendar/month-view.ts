@@ -487,30 +487,27 @@ export const MonthViewNoDeps = Html.component({
               .on("click", MonthViewMessage.ClickedRetry())
               .children("Try again"),
           ),
-      CalendarDetails(
-        h,
-        details,
-        MonthViewMessage.ClosedDetails(),
+      CalendarDetails(h, details, MonthViewMessage.ClosedDetails(), {
         triggerId,
-        undefined,
-        [
+        content: [
           occurrence &&
             pending &&
             occurrenceDetailsStatus(h, result, MonthViewMessage.ClickedRetry()),
-          !pending &&
-            h.props.editable &&
-            occurrence &&
-            (calendar?.source === "local" || calendar?.googleWrites) &&
-            triggerId !== undefined &&
-            EditLocalEventAction(h, {
-              props: { occurrence, calendar, timeZone, triggerId },
-              onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
-            }),
           travel,
           preparation,
         ],
-        travel !== undefined,
-      ),
+        edit:
+          !pending &&
+          h.props.editable &&
+          occurrence &&
+          (calendar?.source === "local" || calendar?.googleWrites) &&
+          triggerId !== undefined &&
+          EditLocalEventAction(h, {
+            props: { occurrence, calendar, timeZone, triggerId },
+            onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
+          }),
+        keepOpenOnOutsidePress: travel !== undefined,
+      }),
     );
   },
 });

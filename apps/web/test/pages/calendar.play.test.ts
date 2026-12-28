@@ -1546,8 +1546,10 @@ it.effect.each(["day", "week", "agenda"] as const)(
         play.root.setProps({ route, timeZone: "Asia/Tokyo" });
         yield* play.expect(empty).toExist();
         play.root.setProps({ route, timeZone: "America/New_York" });
-        const listed = Locator.inside(dayDialog, button(/Afternoon practice.*13:00.*14:00/u));
-        yield* play.expect(listed).toHaveAttributes({ disabled: false });
+        const listed = Locator.inside(dayDialog, button("Afternoon practice"));
+        yield* play
+          .expect(listed)
+          .toHaveAttribute("aria-description", /\u206613:00.*14:00\u2069 · \u2068Ada\u2069/u);
         yield* play.click(listed);
 
         const close = Locator.inside(
