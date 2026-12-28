@@ -305,6 +305,18 @@ test("Streaks update in place after a check-off on another device @phone", async
   const streaks = page.getByRole("region", { name: "Household chore streaks" });
   await expect(streaks).toContainText("Not yet");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  const positions = () =>
+    streaks.getByRole("term").evaluateAll((labels) =>
+      labels.map((label) => {
+        const { x, y } = label.getBoundingClientRect();
+
+        return [x, y];
+      }),
+    );
+
+  const columns = await positions();
+  expect(columns.length).toBeGreaterThanOrEqual(3);
   const target = { taskId: "step-0", occurrenceKey: "once", partOfDay: null, memberId: member.id };
   const completions = `${origin}/api/task-completions`;
 
@@ -329,6 +341,7 @@ test("Streaks update in place after a check-off on another device @phone", async
     const frames = await recorded(page, pending);
     expect(changes(frames, "streaks", "top")).toHaveLength(1);
     expect(changes(frames, "streaks", "height")).toHaveLength(1);
+    expect(await positions(), "streak columns stay put").toEqual(columns);
     const text = changes(frames, "streaks", "text");
     expect(text, "numbers change in place").toHaveLength(2);
 
