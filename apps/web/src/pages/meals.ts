@@ -10,6 +10,8 @@ import { pencil } from "#components/ui/icons/pencil";
 import { plus } from "#components/ui/icons/plus";
 import { shoppingCart } from "#components/ui/icons/shopping-cart";
 import { Menu, type MenuAction } from "#components/ui/menu";
+import { Skeleton } from "#components/ui/skeleton";
+import { HiddenText } from "#components/ui/hidden-text";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { presentRead, shownReadValue } from "#domain/read-outage";
@@ -64,6 +66,7 @@ import {
   moveCookingStepButton,
 } from "../meals/recipe-fields.ts";
 import {
+  KeepLibraryPosition,
   RecipeLibrary,
   RecipeLibraryHeader,
   RecipeSearch,
@@ -268,7 +271,7 @@ function DinnerActions(
 
 function DinnerWeek(
   h: Html.H<Message>,
-  days: ReadonlyArray<DinnerDay>,
+  days: ReadonlyArray<DinnerDay> | { readonly from: string },
   locale: string,
   today: string | null,
   selected: string | undefined,
@@ -284,12 +287,21 @@ function DinnerWeek(
     calendar: "gregory",
   });
 
+  const pending = "from" in days;
+
+  const rows = pending
+    ? Array.from({ length: 7 }, (_, offset) => ({
+        date: Temporal.PlainDate.from(days.from).add({ days: offset }).toString(),
+      }))
+    : days;
+
   return h.ol
     .class("meals-week")
     .attr("role", "list")
+    .attr("aria-hidden", pending ? "true" : undefined)
     .children(
-      days.map((day) => {
-        const { date, dinner } = day;
+      rows.map((day) => {
+        const { date } = day;
         const label = calendarDateLabel(date, locale);
         const stamp = Date.parse(date);
 
@@ -321,14 +333,25 @@ function DinnerWeek(
                 }),
               ],
             }),
-            Text(h, {
-              strong: dinner !== null,
-              tone: dinner === null ? "muted" : "ink",
-              children: [dinnerTitle(dinner)],
-            }),
+            !("dinner" in day)
+              ? h.div
+                  .class("meals-loading-title")
+                  .children(
+                    h.div
+                      .class("meals-title-measure")
+                      .children(Text(h, { children: [dinnerTitle(null)] })),
+                    h.div
+                      .class("meals-title-stand-in")
+                      .children(Skeleton(h, { kind: "text", count: 1, label: "Loading dinner" })),
+                  )
+              : Text(h, {
+                  strong: day.dinner !== null,
+                  tone: day.dinner === null ? "muted" : "ink",
+                  children: [dinnerTitle(day.dinner)],
+                }),
             h.div
               .class("meals-day-actions")
-              .children(DinnerActions(h, day, label, menu, recipeHref)),
+              .children("dinner" in day && DinnerActions(h, day, label, menu, recipeHref)),
           );
       }),
     );
@@ -712,6 +735,7 @@ export const MealsPageNoDeps = Html.component({
 
     const savedMeals = shownReadValue(meals);
     const savedDays = shownReadValue(days);
+    const planState = presentRead(days).state;
 
     const mealList = (savedMeals ?? []).toSorted((a, b) => a.name.localeCompare(b.name, locale));
 
@@ -757,7 +781,7 @@ export const MealsPageNoDeps = Html.component({
           ready:
             recipe === undefined &&
             presentRead(meals).state !== "loading" &&
-            presentRead(days).state !== "loading",
+            planState !== "loading",
         }),
       );
 
@@ -837,7 +861,10 @@ export const MealsPageNoDeps = Html.component({
       reportReadOutage(h, [days, meals]),
       header,
       Stack(h, {
-        element: h.section.attr("aria-label", "Dinner plan"),
+        element: h.section
+          .attr("aria-label", "Dinner plan")
+          .attr("tabindex", "-1")
+          .onMount(KeepPanelFocus({ controls: [planState] })),
         children: [
           week !== undefined &&
             DateNavigator(h, {
@@ -855,21 +882,31 @@ export const MealsPageNoDeps = Html.component({
               }),
               onToday: Message.PickedDinnerDate({}),
             }),
-          ReloadableRead(h, days, "dinner plan", (value) =>
-            DinnerWeek(h, value, locale, today, selected, menu, recipeHref),
-          ),
+          week !== undefined && planState === "loading"
+            ? [
+                HiddenText(h, {
+                  element: h.p.attr("role", "status"),
+                  children: ["Loading dinner plan…"],
+                }),
+                DinnerWeek(h, week, locale, today, selected, menu, recipeHref),
+              ]
+            : ReloadableRead(h, days, "dinner plan", (value) =>
+                DinnerWeek(h, value, locale, today, selected, menu, recipeHref),
+              ),
         ],
       }),
-      h.section
-        .class("meals-library-panel")
-        .attr("aria-labelledby", h.id("meals-library-heading"))
-        .children(
-          RecipeLibraryHeader(h),
-          RecipeSearch(h, recipeSearch),
-          ReloadableRead(h, meals, "saved meals", () => undefined),
-          savedMeals !== undefined &&
-            RecipeLibrary(h, matches, mealList.length, locale, recipeHref),
-        ),
+      week !== undefined &&
+        h.section
+          .class("meals-library-panel")
+          .onMount(KeepLibraryPosition({ plan: planState }))
+          .attr("aria-labelledby", h.id("meals-library-heading"))
+          .children(
+            RecipeLibraryHeader(h),
+            RecipeSearch(h, recipeSearch),
+            ReloadableRead(h, meals, "saved meals", () => undefined),
+            savedMeals !== undefined &&
+              RecipeLibrary(h, matches, mealList.length, locale, recipeHref),
+          ),
       editor,
       ingredientReview !== null &&
         IngredientReview(h, {

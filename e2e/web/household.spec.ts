@@ -351,14 +351,71 @@ test.describe("Meals planner", () => {
     }
   });
 
+  async function holdDinnerRead(page: Page, failure: "abort" | "503") {
+    const weekRead = Promise.withResolvers<void>();
+    const weeks = "**/api/dinners?*";
+
+    await page.route(weeks, async (route) => {
+      await weekRead.promise;
+
+      if (failure === "abort") await route.abort();
+      else await route.fulfill({ status: 503 });
+    });
+
+    return async (filter: string) => {
+      const search = page.getByRole("searchbox", { name: "Search recipes" });
+      await page.evaluate(() => document.fonts.ready);
+
+      const plan = page.getByRole("region", { name: "Dinner plan" });
+      const position = () => search.evaluate((input) => input.getBoundingClientRect().top);
+      const onPage = () => search.evaluate((input) => input.getBoundingClientRect().top + scrollY);
+
+      await expect(plan.getByRole("status")).toHaveText("Loading dinner plan…");
+      await expect(plan.getByRole("button", { name: /Add dinner/ })).toHaveCount(0);
+      await search.tap();
+      await search.fill(filter);
+      await search.evaluate((input) => input.scrollIntoView({ block: "center" }));
+      await expect(search).toBeInViewport({ ratio: 1 });
+      const top = await position();
+      const pending = await onPage();
+
+      weekRead.resolve();
+      await expect(plan.getByRole("alert")).toContainText("Couldn’t load dinner plan.");
+      await expect(search).toBeFocused();
+      await expect(search).toBeInViewport({ ratio: 1 });
+      expect(Math.abs((await position()) - top)).toBeLessThanOrEqual(1);
+
+      if (failure === "503") {
+        await page.getByRole("button", { name: "New meal" }).tap();
+        const editor = page.getByRole("dialog", { name: "New meal" });
+        await editor.getByRole("button", { name: "Cancel" }).tap();
+        await expect(editor).toHaveCount(0);
+        expect(await onPage()).toBeLessThan(top);
+      }
+
+      await failReadsUntilNextClick(page, "/api/dinners");
+      await page.unroute(weeks);
+      await plan.getByRole("button", { name: "Retry" }).press("Enter");
+      await expect(plan.getByRole("listitem")).toHaveCount(7);
+      await expect(plan).toBeFocused();
+      await expect(search).toHaveValue(filter);
+      expect(await onPage()).toBeCloseTo(pending, 0);
+      await search.clear();
+    };
+  }
+
   test("opens a dated week at 320px and edits and clears a text dinner by keyboard @fixed-app", async ({
     page,
     request,
     emptyHousehold,
   }) => {
-    await page.setViewportSize({ width: 320, height: 740 });
+    const recover = await holdDinnerRead(page, "503");
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.setFixedTime(new Date("2026-11-10T07:30:00Z"));
     await page.goto(`${emptyHousehold}/meals?view=by-person&date=${date}`);
+    await expect(page.getByText(/No saved meals yet/)).toBeVisible();
+    await recover("a");
+    await page.setViewportSize({ width: 320, height: 740 });
 
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     await expect(navigation.getByRole("link", { name: "Meals" })).toHaveAttribute(
@@ -979,6 +1036,7 @@ test.describe("Meals planner", () => {
 
       return failDetailRead && method === "GET" ? route.fulfill({ status: 503 }) : route.continue();
     });
+    const recover = await holdDinnerRead(page, "abort");
     await page.setViewportSize({ width: 320, height: 740 });
     await Promise.all([
       page.waitForResponse(
@@ -997,7 +1055,7 @@ test.describe("Meals planner", () => {
     await expect(search).toHaveCSS("font-weight", "400");
     await expect(edit).toHaveCSS("min-height", "56px");
     await expect(view).toHaveCSS("min-height", "56px");
-    await page.evaluate(() => document.fonts.ready);
+    await recover("limes");
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 740 });
