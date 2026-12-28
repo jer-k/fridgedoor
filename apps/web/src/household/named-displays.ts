@@ -665,6 +665,7 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
 
   return Stack(h, {
     element: h.form.key(original.linkId).on("submit", Message.SubmittedEdit()),
+    gap: "small",
     children: [
       Text(h, {
         element: h.h3.ref(editorHeading).attr("tabindex", "-1"),
@@ -677,7 +678,7 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
       editing
         ? [
             nameField,
-            Grid(h, { minColumn: "medium", children: [launchField, layoutField] }),
+            Grid(h, { minColumn: "medium", gap: "small", children: [launchField, layoutField] }),
             idleField,
           ]
         : Text(h, {
