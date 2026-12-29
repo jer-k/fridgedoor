@@ -6,10 +6,10 @@ import type { FieldGroupControl } from "./field.ts";
 import { Icon, type IconGlyph } from "./icon.ts";
 
 const group =
-  "group/chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-x-related gap-y-chip-row-gap p-0 font-sans";
+  "group/chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-x-related gap-y-chip-row-gap px-0 py-chip-group-pad font-sans";
 
 const chip =
-  "group/chip relative m-0 box-border flex min-h-chip-face min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-pill border font-sans text-chip font-semibold touch-manipulation select-none tap-transparent transition-chip duration-press ease-out group-has-focus-visible/chips:duration-0 after:content-chip-hit after:absolute after:-inset-x-px after:inset-y-chip-hit-inset focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "group/chip relative m-0 box-border flex min-h-chip-face min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-pill border font-sans text-chip font-semibold touch-manipulation select-none tap-transparent transition-chip duration-press ease-out group-has-focus-visible/chips:duration-0 after:absolute after:inset-x-0 after:inset-y-chip-hit-inset focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const dotClasses =
   "fd-ui-chip-dot size-chip-dot shrink-0 rounded-pill bg-chip-dot outline-1 -outline-offset-1 outline-current/55 forced-color-adjust-none group-aria-checked/chip:shadow-chip-dot";
@@ -74,8 +74,6 @@ export type MultiChipsOptions<M, Value extends string> = ChipsName & {
   readonly onChange: (values: ReadonlyArray<NoInfer<Value>>) => NoInfer<M> | undefined;
 };
 
-const wrapping = (label: string) => (/\S{20}/u.test(label) ? "wrap-anywhere" : "wrap-break-word");
-
 type ChipState = {
   readonly picked: boolean;
   readonly disabled: boolean;
@@ -106,8 +104,8 @@ const chipClasses = <Value extends string>(option: ChipOption<Value>, state: Chi
   [
     chip,
     option.avatar === undefined
-      ? "px-3.25 py-chip-pad"
-      : "py-chip-avatar-pad ps-chip-avatar-pad pe-3.25",
+      ? "px-chip-pad-x py-chip-pad-y"
+      : "py-chip-avatar-pad ps-chip-avatar-pad pe-chip-pad-x",
     state.disabled ? "cursor-default" : pressable,
     look(state),
   ].join(" ");
@@ -126,7 +124,7 @@ const contents = <M, Value extends string>(
     dot !== undefined &&
       h.span.class(dotClasses).attr("aria-hidden", "true").style({ "--fd-ui-chip-dot": dot }),
     h.span
-      .class(`min-w-0 ${centered ? "text-center" : "text-start"} ${wrapping(label)}`)
+      .class(`min-w-0 wrap-anywhere ${centered ? "text-center" : "text-start"}`)
       .attr("dir", "auto")
       .children(label),
   ]);

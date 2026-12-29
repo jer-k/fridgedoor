@@ -266,10 +266,17 @@ the scale animation.
 
 ## Chips
 
-Use chips to pick from a short list of options, such as a time of day
-or the people to show. A `Badge` reports a status or count and has no
-interaction. For example, “Morning” can be a chip in a chore editor
-and a badge in the saved schedule.
+Use chips when seeing the choices together helps someone make a quick
+selection. For example, Today lets you filter chores by person, and the
+task editor lets you pick repeat days.
+
+- Use a `Switch` for an on/off setting such as “Show chores”.
+- Use `SegmentedControl` to change how the same content is displayed.
+- Use a [checkbox group](#checkbox) when it might be unclear that several
+  options can be selected or when people need to review a longer list.
+- Use a `Badge` to report a status or count.
+
+### Selection behavior
 
 - `Chips` allows one selection. The group has one Tab stop and arrow keys
   move the selection. Pass `null` before the first choice.
@@ -281,7 +288,12 @@ Give the group a Field or its own `label` and stable `key`. Use
 `accessibleLabel` to expand abbreviations and name emoji. A chip can
 include one icon, avatar or color dot. Keep the text short. For longer
 choices, use radio cards or a [checkbox group](#checkbox).
-See [density](#density) for wall sizing and spacing.
+
+Standard chips are 36px tall with 10px on each side of the content. An
+avatar is 28px across and sits 3px inside the leading border. The tap area
+extends 4px above and below the pill, filling the 8px gap between rows.
+Labels wrap at spaces first and break within a word only when it cannot
+fit. See [density](#density) for wall sizing and spacing.
 
 ## Field guidance
 
