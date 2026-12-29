@@ -1,5 +1,5 @@
 .today-dashboard {
-  --today-card-padding: calc(4 * var(--fd-ui-spacing));
+  --today-card-padding: var(--fd-ui-card-padding);
 
   container: today / inline-size;
   display: grid;
