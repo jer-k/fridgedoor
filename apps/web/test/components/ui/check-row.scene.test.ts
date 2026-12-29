@@ -37,12 +37,13 @@ describe("CheckRow", () => {
         .expect(box("Set the table, Ada, Max"))
         .toHaveAttributes({
           "aria-checked": "false",
+          "aria-busy": "true",
           "aria-description": "Saving…",
-          "aria-disabled": "true",
-          disabled: false,
           type: "button",
           "data-completion-action": "table:false",
         })
+        .expect(box("Set the table, Ada, Max"))
+        .toBeDisabled()
         .expect(box("Pack swim bag, Ada · Morning"))
         .toBeChecked()
         .expect(box("Water the herbs"))
@@ -55,6 +56,18 @@ describe("CheckRow", () => {
         .toHaveAttribute("aria-description", "Late")
         .expect(box("Take out recycling"))
         .toBeDisabled(false);
+    }),
+  );
+
+  it.effect("uses a supplied loading state instead of the saving fallback", () =>
+    Effect.gen(function* () {
+      const scene = yield* example("updating");
+
+      scene
+        .expect(box("Set the table, Ada, Max"))
+        .toHaveAttribute("aria-description", "Updating…")
+        .expect(box("Set the table, Ada, Max"))
+        .toHaveText(/Updating…/u);
     }),
   );
 });

@@ -338,18 +338,20 @@ it.effect(
         checked: true,
         version: "1",
       });
-      yield* play.expect(milk).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(milk).toBeDisabled();
+      yield* play.expect(milk).toHaveAttribute("aria-busy", "true");
       play.root.setProps({ ...panelProps, listId: "b" });
-      yield* play.expect(Locator.and(milk, Locator.not(Locator.attr("aria-disabled")))).toExist();
+      yield* play.expect(milk).toBeDisabled(false);
       play.root.setProps(panelProps);
       http.state.grouped = true;
       yield* play.click(radio("By aisle"));
-      yield* play.expect(milk).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(milk).toBeDisabled();
+      yield* play.expect(milk).toHaveAttribute("aria-busy", "true");
       yield* TestClock.adjust("8 seconds");
       yield* play
         .expect(Locator.text("Couldn’t confirm the item change.", { exact: false }))
         .toExist();
-      yield* play.expect(Locator.and(milk, Locator.not(Locator.attr("aria-disabled")))).toExist();
+      yield* play.expect(milk).toBeDisabled(false);
 
       http.state.toggled = true;
       http.state.revision = "2";
@@ -364,7 +366,7 @@ it.effect(
         checked: false,
         version: "2",
       });
-      yield* play.expect(Locator.and(milk, Locator.not(Locator.attr("aria-disabled")))).toExist();
+      yield* play.expect(milk).toBeDisabled(false);
 
       const displayed = { ...item, version: "2" };
       http.state.revision = "3";

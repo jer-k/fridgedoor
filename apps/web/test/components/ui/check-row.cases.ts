@@ -31,7 +31,7 @@ export const checkRowExampleProps = Schema.Struct({
   state: Schema.optional(Schema.String),
   warning: Schema.optional(Schema.Boolean),
   checked: Schema.optional(Schema.Boolean),
-  locked: Schema.optional(Schema.Boolean),
+  loading: Schema.optional(Schema.Boolean),
   disabled: Schema.optional(Schema.Boolean),
   detailBeside: Schema.optional(Schema.Boolean),
   moveButton: Schema.optional(Schema.Boolean),
@@ -50,11 +50,11 @@ type Row = {
   readonly state?: string | undefined;
   readonly warning?: boolean | undefined;
   readonly checked?: boolean | undefined;
-  readonly locked?: boolean | undefined;
+  readonly loading?: boolean | undefined;
   readonly disabled?: boolean | undefined;
 };
 
-const saving = { title: "Set the table", detail: "Ada, Max", state: "Saving…", locked: true };
+const saving = { title: "Set the table", detail: "Ada, Max", loading: true };
 
 const skipped = { title: "Water the herbs", state: "Skipped", disabled: true };
 
@@ -78,13 +78,13 @@ const chores: ReadonlyArray<Row> = [
     disabled: true,
   },
   { id: "recycling", ...late },
-  { id: "dog", title: "Walk the dog", detail: "Ada · Shared", locked: true },
+  { id: "dog", title: "Walk the dog", detail: "Ada · Shared", loading: true, state: "Saving…" },
 ];
 
 /** Shared list items as Lists draws them, the finished ones last. */
 const items: ReadonlyArray<Row> = [
   milk,
-  { id: "eggs", title: "Eggs", locked: true },
+  { id: "eggs", title: "Eggs", loading: true },
   rice,
   { id: "word", title: "Supercalifragilisticexpialidociouswholegrainbreakfastcereal" },
   { id: "pears", title: "Pears", checked: true },
@@ -101,7 +101,7 @@ const list = (h: Html.H<Message>, state: Model, props: Props): View.Element<Mess
     state: props.state,
     warning: props.warning,
     checked: props.checked,
-    locked: props.locked,
+    loading: props.loading,
     disabled: props.disabled,
   };
 
@@ -122,7 +122,7 @@ const list = (h: Html.H<Message>, state: Model, props: Props): View.Element<Mess
         state: row.state,
         stateTone: row.warning === true ? "warning" : "muted",
         checked: ticked(row),
-        locked: row.locked,
+        loading: row.loading,
         disabled: row.disabled,
         detailBeside,
         separated:
@@ -196,6 +196,7 @@ export const checkRowExamples = {
   beside: { props: { ...dishwasher, detailBeside: true } },
   late: { props: { fixture: "one", ...late } },
   saving: { props: { fixture: "one", ...saving } },
+  updating: { props: { fixture: "one", ...saving, state: "Updating…" } },
   skipped: { props: { fixture: "one", ...skipped } },
   move: { props: { fixture: "one", title: milk.title, moveButton: true } },
   multiline: { props: { fixture: "one", title: rice.title, narrow: true } },
@@ -247,6 +248,8 @@ export const CheckRowShowcase = Html.component({
           .children(
             show("choresBeside", "Chores with inline details"),
             show("aisle", "Groceries with a separate action"),
+            show("saving", "Loading"),
+            show("skipped", "Disabled"),
             show("one", "Details below the title"),
             show("rtl", "Right to left"),
           ),

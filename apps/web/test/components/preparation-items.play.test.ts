@@ -9,7 +9,7 @@ import { Deferred, Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { conform, init, type Observation } from "everystate";
 import { readFileSync } from "node:fs";
 import {
@@ -146,8 +146,8 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         play.root.setProps(dialogProps);
         yield* play.click(complete);
         play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));
-        yield* play.expect(complete).toHaveAttribute("aria-disabled", "true");
-        yield* play.expect(complete).toBeFocused();
+        yield* play.expect(complete).toBeDisabled();
+        yield* play.expect(complete).toHaveAttribute("aria-busy", "true");
         yield* play.expect(close).toBeDisabled();
         yield* play.expect(HtmlLocator.role("dialog")).toExist();
         assert.lengthOf(calls, 1);
@@ -172,6 +172,8 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
             items: [{ ...item, linkId: "replacement" }],
           },
         });
+        yield* play.expect(complete).toBeDisabled();
+        yield* play.expect(Locator.and(complete, Locator.attr("aria-busy"))).toBeAbsent();
         yield* Deferred.succeed(release, undefined);
         yield* play.expect(retry).toExist();
         yield* play.click(retry);

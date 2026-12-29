@@ -213,7 +213,7 @@ test.describe("Shared lists", () => {
       await firstPear.press("Space");
       await expect(rows).toHaveText(["Oats", "Pears", "Pears"]);
       await expect(rows.last()).toBeChecked();
-      await expect(rows.last()).toBeFocused();
+      await expect(rows.last()).toBeEnabled();
 
       const wallRows = wallPage
         .getByRole("list", { name: "Items", exact: true })
@@ -1743,7 +1743,8 @@ test.describe("Today dashboard", () => {
 
         const idleBlocker = page.locator(".today-dashboard[data-prevent-idle]");
         await expect(idleBlocker).toHaveCount(1);
-        await expect(check).toHaveAccessibleName(/, Saving…$/u);
+        await expect(check).toBeDisabled();
+        await expect(check).toHaveAccessibleDescription("Saving…");
 
         if (recovery === "repeated live updates") {
           for (const id of ["bea", "pat"]) {
@@ -1761,7 +1762,7 @@ test.describe("Today dashboard", () => {
 
           await expect(idleBlocker).toHaveCount(0);
           await expect(check).toBeDisabled();
-          await expect(check).not.toHaveAccessibleName(/, Saving…$/u);
+          await expect(check).not.toHaveAccessibleDescription("Saving…");
           await expect(chores.getByRole("alert")).toContainText("Chore saved");
           await check.press("Space");
           expect(writes).toBe(1);

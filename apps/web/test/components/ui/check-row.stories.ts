@@ -69,7 +69,7 @@ const meta: Meta = {
     state: { control: "text", if: singleRow },
     warning: { control: "boolean", if: singleRow },
     checked: { control: "boolean", if: singleRow },
-    locked: { control: "boolean", if: singleRow },
+    loading: { control: "boolean", if: singleRow },
     disabled: { control: "boolean", if: singleRow },
     detailBeside: { control: "boolean", if: example },
     moveButton: { control: "boolean", if: singleRow },

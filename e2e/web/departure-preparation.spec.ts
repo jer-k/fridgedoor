@@ -238,11 +238,17 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const beforeTick = await complete.boundingBox();
   await complete.press("Space");
   const undo = region.getByRole("checkbox", { name: "Pack swim bag, Robin", checked: true });
-  await expect(undo).toBeFocused();
+  await expect(undo).toBeEnabled();
   expect(await undo.boundingBox()).toEqual(beforeTick);
   await expect(travel).toHaveValue("35");
   await expect(choice).toHaveText(draft);
-  await undo.tap();
+
+  if (beforeTick === null) throw new Error("Missing preparation checkbox");
+
+  await page.touchscreen.tap(
+    beforeTick.x + beforeTick.width / 2,
+    beforeTick.y + beforeTick.height / 2,
+  );
   await expect(complete).toBeEnabled();
   expect(await complete.boundingBox()).toEqual(beforeTick);
   await expect(choice).toHaveText(draft);
@@ -552,7 +558,7 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
     await expect(complete).toBeDisabled();
     expect(await complete.boundingBox()).toEqual(beforeTick);
     await complete.dispatchEvent("click");
-    await expect(complete).toBeFocused();
+    await expect(complete).toHaveAccessibleDescription("Saving…");
     await expect(
       await request.put(completions, {
         params: { timeZone },
@@ -571,7 +577,7 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
 
   await expect(dialog.getByRole("alert")).toContainText("Preparation changed");
   await expect(complete).toBeEnabled();
-  await expect(complete).toBeFocused();
+  await expect(complete).not.toHaveAttribute("aria-busy", "true");
   expect(writes).toHaveLength(1);
 
   await complete.tap();
@@ -612,7 +618,7 @@ test("checks off and undoes a linked slot after a stale change and an exact retr
 
   await undo.press("Space");
   await expect(complete).toBeEnabled();
-  await expect(complete).toBeFocused();
+  await expect(complete).not.toHaveAttribute("aria-busy", "true");
   const undone = decodeWrite(writes[3]);
   expect(undone).toMatchObject({
     target: item.target,

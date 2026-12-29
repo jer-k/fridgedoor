@@ -725,6 +725,8 @@ export const SharedListPanelNoDeps = Html.component({
 
     const itemFailure = itemError && Alert(h, { tone: "danger", live: true, message: itemError });
 
+    const pendingItems = pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : []));
+
     const content = [
       ...removedDrafts,
       AsyncResult.isInitial(result)
@@ -749,7 +751,7 @@ export const SharedListPanelNoDeps = Html.component({
           listId,
           availableIds: h.props.availableIds,
           visible: list !== undefined,
-          pendingItems: pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : [])),
+          pendingItems,
         },
         slots: {
           flat:
@@ -761,7 +763,7 @@ export const SharedListPanelNoDeps = Html.component({
                   listId,
                   "Items",
                   list.items,
-                  (id) => !fresh || pending.some((slot) => sameSlot(slot, listId, id)),
+                  { checkable: fresh, pendingItems },
                   (item) => Message.ClickedItem({ listId, item }),
                 )),
         },

@@ -232,10 +232,16 @@ it on the title line when space allows. Use `state` for a visible and
 spoken status and `stateTone: "warning"` for a status that needs attention.
 The default accessible name combines the title and detail.
 
-- Use `locked` while saving. The checkbox stays focusable and ignores
-  repeat presses. Give the reason in the status.
-- Use `disabled` when the item cannot be changed, such as a skipped chore.
-  The browser skips it during keyboard navigation.
+- Use `loading` on the item being saved. A spinner replaces the square
+  without moving the label. The checkbox sets `aria-busy` and defaults to
+  “Saving…” as its accessible description. Pass `state` to show a custom
+  status alongside the spinner. Clear `loading` on success or failure.
+- Use `disabled` for items that cannot be changed, such as a skipped chore
+  or a sibling row waiting for another item to save.
+
+Both states use native `disabled` so the browser skips the checkbox during
+keyboard navigation and blocks repeat presses. A separate trailing action
+controls its own availability.
 
 ## Field guidance
 

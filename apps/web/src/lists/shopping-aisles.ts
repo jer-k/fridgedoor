@@ -536,7 +536,7 @@ function groupedItems(
               list.id,
               name,
               items,
-              (id) => !checkable || pendingItems.includes(id),
+              { checkable, pendingItems },
               (item) => Message.ClickedItem({ listId: list.id, item }),
               list.aisles.length > 0
                 ? (item) =>

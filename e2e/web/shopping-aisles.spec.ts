@@ -109,7 +109,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
     await produce.first().press("Space");
     await expect(produce).toHaveText(["Oats", "Pears"]);
     await expect(produce.last()).toBeChecked();
-    await expect(produce.last()).toBeFocused();
+    await expect(produce.last()).toBeEnabled();
 
     const wallPears = group(display, "Produce").getByRole("checkbox", { name: "Pears" });
 
@@ -144,7 +144,9 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
 
     await up.press("Enter");
     await expect(aisleNames(display)).toHaveText(["Bakery", "Produce", "Unassigned"]);
-    await expect(up).toBeFocused();
+    await expect(up).toBeDisabled();
+    await expect(up).not.toBeFocused();
+    await expect(button(page, "Move down Bakery")).toBeEnabled();
 
     await wall.setOffline(true);
     await expect(display.getByRole("status").filter({ hasText: "Offline." })).toBeVisible();

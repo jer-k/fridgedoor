@@ -77,8 +77,10 @@ it.effect("holds only the pending action and keeps the empty card navigable", ()
     const noChores = yield* HtmlScene.make(ChoreProgressCardExample, { sample: "empty" });
 
     pending
-      .expect(checkbox("Set the table, Ada, Max, Saving…"))
-      .toHaveAttributes({ "aria-disabled": "true" })
+      .expect(shared)
+      .toBeDisabled()
+      .expect(shared)
+      .toHaveAttributes({ "aria-busy": "true", "aria-description": "Saving…" })
       .expect(checkbox("Pack swim bag, Max · Morning"))
       .toBeDisabled(false);
 

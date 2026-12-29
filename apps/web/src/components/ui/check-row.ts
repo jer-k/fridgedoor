@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import { Checkbox as KitCheckbox } from "effect/ui/kit";
 import { Icon } from "./icon.ts";
 import { check } from "./icons/check.ts";
+import { loaderCircle } from "./icons/loader-circle.ts";
 import "./checkbox.css";
 
 const row =
@@ -39,10 +40,10 @@ export type CheckRowOptions<M, R> = {
   readonly checked: boolean;
   readonly onToggle: (checked: boolean) => NoInfer<M> | undefined;
   /**
-   * The row can't be changed right now, as while it saves. It keeps focus and
-   * ignores presses.
+   * Show a spinner in place of the square and disable the checkbox.
+   * The accessible description defaults to “Saving…”.
    */
-  readonly locked?: boolean | undefined;
+  readonly loading?: boolean | undefined;
   /**
    * The row can't be picked at all, as when a chore was skipped. It leaves the
    * tab order.
@@ -73,9 +74,8 @@ export const CheckRow = <M, R = never>(
   options: CheckRowOptions<M, R>,
 ): View.Element<M, NoInfer<R>> => {
   const { checked, detail, key, onToggle, ref, state, title, trailing } = options;
-  const disabled = options.disabled === true;
-  const locked = options.locked === true;
-  const still = disabled || locked;
+  const loading = options.loading === true;
+  const disabled = options.disabled === true || loading;
   const label = options.accessibleLabel ?? (detail === undefined ? title : `${title}, ${detail}`);
 
   const text = h.span.class(
@@ -86,10 +86,10 @@ export const CheckRow = <M, R = never>(
 
   const toggle = KitCheckbox(h, {
     key,
-    props: { checked, disabled, readOnly: locked },
+    props: { checked, disabled },
     onEmit: { Toggled: (event) => onToggle(event.checked) },
     view: (parts) => {
-      let button = h.button.class(`${control} ${still ? "cursor-default" : pressable}`);
+      let button = h.button.class(`${control} ${disabled ? "cursor-default" : pressable}`);
 
       if (ref !== undefined) button = button.ref(ref);
 
@@ -97,18 +97,26 @@ export const CheckRow = <M, R = never>(
         .root(button)
         .attrs({
           "aria-label": label,
-          "aria-description": state,
-          "aria-disabled": locked ? "true" : undefined,
+          "aria-description": state ?? (loading ? "Saving…" : undefined),
+          "aria-busy": loading ? "true" : undefined,
           "data-completion-action": options.completionAction,
         })
         .children(
-          parts
-            .indicator(h.span.class(`${box} ${still ? "opacity-50" : ""}`))
-            .children(
-              h.span
-                .class("fd-checkbox-mark flex group-focus-visible/check-row:duration-0")
-                .children(Icon(h, { icon: check, size: 1 })),
-            ),
+          loading
+            ? h.span
+                .class("grid size-6 shrink-0 place-items-center text-accent")
+                .children(
+                  h.span
+                    .class("flex motion-safe:animate-spin motion-reduce:animate-busy")
+                    .children(Icon(h, { icon: loaderCircle, size: 1 })),
+                )
+            : parts
+                .indicator(h.span.class(`${box} ${disabled ? "opacity-50" : ""}`))
+                .children(
+                  h.span
+                    .class("fd-checkbox-mark flex group-focus-visible/check-row:duration-0")
+                    .children(Icon(h, { icon: check, size: 1 })),
+                ),
           h.span.class("flex min-w-0 flex-1 flex-wrap items-center gap-x-3").children(
             text.children(
               h.span

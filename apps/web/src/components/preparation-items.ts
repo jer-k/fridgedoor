@@ -211,7 +211,7 @@ export const PreparationItemsNoDeps = Html.component({
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    saving: Schema.Boolean,
+    savingLinkId: Schema.NullOr(PreparationItem.fields.linkId),
     outcome: Outcome,
     attemptVersion: Schema.optional(Schema.Natural),
   }),
@@ -219,21 +219,21 @@ export const PreparationItemsNoDeps = Html.component({
   events: Events,
   restore: false,
 }).make({
-  init: () => ({ open: false, saving: false, outcome: Outcome.Confirmed() }),
+  init: () => ({ open: false, savingLinkId: null, outcome: Outcome.Confirmed() }),
   update: {
     OpenedPreparation: ($) => $.evolve({ open: true }).emit(Events.Opened()),
     ClosedPreparation: ($) =>
-      $.model.saving ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
+      $.model.savingLinkId !== null ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
     ClickedCompletion: ($, { selection }) => {
       const { checklist, timeZone, canComplete, waiting, readOnly } = $.props;
-      const { saving, outcome } = $.model;
+      const { savingLinkId, outcome } = $.model;
 
       if (
         checklist === null ||
         !canComplete ||
         readOnly ||
         waiting ||
-        saving ||
+        savingLinkId !== null ||
         Outcome.guards.Unconfirmed(outcome) ||
         (Outcome.guards.TimeZoneChanged(outcome) &&
           zoneReviewBlocked(
@@ -249,24 +249,24 @@ export const PreparationItemsNoDeps = Html.component({
       if (current === undefined || !sameSelection(current, selection)) return $.model;
 
       return $.evolve({
-        saving: true,
+        savingLinkId: selection.params.linkId,
         outcome: Outcome.Confirmed(),
         attemptVersion: $.props.zoneReview?.version,
       }).run(submit(selection));
     },
     ClickedRetryCompletion: ($) => {
-      const { saving, outcome } = $.model;
+      const { savingLinkId, outcome } = $.model;
 
-      if (saving || !Outcome.guards.Unconfirmed(outcome)) return $.model;
+      if (savingLinkId !== null || !Outcome.guards.Unconfirmed(outcome)) return $.model;
 
-      return $.evolve({ saving: true }).run(submit(outcome.attempt));
+      return $.evolve({ savingLinkId: outcome.attempt.params.linkId }).run(submit(outcome.attempt));
     },
     ClickedRefreshPreparation: ($) =>
-      $.model.saving || $.props.waiting
+      $.model.savingLinkId !== null || $.props.waiting
         ? $.model
         : $.run(RefreshPreparation.make().pipe(Command.asNoop)),
     ClickedReviewChecklist: ($) =>
-      $.model.saving ||
+      $.model.savingLinkId !== null ||
       $.props.checklist === null ||
       $.props.readOnly ||
       $.props.waiting ||
@@ -274,12 +274,12 @@ export const PreparationItemsNoDeps = Html.component({
         ? $.model
         : $.evolve({ outcome: Outcome.Confirmed() }),
     FinishedCompletion: ($, { outcome }) =>
-      $.model.saving ? $.evolve({ saving: false, outcome }) : $.model,
+      $.model.savingLinkId !== null ? $.evolve({ savingLinkId: null, outcome }) : $.model,
     ClickedUnlink: ($, { linkId, base }) => {
       if (
         $.props.checklist === null ||
         !$.props.unlink?.enabled ||
-        $.model.saving ||
+        $.model.savingLinkId !== null ||
         Outcome.guards.Unconfirmed($.model.outcome)
       )
         return $.model;
@@ -287,7 +287,9 @@ export const PreparationItemsNoDeps = Html.component({
       return $.emit(Events.RequestedUnlink({ linkId, base }));
     },
   },
-  view: (h, { open, saving, outcome, attemptVersion }) => {
+  view: (h, { open, savingLinkId, outcome, attemptVersion }) => {
+    const saving = savingLinkId !== null;
+
     const {
       checklist,
       timeZone,
@@ -366,7 +368,8 @@ export const PreparationItemsNoDeps = Html.component({
             ...row,
             detail: details,
             checked: item.status === "done",
-            locked: saving || waiting || readOnly || uncertain || timeZoneBlocked,
+            loading: savingLinkId === item.linkId,
+            disabled: saving || waiting || readOnly || uncertain || timeZoneBlocked,
             onToggle: () => PreparationItemsMessage.ClickedCompletion({ selection }),
           });
         }),
