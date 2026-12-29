@@ -4,19 +4,18 @@ import { Checkbox as KitCheckbox } from "effect/ui/kit";
 import { Icon } from "./icon.ts";
 import { check } from "./icons/check.ts";
 import "./checkbox.css";
-import "./check-row.css";
 
 const row =
   "m-0 box-border flex min-w-0 flex-wrap items-center gap-x-2 border-0 border-t border-line font-sans text-body text-ink first:border-t-0 first:pt-0 last:pb-0";
 
 const control =
-  "fd-check-row m-0 box-border flex min-h-target min-w-0 grow basis-40 appearance-none items-center gap-3 rounded-control border-0 bg-transparent px-2 py-1.5 font-sans text-body text-ink text-start touch-manipulation select-none tap-transparent outline-0 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus";
+  "group/check-row m-0 box-border flex min-h-target min-w-0 grow basis-40 appearance-none items-center gap-3 rounded-control border-0 bg-transparent px-2 py-1.5 font-sans text-body text-ink text-start touch-manipulation select-none tap-transparent outline-0 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus";
 
 const pressable =
   "cursor-pointer transition-press duration-press ease-out hover:bg-fill active:bg-fill-hover";
 
 const box =
-  "fd-checkbox box-border grid size-6 shrink-0 place-items-center rounded-inner border-solid border-control bg-surface text-on-accent data-checked:border-accent data-checked:bg-accent";
+  "fd-checkbox box-border grid size-6 shrink-0 place-items-center rounded-inner border-solid border-control bg-surface text-on-accent data-checked:border-accent data-checked:bg-accent group-focus-visible/check-row:duration-0";
 
 const stateTones = {
   muted: "text-muted",
@@ -106,7 +105,9 @@ export const CheckRow = <M, R = never>(
           parts
             .indicator(h.span.class(`${box} ${still ? "opacity-50" : ""}`))
             .children(
-              h.span.class("fd-checkbox-mark flex").children(Icon(h, { icon: check, size: 1 })),
+              h.span
+                .class("fd-checkbox-mark flex group-focus-visible/check-row:duration-0")
+                .children(Icon(h, { icon: check, size: 1 })),
             ),
           h.span.class("flex min-w-0 flex-1 flex-wrap items-center gap-x-3").children(
             text.children(

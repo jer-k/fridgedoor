@@ -5,12 +5,13 @@ import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { CheckRow } from "../../../src/components/ui/check-row.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { List } from "../../../src/components/ui/list-row.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({
   ToggledRow: { id: Schema.String, checked: Schema.Boolean },
-  ClickedMove: { id: Schema.String },
+  ClickedMove: { id: Schema.String, title: Schema.String },
 });
 
 type Message = typeof Message.Type;
@@ -18,11 +19,12 @@ type Message = typeof Message.Type;
 const model = Schema.Struct({
   checked: Schema.Record(Schema.String, Schema.Boolean),
   sent: Schema.Array(Schema.String),
+  moving: Schema.NullOr(Schema.String),
 });
 
 type Model = typeof model.Type;
 
-const exampleProps = Schema.Struct({
+export const checkRowExampleProps = Schema.Struct({
   fixture: Schema.Literals(["one", "chores", "items", "aisle"]),
   title: Schema.optional(Schema.String),
   detail: Schema.optional(Schema.String),
@@ -32,13 +34,14 @@ const exampleProps = Schema.Struct({
   locked: Schema.optional(Schema.Boolean),
   disabled: Schema.optional(Schema.Boolean),
   detailBeside: Schema.optional(Schema.Boolean),
-  /** Leaves out the padding and the log of messages. */
+  moveButton: Schema.optional(Schema.Boolean),
+  /** Fits the gallery column and shows feedback for the Move action. */
   embedded: Schema.optional(Schema.Boolean),
   narrow: Schema.optional(Schema.Boolean),
   rtl: Schema.optional(Schema.Boolean),
 });
 
-type Props = typeof exampleProps.Type;
+type Props = typeof checkRowExampleProps.Type;
 
 type Row = {
   readonly id: string;
@@ -51,12 +54,22 @@ type Row = {
   readonly disabled?: boolean | undefined;
 };
 
+const saving = { title: "Set the table", detail: "Ada, Max", state: "Saving…", locked: true };
+
+const skipped = { title: "Water the herbs", state: "Skipped", disabled: true };
+
+const late = { title: "Take out recycling", state: "Late", warning: true };
+
+const milk = { id: "milk", title: "Milk" };
+
+const rice = { id: "rice", title: "Basmati rice\nThe big bag, not the small one" };
+
 /** The slots Chores on Today draws, with the data of its own cases. */
 const chores: ReadonlyArray<Row> = [
-  { id: "table", title: "Set the table", detail: "Ada, Max", state: "Saving…", locked: true },
+  { id: "table", ...saving },
   { id: "bag-ada", title: "Pack swim bag", detail: "Ada · Morning", checked: true },
   { id: "bag-max", title: "Pack swim bag", detail: "Max · Morning" },
-  { id: "herbs", title: "Water the herbs", state: "Skipped", disabled: true },
+  { id: "herbs", ...skipped },
   {
     id: "towels",
     title: "Hang up the towels",
@@ -64,15 +77,15 @@ const chores: ReadonlyArray<Row> = [
     warning: true,
     disabled: true,
   },
-  { id: "recycling", title: "Take out recycling", state: "Late", warning: true },
+  { id: "recycling", ...late },
   { id: "dog", title: "Walk the dog", detail: "Ada · Shared", locked: true },
 ];
 
 /** Shared list items as Lists draws them, the finished ones last. */
 const items: ReadonlyArray<Row> = [
-  { id: "milk", title: "Milk" },
+  milk,
   { id: "eggs", title: "Eggs", locked: true },
-  { id: "rice", title: "Basmati rice\nThe big bag, not the small one" },
+  rice,
   { id: "word", title: "Supercalifragilisticexpialidociouswholegrainbreakfastcereal" },
   { id: "pears", title: "Pears", checked: true },
   { id: "bread", title: "Bread", checked: true },
@@ -93,6 +106,7 @@ const list = (h: Html.H<Message>, state: Model, props: Props): View.Element<Mess
   };
 
   const rows: ReadonlyArray<Row> = { one: [one], chores, items, aisle: items }[fixture];
+  const moveButton = fixture === "aisle" || props.moveButton === true;
 
   const ticked = (row: Row) => state.checked[row.id] ?? row.checked === true;
 
@@ -115,14 +129,13 @@ const list = (h: Html.H<Message>, state: Model, props: Props): View.Element<Mess
           fixture !== "chores" && previous !== undefined && ticked(row) && !ticked(previous),
         completionAction: fixture === "chores" ? `${row.id}:${ticked(row)}` : undefined,
         onToggle: (checked) => Message.ToggledRow({ id: row.id, checked }),
-        trailing:
-          fixture === "aisle"
-            ? Button(h, {
-                label: "Move",
-                accessibleLabel: `Move ${row.title}`,
-                onPress: Message.ClickedMove({ id: row.id }),
-              })
-            : undefined,
+        trailing: moveButton
+          ? Button(h, {
+              label: "Move",
+              accessibleLabel: `Move ${row.title}`,
+              onPress: Message.ClickedMove({ id: row.id, title: row.title }),
+            })
+          : undefined,
       });
     }),
   });
@@ -130,38 +143,62 @@ const list = (h: Html.H<Message>, state: Model, props: Props): View.Element<Mess
 
 export const CheckRowExample = Html.component({
   name: "CheckRowExample",
-  props: exampleProps,
+  props: checkRowExampleProps,
   model,
   message: Message,
 }).make({
-  init: (): Model => ({ checked: {}, sent: [] }),
+  init: (): Model => ({ checked: {}, sent: [], moving: null }),
   update: {
     ToggledRow: ($, { id, checked }) =>
       $.evolve({
         checked: { ...$.model.checked, [id]: checked },
         sent: [...$.model.sent, `${id} ${checked}`],
       }),
-    ClickedMove: ($, { id }) => $.evolve({ sent: [...$.model.sent, `move ${id}`] }),
+    ClickedMove: ($, { id, title }) =>
+      $.evolve({ sent: [...$.model.sent, `move ${id}`], moving: title }),
   },
   view: (h, state) => {
-    const card = Card(h, { children: [list(h, state, h.props)] });
-
     const framed = h.div
       .attr("dir", h.props.rtl === true ? "rtl" : "ltr")
-      .style({ inlineSize: h.props.narrow === true ? "320px" : "30rem", maxInlineSize: "100%" })
-      .children(card);
+      .class("w-full min-w-0")
+      .children(Card(h, { children: [list(h, state, h.props)] }));
 
     return h.props.embedded === true
-      ? framed
+      ? h.div
+          .class("grid min-w-0 gap-2")
+          .children(
+            framed,
+            (h.props.fixture === "aisle" || h.props.moveButton === true) &&
+              h.output
+                .class("min-w-0 text-caption text-muted wrap-anywhere empty:sr-only")
+                .children(state.moving === null ? "" : `Selected to move: ${state.moving}`),
+          )
       : h.div
-          .class("fd-showcase")
-          .style({ padding: "1rem" })
-          .children(framed, h.output(`Sent: ${state.sent.join(", ")}`));
+          .class("grid min-w-0 gap-5 p-4")
+          .children(
+            h.div
+              .class(h.props.narrow === true ? "max-w-[320px]" : "max-w-[30rem]")
+              .children(framed),
+            h.output(`Sent: ${state.sent.join(", ")}`),
+          );
   },
 });
 
+const dishwasher = {
+  fixture: "one",
+  title: "Unload the dishwasher",
+  detail: "Robin, Jules · Morning",
+} as const;
+
 export const checkRowExamples = {
-  one: { props: { fixture: "one", detail: "Robin, Jules · Morning" } },
+  one: { props: dishwasher },
+  checked: { props: { ...dishwasher, checked: true } },
+  beside: { props: { ...dishwasher, detailBeside: true } },
+  late: { props: { fixture: "one", ...late } },
+  saving: { props: { fixture: "one", ...saving } },
+  skipped: { props: { fixture: "one", ...skipped } },
+  move: { props: { fixture: "one", title: milk.title, moveButton: true } },
+  multiline: { props: { fixture: "one", title: rice.title, narrow: true } },
   chores: { props: { fixture: "chores" } },
   choresBeside: { props: { fixture: "chores", detailBeside: true } },
   choresNarrow: { props: { fixture: "chores", narrow: true } },
@@ -190,11 +227,12 @@ export const CheckRowShowcase = Html.component({
   init: () => ({}),
   update: {},
   view: (h) => {
-    const show = (key: keyof typeof checkRowExamples) =>
+    const show = (key: keyof typeof checkRowExamples, heading: string) =>
       h.div
         .key(key)
-        .style({ maxInlineSize: "100%" })
+        .class("grid min-w-0 gap-2")
         .children(
+          Heading(h, { level: 3, children: [heading] }),
           CheckRowExample(h, {
             key,
             props: { ...checkRowExamples[key].props, embedded: true },
@@ -202,11 +240,16 @@ export const CheckRowShowcase = Html.component({
         );
 
     return h.div
-      .class("fd-showcase")
+      .class("@container mx-auto w-full min-w-0 max-w-5xl")
       .children(
-        ShowcaseRow(h, "Chores and their states", show("chores"), show("choresBeside")),
-        ShowcaseRow(h, "List items, alone and beside a button", show("items"), show("aisle")),
-        ShowcaseRow(h, "Right to left", show("rtl")),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("choresBeside", "Chores with inline details"),
+            show("aisle", "Groceries with a separate action"),
+            show("one", "Details below the title"),
+            show("rtl", "Right to left"),
+          ),
       );
   },
 });

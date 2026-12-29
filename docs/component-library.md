@@ -215,6 +215,28 @@ with `HtmlCommand.focus` when the action that opened a dialog disappears.
 The heading stays out of the Tab order. Turn on `focusTitle` in the Card
 story and press the action to try it.
 
+## Check Row
+
+Use [CheckRow](../apps/web/src/components/ui/check-row.ts) inside a `List`
+when tapping the title or detail should toggle the item. If the title opens
+an editor, use a `ListRow` with a separate `Checkbox`. Put a secondary action
+such as Move in `trailing` so pressing it leaves the check state alone.
+
+The 24px square sits 12px from the text. The whole checkbox control
+provides the touch target, at least 44px tall or 56px on the wall. The list
+has a divider between rows. Set `separated` on the first completed item
+to add 12px above its divider when unfinished items precede it.
+
+Use `detail` for context such as the assignee. Set `detailBeside` to keep
+it on the title line when space allows. Use `state` for a visible and
+spoken status and `stateTone: "warning"` for a status that needs attention.
+The default accessible name combines the title and detail.
+
+- Use `locked` while saving. The checkbox stays focusable and ignores
+  repeat presses. Give the reason in the status.
+- Use `disabled` when the item cannot be changed, such as a skipped chore.
+  The browser skips it during keyboard navigation.
+
 ## Field guidance
 
 Use `invalid: true` when the existing hint already explains what to enter.

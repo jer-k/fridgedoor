@@ -23,9 +23,14 @@ const layout = (row: Locator) =>
   });
 
 test("ticks from anywhere on the row, by touch and by keyboard", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await open(page, "chores");
   const row = box(page, "Pack swim bag, Max · Morning");
+  const square = row.locator(".fd-checkbox");
+  const mark = row.locator(".fd-checkbox-mark");
   await expect(row).not.toBeChecked();
+  await expect(mark).toHaveCSS("scale", "0.7");
+  await expect(mark).toHaveCSS("transition-duration", /^0\.12s(?:,|$)/u);
 
   const size = await row.boundingBox();
 
@@ -39,6 +44,11 @@ test("ticks from anywhere on the row, by touch and by keyboard", async ({ page }
   await page.keyboard.press("Space");
   await expect(row).not.toBeChecked();
   await expect(row).toBeFocused();
+  await expect(square).toHaveCSS("transition-duration", "0s");
+  await expect(mark).toHaveCSS("transition-duration", "0s");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(mark).toHaveCSS("scale", "none");
 });
 
 test("keeps focus and ignores presses when locked, and leaves the tab order when off", async ({
