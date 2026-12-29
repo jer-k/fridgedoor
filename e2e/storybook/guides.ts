@@ -11,6 +11,7 @@ const guides = [
   ["app-components-ui-check-row", "Check Row", "Move button", "Milk"],
   ["app-components-ui-checkbox", "Checkbox", "Checked", "Remind me the night before"],
   ["app-components-ui-chips", "Chips", "Filtering a list", "Set the table"],
+  ["app-components-ui-color-picker", "Color Picker"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -162,6 +163,15 @@ for (const [id, title, preset, result] of guides) {
     } else if (preset !== undefined) {
       await control.selectOption({ label: preset });
       await expect(example.getByText(result, { exact: true })).toBeVisible();
+    } else if (title === "Color Picker") {
+      await control.selectOption({ label: "Custom color" });
+      await expect(example.getByRole("radiogroup")).toHaveCount(1);
+      const custom = example.getByRole("radio", { name: "Custom color" });
+
+      await expect(custom).toBeChecked();
+      await custom.press("ArrowRight");
+      await expect(example.getByRole("radio", { name: "Forest" })).toBeChecked();
+      await expect(custom).toHaveCount(0);
     } else if (title === "Card") {
       await example
         .getByRole("region", { name: "Tonight", exact: true })

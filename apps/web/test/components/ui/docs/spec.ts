@@ -8,6 +8,7 @@ const guides = new Map([
   ["check-row.md", "app-components-ui-check-row"],
   ["checkbox.md", "app-components-ui-checkbox"],
   ["chips.md", "app-components-ui-chips"],
+  ["color-picker.md", "app-components-ui-color-picker"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

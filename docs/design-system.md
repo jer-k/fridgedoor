@@ -29,6 +29,7 @@ and open **Guide** beside the story.
 | [Check Row](design-system/check-row.md)                 | [Move an item without checking it off](http://localhost:6006/?path=/docs/app-components-ui-check-row--guide).     |
 | [Checkbox](design-system/checkbox.md)                   | [Compare inline and stacked choices](http://localhost:6006/?path=/docs/app-components-ui-checkbox--guide).        |
 | [Chips](design-system/chips.md)                         | [Filter chores by person](http://localhost:6006/?path=/docs/app-components-ui-chips--guide).                      |
+| [Color Picker](design-system/color-picker.md)           | [Choose a calendar color](http://localhost:6006/?path=/docs/app-components-ui-color-picker--guide).               |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.

@@ -358,12 +358,11 @@ gives each an `id`, or the second keeps nothing either.
 
 ## Color picker
 
-Use `ColorPicker(h, { key, value, onSelect })` for a member or calendar
-color. It includes its own “Color” field. Pass the saved string unchanged.
-The eleven named swatches share one Tab stop. Arrow keys move and select.
-A saved color outside the palette has its own checked swatch. The plus
-opens the device color chooser. Only change the draft on `onSelect`.
-Set `disabled` to disable both the swatches and the chooser.
+See the [Color Picker guide](design-system/color-picker.md) for usage,
+layout and keyboard behavior. `ColorPicker(h, { key, value, onSelect })`
+supplies its own “Color” field. Pass the saved string unchanged, including
+the original case or short hex notation. Update the draft only on
+`onSelect`. Set `disabled` to disable both the palette and device chooser.
 
 ## Density
 

@@ -14,6 +14,7 @@ or mark a chore done. Each action needs a different cue.
 | See a status or count, such as “Late”            | [Badge](badge.md)                         |
 | Understand a problem and retry                   | [Alert](alert.md)                         |
 | Recognize a household member                     | [Avatar](avatar.md)                       |
+| Set a member or calendar color                   | [Color Picker](color-picker.md)           |
 | Find a group of related items                    | [Card](card.md)                           |
 | Save a change or open an editor                  | [Button](button.md)                       |
 | Turn “Show chores” on or off immediately         | Switch                                    |
