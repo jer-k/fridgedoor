@@ -16,13 +16,14 @@ import { Measure } from "./measure.ts";
 import { spec } from "./spec.ts";
 import "./foundations.css";
 
-const { intro, details } = spec(source);
+const { intro, details } = spec(source, "Choosing a component");
 
 const [body = "", references = ""] = details.split("\n---\n");
 
 export const foundationPage = { intro, details: references };
 
 const names = [
+  "Choosing a component",
   "Spacing",
   "Layout",
   "Borders",
@@ -281,6 +282,8 @@ const motion = (h: Html.H<Message>, state: Model) =>
 
 const example = (h: Html.H<Message>, name: (typeof names)[number], state: Model) => {
   switch (name) {
+    case "Choosing a component":
+      return undefined;
     case "Layout":
       return layout(h, state);
     case "Colors":

@@ -1,17 +1,18 @@
 # Card
 
-Group content that belongs together, such as tonight’s chores. Give the
-group a title when people need to find it by name. Use one card with rows
-for a roster so the names and actions line up.
+Group related content on one surface.
 
-Compare the standard and compact cards below. Try **Edit**, then
-use **Long title** or **Wide action** to check the layout in a narrow column.
+## When to use
 
-## Choosing a container
+Give tonight’s chores a named place on Today. Use one card with rows for a
+roster so the names and actions line up. Compare **Long title** and
+**Wide action** in a narrow column.
 
-Use a card for a single group, a section for several related cards and a
-list for repeated items. Keep the action on a button or link. Tapping the
-card background should leave the screen unchanged.
+## When to avoid
+
+Use a Section to organize several cards and a List for repeated items.
+Keep actions on a [Button](button.md) or link. Tapping the card background
+should leave the screen unchanged.
 
 ## Anatomy and spacing
 
@@ -27,7 +28,7 @@ card background should leave the screen unchanged.
 - **Body.** Each direct child gets the card’s row gap. Group related items
   in a list when they need their own spacing or inset dividers.
 
-## Choosing the spacing
+## Variants and states
 
 Choose `density: "compact"` for repeated groups that benefit from a shorter
 card. The heading, border and action size stay the same. Buttons have
@@ -39,7 +40,7 @@ their own size option. On the wall, both densities use the same spacing.
 | Compact  |    12px |     8px |
 | Wall     |    24px |    12px |
 
-## Review the extremes
+## Interaction and accessibility
 
 - **Focus title.** Activate the button with the keyboard. Focus lands on
   the heading and its outline remains visible.

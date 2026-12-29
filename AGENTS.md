@@ -212,6 +212,13 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   suggest. Adding an icon file to `icons/` needs no approval. See
   [Component library](docs/component-library.md).
 
+- **Choosing components**. Before building or changing a screen, read
+  [Choosing a component](docs/design-system/foundations.md#choosing-a-component)
+  and the relevant [component guides](docs/design-system.md#how-to-use-this-spec).
+  Choose by what the person is trying to do. When reviewing a component,
+  [write or update its guide](docs/component-library.md#storybook-guides)
+  and check the examples in Storybook.
+
 - **Keep button labels short and clear**
   - Omit words the surrounding heading already supplies. Prefer one or two words.
   - Use `Button` with `iconOnly: true` when the action is clear in context. A plus on a Calendars

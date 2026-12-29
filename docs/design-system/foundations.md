@@ -4,6 +4,32 @@ Switch **Standard** to **Wall** in the toolbar to see how spacing, type and
 touch targets adapt to reading distance. Try a different palette in light
 and dark themes to compare the colors across the examples.
 
+## Choosing a component
+
+Start with the task. A person might read “Late”, choose whose chores to see,
+or mark a chore done. Each action needs a different cue.
+
+| What someone wants to do                         | Use                                       |
+| ------------------------------------------------ | ----------------------------------------- |
+| See a status or count, such as “Late”            | [Badge](badge.md)                         |
+| Understand a problem and retry                   | [Alert](alert.md)                         |
+| Recognize a household member                     | [Avatar](avatar.md)                       |
+| Find a group of related items                    | [Card](card.md)                           |
+| Save a change or open an editor                  | [Button](button.md)                       |
+| Turn “Show chores” on or off immediately         | Switch                                    |
+| Include an option when saving a form             | [Checkbox](checkbox.md)                   |
+| Choose several assignees                         | [Checkbox group](checkbox.md)             |
+| Mark a whole shopping list row done              | [Check Row](check-row.md)                 |
+| Filter Today by one person                       | [Chips](chips.md)                         |
+| Pick repeat days from a familiar set             | [MultiChips](chips.md)                    |
+| Pick one value from a long list                  | Select                                    |
+| Change the same calendar from Day to Week        | [Segmented control](segmented-control.md) |
+| Move between lists such as Groceries and Errands | Tabs                                      |
+
+When people might wonder whether they can pick more than one option, show
+checkboxes. Use chips for multiple choices only when the set makes that
+behavior clear, as with “Repeat on” and the days of the week.
+
 ## Spacing
 
 Use a small gap for related actions, a medium gap between a heading and its

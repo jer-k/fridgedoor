@@ -198,3 +198,39 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#choosing-a-component {
+  container-type: inline-size;
+}
+.fd-foundations table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+.fd-foundations :is(th, td) {
+  padding-block: calc(2 * var(--fd-ui-spacing));
+  border-block-end: 1px solid var(--fd-orchard-line);
+  text-align: start;
+  vertical-align: baseline;
+}
+.fd-foundations :is(th, td):first-child {
+  inline-size: 62%;
+  padding-inline-end: calc(3 * var(--fd-ui-spacing));
+}
+.fd-foundations td a {
+  color: var(--fd-orchard-accent);
+  font-weight: 600;
+}
+@container (width < 15em) {
+  .fd-foundations thead {
+    @apply sr-only;
+  }
+  .fd-foundations tr {
+    display: grid;
+  }
+  .fd-foundations td:first-child {
+    inline-size: auto;
+    padding: calc(2 * var(--fd-ui-spacing)) 0 0;
+    border: 0;
+  }
+}

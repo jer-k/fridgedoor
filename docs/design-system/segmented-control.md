@@ -3,14 +3,17 @@
 Use a segmented control to **switch views of the same content**. It keeps
 all the choices visible and shows which one is active.
 
-On the [Lists page](../../apps/web/src/pages/lists.ts), Groceries and Errands
-are tabs. They open different lists. Inside Groceries, [List and By aisle](../../apps/web/src/lists/shopping-aisles.ts)
-are segments. They rearrange the same groceries. **Add items** is a button
-because it changes the contents of the list.
+## When to use
 
-With **Three options** selected, focus Week and press the right arrow to
-choose Month. Press again to wrap to Day. Try **Narrow** at wall density
-or **Refused** to see what happens when the screen declines a change.
+In Groceries, [List and By aisle](../../apps/web/src/lists/shopping-aisles.ts)
+rearrange the same items. In Calendar, Day and Week change the time span.
+Try the right arrow on Week in **Three options**.
+
+## When to avoid
+
+Use Tabs to open different lists such as Groceries and Errands. Use
+[Chips](chips.md) to filter by person, a Switch to show or hide chores
+and a [Button](button.md) to add a grocery item.
 
 ## Anatomy and spacing
 
@@ -29,23 +32,26 @@ target to 44px in standard mode and 56px on a wall. The
 type, colors and corners. Measure the button when checking the target.
 The highlight can be smaller than its hit area.
 
-## Selection and focus
+## Variants and states
 
 - **Selected.** Show the value accepted by the screen. If the screen declines
   a change, leave the previous option checked. Expose the selection through
   `aria-checked` and underline it in forced colors.
+- **Disabled.** Keep the option in place, dim it and skip it during arrow
+  navigation. A disabled option cannot change the view.
+
+## Interaction and accessibility
+
 - **Focused.** Show the focus ring even on the selected option. Tabbing into
   an enabled group visits one radio. The next Tab moves out of the group.
 - **Changing the view.** Tap an option to choose it. Space selects the focused
   option. Arrow keys move and select in option order, wrapping at the ends.
   A visual line break leaves that order intact.
-- **Disabled.** Keep the option in place, dim it and skip it during arrow
-  navigation. A disabled option cannot change the view.
 
 The keyboard model follows the [WAI-ARIA radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/)
 for a group outside an ARIA toolbar.
 
-## When space runs out
+### When space runs out
 
 Move complete options to another row before breaking a label. Let a label
 wrap if it needs more space than a whole row. Keep all options in reading

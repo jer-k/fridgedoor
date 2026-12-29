@@ -56,6 +56,11 @@ Open **App → Components → UI** just below **Foundations**. Move one story
 at a time from its existing Library group. Keep the showcase in
 **Library/Overview** so the full inventory stays available during review.
 
+Write or update the [component guide](#storybook-guides) as part of each
+review. Check its advice against a real screen and the closest alternative.
+Add a row to [Choosing a component](design-system/foundations.md#choosing-a-component)
+when the review clarifies a choice people face.
+
 Show the variants together when they fit. Reuse the component cases and
 use Controls to try different content and states. Check the narrowest
 layout, both themes and wall density. Capture the Storybook canvas for
@@ -150,11 +155,17 @@ motion scales are removed. Propose a new token only when no existing one fits.
 Use `inner` for a selected segment inside its `control` track. A dialog
 keeps its own larger radius when the surrounding card is compact.
 
+## Alert
+
+See the [Alert guide](design-system/alert.md) for tone and placement.
+For a live update, pass `live: true` and leave `message` undefined until
+the result arrives. Static alerts require a message. Use `action` for one
+recovery control.
+
 ## Avatar
 
-Use `small` beside a name and `medium` for a standalone avatar. When the
-name is already visible, set `decorative: true` so screen readers announce
-the name once. The avatar itself has no action.
+See the [Avatar guide](design-system/avatar.md) for sizes and fallbacks.
+Use `decorative: true` when the name is already visible.
 
 Pass a photo URL as `src` to fill the circle with a centered crop. The name
 still labels the avatar. Initials appear while the photo loads and when the
@@ -169,20 +180,13 @@ the surface and falls back to the accent for missing or invalid colors.
 
 ## Badge
 
-Use a Badge for a status or count. Use a Button for an action. Make the
-label meaningful on its own because the icon is decorative. Use neutral
-for facts and counts, accent for progress or success, warning for something
-that needs attention soon and danger for a failure or urgent problem.
-
-Short labels stay together beside other content when space permits.
-Labels wrap at spaces first. Even a single word can break across lines
-when it would otherwise spill out of the badge.
+Pass a `label`, an optional `icon` and a `tone` that defaults to `neutral`.
+See the [Badge guide](design-system/badge.md) for tone and wrapping.
 
 ## Button
 
-Use the default secondary variant for everyday actions. Reserve primary
-for the main action, quiet for low-emphasis choices and danger for a
-destructive action. Choose the options by what the user will do.
+See the [Button guide](design-system/button.md) for choosing a variant,
+label or icon. The default variant is `secondary`.
 
 ```ts
 Button(h, { label: "Save", type: "submit", variant: "primary" });
@@ -210,90 +214,39 @@ independently of form fields.
 
 ## Card focus
 
-Pass a heading ref as `titleRef` on a titled `Card` to focus the heading
+Pass a heading ref as `titleRef` on a titled [Card](design-system/card.md) to focus the heading
 with `HtmlCommand.focus` when the action that opened a dialog disappears.
 The heading stays out of the Tab order. Turn on `focusTitle` in the Card
 story and press the action to try it.
 
 ## Check Row
 
-Use [CheckRow](../apps/web/src/components/ui/check-row.ts) inside a `List`
-when tapping the title or detail should toggle the item. If the title opens
-an editor, use a `ListRow` with a separate `Checkbox`. Put a secondary action
-such as Move in `trailing` so pressing it leaves the check state alone.
-
-The 24px square sits 12px from the text. The whole checkbox control
-provides the touch target, at least 44px tall or 56px on the wall. The list
-has a divider between rows. Set `separated` on the first completed item
-to add 12px above its divider when unfinished items precede it.
-
-Use `detail` for context such as the assignee. Set `detailBeside` to keep
-it on the title line when space allows. Use `state` for a visible and
-spoken status and `stateTone: "warning"` for a status that needs attention.
-The default accessible name combines the title and detail.
-
-- Use `loading` on the item being saved. A spinner replaces the square
-  without moving the label. The checkbox sets `aria-busy` and defaults to
-  “Saving…” as its accessible description. Pass `state` to show a custom
-  status alongside the spinner. Clear `loading` on success or failure.
-- Use `disabled` for items that cannot be changed, such as a skipped chore
-  or a sibling row waiting for another item to save.
-
-Both states use native `disabled` so the browser skips the checkbox during
-keyboard navigation and blocks repeat presses. A separate trailing action
-controls its own availability.
+The [Check Row guide](design-system/check-row.md) covers completion,
+feedback and row layout. Place `CheckRow` inside a `List`. Pass a separate
+action in `trailing`, supporting text in `detail` and a spoken status in
+`state`. Use `loading` for the item being saved and `disabled` when an
+item is unavailable.
 
 ## Checkbox
 
-Use a `Checkbox` in a `Field` with `kind: "checkbox"` for a single setting.
-The label toggles the box. For a separate action in a `ListRow`, give the
-box its own accessible `label` so checking it leaves the row closed.
-Use `CheckRow` when pressing the whole row should toggle the item.
-
-Use `CheckboxGroup` in a `Field` with `kind: "group"` for independent choices.
-The group returns selected values in option order. Disable one option on
-the option itself or the whole set on the Field.
-
-Groups default to `layout: "stacked"`, one choice per line. Use
-`layout: "inline"` for related choices such as weekdays. Choices wrap
-onto new lines as the available space changes. A long label wraps within
-its choice and the square stays aligned with its first line. Editing or
-translating a label never switches the group's layout.
-
-Checkbox and Check Row share a 24px square with a 1.5px border and the same
-checkmark. Keyboard changes appear immediately. Reduced motion removes
-the scale animation.
+See the [Checkbox guide](design-system/checkbox.md) for single and multiple
+choices. Use `Checkbox` in a Field with `kind: "checkbox"` or give a
+standalone box an accessible `label`. Use `CheckboxGroup` with
+`kind: "group"`. Groups return selected values in option order and accept
+`layout: "stacked"` (default) or `layout: "inline"`.
 
 ## Chips
 
-Use chips when seeing the choices together helps someone make a quick
-selection. For example, Today lets you filter chores by person, and the
-task editor lets you pick repeat days.
+See the [Chips guide](design-system/chips.md) for choosing between a filter,
+a switch and a checkbox group. Pass a Field or a `label` and stable `key`.
+Use `accessibleLabel` to name emoji and expand abbreviated labels.
 
-- Use a `Switch` for an on/off setting such as “Show chores”.
-- Use `SegmentedControl` to change how the same content is displayed.
-- Use a [checkbox group](#checkbox) when it might be unclear that several
-  options can be selected or when people need to review a longer list.
-- Use a `Badge` to report a status or count.
+- `Chips` takes a single `value` or `null` and reports the choice via `onSelect`.
+- `MultiChips` takes `values` and passes the selected values to `onChange`
+  in option order.
 
-### Selection behavior
-
-- `Chips` allows one selection. The group has one Tab stop and arrow keys
-  move the selection. Pass `null` before the first choice.
-- `MultiChips` allows any number of selections, including none. Each chip
-  has its own Tab stop. Space toggles it. The callback returns selected
-  values in option order.
-
-Give the group a Field or its own `label` and stable `key`. Use
-`accessibleLabel` to expand abbreviations and name emoji. A chip can
-include one icon, avatar or color dot. Keep the text short. For longer
-choices, use radio cards or a [checkbox group](#checkbox).
-
-Standard chips are 36px tall with 10px on each side of the content. An
-avatar is 28px across and sits 3px inside the leading border. The tap area
-extends 4px above and below the pill, filling the 8px gap between rows.
-Labels wrap at spaces first and break within a word only when it cannot
-fit. See [density](#density) for wall sizing and spacing.
+An option can have one icon, avatar or color dot. For example, a person
+can use `{ value: member.id, label: member.name, dot: member.color }`.
 
 ## Field guidance
 
@@ -449,17 +402,8 @@ type stays the same. Button text follows the control sizes above.
 Use `Text` with `size: "label"` for short semibold labels. Keep
 `size: "metadata"` for supplementary details such as a timestamp.
 
-`Chips` and `MultiChips` are the exception in size and type. On a wall a chip
-is 44px tall with 20px text at every width, its avatar is 36px, and it takes
-taps in a 56px tall area. Wrapped rows are 12px apart, so those areas don't
-overlap. Leave at least 6px between a set of chips and a control above or
-below it.
-
-A chip for a person can draw their color as a `dot` in place of an `avatar`:
-
-```ts
-{ value: member.id, label: member.name, dot: member.color }
-```
+See the [Chips guide](design-system/chips.md#anatomy-and-spacing) for
+the separate wall sizes of the face, avatar and tap area.
 
 ### Progress captions
 
@@ -549,20 +493,26 @@ children on to a piece types them as `ReadonlyArray<View.Content<M, R>>`.
 
 ## Storybook guides
 
-Storybook opens on **Foundations**. Each second-level heading in the
-[Foundations guide](design-system/foundations.md) pairs its guidance with
-the matching example from Library Overview. Keep the headings in the same
-order as the examples. The links after the horizontal rule appear at the
-bottom of the page.
+Storybook opens on [Foundations](design-system/foundations.md). Each
+second-level heading matches a topic in the [Foundations story](../apps/web/test/components/ui/docs/foundations.cases.ts).
+The chooser comes first. Links below the horizontal rule appear at the end.
 
-Card and Segmented control each have a **Guide** entry beside the story. Write the
-[design guidance](design-system.md#how-to-use-this-spec) in
-`docs/design-system/`. The matching MDX file imports it as raw Markdown and
-uses the [guide template](../apps/web/test/components/ui/docs/guide.mdx) to
-place a live example before the first second-level heading. Keep the opening
-paragraphs short and give the reader something to try. Guide links resolve
-inside Storybook through the [guide map](../apps/web/test/components/ui/docs/spec.ts).
-File links point to the source on GitHub.
+1. Write `docs/design-system/<name>.md` following the [Chips guide](design-system/chips.md).
+   Start with the purpose in one sentence. Under **When to use**, name a
+   household task and a preset to try. Under **When to avoid**, explain
+   the nearest alternative and link to its guide when available.
+2. Use the same remaining headings in order. **Anatomy and spacing** explains
+   layout and tap areas. **Variants and states** explains which to choose.
+   **Interaction and accessibility** covers keyboard, focus and announcements
+   where relevant. Link the implementation, cases and Foundations at the end.
+3. Attach `<name>.mdx` beside the story, following [Chips](../apps/web/test/components/ui/chips.mdx).
+   Import the Markdown with `?raw`. The [guide template](../apps/web/test/components/ui/docs/guide.mdx)
+   inserts the interactive story before **Anatomy and spacing**. Keep usage
+   guidance in the Markdown and API details here.
+4. Register the guide in the [guide map](../apps/web/test/components/ui/docs/spec.ts),
+   the [index](design-system.md#how-to-use-this-spec) and the
+   [guide tests](../e2e/storybook/guides.ts). Link the guide from the chooser.
+   Storybook resolves guide links locally and file links on GitHub.
 
 Use inline Canvas rendering for Effect UI so the example grows with its
 content and responds to Controls. Take presets from existing cases and key

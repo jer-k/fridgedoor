@@ -100,8 +100,8 @@ the Carousel numbers against the canvas because axe can leave single digits
 for manual review. Stories keep their own overrides and default args. New
 stories join the suite automatically.
 
-The [guide tests](../e2e/storybook/guides.ts) open Foundations, Card and
-Segmented control at 320px and at wall size. They follow a Foundations section link,
+The [guide tests](../e2e/storybook/guides.ts) open Foundations and each
+component guide at 320px and at wall size. They check the chooser links,
 change component presets, check the layout and run axe on each guide, including
 its prose.
 

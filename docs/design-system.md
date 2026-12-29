@@ -13,14 +13,23 @@ maps those choices to component tokens.
 
 ## How to use this spec
 
-Run `pnpm storybook` to open **Foundations**. For Card and Segmented control,
-open **Guide** beside the story. The same rules are available here in Markdown.
+Start with [Choosing a component](design-system/foundations.md#choosing-a-component)
+to match a task to a control. Read the component’s guide before building a
+screen. For the same guidance beside a working example, run `pnpm storybook`
+and open **Guide** beside the story.
 
-| Guide                                                   | Try it in Storybook                                                                                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| [Foundations](design-system/foundations.md)             | [Compare spacing, borders and touch targets](http://localhost:6006/?path=/docs/foundations--guide) at both reading distances.             |
-| [Card](design-system/card.md)                           | [Compare card spacing](http://localhost:6006/?path=/docs/app-components-ui-card--guide) and try a long heading beside an action.          |
-| [Segmented control](design-system/segmented-control.md) | [Select a view](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide) with the arrow keys and try a refused choice. |
+| Guide                                                   | Try it in Storybook                                                                                               |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [Foundations](design-system/foundations.md)             | [Choose a component](http://localhost:6006/?path=/docs/foundations--guide) and compare spacing, type and targets. |
+| [Alert](design-system/alert.md)                         | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
+| [Avatar](design-system/avatar.md)                       | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
+| [Badge](design-system/badge.md)                         | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |
+| [Button](design-system/button.md)                       | [Open a dialog from an icon](http://localhost:6006/?path=/docs/app-components-ui-button--guide).                  |
+| [Card](design-system/card.md)                           | [Try a long heading beside an action](http://localhost:6006/?path=/docs/app-components-ui-card--guide).           |
+| [Check Row](design-system/check-row.md)                 | [Move an item without checking it off](http://localhost:6006/?path=/docs/app-components-ui-check-row--guide).     |
+| [Checkbox](design-system/checkbox.md)                   | [Compare inline and stacked choices](http://localhost:6006/?path=/docs/app-components-ui-checkbox--guide).        |
+| [Chips](design-system/chips.md)                         | [Filter chores by person](http://localhost:6006/?path=/docs/app-components-ui-chips--guide).                      |
+| [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 

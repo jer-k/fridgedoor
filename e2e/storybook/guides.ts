@@ -1,11 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-for (const [id, title] of [
+const guides = [
   ["foundations", "Foundations"],
+  ["app-components-ui-alert", "Alert", "With action", "Try again"],
+  ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
+  ["app-components-ui-badge", "Badge", "Count", "12 left"],
+  ["app-components-ui-button", "Button", "Danger", "Delete"],
   ["app-components-ui-card", "Card"],
+  ["app-components-ui-check-row", "Check Row", "Move button", "Milk"],
+  ["app-components-ui-checkbox", "Checkbox", "Checked", "Remind me the night before"],
+  ["app-components-ui-chips", "Chips", "Filtering a list", "Set the table"],
   ["library-actions-segmented-control", "Segmented control"],
-] as const) {
+] as const;
+
+for (const [id, title, preset, result] of guides) {
   test(`${title} guide renders its interactive examples`, async ({ page }, info) => {
     const wall = info.project.name === "wall";
     const globals = wall ? "theme:dark;density:wall" : "theme:light;density:standard";
@@ -33,6 +42,8 @@ for (const [id, title] of [
       await expect(firstRow).toBeVisible();
 
       await alert.click();
+      await expect(page.getByRole("row", { level: 5, name: /^Guide\b/ })).toBeVisible();
+      await page.getByRole("row", { level: 5, name: /^Alert\b/ }).click();
       const infoIcon = frame.getByRole("img", { name: "Info" }).first();
       const successIcon = frame.getByRole("img", { name: "Success" }).first();
       await expect(infoIcon).toBeVisible();
@@ -60,6 +71,7 @@ for (const [id, title] of [
     if (title === "Foundations") {
       await expect(control).toHaveCount(0);
       await expect(example.getByRole("heading", { level: 2 })).toHaveText([
+        "Choosing a component",
         "Spacing",
         "Layout",
         "Borders",
@@ -139,10 +151,17 @@ for (const [id, title] of [
       await example.getByRole("link", { name: "Icons", exact: true }).click();
       await expect(example.getByRole("heading", { name: "Icons" })).toBeInViewport();
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();
-      await expect(guide.getByRole("link", { name: "card", exact: true })).toHaveAttribute(
-        "href",
-        "./?path=/docs/app-components-ui-card--guide",
-      );
+      const chooser = example.getByRole("table");
+
+      for (const [guideId, name] of guides.slice(1)) {
+        await expect(chooser.getByRole("link", { name, exact: true })).toHaveAttribute(
+          "href",
+          `./?path=/docs/${guideId}--guide`,
+        );
+      }
+    } else if (preset !== undefined) {
+      await control.selectOption({ label: preset });
+      await expect(example.getByText(result, { exact: true })).toBeVisible();
     } else if (title === "Card") {
       await example
         .getByRole("region", { name: "Tonight", exact: true })
@@ -176,6 +195,13 @@ for (const [id, title] of [
     }
 
     if (title !== "Foundations") {
+      await expect(guide.locator(".orchard-prose").getByRole("heading", { level: 2 })).toHaveText([
+        "When to use",
+        "When to avoid",
+        "Anatomy and spacing",
+        "Variants and states",
+        "Interaction and accessibility",
+      ]);
       await expect(guide.getByRole("link", { name: "Foundations" })).toHaveAttribute(
         "href",
         "./?path=/docs/foundations--guide",
