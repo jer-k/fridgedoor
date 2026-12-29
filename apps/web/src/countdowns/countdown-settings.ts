@@ -1,5 +1,4 @@
 import { DiscardQuestion } from "#components/discard-question";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Stack } from "#components/ui/stack";
 import { Row } from "#components/ui/row";
@@ -601,7 +600,8 @@ export const CountdownSettingsNoDeps = Html.component({
           onPress: ({ method }) => opened(method),
         });
 
-    const add = IconButton(h, {
+    const add = Button(h, {
+      iconOnly: true,
       id: addId,
       label: "Add countdown",
       icon: plus,
@@ -623,7 +623,8 @@ export const CountdownSettingsNoDeps = Html.component({
         children: ["Loading countdowns…"],
       });
 
-    const reload = IconButton(h, {
+    const reload = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       label: "Reload countdowns",
       pending: readWaiting(countdowns),
@@ -661,7 +662,7 @@ export const CountdownSettingsNoDeps = Html.component({
             };
 
             return mode === "Edit"
-              ? IconButton(h, { ...common, icon: pencil, label: `Edit ${row.name}` })
+              ? Button(h, { iconOnly: true, ...common, icon: pencil, label: `Edit ${row.name}` })
               : Button(h, {
                   ...common,
                   label: mode,

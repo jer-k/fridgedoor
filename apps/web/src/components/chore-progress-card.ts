@@ -2,7 +2,7 @@ import { Card } from "#components/ui/card";
 import { CheckRow } from "#components/ui/check-row";
 import { Heading } from "#components/ui/heading";
 import { chevronRight } from "#components/ui/icons/chevron-right";
-import { LinkButton } from "#components/ui/link-button";
+import { Button } from "#components/ui/button";
 import { List } from "#components/ui/list-row";
 import { Progress } from "#components/ui/progress";
 import { Row } from "#components/ui/row";
@@ -188,7 +188,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
         taskBoardHref !== undefined &&
           Row(h, {
             children: [
-              LinkButton(h, {
+              Button(h, {
                 label: "Open task board",
                 href: taskBoardHref,
                 trailingIcon: chevronRight,

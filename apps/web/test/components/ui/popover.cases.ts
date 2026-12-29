@@ -7,7 +7,6 @@ import { Button } from "../../../src/components/ui/button.ts";
 import { Checkbox } from "../../../src/components/ui/checkbox.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
-import { IconButton } from "../../../src/components/ui/icon-button.ts";
 import { info } from "../../../src/components/ui/icons/info.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
 import { Menu } from "../../../src/components/ui/menu.ts";
@@ -230,7 +229,8 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
           onOpen: Message.OpenedPopover({ id }),
           onClose: Message.ClosedPopover(),
           title: "Allergies",
-          trigger: (part) => IconButton(h, { label: "About allergies", icon: info, part }),
+          trigger: (part) =>
+            Button(h, { iconOnly: true, label: "About allergies", icon: info, part }),
           children: [text(h, "Sam can’t have peanuts or sesame.")],
         }),
       );

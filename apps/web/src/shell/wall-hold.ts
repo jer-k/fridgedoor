@@ -2,7 +2,7 @@ import { AppRoute } from "../routes.ts";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { IconButton } from "#components/ui/icon-button";
+import { Button } from "#components/ui/button";
 import { pin } from "#components/ui/icons/pin";
 import { pinFilled } from "#components/ui/icons/pin-filled";
 
@@ -24,7 +24,8 @@ export const WallHold = Html.component({
   update: { ToggledHold: ($) => !$.model },
   view: (h, held) =>
     h.div.attr("data-prevent-idle", held ? "wall-hold" : undefined).children(
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         label: held ? "Release page hold" : "Hold this page",
         icon: held ? pinFilled : pin,
         variant: held ? "primary" : "secondary",

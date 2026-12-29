@@ -40,7 +40,6 @@ import { ForwardToSelect } from "#components/forward-to-select";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { guardConfirmationPress } from "#components/confirmation-press";
-import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import "./rewards-settings.css";
@@ -923,7 +922,8 @@ function AccountView(h: RewardsH, model: Model) {
             .ref(AccountHeading)
             .attr("tabindex", "-1")
             .children("Member stars and goals"),
-          IconButton(h, {
+          Button(h, {
+            iconOnly: true,
             label: "Refresh rewards",
             icon: refreshCw,
             variant: "quiet",
@@ -1085,7 +1085,8 @@ function CatalogView(h: RewardsH, model: Model) {
       }),
     );
 
-  const add = IconButton(h, {
+  const add = Button(h, {
+    iconOnly: true,
     label: "Add reward",
     icon: plus,
     disabled: editing || rewards === undefined,
@@ -1228,7 +1229,8 @@ function CatalogView(h: RewardsH, model: Model) {
       onPress: Message.ReviewedRedemption({ id }),
     });
 
-    const edit = IconButton(h, {
+    const edit = Button(h, {
+      iconOnly: true,
       label: "Edit reward",
       icon: pencil,
       disabled: editing || rewards === undefined,
@@ -1590,7 +1592,8 @@ function RewardsView(h: RewardsH, model: Model) {
       ? h.id(`review-${finalReviewId}`)
       : toggleId;
 
-  const toggle = IconButton(h, {
+  const toggle = Button(h, {
+    iconOnly: true,
     key: "toggle",
     id: toggleId,
     label: "Manage rewards",

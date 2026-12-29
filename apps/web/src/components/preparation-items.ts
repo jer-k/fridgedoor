@@ -25,9 +25,7 @@ import { Button } from "./ui/button.ts";
 import { CheckRow } from "./ui/check-row.ts";
 import { Dialog } from "./ui/dialog.ts";
 import { HiddenText } from "./ui/hidden-text.ts";
-import { IconButton } from "./ui/icon-button.ts";
 import { refreshCw } from "./ui/icons/refresh-cw.ts";
-import { LinkButton } from "./ui/link-button.ts";
 import { ListRow } from "./ui/list-row.ts";
 import { Row } from "./ui/row.ts";
 import { Stack } from "./ui/stack.ts";
@@ -309,7 +307,8 @@ export const PreparationItemsNoDeps = Html.component({
       zoneReviewBlocked({ timeZone: outcome.timeZone, version: attemptVersion }, h.props);
 
     const refresh = (label: string) =>
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         label,
         icon: refreshCw,
         disabled: saving || waiting,
@@ -413,7 +412,8 @@ export const PreparationItemsNoDeps = Html.component({
                 onPress: PreparationItemsMessage.ClickedReviewChecklist(),
                 disabled: waiting || readOnly || checklist === null,
               }),
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 label: "Retry completion change",
                 icon: refreshCw,
                 onPress: PreparationItemsMessage.ClickedRetryCompletion(),
@@ -447,7 +447,7 @@ export const PreparationItemsNoDeps = Html.component({
         ],
         actions: (close) => [
           Button(h, { label: "Close", part: close, disabled: saving }),
-          LinkButton(h, { label: "Open Tasks", href: taskBoardHref, variant: "primary" }),
+          Button(h, { label: "Open Tasks", href: taskBoardHref, variant: "primary" }),
         ],
       }),
     );

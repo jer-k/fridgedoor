@@ -16,7 +16,6 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Button } from "../components/ui/button.ts";
 import { Field } from "../components/ui/field.ts";
 import { Heading } from "../components/ui/heading.ts";
-import { IconButton } from "../components/ui/icon-button.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
 import { Input } from "../components/ui/input.ts";
 import { Row } from "../components/ui/row.ts";
@@ -322,7 +321,8 @@ export const EventTravelEditorNoDeps = Html.component({
                 tone: "danger",
                 children: ["Couldn’t load the latest travel time."],
               }),
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 label: "Retry travel time",
                 icon: refreshCw,
                 pending: retrying,
@@ -444,7 +444,8 @@ export const EventTravelEditorNoDeps = Html.component({
                       onPress: Message.ClickedUseLatest(),
                     }),
                   issue === "unconfirmed" &&
-                    IconButton(h, {
+                    Button(h, {
+                      iconOnly: true,
                       label: "Retry save",
                       icon: refreshCw,
                       onPress: Message.ClickedRetrySave(),

@@ -16,7 +16,7 @@ import {
   TrackOverlayKeyboard,
   TrackOverlayScroll,
 } from "./internal/dialog-panel.ts";
-import { IconButton } from "./icon-button.ts";
+import { Button } from "./button.ts";
 import { x } from "./icons/x.ts";
 import { watchSheet } from "./internal/sheet-gesture.ts";
 import "./sheet.css";
@@ -156,7 +156,8 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
                       .attr("dir", "auto")
                       .children(description),
                 ),
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 label: "Close",
                 icon: x,
                 part: drawer.close,

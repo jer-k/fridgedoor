@@ -5,7 +5,6 @@ import { DirectionProvider } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { CalendarPager } from "../../src/components/calendar-pager.ts";
 import { Button } from "../../src/components/ui/button.ts";
-import { IconButton } from "../../src/components/ui/icon-button.ts";
 import { chevronLeft } from "../../src/components/ui/icons/chevron-left.ts";
 import { chevronRight } from "../../src/components/ui/icons/chevron-right.ts";
 
@@ -55,13 +54,15 @@ const CalendarPagerExample = Html.component({
             h.div
               .style({ display: "flex", gap: "var(--fd-orchard-gap)", marginBlockEnd: "1rem" })
               .children(
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   label: "Previous month",
                   icon: direction === "rtl" ? chevronRight : chevronLeft,
                   disabled: index === 0,
                   onPress: Message.PressedPeriodControl({ index: index - 1 }),
                 }),
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   label: "Next month",
                   icon: direction === "rtl" ? chevronLeft : chevronRight,
                   disabled: index === max,

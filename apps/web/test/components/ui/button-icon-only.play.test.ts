@@ -2,16 +2,16 @@ import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
-import { IconButtonCases } from "./icon-button.cases.ts";
+import { ButtonIconOnlyCases } from "./button-icon-only.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
 const status = HtmlLocator.role("status");
 
-describe("IconButton in a real host", () => {
+describe("Icon-only Button in a real host", () => {
   it.effect("keeps focus when a press reaches the last week", () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.fromCase(IconButtonCases.week);
+      const play = yield* HtmlPlay.fromCase(ButtonIconOnlyCases.week);
       const next = button("Next week");
 
       yield* play.click(next);
@@ -27,7 +27,7 @@ describe("IconButton in a real host", () => {
 
   it.effect("opens and closes a real Dialog as its trigger", () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.fromCase(IconButtonCases.dialog);
+      const play = yield* HtmlPlay.fromCase(ButtonIconOnlyCases.dialog);
       const trigger = button("List options");
 
       yield* play.expect(trigger).toHaveAttributes({
@@ -36,7 +36,7 @@ describe("IconButton in a real host", () => {
       });
       yield* play.click(trigger);
       yield* play.expect(trigger).toHaveAttribute("aria-expanded", "true");
-      yield* play.expect(trigger).toHaveAttribute("class", /\bfd-ui-icon-button\b/);
+      yield* play.expect(trigger).toHaveAttribute("data-icon-only", "");
       yield* play.click(button("Done"));
       yield* play.expect(trigger).toHaveAttribute("aria-expanded", "false");
     }).pipe(Effect.provide(TestHost.layer())),

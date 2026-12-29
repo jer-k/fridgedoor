@@ -1,4 +1,3 @@
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
@@ -288,7 +287,8 @@ export const AdminPageNoDeps = Html.component({
               pending: loading,
               onPress: Message.RequestedAccess(),
             })
-          : IconButton(h, {
+          : Button(h, {
+              iconOnly: true,
               key: authorized && guide !== null && guide !== "name" ? "step-refresh" : "refresh",
               id: retry,
               label: "Refresh access",

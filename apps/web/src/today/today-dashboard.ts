@@ -19,7 +19,6 @@ import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Icon } from "#components/ui/icon";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { x } from "#components/ui/icons/x";
@@ -858,7 +857,8 @@ export const TodayDashboardNoDeps = Html.component({
       choreMessage(
         "chore-zone-error",
         "The household time zone changed. Review today’s refreshed chores before trying again.",
-        IconButton(h, {
+        Button(h, {
+          iconOnly: true,
           icon: choreTimeZoneBlocked ? refreshCw : x,
           label: choreTimeZoneBlocked ? "Refresh time zone" : "Dismiss time zone alert",
           disabled: readWaiting(chores),
@@ -882,7 +882,8 @@ export const TodayDashboardNoDeps = Html.component({
             overdue
               ? "Chore saved. The list hasn’t refreshed yet."
               : "Couldn’t load today’s chores.",
-            IconButton(h, {
+            Button(h, {
+              iconOnly: true,
               icon: refreshCw,
               label: "Retry chores",
               disabled: readWaiting(chores) && !overdue,
@@ -897,7 +898,8 @@ export const TodayDashboardNoDeps = Html.component({
         : choreMessage(
             "chore-write-error",
             choreWriteErrors[choreError.reason],
-            IconButton(h, {
+            Button(h, {
+              iconOnly: true,
               icon: x,
               label: "Dismiss chore alert",
               onPress: Message.DismissedChoreError(),
@@ -951,7 +953,7 @@ export const TodayDashboardNoDeps = Html.component({
     const knownDinner = shownReadValue(dinner);
 
     const retrySection = (label: string, retry: typeof Message.Type) =>
-      IconButton(h, { icon: refreshCw, label, onPress: retry });
+      Button(h, { iconOnly: true, icon: refreshCw, label, onPress: retry });
 
     const failedSection = (label: string, action: string, retry: typeof Message.Type) =>
       SummaryCard(
@@ -1136,7 +1138,8 @@ export const TodayDashboardNoDeps = Html.component({
                   element: h.p.attr("role", "alert"),
                   children: ["Couldn’t load household members."],
                 }),
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   label: "Retry members",
                   icon: refreshCw,
                   pending: retryingMembers,
@@ -1236,7 +1239,8 @@ export const TodayDashboardNoDeps = Html.component({
               locale,
               owner: heroOwnerId == null ? undefined : rosterById.get(heroOwnerId),
               illustrated: widgets === undefined,
-              action: IconButton(h, {
+              action: Button(h, {
+                iconOnly: true,
                 id: heroTriggerId,
                 key: heroTriggerId,
                 label: "View event details",

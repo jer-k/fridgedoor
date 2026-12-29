@@ -2,7 +2,6 @@ import { Heading } from "#components/ui/heading";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { ColorPicker } from "#components/ui/color-picker";
-import { IconButton } from "#components/ui/icon-button";
 import { pencil } from "#components/ui/icons/pencil";
 import { plus } from "#components/ui/icons/plus";
 import { SetupProgress } from "./setup-progress.ts";
@@ -329,7 +328,8 @@ export const HouseholdSettingsNoDeps = Html.component({
                     .class("member-colour")
                     .attr("aria-hidden", "true")
                     .style({ backgroundColor: member.colour }),
-                  trailing: IconButton(h, {
+                  trailing: Button(h, {
+                    iconOnly: true,
                     label: `Edit ${member.name}`,
                     icon: pencil,
                     disabled: draft !== null,
@@ -357,7 +357,8 @@ export const HouseholdSettingsNoDeps = Html.component({
       message: error === null || error === missingName ? undefined : error,
     });
 
-    const addButton = IconButton(h, {
+    const addButton = Button(h, {
+      iconOnly: true,
       label: "Add member",
       icon: plus,
       part: pressWithId((id) => Message.ClickedAddMember({ id })),

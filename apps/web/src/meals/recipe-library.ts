@@ -1,4 +1,3 @@
-import { LinkButton } from "#components/ui/link-button";
 import { Badge } from "#components/ui/badge";
 import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
@@ -144,7 +143,7 @@ function RecipeCard(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat, h
     onPress: Message.OpenedMealEditor({ meal, triggerId: editId }),
   });
 
-  const view = LinkButton(h, {
+  const view = Button(h, {
     label: "View recipe",
     accessibleLabel: `View recipe for ${meal.name}`,
     id: triggerId,

@@ -3,7 +3,6 @@ import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import {
   GetRecognitionReview,
@@ -539,7 +538,8 @@ export const RecognitionSettingsNoDeps = Html.component({
 
     const loadError = failed && h.div.key("load-error").children(loadAlert);
 
-    const refreshButton = IconButton(h, {
+    const refreshButton = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       variant: "quiet",
       label: "Refresh",
@@ -613,7 +613,8 @@ export const RecognitionSettingsNoDeps = Html.component({
       onOpen: Message.RequestedOpenReview(),
       onClose: Message.RequestedCloseReview(),
       trigger: (part) => {
-        const trigger = IconButton(h, {
+        const trigger = Button(h, {
+          iconOnly: true,
           label: "Review stars",
           icon: chevronRight,
           variant: "quiet",

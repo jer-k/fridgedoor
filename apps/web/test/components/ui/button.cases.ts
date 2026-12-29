@@ -7,14 +7,20 @@ import { Button, buttonVariants, pressWithId } from "../../../src/components/ui/
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
+import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
+import { externalLink } from "../../../src/components/ui/icons/external-link.ts";
+import { pencil } from "../../../src/components/ui/icons/pencil.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
 import { trash2 } from "../../../src/components/ui/icons/trash-2.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { Menu } from "../../../src/components/ui/menu.ts";
 import { Popover } from "../../../src/components/ui/popover.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
+import { Toolbar } from "../../../src/components/ui/toolbar.ts";
 import { iconGlyphs } from "./icons.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
+
+export { ButtonIconOnlyCases } from "./button-icon-only.ts";
 
 const Message = UiSchema.TaggedEnum({
   PressedButton: {},
@@ -33,16 +39,26 @@ const model = Schema.Struct({
 
 const init = () => ({ presses: 0, open: false, byMessage: false, draftId: null });
 
+const tasksHref = "#button-tasks";
+
 const dialogExample = <M>(
   h: Html.H<M>,
-  options: { readonly open: boolean; readonly onOpen: M; readonly onClose: M },
+  options: {
+    readonly open: boolean;
+    readonly onOpen: M;
+    readonly onClose: M;
+    readonly iconOnly?: boolean | undefined;
+  },
 ) =>
   Dialog(h, {
     id: "button-settings",
     open: options.open,
     onOpen: options.onOpen,
     onClose: options.onClose,
-    trigger: (part) => Button(h, { label: "Open settings", part }),
+    trigger: (part) =>
+      options.iconOnly === true
+        ? Button(h, { iconOnly: true, icon: ellipsis, label: "Open settings", part })
+        : Button(h, { label: "Open settings", part }),
     title: "Settings",
     children: [h.p.class("m-0").children("A button can open a dialog and close it again.")],
     actions: (close) => [Button(h, { label: "Close", variant: "primary", part: close })],
@@ -77,9 +93,13 @@ export const ButtonExample = Html.component({
     variant: Schema.optional(Schema.Literals(["primary", "secondary", "quiet", "danger"])),
     size: Schema.optional(Schema.Literals(["standard", "compact"])),
     icon: Schema.optional(Schema.String),
+    iconOnly: Schema.optional(Schema.Boolean),
     trailingIcon: Schema.optional(Schema.String),
     accessibleLabel: Schema.optional(Schema.String),
+    href: Schema.optional(Schema.String),
+    newTab: Schema.optional(Schema.Boolean),
     disabled: Schema.optional(Schema.Boolean),
+    keepFocusWhenDisabled: Schema.optional(Schema.Boolean),
     pending: Schema.optional(Schema.Boolean),
     opensDialog: Schema.optional(Schema.Boolean),
     kitTrigger: Schema.optional(Schema.Boolean),
@@ -108,51 +128,93 @@ export const ButtonExample = Html.component({
       variant = "secondary",
       accessibleLabel,
       disabled,
+      href,
+      iconOnly,
+      newTab,
       pending,
       opensDialog,
+      size,
     } = h.props;
 
-    return h.div.class("fd-showcase p-4").children(
-      h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
-        h.props.newDraft === true
-          ? Button(h, {
-              label: "New draft",
-              disabled,
-              variant,
-              part: pressWithId((id) => Message.OpenedByMessage({ id })),
-              opensDialog: true,
-              controls: "button-rename",
-            })
-          : h.props.kitTrigger === true
-            ? dialogExample(h, {
-                open,
-                onOpen: Message.OpenedDialog(),
-                onClose: Message.ClosedDialog(),
-              })
-            : h.div.children(
-                Button(h, {
-                  label,
-                  variant,
-                  size: h.props.size,
-                  accessibleLabel,
-                  disabled,
-                  pending,
-                  opensDialog,
-                  icon: iconGlyphs.get(h.props.icon ?? ""),
-                  trailingIcon: iconGlyphs.get(h.props.trailingIcon ?? ""),
-                  onPress:
-                    opensDialog === true ? Message.OpenedByMessage({}) : Message.PressedButton(),
-                }),
-              ),
-      ),
-      (opensDialog === true || h.props.newDraft === true) &&
-        messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage(), draftId }),
-      h.output(draftId === null ? `Presses: ${presses}` : `Draft: ${draftId.slice(0, 8)}`),
-    );
+    const icon = iconGlyphs.get(h.props.icon ?? "");
+    const trailingIcon = iconGlyphs.get(h.props.trailingIcon ?? "");
+    const onPress = opensDialog === true ? Message.OpenedByMessage({}) : Message.PressedButton();
+
+    const example = () => {
+      if (h.props.newDraft === true)
+        return Button(h, {
+          label: "New draft",
+          disabled,
+          variant,
+          part: pressWithId((id) => Message.OpenedByMessage({ id })),
+          opensDialog: true,
+          controls: "button-rename",
+        });
+
+      if (h.props.kitTrigger === true)
+        return dialogExample(h, {
+          open,
+          onOpen: Message.OpenedDialog(),
+          onClose: Message.ClosedDialog(),
+          iconOnly,
+        });
+
+      if (href !== undefined)
+        return Button(h, {
+          href,
+          newTab,
+          label,
+          variant: variant === "danger" ? "secondary" : variant,
+          size,
+          accessibleLabel,
+          icon,
+          trailingIcon,
+        });
+
+      if (iconOnly === true)
+        return Button(h, {
+          iconOnly: true,
+          label,
+          variant,
+          size,
+          icon: icon ?? ellipsis,
+          disabled,
+          keepFocusWhenDisabled: h.props.keepFocusWhenDisabled,
+          pending,
+          opensDialog,
+          onPress,
+        });
+
+      return Button(h, {
+        label,
+        variant,
+        size,
+        accessibleLabel,
+        disabled,
+        pending,
+        opensDialog,
+        icon,
+        trailingIcon,
+        onPress,
+      });
+    };
+
+    return h.div
+      .class("fd-showcase p-4")
+      .children(
+        h.div
+          .class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row")
+          .children(h.div.children(example())),
+        (opensDialog === true || h.props.newDraft === true) &&
+          messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage(), draftId }),
+        h.output(draftId === null ? `Presses: ${presses}` : `Draft: ${draftId.slice(0, 8)}`),
+      );
   },
 });
 
 const plain = { label: "Save", variant: "secondary" as const };
+
+const tasksLink = { label: "Open tasks", href: tasksHref, variant: "secondary" as const };
 
 export const buttonExamples = {
   gallery: { props: { gallery: true } },
@@ -164,10 +226,22 @@ export const buttonExamples = {
     props: { label: "Add dinner", variant: "primary", icon: "plus", trailingIcon: "chevron-right" },
   },
   compact: { props: { ...plain, size: "compact", icon: "plus" } },
+  iconOnly: { props: { iconOnly: true, label: "More", icon: "ellipsis" } },
+  link: { props: tasksLink },
+  linkRepeated: { props: { ...tasksLink, label: "Open", accessibleLabel: "Open Tacos" } },
+  linkNewTab: {
+    props: {
+      ...tasksLink,
+      label: "Weather data",
+      newTab: true,
+      trailingIcon: "external-link",
+    },
+  },
   repeated: { props: { label: "Edit", variant: "secondary", accessibleLabel: "Edit Tacos" } },
   disabled: { props: { ...plain, disabled: true } },
   pending: { props: { label: "Save dinner", variant: "primary", pending: true } },
   dialog: { props: { ...plain, kitTrigger: true } },
+  iconDialog: { props: { ...plain, kitTrigger: true, iconOnly: true } },
   newDraft: { props: { ...plain, newDraft: true } },
   disabledDraft: { props: { ...plain, newDraft: true, disabled: true } },
   opensDialog: { props: { label: "Rename", variant: "secondary", opensDialog: true } },
@@ -382,6 +456,17 @@ const buttonGallery = (
       Button(h, { key: variant, label: captions[variant], variant, onPress: press, ...state }),
     );
 
+  const compactActions = [
+    Button(h, { label: "Compact", icon: plus, size: "compact", onPress: press }),
+    Button(h, {
+      label: "Open tasks",
+      trailingIcon: chevronRight,
+      href: tasksHref,
+      size: "compact",
+    }),
+    Button(h, { iconOnly: true, label: "More", icon: ellipsis, size: "compact", onPress: press }),
+  ];
+
   return h.div
     .class("fd-showcase mx-auto box-border w-full max-w-5xl p-4 text-body sm:p-6")
     .children(
@@ -390,7 +475,12 @@ const buttonGallery = (
         h,
         "Sizes (compact on desktop only)",
         Button(h, { label: "Standard", size: "standard", onPress: press }),
-        Button(h, { label: "Compact", size: "compact", onPress: press }),
+        h.div.class("min-w-0 max-w-full").children(
+          Toolbar(h, {
+            label: "Compact actions",
+            start: compactActions,
+          }),
+        ),
       ),
       ShowcaseRow(
         h,
@@ -399,8 +489,54 @@ const buttonGallery = (
         Button(h, { label: "Next week", trailingIcon: chevronRight, onPress: press }),
         Button(h, { label: "Remove", variant: "danger", icon: trash2, onPress: press }),
       ),
-      ShowcaseRow(h, "Disabled", ...each({ disabled: true })),
-      ShowcaseRow(h, "Pending", ...each({ pending: true })),
+      ShowcaseRow(
+        h,
+        "Icon only",
+        Button(h, {
+          iconOnly: true,
+          label: "Add chore",
+          variant: "primary",
+          icon: plus,
+          onPress: press,
+        }),
+        Button(h, { iconOnly: true, label: "Edit dinner", icon: pencil, onPress: press }),
+        Button(h, {
+          iconOnly: true,
+          label: "More actions",
+          variant: "quiet",
+          icon: ellipsis,
+          onPress: press,
+        }),
+      ),
+      ShowcaseRow(
+        h,
+        "Links",
+        Button(h, { label: "See tasks", href: tasksHref, variant: "primary" }),
+        Button(h, {
+          label: "Open",
+          href: tasksHref,
+          accessibleLabel: "Open Tacos",
+        }),
+        Button(h, {
+          label: "Weather data",
+          href: "https://open-meteo.com/",
+          variant: "quiet",
+          trailingIcon: externalLink,
+          newTab: true,
+        }),
+      ),
+      ShowcaseRow(
+        h,
+        "Disabled",
+        ...each({ disabled: true }),
+        Button(h, { iconOnly: true, label: "More options", icon: ellipsis, disabled: true }),
+      ),
+      ShowcaseRow(
+        h,
+        "Pending",
+        ...each({ pending: true }),
+        Button(h, { iconOnly: true, label: "Adding dinner", icon: plus, pending: true }),
+      ),
       ShowcaseRow(
         h,
         "Opens a dialog",

@@ -1,5 +1,5 @@
 import { Card } from "#components/ui/card";
-import { IconButton } from "#components/ui/icon-button";
+import { Button } from "#components/ui/button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Row } from "#components/ui/row";
 import { Text } from "#components/ui/text";
@@ -189,7 +189,8 @@ export const TodayPageNoDeps = Html.component({
                 ],
               }),
               failed &&
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   label: "Retry layout",
                   icon: refreshCw,
                   disabled: readWaiting(result),

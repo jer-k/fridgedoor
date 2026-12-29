@@ -16,7 +16,6 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { pencil } from "#components/ui/icons/pencil";
 import { Row } from "#components/ui/row";
@@ -588,7 +587,8 @@ export const SharedListPanelNoDeps = Html.component({
         });
       });
 
-    const retryList = IconButton(h, {
+    const retryList = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       label: "Try again to load this list",
       ref: RetryListButton,
@@ -604,7 +604,8 @@ export const SharedListPanelNoDeps = Html.component({
 
     const renameButton =
       list &&
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         icon: pencil,
         label: "Rename list",
         ref: RenameButton,

@@ -1,10 +1,8 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { readWaiting } from "#queries/retry-failed-read";
 import { RecipePage, RecipeReturn } from "../meals/recipe-page.ts";
-import { LinkButton } from "#components/ui/link-button";
 import { Row } from "#components/ui/row";
 import { chevronLeft } from "#components/ui/icons/chevron-left";
-import { IconButton } from "#components/ui/icon-button";
 import { ellipsis } from "#components/ui/icons/ellipsis";
 import { pencil } from "#components/ui/icons/pencil";
 import { plus } from "#components/ui/icons/plus";
@@ -207,7 +205,8 @@ function DinnerActions(
   const edit = Message.OpenedDinnerEditor({ day, triggerId });
 
   if (dinner === null) {
-    return IconButton(h, {
+    return Button(h, {
+      iconOnly: true,
       id: triggerId,
       icon: plus,
       label: `Add dinner for ${label}`,
@@ -246,7 +245,7 @@ function DinnerActions(
   }
 
   return [
-    LinkButton(h, {
+    Button(h, {
       id: recipeId,
       label: "View recipe",
       accessibleLabel: `View recipe for dinner on ${label}`,
@@ -259,7 +258,8 @@ function DinnerActions(
       onClose: Message.ChangedDinnerMenu({ menu: null }),
       align: "end",
       trigger: (part) =>
-        IconButton(h, {
+        Button(h, {
+          iconOnly: true,
           id: triggerId,
           label: `Dinner actions for ${label}`,
           icon: ellipsis,
@@ -824,7 +824,7 @@ export const MealsPageNoDeps = Html.component({
       return page.children(
         reportReadOutage(h, [meals]),
         Row(h, {
-          children: [LinkButton(h, { label: "Meals", icon: chevronLeft, href: recipeHref() })],
+          children: [Button(h, { label: "Meals", icon: chevronLeft, href: recipeHref() })],
         }),
         Stack(h, {
           element: h.section.attr("aria-label", "Recipe").onMount(

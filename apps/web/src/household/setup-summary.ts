@@ -1,10 +1,8 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Button } from "#components/ui/button";
 import { Icon } from "#components/ui/icon";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
-import { LinkButton } from "#components/ui/link-button";
 import { List, ListRow } from "#components/ui/list-row";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
@@ -107,7 +105,8 @@ export const SetupSummaryNoDeps = Html.component({
       ],
     });
 
-    const retry = IconButton(h, {
+    const retry = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       key: "retry",
       label: "Try again to load members and calendars",
@@ -121,7 +120,7 @@ export const SetupSummaryNoDeps = Html.component({
       onPress: Message.ClosedGuide(),
     });
 
-    const finish = LinkButton(h, {
+    const finish = Button(h, {
       key: "finish",
       label: "Finish",
       accessibleLabel: "Finish and open Today",

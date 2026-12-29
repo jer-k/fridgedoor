@@ -214,8 +214,9 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 - **Keep button labels short and clear**
   - Omit words the surrounding heading already supplies. Prefer one or two words.
-  - Use an `IconButton` when the action is clear in context. A plus on a Calendars card can mean
-    “Add calendar”. Give the button that full accessible name. Use a chevron when a card only opens something.
+  - Use `Button` with `iconOnly: true` when the action is clear in context. A plus on a Calendars
+    card can mean “Add calendar”. Give it that full `label`. Use a chevron when a card only opens something.
+  - Pass `href` to `Button` for navigation so it renders a native link.
   - Keep visible words for Save, Cancel, Discard, destructive actions, the main action and anything
     a symbol alone leaves open to interpretation.
   - Buttons repeated down a list or a column of cards are the same size and line up on the right.

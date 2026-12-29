@@ -102,15 +102,12 @@ progress. Test native availability with `toBeDisabled()` and check
 A button that opens a dialog with `part: dialog.trigger` says so itself. When
 `onPress` sends the message that opens one, add `opensDialog: true`.
 
-A disabled `IconButton` also uses native `disabled` by default. Its
-`keepFocusWhenDisabled` option uses `aria-disabled` to preserve a keyboard
-position, for example when a date navigator reaches its last month.
+For icon-only actions, `keepFocusWhenDisabled` uses `aria-disabled` to
+preserve a keyboard position, for example when a date navigator reaches
+its last month. For a disclosure, pass `expanded` and `controls` and choose
+the icon for each state, such as `chevronUp` while the section is open.
 
-`IconButton` takes `expanded`, `controls` and `opensDialog` as `Button` does,
-with `onPress` only. It draws nothing different for them: pass another icon,
-such as `chevronUp`, while the section is open.
-
-For a fresh draft on each activation of a Button or IconButton, pass
+For a fresh draft on each activation of a Button, pass
 `part: pressWithId((id) => Message.ClickedAddMember({ id }))`. This makes a
 UUID when someone presses the button. Keep that ID for the life of the draft,
 including retries. A Button whose custom part opens a dialog can set
@@ -185,8 +182,24 @@ when it would otherwise spill out of the badge.
 
 Use the default secondary variant for everyday actions. Reserve primary
 for the main action, quiet for low-emphasis choices and danger for a
-destructive action. Use an IconButton for a familiar action that needs
-no visible label and a LinkButton for navigation.
+destructive action. Choose the options by what the user will do.
+
+```ts
+Button(h, { label: "Save", type: "submit", variant: "primary" });
+Button(h, { label: "Add calendar", icon: plus, iconOnly: true, part: dialog.trigger });
+Button(h, { label: "Open tasks", href: AppRoute.Tasks.href() });
+```
+
+An action renders a native button. Use `icon` or `trailingIcon` alongside a
+visible label. For a familiar action, `iconOnly: true` requires an `icon` and
+uses `label` as its accessible name. Keep words visible for destructive
+actions and for the main action.
+
+With `href`, Button renders a native link. The browser can copy its address
+or open it in another tab. Use `newTab: true` to open a new tab and include
+that detail in the accessible name. Links support primary, secondary and
+quiet variants. They exclude press handlers, kit parts, form actions,
+disabled and pending states.
 
 The [control sizes](#density) distinguish the visible face from the
 area that accepts a press. A standard Button has a 36px face and
@@ -326,17 +339,17 @@ default root size. A control can grow to accommodate its content.
 
 | Action   | Minimum face | Minimum hit area | Side padding | Vertical padding | Label | Icon |
 | -------- | -----------: | ---------------: | -----------: | ---------------: | ----: | ---: |
-| Compact  |           36 |               36 |           12 |                6 |    14 |   16 |
+| Compact  |           32 |               32 |           12 |                6 |    14 |   16 |
 | Standard |           36 |               44 |           12 |                6 |    16 |   20 |
 | Wall     |           56 |               56 |           24 |               10 |    22 |   28 |
 
-Request `size: "compact"` on a secondary `Button`, `IconButton` or
-`LinkButton` in a dense desktop toolbar. A compact scope uses
+Request `size: "compact"` on a secondary Button in a dense desktop toolbar.
+A compact scope uses
 `data-density="compact"`. Compact sizing requires a viewport at least
 64rem wide, a fine pointer with hover and no coarse pointer. Touch devices
 and smaller screens keep standard targets. Wall sizing takes precedence.
-Standard LinkButton and IconButton faces remain 40px high inside a 44px target.
-An icon-only action keeps a square hit area.
+Text actions, icon-only actions and links share these heights. An icon-only
+action has a square face and hit area with no label padding.
 
 Card spacing is independent of input. A standard Card has 16px padding
 and a 12px gap. `density: "compact"` gives a Card 12px padding and an 8px

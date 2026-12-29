@@ -11,7 +11,6 @@ import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Text } from "#components/ui/text";
 import { EmptyState } from "#components/ui/empty-state";
-import { IconButton } from "#components/ui/icon-button";
 import { Checkbox } from "#components/ui/checkbox";
 import { ellipsis } from "#components/ui/icons/ellipsis";
 import { Menu } from "#components/ui/menu";
@@ -1124,7 +1123,8 @@ const SlotControls = (h: BoardHtml, current: Slot, row: BoardRow, context: RowCo
                 : TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
               onClose: TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
               trigger: (part) =>
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   label: `Actions for ${label}`,
                   icon: ellipsis,
                   variant: "quiet",
@@ -2061,7 +2061,8 @@ export const TaskBoardNoDeps = Board.make({
     const failure =
       model.moveError ?? (model.error === null ? null : completionErrors[model.error]);
 
-    const dismiss = IconButton(h, {
+    const dismiss = Button(h, {
+      iconOnly: true,
       label: "Dismiss error",
       icon: x,
       onPress: TaskBoardMessage.DismissedError(),

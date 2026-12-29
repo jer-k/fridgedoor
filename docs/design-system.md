@@ -108,8 +108,9 @@ The [density scale](component-library.md#density) sets the sizes. A standard
 tablet keeps the same 36px title as a phone at the default text setting.
 
 Keep button labels to one or two words when possible. Omit context the
-heading already supplies. Use a quiet `IconButton` when the symbol is clear
-and give it a complete accessible name such as “Edit Kit”. Keep the main
+heading already supplies. Use a quiet [Button](component-library.md#button) with
+`iconOnly: true` when the symbol is clear. Give it a complete accessible
+name such as “Edit Kit”. Keep the main
 action, Save, Cancel, Discard and destructive actions in words. Use the
 existing [Lucide glyphs](component-library.md#icons) for arrows and
 checkmarks. Hide decorative glyphs from assistive technology.
@@ -134,7 +135,7 @@ The last control must scroll clear of fixed navigation.
 At standard density a Button can look 36px tall and still reserve 44px for
 taps. Wall controls keep at least 56px. Request [compact controls](component-library.md#density)
 for secondary desktop actions when a tighter layout helps. They use a
-36px target only on sufficiently wide screens with a fine, hovering pointer
+32px target only on sufficiently wide screens with a fine, hovering pointer
 and no coarse pointer. Keep the default for primary actions. Check
 the [chip hit areas](component-library.md#density) separately. Wall density
 can appear on a narrow screen. Screen width alone never selects a type role.

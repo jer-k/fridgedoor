@@ -30,7 +30,6 @@ import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { AllowanceHistory, ListAllowances, ReviewAllowances } from "../queries/allowances.ts";
 import { AllowancesApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import "./allowance-settings.css";
@@ -600,7 +599,12 @@ const reviewButton = <const Label extends string>(
   };
 
   if (Draft.guards.Weekly(draft) || Draft.guards.Chore(draft))
-    return IconButton(h, { ...trigger, icon: pencil, label: options.accessibleLabel ?? label });
+    return Button(h, {
+      iconOnly: true,
+      ...trigger,
+      icon: pencil,
+      label: options.accessibleLabel ?? label,
+    });
 
   return Button(h, { ...trigger, label, accessibleLabel: options.accessibleLabel });
 };
@@ -1294,7 +1298,12 @@ function allowanceView(h: AllowanceView, model: Model) {
       tone: "danger",
       live: true,
       message,
-      action: IconButton(h, { label: action, icon: refreshCw, onPress: Message.Refreshed() }),
+      action: Button(h, {
+        iconOnly: true,
+        label: action,
+        icon: refreshCw,
+        onPress: Message.Refreshed(),
+      }),
     });
 
   const loading = (message: string) =>
@@ -1317,7 +1326,8 @@ function allowanceView(h: AllowanceView, model: Model) {
         }),
     });
 
-  const toggle = IconButton(h, {
+  const toggle = Button(h, {
+    iconOnly: true,
     label: "Manage allowances",
     icon: model.open ? chevronUp : chevronDown,
     variant: "quiet",

@@ -92,7 +92,7 @@ for (const [id, title] of [
       ).toBeVisible();
       const readings = example.locator("#layout .fd-readings");
       await expect(readings).toContainText(wall ? "Padding24px" : "Padding16px");
-      await expect(readings).toContainText(wall ? "Button face56px" : "Button face40px");
+      await expect(readings).toContainText(wall ? "Button face56px" : "Button face36px");
       await example.getByRole("radio", { name: "Compact" }).click();
       await expect(readings).toContainText(wall ? "Padding24px" : "Padding12px");
       await expect(readings).toContainText(wall ? "Hit area56px square" : "Hit area44px square");

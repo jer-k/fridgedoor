@@ -7,7 +7,6 @@ import { Button } from "../../../../src/components/ui/button.ts";
 import { Card } from "../../../../src/components/ui/card.ts";
 import { Checkbox } from "../../../../src/components/ui/checkbox.ts";
 import { Dialog } from "../../../../src/components/ui/dialog.ts";
-import { IconButton } from "../../../../src/components/ui/icon-button.ts";
 import { refreshCw } from "../../../../src/components/ui/icons/refresh-cw.ts";
 import { Menu } from "../../../../src/components/ui/menu.ts";
 import { SegmentedControl } from "../../../../src/components/ui/segmented-control.ts";
@@ -183,7 +182,8 @@ const layout = (h: Html.H<Message>, { show, compact, alternate, values: v }: Mod
           title: "Dinner",
           density: compact ? "compact" : "standard",
           headingLevel: 3,
-          action: IconButton(h, {
+          action: Button(h, {
+            iconOnly: true,
             label: "Change dinner",
             size: compact ? "compact" : "standard",
             icon: refreshCw,

@@ -5,7 +5,6 @@ import { Checkbox } from "#components/ui/checkbox";
 import { Dialog } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronDown } from "#components/ui/icons/chevron-down";
 import { chevronUp } from "#components/ui/icons/chevron-up";
 import { gripVertical } from "#components/ui/icons/grip-vertical";
@@ -383,7 +382,8 @@ export const TodayLayoutEditorNoDeps = Html.component({
                 const label = labels[id];
 
                 const move = (step: -1 | 1) =>
-                  IconButton(h, {
+                  Button(h, {
+                    iconOnly: true,
                     icon: step < 0 ? chevronUp : chevronDown,
                     label: `Move ${label} ${step < 0 ? "up" : "down"}`,
                     keepFocusWhenDisabled: true,
@@ -421,7 +421,8 @@ export const TodayLayoutEditorNoDeps = Html.component({
                             Row(h, {
                               gap: "xsmall",
                               children: [
-                                IconButton(h, {
+                                Button(h, {
+                                  iconOnly: true,
                                   icon: gripVertical,
                                   label: `Drag ${label}`,
                                   disabled: locked,

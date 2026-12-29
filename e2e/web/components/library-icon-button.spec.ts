@@ -9,7 +9,7 @@ const sizes = [
 ];
 
 const open = async (page: Page, density: string) => {
-  await page.goto(`${workbenchURL}LibraryIconButtonExample/lockable?bare`);
+  await page.goto(`${workbenchURL}ButtonIconOnlyExample/lockable?bare`);
   const trigger = page.getByRole("button", { name: "List options" });
 
   await expect(trigger).toBeVisible();

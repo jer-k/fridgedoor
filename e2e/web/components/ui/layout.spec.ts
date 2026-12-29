@@ -218,78 +218,104 @@ test("keeps Calendar options whole and selectable at 320px with 200% text", asyn
   await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
 });
 
-test("compact actions keep larger targets on touch and in wall density", async ({
+test("compact actions share the hit size and face across inputs and densities", async ({
   browser,
   page,
 }) => {
   const viewport = { width: 1280, height: 900 };
 
-  await page.setViewportSize(viewport);
-  const touch = page.getByRole("button", { name: "Save" });
+  const compactActions = (page: Page) => {
+    const group = page.getByRole("group", { name: "Compact actions" });
+    const actionButton = group.getByRole("button", { name: "Compact" });
+    const link = group.getByRole("link", { name: "Open tasks" });
+    const more = group.getByRole("button", { name: "More" });
 
-  for (const example of ["primary", "compact"]) {
-    await page.goto(`${workbenchURL}ButtonExample/${example}?bare`);
-    await expect(touch).toHaveCSS("height", "44px");
-    await expect(touch).toHaveCSS("border-top-width", "4px");
-    await expect(touch).toHaveCSS("border-bottom-width", "4px");
-    await expect(touch).toHaveCSS("padding-inline-start", "12px");
-    await expect(touch).toHaveCSS("font-size", "16px");
-  }
+    return { actionButton, link, more };
+  };
+
+  const expectSizes = async (
+    page: Page,
+    sizes: {
+      readonly hit: string;
+      readonly inset: string;
+      readonly font: string;
+      readonly icon: string;
+    },
+  ) => {
+    const { actionButton, link, more } = compactActions(page);
+
+    for (const action of [actionButton, link, more]) {
+      await expect(action).toHaveCSS("height", sizes.hit);
+      await expect(action).toHaveCSS("border-top-width", sizes.inset);
+      await expect(action).toHaveCSS("border-bottom-width", sizes.inset);
+      await expect(action).toHaveCSS("font-size", sizes.font);
+      await expect(action.locator("svg")).toHaveCSS("width", sizes.icon);
+    }
+
+    await expect(more).toHaveCSS("width", sizes.hit);
+    await expect(more).toHaveCSS("border-inline-start-width", sizes.inset);
+  };
+
+  const standard = { hit: "44px", inset: "4px", font: "16px", icon: "20px" };
+
+  await page.setViewportSize(viewport);
+  await page.goto(`${workbenchURL}ButtonExample/gallery?bare`);
+  await expectSizes(page, standard);
+  await expect(compactActions(page).actionButton).toHaveCSS("padding-inline-start", "12px");
+  await page.locator("html").evaluate((root) => {
+    root.style.fontSize = "250%";
+  });
+  const enlarged = compactActions(page).more;
+  await expect(enlarged.locator("svg")).toHaveCSS("width", "50px");
+  await expect(enlarged).toHaveCSS("width", "60px");
+  await expect(enlarged).toHaveCSS("height", "60px");
 
   const desktop = await browser.newPage({ viewport, hasTouch: false });
 
   try {
-    await desktop.goto(`${workbenchURL}ButtonExample/compact?bare`);
-    const save = desktop.getByRole("button", { name: "Save" });
-    const icon = save.locator("svg");
-    await expect(save).toHaveCSS("height", "36px");
-    await expect(save).toHaveCSS("border-top-width", "0px");
-    await expect(save).toHaveCSS("font-size", "14px");
-    await expect(save).toHaveCSS("padding-inline-start", "12px");
-    await expect(icon).toHaveCSS("width", "16px");
+    await desktop.goto(`${workbenchURL}ButtonExample/gallery?bare`);
+    const { actionButton, link, more } = compactActions(desktop);
+    await expectSizes(desktop, { hit: "32px", inset: "0px", font: "14px", icon: "16px" });
+    await expect(desktop.getByRole("button", { name: "Standard", exact: true })).toHaveCSS(
+      "height",
+      "44px",
+    );
+
+    for (const action of [actionButton, link]) {
+      await expect(action).toHaveCSS("padding-inline-start", "12px");
+    }
 
     await desktop.setViewportSize({ width: 1023, height: viewport.height });
-    await expect(save).toHaveCSS("height", "44px");
-    await expect(save).toHaveCSS("font-size", "16px");
-    await expect(save).toHaveCSS("padding-inline-start", "12px");
-    await expect(save).toHaveCSS("padding-block-start", "6px");
-    await expect(icon).toHaveCSS("width", "20px");
-    const target = await save.boundingBox();
+    await expectSizes(desktop, standard);
+    await expect(more).toHaveCSS("border-top-left-radius", "12px");
 
-    if (target === null) throw new Error("The save button must be visible");
+    const target = await actionButton.boundingBox();
 
-    await expect(save).toHaveCSS("border-top-width", "4px");
-    await expect(save).toHaveCSS("border-inline-start-width", "0px");
-    await expect(save).toHaveCSS("border-top-left-radius", "8px 12px");
-    await expect(save).toHaveCSS("background-clip", "padding-box");
+    if (target === null) throw new Error("The compact button must be visible");
+
+    for (const action of [actionButton, link]) {
+      await expect(action).toHaveCSS("padding-inline-start", "12px");
+      await expect(action).toHaveCSS("padding-block-start", "6px");
+      await expect(action).toHaveCSS("border-inline-start-width", "0px");
+      await expect(action).toHaveCSS("border-top-left-radius", "8px 12px");
+      await expect(action).toHaveCSS("background-clip", "padding-box");
+    }
+
     await desktop.mouse.click(target.x + target.width / 2, target.y + 1);
     await expect(desktop.getByRole("status")).toHaveText("Presses: 1");
 
     await desktop.setViewportSize(viewport);
     await desktop.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
-    await expect(save).toHaveCSS("height", "56px");
-    await expect(save).toHaveCSS("border-top-width", "0px");
-    await expect(save).toHaveCSS("font-size", "22px");
-    await expect(save).toHaveCSS("padding-inline-start", "24px");
-    await expect(icon).toHaveCSS("width", "28px");
+    await expectSizes(desktop, { hit: "56px", inset: "0px", font: "22px", icon: "28px" });
+    await expect(actionButton).toHaveCSS("padding-inline-start", "24px");
+    await expect(link).toHaveCSS("padding-inline-start", "24px");
+    await desktop.locator("html").evaluate((root) => {
+      root.style.fontSize = "85%";
+    });
 
-    await desktop.goto(`${workbenchURL}LibraryIconButtonExample/compact?bare`);
-    const more = desktop.getByRole("button", { name: "More" });
-    await expect(more).toHaveCSS("width", "36px");
-    await expect(more).toHaveCSS("height", "36px");
-    await expect(more.locator("svg")).toHaveCSS("width", "16px");
-
-    await desktop.setViewportSize({ width: 1023, height: viewport.height });
-    await expect(more).toHaveCSS("width", "44px");
-    await expect(more).toHaveCSS("height", "44px");
-    await expect(more).toHaveCSS("border-width", "2px");
-    await expect(more).toHaveCSS("border-top-left-radius", "10px");
-
-    await desktop.setViewportSize(viewport);
-    await desktop.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
-    await expect(more).toHaveCSS("width", "56px");
-    await expect(more).toHaveCSS("height", "56px");
-    await expect(more.locator("svg")).toHaveCSS("width", "28px");
+    for (const action of [actionButton, link, more]) {
+      await expect(action).toHaveCSS("height", "56px");
+    }
   } finally {
     await desktop.close();
   }

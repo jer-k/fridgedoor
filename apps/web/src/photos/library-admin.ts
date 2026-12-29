@@ -22,7 +22,6 @@ import { KeepPanelFocus } from "../components/keep-panel-focus.ts";
 import { guardConfirmationPress } from "../components/confirmation-press.ts";
 import { NamedDisplaysApi, PhotoLibraryApi } from "../services/api.ts";
 import { ChooseFiles, files, prepareUpload, ShowThumbnail } from "./library-files.ts";
-import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
@@ -387,7 +386,8 @@ export const LibraryAdminNoDeps = Html.component({
             gap: "small",
             children: [
               open &&
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   key: "reload",
                   label: "Refresh library",
                   icon: refreshCw,
@@ -396,7 +396,8 @@ export const LibraryAdminNoDeps = Html.component({
                   keepFocusWhenDisabled: true,
                   onPress: Message.RequestedLibrary(),
                 }),
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 key: "toggle",
                 label: "Manage photos",
                 icon: open ? chevronUp : chevronDown,
@@ -545,7 +546,13 @@ function albumEditor(
               }),
             ),
             album &&
-              IconButton(h, { icon: plus, label: "New album", disabled, onPress: select("") }),
+              Button(h, {
+                iconOnly: true,
+                icon: plus,
+                label: "New album",
+                disabled,
+                onPress: select(""),
+              }),
           ],
         }),
       Field(h, {
@@ -732,14 +739,16 @@ function albumEditor(
           justify: "end",
           children: [
             start > 0 &&
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 icon: chevronLeft,
                 label: "Previous photos",
                 disabled,
                 onPress: Message.ChangedPage({ page: model.page - 1 }),
               }),
             start + visible.length < library.photos.length &&
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 icon: chevronRight,
                 label: "More photos",
                 disabled,

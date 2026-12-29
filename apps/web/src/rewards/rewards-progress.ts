@@ -8,7 +8,6 @@ import { Text } from "#components/ui/text";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Progress } from "#components/ui/progress";
 import { readWaiting } from "#queries/retry-failed-read";
@@ -301,7 +300,8 @@ export const RewardsProgressNoDeps = Html.component({
     const heading = mode === "routine" ? h.h3 : h.h2;
 
     const retry = (area: typeof RetryArea.Type, label: string) => {
-      const button = IconButton(h, {
+      const button = Button(h, {
+        iconOnly: true,
         label,
         icon: refreshCw,
         disabled: retrying !== null && retrying !== area,

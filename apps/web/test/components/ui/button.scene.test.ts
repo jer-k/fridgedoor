@@ -183,13 +183,15 @@ describe("Button", () => {
 
   it.effect("start-aligns a label only beside an icon", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ButtonShowcase, {});
+      const plain = yield* HtmlScene.make(ButtonExample, buttonExamples.secondary.props);
+      const withIcons = yield* HtmlScene.make(ButtonExample, buttonExamples.icons.props);
+      const iconLink = yield* HtmlScene.make(ButtonExample, buttonExamples.linkNewTab.props);
 
-      scene
-        .expect(HtmlLocator.role("button", { name: "Add dinner" }))
-        .toExist()
-        .expect(Locator.className("text-start"))
-        .toHaveCount(4);
+      const startAligned = Locator.className("text-start");
+
+      plain.expect(startAligned).toHaveCount(0);
+      withIcons.expect(startAligned).toHaveText("Add dinner");
+      iconLink.expect(startAligned).toHaveText("Weather data");
     }),
   );
 

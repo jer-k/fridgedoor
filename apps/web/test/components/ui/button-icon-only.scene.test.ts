@@ -7,9 +7,9 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import type { ButtonElement } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import { TrackMenuRoot } from "../../../src/components/ui/menu.ts";
-import { IconButton } from "../../../src/components/ui/icon-button.ts";
+import { Button } from "../../../src/components/ui/button.ts";
 import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
-import { iconButtonExamples, LibraryIconButtonExample } from "./icon-button.cases.ts";
+import { buttonIconOnlyExamples, ButtonIconOnlyExample } from "./button-icon-only.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
@@ -25,7 +25,8 @@ const Sneaky = Html.component({
   init: () => ({}),
   update: {},
   view: (h) =>
-    IconButton(h, {
+    Button(h, {
+      iconOnly: true,
       label: "More",
       icon: ellipsis,
       part: (element) =>
@@ -51,7 +52,8 @@ const Stated = Html.component({
   init: () => ({}),
   update: { PressedButton: ($) => $.model },
   view: (h) =>
-    IconButton(h, {
+    Button(h, {
+      iconOnly: true,
       ...h.props,
       label: "More",
       icon: ellipsis,
@@ -70,39 +72,40 @@ const closedApi = <M>(
   const base = { label: "More", icon: ellipsis };
 
   // @ts-expect-error: the accessible name is required.
-  IconButton(h, { icon: ellipsis });
+  Button(h, { iconOnly: true, icon: ellipsis });
   // @ts-expect-error: the icon is required.
-  IconButton(h, { label: "More" });
+  Button(h, { iconOnly: true, label: "More" });
   // @ts-expect-error: there is no class option.
-  IconButton(h, { ...base, class: "wide" });
+  Button(h, { iconOnly: true, ...base, class: "wide" });
   // @ts-expect-error: there is no className option.
-  IconButton(h, { ...base, className: "wide" });
+  Button(h, { iconOnly: true, ...base, className: "wide" });
   // @ts-expect-error: there is no style option.
-  IconButton(h, { ...base, style: { inlineSize: "100%" } });
+  Button(h, { iconOnly: true, ...base, style: { inlineSize: "100%" } });
   // @ts-expect-error: there is no size option.
-  IconButton(h, { ...base, size: 2 });
+  Button(h, { iconOnly: true, ...base, size: 2 });
   // @ts-expect-error: a finished element takes no classes.
-  IconButton(h, base).class("wide");
+  Button(h, { iconOnly: true, ...base }).class("wide");
   // @ts-expect-error: a finished element takes no styles.
-  IconButton(h, base).style({ inlineSize: "100%" });
+  Button(h, { iconOnly: true, ...base }).style({ inlineSize: "100%" });
   // @ts-expect-error: the part handles the press.
-  IconButton(h, { ...base, part: (element) => element, onPress: message });
+  Button(h, { iconOnly: true, ...base, part: (element) => element, onPress: message });
   // @ts-expect-error: a part has no pending state.
-  IconButton(h, { ...base, part: (element) => element, pending: true });
-  IconButton(h, {
+  Button(h, { iconOnly: true, ...base, part: (element) => element, pending: true });
+  Button(h, {
+    iconOnly: true,
     ...base,
     part: (element) => element,
     disabled: true,
     keepFocusWhenDisabled: true,
   });
   // @ts-expect-error: parts own their expansion state.
-  IconButton(h, { ...base, part: withHints, expanded: false });
+  Button(h, { iconOnly: true, ...base, part: withHints, expanded: false });
   // @ts-expect-error: parts own their controlled element.
-  IconButton(h, { ...base, part: withHints, controls: "details" });
+  Button(h, { iconOnly: true, ...base, part: withHints, controls: "details" });
   // @ts-expect-error: a kit trigger says what it opens itself.
-  IconButton(h, { ...base, part: withHints, opensDialog: true });
+  Button(h, { iconOnly: true, ...base, part: withHints, opensDialog: true });
 
-  const hinted = IconButton(h, { ...base, part: withHints });
+  const hinted = Button(h, { iconOnly: true, ...base, part: withHints });
   const required: View.Element<M, Hints> = hinted;
   // @ts-expect-error: the part's service requirement is kept.
   const free: View.Element<M> = hinted;
@@ -110,7 +113,7 @@ const closedApi = <M>(
   return [required, free];
 };
 
-describe("IconButton", () => {
+describe("Icon-only Button", () => {
   it("keeps its API closed to callers", () => {
     expect(closedApi).toBeTypeOf("function");
   });
@@ -118,8 +121,8 @@ describe("IconButton", () => {
   it.effect("is named by its label, hides the icon and sends its press", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.secondary.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.secondary.props,
       );
 
       scene
@@ -138,8 +141,8 @@ describe("IconButton", () => {
   it.effect("is natively disabled, with the disabled look", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.disabled.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.disabled.props,
       );
 
       scene
@@ -157,8 +160,8 @@ describe("IconButton", () => {
   it.effect("stays focusable when asked to, and sends no press", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.focusableDisabled.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.focusableDisabled.props,
       );
 
       scene
@@ -174,8 +177,8 @@ describe("IconButton", () => {
   it.effect("keeps a disabled kit trigger focusable when asked to, and opens nothing", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.lockedTrigger.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.lockedTrigger.props,
       );
 
       scene
@@ -195,8 +198,8 @@ describe("IconButton", () => {
   it.effect("leaves a disabled kit trigger natively disabled unless asked", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.nativeTrigger.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.nativeTrigger.props,
       );
 
       scene
@@ -211,8 +214,8 @@ describe("IconButton", () => {
   it.effect("swaps the icon for a spinner while pending, and sends no press", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.pending.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.pending.props,
       );
 
       scene
@@ -232,8 +235,8 @@ describe("IconButton", () => {
   it.effect("says whether its section is open, and controls it only while it is", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.disclosure.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.disclosure.props,
       );
 
       scene
@@ -272,8 +275,8 @@ describe("IconButton", () => {
   it.effect("says nothing about opening unless asked to", () =>
     Effect.gen(function* () {
       const plain = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.secondary.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.secondary.props,
       );
 
       plain.expect(button("More")).toHaveAttributes({
@@ -283,8 +286,8 @@ describe("IconButton", () => {
       });
 
       const opening = yield* HtmlScene.make(
-        LibraryIconButtonExample,
-        iconButtonExamples.opensDialog.props,
+        ButtonIconOnlyExample,
+        buttonIconOnlyExamples.opensDialog.props,
       );
 
       opening
@@ -301,7 +304,7 @@ describe("IconButton", () => {
         .expect(button("More"))
         .toHaveAttribute("data-part", "trigger")
         .expect(button("More"))
-        .toHaveAttribute("class", /\bfd-ui-icon-button\b/)
+        .toHaveAttribute("data-icon-only", "")
         .expect(button("More"))
         .toHaveAttribute("class", /^(?!.*sneak)/);
     }),

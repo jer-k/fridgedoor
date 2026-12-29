@@ -11,7 +11,6 @@ import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { PageHeader } from "#components/ui/page-header";
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { plus } from "#components/ui/icons/plus";
 import { Row } from "#components/ui/row";
@@ -292,7 +291,7 @@ export const ListsPageNoDeps = Html.component({
     const newListButton =
       AsyncResult.isSuccess(h.queries.lists) && lists.length === 0
         ? Button(h, { ...newList, variant: "primary" })
-        : IconButton(h, { ...newList, icon: plus });
+        : Button(h, { iconOnly: true, ...newList, icon: plus });
 
     const newListForm = () => {
       if (draft === null) return null;
@@ -347,7 +346,8 @@ export const ListsPageNoDeps = Html.component({
       return h.form.on("submit", Message.SubmittedList()).children(card);
     };
 
-    const retryLists = IconButton(h, {
+    const retryLists = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       label: "Try again to load lists",
       onPress: Message.ClickedRefresh(),

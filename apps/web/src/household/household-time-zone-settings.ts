@@ -1,5 +1,4 @@
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
@@ -238,7 +237,8 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
         : saved === null
           ? "Couldn’t load the household time zone."
           : "Couldn’t refresh the household time zone. Showing the last known setting.",
-      action: IconButton(h, {
+      action: Button(h, {
+        iconOnly: true,
         label: "Try again to load the household time zone",
         icon: refreshCw,
         onPress: Message.RequestedRetry(),

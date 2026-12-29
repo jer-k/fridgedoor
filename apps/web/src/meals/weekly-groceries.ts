@@ -7,9 +7,7 @@ import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Grid } from "#components/ui/grid";
 import { Heading } from "#components/ui/heading";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronLeft } from "#components/ui/icons/chevron-left";
-import { LinkButton } from "#components/ui/link-button";
 import { Row } from "#components/ui/row";
 import { Separator } from "#components/ui/separator";
 import { Stack } from "#components/ui/stack";
@@ -1187,7 +1185,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
         onPress: Message.ClearedSelection(),
       });
 
-      const openLists = LinkButton(h, {
+      const openLists = Button(h, {
         label: "Lists",
         href: AppRoute.Lists.href({
           search: { density: density === "wall" ? "wall" : undefined, view },
@@ -1242,7 +1240,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const confirmation = () => {
       if (!confirming || observed === null) return false;
 
-      const back = IconButton(h, {
+      const back = Button(h, {
+        iconOnly: true,
         label: "Back to ingredients",
         icon: chevronLeft,
         onPress: Message.ClickedBack(),

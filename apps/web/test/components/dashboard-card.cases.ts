@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Card } from "../../src/components/ui/card.ts";
-import { IconButton } from "../../src/components/ui/icon-button.ts";
+import { Button } from "../../src/components/ui/button.ts";
 import { chevronDown } from "../../src/components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../../src/components/ui/icons/chevron-up.ts";
 
@@ -31,7 +31,8 @@ const DashboardCardExample = Html.component({
           title: h.props.title,
           headingLevel: h.props.headingLevel,
           action: h.props.showAction
-            ? IconButton(h, {
+            ? Button(h, {
+                iconOnly: true,
                 label: expanded ? "Fewer plans" : "More plans",
                 icon: expanded ? chevronUp : chevronDown,
                 expanded,

@@ -21,7 +21,6 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
 import { Button } from "../components/ui/button.ts";
 import { Card } from "../components/ui/card.ts";
-import { LinkButton } from "../components/ui/link-button.ts";
 import { PageHeader } from "../components/ui/page-header.ts";
 import { Row } from "#components/ui/row";
 import { Section } from "#components/ui/section";
@@ -271,7 +270,7 @@ export const SettingsPageNoDeps = Html.component({
 
     const heldNote = held && note("Household settings didn’t all load in time.", "status");
 
-    const administrationLink = LinkButton(h, {
+    const administrationLink = Button(h, {
       label: "Open",
       accessibleLabel: "Open household administration",
       href: AppRoute.Admin.href({

@@ -10,11 +10,11 @@ These are CSS pixels at a 16px root with the default themes. The examples
 compare control boxes. Component libraries allow customization and a box
 alone cannot establish accessibility.
 
-| System                                                                                                        | Default | Other sizes             | How the size is chosen                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------- | ------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Orchard](../../apps/web/src/components/orchard.css)                                                          | 44px    | 36px compact, 56px wall | Standard buttons reserve a 44px target around a 36px face. [Icon buttons](../../apps/web/src/components/ui/icon-button.ts) get a square. |
-| [shadcn/ui New York v4](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/button.tsx) | 36px    | 24, 32, 40px            | The caller picks a size. A standard icon button also measures 36px.                                                                      |
-| [daisyUI](https://github.com/saadeghi/daisyui/blob/master/packages/daisyui/src/components/button.css)         | 40px    | 24, 32, 48, 56px        | Size classes multiply the theme’s [field unit](https://github.com/saadeghi/daisyui/blob/master/packages/daisyui/src/themes/light.css).   |
+| System                                                                                                        | Default | Other sizes             | How the size is chosen                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------- | ------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [Orchard](../../apps/web/src/components/orchard.css)                                                          | 44px    | 32px compact, 56px wall | Standard buttons reserve a 44px target around a 36px face. [Icon-only buttons](../component-library.md#button) are square.             |
+| [shadcn/ui New York v4](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/button.tsx) | 36px    | 24, 32, 40px            | The caller picks a size. A standard icon button also measures 36px.                                                                    |
+| [daisyUI](https://github.com/saadeghi/daisyui/blob/master/packages/daisyui/src/components/button.css)         | 40px    | 24, 32, 48, 56px        | Size classes multiply the theme’s [field unit](https://github.com/saadeghi/daisyui/blob/master/packages/daisyui/src/themes/light.css). |
 
 [WCAG 2.2 AA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 generally calls for a 24×24 CSS pixel target. Exceptions include inline

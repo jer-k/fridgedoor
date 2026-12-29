@@ -154,4 +154,4 @@ The preparation chooser uses the reviewed slot and member versions. The editor
 replay distinguishes an option removed during refresh from an explicit clear.
 An uncertain retry still sends the same change against the same revisions.
 
-**Covered fingerprint:** `sha256:f8f82cab833f3444617757bee54d6713fad141f9e9f3ed9271cb5cfe4074bee3`
+**Covered fingerprint:** `sha256:b816a1f08ffe5e63ffa4573c4d1cbdd08fcdd5641f999b9e43afbb9dfda4e87c`
