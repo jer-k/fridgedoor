@@ -12,6 +12,7 @@ const guides = [
   ["app-components-ui-checkbox", "Checkbox", "Checked", "Remind me the night before"],
   ["app-components-ui-chips", "Chips", "Filtering a list", "Set the table"],
   ["app-components-ui-color-picker", "Color Picker"],
+  ["app-components-ui-confirm-dialog", "Confirm Dialog"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -172,6 +173,35 @@ for (const [id, title, preset, result] of guides) {
       await custom.press("ArrowRight");
       await expect(example.getByRole("radio", { name: "Forest" })).toBeChecked();
       await expect(custom).toHaveCount(0);
+    } else if (title === "Confirm Dialog") {
+      const list = example.getByRole("list", { name: "Recipes to remove" });
+
+      await list.getByRole("button", { name: "Remove Tacos" }).press("Enter");
+      const removal = page.getByRole("alertdialog", { name: "Remove Tacos?" });
+
+      await expect(removal.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(removal.getByRole("button", { name: "Remove recipe" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(removal).toBeHidden();
+      await expect(list.getByRole("button", { name: "Remove Tacos" })).toHaveCount(0);
+      await expect(list).toBeFocused();
+      await expect(list).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("Tab");
+      await expect(list.getByRole("button", { name: "Remove Mushroom risotto" })).toBeFocused();
+      await expect(list).not.toHaveAttribute("tabindex");
+
+      await control.selectOption({ label: "Danger action" });
+      await expect(example.getByRole("button")).toHaveCount(1);
+      const trigger = example.getByRole("button", { name: "Delete recipe" });
+      const question = page.getByRole("alertdialog", { name: "Delete this recipe?" });
+
+      await trigger.press("Enter");
+      await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(question).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(example.getByRole("status")).toHaveText("Confirmed: 0, cancelled: 1");
     } else if (title === "Card") {
       await example
         .getByRole("region", { name: "Tonight", exact: true })

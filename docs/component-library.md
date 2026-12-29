@@ -316,6 +316,13 @@ items: [
 ];
 ```
 
+## Confirm Dialog
+
+See the [Confirm Dialog guide](design-system/confirm-dialog.md) for when to
+ask and how to label the two actions. Pass a question as `title`, its
+consequence as `message` and the action as `confirm`. Set `pending` while the
+request runs. On failure, clear `pending`, supply `error` and keep `open` true.
+
 ## Dialog focus
 
 Use `focusTitle: true` to start on the title when the panel opens for reading.

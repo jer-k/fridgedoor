@@ -6,23 +6,32 @@ import { Alert } from "./alert.ts";
 import { Button } from "./button.ts";
 import type { DialogPart } from "./dialog.ts";
 import { DialogPanel, dialogPopup } from "./internal/dialog-panel.ts";
-import "./confirm-dialog.css";
+
+const focusReturnClasses = [
+  "focus-visible:outline-3",
+  "focus-visible:outline-offset-2",
+  "focus-visible:outline-focus",
+] as const;
+
+/** Keep 448px at a 22px wall font, then widen with the panel’s body text. */
+const confirmDialogPopup = `${dialogPopup} fd-confirm-dialog sm:max-w-[max(28rem,448em/22)]`;
 
 const focusFirstOf = (elements: ReadonlyArray<HTMLElement>) => {
   for (const element of elements) {
     if (!element.isConnected) continue;
 
     const borrowed = !element.hasAttribute("tabindex");
+    const borrowedClasses = focusReturnClasses.filter((name) => !element.classList.contains(name));
 
     const giveBack = () => {
-      element.removeAttribute("data-confirm-dialog-return");
+      element.classList.remove(...borrowedClasses);
 
       if (borrowed) element.removeAttribute("tabindex");
     };
 
     if (borrowed) element.setAttribute("tabindex", "-1");
 
-    element.setAttribute("data-confirm-dialog-return", "");
+    element.classList.add(...borrowedClasses);
 
     element.focus();
 
@@ -155,8 +164,7 @@ export const ConfirmDialog = <M, RT = never>(
           {
             ...parts,
             title: (element) => parts.title(element.attr("dir", "auto")),
-            popup: (element) =>
-              parts.popup(element.attr("class", `${dialogPopup} fd-confirm-dialog`)),
+            popup: (element) => parts.popup(element.attr("class", confirmDialogPopup)),
           },
           {
             key,

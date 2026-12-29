@@ -76,4 +76,22 @@ describe("ConfirmDialog", () => {
         .toExist();
     }),
   );
+
+  it.effect("starts the gallery from empty args with every question closed", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ConfirmDialogExample, {});
+
+      scene
+        .expect(dialog)
+        .toBeAbsent()
+        .expect(button("Delete recipe"))
+        .toExist()
+        .expect(button("Start a new week"))
+        .toExist()
+        .expect(button("Clear checked items"))
+        .toExist()
+        .expect(HtmlLocator.role("status"))
+        .toHaveText("Confirmed: 0, cancelled: 0");
+    }),
+  );
 });
