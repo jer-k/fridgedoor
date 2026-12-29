@@ -100,7 +100,12 @@ the Carousel numbers against the canvas because axe can leave single digits
 for manual review. Stories keep their own overrides and default args. New
 stories join the suite automatically.
 
-The tests read the same axe results shown in Storybook’s **Accessibility**
+The [guide tests](../e2e/storybook/guides.ts) open Foundations, Card and
+Segmented control at 320px and at wall size. They follow a Foundations section link,
+change component presets, check the layout and run axe on each guide, including
+its prose.
+
+The story tests read the same axe results shown in Storybook’s **Accessibility**
 panel. A violation, render error or missing audit fails the test. Use
 `pnpm test:storybook --grep task-board` to narrow a run. Open the local report
 with `pnpm exec playwright show-report playwright-report/storybook` or download

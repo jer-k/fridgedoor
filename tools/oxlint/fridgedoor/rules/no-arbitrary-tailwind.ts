@@ -61,7 +61,54 @@ export const kitVariables: ReadonlyArray<string> = [
 
 const measured = new Set(kitVariables);
 
-const utilityValue = /^!?-?[a-z@][a-z0-9-]*(?:-|\/)(?:\[(.+)\]|\((.+)\))(?:\/[^\s/]+)?!?$/u;
+const layoutUtilities = new Set([
+  "grid-cols",
+  "grid-rows",
+  "auto-cols",
+  "auto-rows",
+  "col",
+  "col-start",
+  "col-end",
+  "col-span",
+  "row",
+  "row-start",
+  "row-end",
+  "row-span",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "start",
+  "end",
+  "inset",
+  "inset-x",
+  "inset-y",
+  "inset-s",
+  "inset-e",
+  "inset-bs",
+  "inset-be",
+  "translate",
+  "translate-x",
+  "translate-y",
+  "translate-z",
+  "size",
+  "basis",
+  "aspect",
+  "w",
+  "min-w",
+  "max-w",
+  "h",
+  "min-h",
+  "max-h",
+  "inline",
+  "min-inline",
+  "max-inline",
+  "block",
+  "min-block",
+  "max-block",
+]);
+
+const utilityValue = /^!?-?([a-z@][a-z0-9-]*)(-|\/)(?:\[(.+)\]|\((.+)\))(?:\/[^\s/]+)?!?$/u;
 
 const arbitraryProperty = /^!?\[-{0,2}[a-z][a-z-]*:.+\](?:\/[^\s/]+)?!?$/u;
 
@@ -85,7 +132,22 @@ function segments(token: string) {
   return parts;
 }
 
-function isArbitrary(token: string, inLibrary: boolean) {
+function allowedValue(value: RegExpExecArray, inLibrary: boolean) {
+  const [, name = "", separator, bracketed = "", parenthesised] = value;
+  const layout = layoutUtilities.has(name);
+
+  if (separator === "/") return false;
+
+  if (parenthesised === undefined && !/var\(/iu.test(bracketed)) return layout;
+
+  const variable = parenthesised ?? /^var\((--[a-z-]+)\)$/u.exec(bracketed)?.[1];
+
+  return (
+    inLibrary && (layout || name === "origin") && variable !== undefined && measured.has(variable)
+  );
+}
+
+function isRestricted(token: string, inLibrary: boolean) {
   const variants = segments(token);
   const utility = variants.pop() ?? "";
 
@@ -93,17 +155,14 @@ function isArbitrary(token: string, inLibrary: boolean) {
 
   const value = utilityValue.exec(utility);
 
-  if (value !== null) {
-    const [, bracketed, parenthesised] = value;
-    const variable = parenthesised ?? /^var\((--[a-z-]+)\)$/u.exec(bracketed ?? "")?.[1];
-
-    if (!inLibrary || variable === undefined || !measured.has(variable)) return true;
-  }
+  if (value !== null && !allowedValue(value, inLibrary)) return true;
 
   if (arbitraryProperty.test(utility)) return true;
 
   return variants.some(
-    (variant) => arbitraryVariant.test(variant) && !(inLibrary && attributeVariant.test(variant)),
+    (variant) =>
+      (!inLibrary && (variant === "*" || variant === "**")) ||
+      (arbitraryVariant.test(variant) && !(inLibrary && attributeVariant.test(variant))),
   );
 }
 
@@ -112,11 +171,11 @@ export const noArbitraryTailwindRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "In apps/web/src, use theme utilities. Arbitrary values, properties and variants are rejected; components/ui/ may read the kit's measured variables and use data and aria variants.",
+        "Use Orchard tokens for visual styles. Allow custom grid tracks, placement, offsets and dimensions on the element being laid out.",
     },
     messages: {
       arbitrary:
-        "'{{token}}' is an arbitrary Tailwind value. Use a theme utility, or add a token or @utility in components/ui/.",
+        "'{{token}}' is outside Orchard's layout utilities. Use theme tokens for appearance and spacing, and style only the wrapper you own.",
     },
   },
   create(context) {
@@ -128,7 +187,7 @@ export const noArbitraryTailwindRule = defineRule({
 
     function check(node: ESTree.Node, text: string) {
       for (const token of text.split(/\s+/u)) {
-        if (isArbitrary(token, inLibrary)) {
+        if (isRestricted(token, inLibrary)) {
           context.report({ node, messageId: "arbitrary", data: { token } });
         }
       }

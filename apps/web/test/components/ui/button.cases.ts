@@ -77,6 +77,7 @@ export const ButtonExample = Html.component({
   props: Schema.Struct({
     label: Schema.String,
     variant: Schema.Literals(["primary", "secondary", "quiet", "danger"]),
+    size: Schema.optional(Schema.Literals(["standard", "compact"])),
     icon: Schema.optional(Schema.String),
     trailingIcon: Schema.optional(Schema.String),
     accessibleLabel: Schema.optional(Schema.String),
@@ -125,6 +126,7 @@ export const ButtonExample = Html.component({
                   Button(h, {
                     label,
                     variant,
+                    size: h.props.size,
                     accessibleLabel,
                     disabled,
                     pending,
@@ -153,6 +155,7 @@ export const buttonExamples = {
   icons: {
     props: { label: "Add dinner", variant: "primary", icon: "plus", trailingIcon: "chevron-right" },
   },
+  compact: { props: { ...plain, size: "compact", icon: "plus" } },
   repeated: { props: { label: "Edit", variant: "secondary", accessibleLabel: "Edit Tacos" } },
   disabled: { props: { ...plain, disabled: true } },
   pending: { props: { label: "Save dinner", variant: "primary", pending: true } },

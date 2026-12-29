@@ -86,13 +86,13 @@ it.effect("disables pinning and removing while the list refreshes", () =>
       .expectMount(KeepFocusThroughMove())
       .expectMount(returnToEditing)
       .loaded("notes", [pinnedNote], { waiting: true });
-    scene.expect(button(/^Unpin /)).toHaveAttribute("aria-disabled", "true");
-    scene.expect(button(/^Remove /)).toHaveAttribute("aria-disabled", "true");
+    scene.expect(button(/^Unpin /)).toBeDisabled();
+    scene.expect(button(/^Remove /)).toBeDisabled();
     scene.expect(button(/^Edit /)).toBeDisabled(false);
 
     scene.loaded("notes", [pinnedNote]);
-    scene.expect(button(/^Unpin /)).toHaveAttribute("aria-disabled", false);
-    scene.expect(button(/^Remove /)).toHaveAttribute("aria-disabled", false);
+    scene.expect(button(/^Unpin /)).toBeDisabled(false);
+    scene.expect(button(/^Remove /)).toBeDisabled(false);
   }),
 );
 
@@ -124,10 +124,10 @@ it.effect("keeps the edit draft when a refreshed note needs review", () =>
       .type(field, draft)
       .loaded("notes", [updated]);
 
-    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+    scene.expect(save).toBeDisabled();
     scene.expect(Locator.inside(edit, Locator.text(updated.text, { exact: true }))).toExist();
     scene.click(button("Keep my draft")).resolve(HtmlCommand.Focus, { found: true });
-    scene.expect(save).toHaveAttribute("aria-disabled", false);
+    scene.expect(save).toBeDisabled(false);
     scene.expect(field).toHaveValue(draft);
   }),
 );
@@ -157,26 +157,26 @@ it.effect("keeps a conflict visible through an unrelated refresh and a failed re
       .click(button(/^Edit /))
       .resolve(HtmlCommand.Focus, { found: true })
       .loaded("notes", [changedNote]);
-    scene.expect(review).toHaveAttribute("aria-disabled", false);
+    scene.expect(review).toBeDisabled(false);
 
     scene.loaded("notes", [changedNote], { waiting: true });
     scene.expect(alert).toHaveText(/changed elsewhere/);
     scene.expect(currentText).toExist();
-    scene.expect(review).toHaveAttribute("aria-disabled", "true");
-    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+    scene.expect(review).toBeDisabled();
+    scene.expect(save).toBeDisabled();
 
     scene.loadFailed("notes", "unavailable");
     scene.expect(alert).toHaveText(/changed elsewhere/);
     scene.expect(currentText).toExist();
     scene.expect(Locator.text("Announcements may be out of date.")).toBeAbsent();
-    scene.expect(review).toHaveAttribute("aria-disabled", "true");
-    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+    scene.expect(review).toBeDisabled();
+    scene.expect(save).toBeDisabled();
 
     scene.loaded("notes", [changedNote]);
     scene.click(review).resolve(HtmlCommand.Focus, { found: true });
     scene
       .expect(HtmlLocator.role("textbox", { name: "Announcement" }))
       .toHaveValue(changedNote.text);
-    scene.expect(save).toHaveAttribute("aria-disabled", false);
+    scene.expect(save).toBeDisabled(false);
   }),
 );

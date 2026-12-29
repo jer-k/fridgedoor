@@ -1,5 +1,5 @@
 .fd-mini-month[data-calendar-root][data-view="mini-month"] {
-  --fd-mini-month-target: max(44px, var(--fd-orchard-target-size));
+  --fd-calendar-min-target-size: var(--fd-orchard-target-size);
 
   box-sizing: border-box;
   inline-size: min(100%, 23em);
@@ -8,7 +8,7 @@
   padding-block: var(--fd-orchard-gap);
   padding-inline: clamp(
     0px,
-    (100% - 7 * var(--fd-mini-month-target) - 2px) / 2,
+    (100% - 7 * var(--fd-calendar-min-target-size) - 2px) / 2,
     var(--fd-orchard-gap)
   );
   border: 1px solid var(--fd-orchard-line);
@@ -48,7 +48,7 @@
   & [data-part="grid"] {
     border-collapse: collapse;
     inline-size: 100%;
-    min-inline-size: calc(7 * var(--fd-mini-month-target));
+    min-inline-size: calc(7 * var(--fd-calendar-min-target-size));
     table-layout: fixed;
   }
 
@@ -73,8 +73,8 @@
     box-sizing: border-box;
     display: grid;
     place-items: center;
-    min-inline-size: var(--fd-mini-month-target);
-    min-block-size: var(--fd-mini-month-target);
+    min-inline-size: var(--fd-calendar-min-target-size);
+    min-block-size: var(--fd-calendar-min-target-size);
     margin: 0;
     border: 1px solid transparent;
     border-radius: var(--fd-orchard-control-radius);
@@ -91,8 +91,11 @@
   }
 
   & .fd-mini-month__chevron {
-    font-size: 1.5em;
-    line-height: 1;
+    display: flex;
+  }
+
+  & .fd-mini-month__chevron:dir(rtl) {
+    scale: -1 1;
   }
 
   & [data-part="day-number"] {

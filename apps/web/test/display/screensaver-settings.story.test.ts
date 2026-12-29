@@ -48,7 +48,6 @@ it.effect(
         .send(Message.ClickedKeepDraft({ version: 1 }))
         .resolve(HtmlCommand.Focus, { found: true })
         .send(Message.SubmittedScreensaver())
-        .resolve(HtmlCommand.Focus, { found: true })
         .expectExact(SaveScreensaver);
 
       expect(story.pending[0]?.command.args).toEqual({
@@ -69,7 +68,6 @@ it.effect(
         .send(Message.ClickedKeepDraft({ version: 2 }))
         .resolve(HtmlCommand.Focus, { found: true })
         .send(Message.SubmittedScreensaver())
-        .resolve(HtmlCommand.Focus, { found: true })
         .loadFailed("screensaver", new DisplayReadFailed({ reason: "server" }))
         .resolve(
           SaveScreensaver,

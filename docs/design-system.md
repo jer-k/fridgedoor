@@ -1,0 +1,159 @@
+# Orchard design system
+
+**Draft for review.** Orchard is the interface for a household using the same
+information on phones, tablets and a wall display. Someone walking past the
+display should be able to answer “What’s next?” Someone holding a phone in
+one hand should be able to act on the answer.
+
+Use this spec to decide what belongs together, how much space it needs and
+how people know an action worked. The [component library](component-library.md)
+documents the APIs. [Orchard](../apps/web/src/components/orchard.css) defines the
+palettes and fonts. The [theme](../apps/web/src/components/ui/theme.css)
+maps those choices to component tokens.
+
+## How to use this spec
+
+Run `pnpm storybook` to open **Foundations**. For Card and Segmented control,
+open **Guide** beside the story. The same rules are available here in Markdown.
+
+| Guide                                                   | Try it in Storybook                                                                                                                       |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [Foundations](design-system/foundations.md)             | [Compare spacing, borders and touch targets](http://localhost:6006/?path=/docs/foundations--guide) at both reading distances.             |
+| [Card](design-system/card.md)                           | [Try a long heading](http://localhost:6006/?path=/docs/library-layout-card--guide) and check the action at narrow widths.                 |
+| [Segmented control](design-system/segmented-control.md) | [Select a view](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide) with the arrow keys and try a refused choice. |
+
+See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
+
+Keep each decision in one place. Define values in the theme, describe
+their purpose here and use the same cases in Storybook and tests. When
+a layout depends on its surroundings, include a real screen in the review.
+For example, a label can fit its button while the last row sits behind
+the phone navigation.
+
+## Start with the task
+
+- **Make the current context visible.** Keep the six labeled destinations
+  in a consistent order. Mark the current page and show which date, person
+  or list an action will affect.
+- **Put the action beside its subject.** In Members, the plus belongs to
+  the heading and each pencil belongs to one person. Align the pencils so
+  the same action is easy to find down the list.
+- **Show the result where the person acted.** When someone chooses a
+  palette, move the check to its preview. Distinguish a preview from a
+  saved change. If saving fails, keep the choice and offer a retry.
+
+## Build the page
+
+| What a person sees                   | Use                                                | Example                                  |
+| ------------------------------------ | -------------------------------------------------- | ---------------------------------------- |
+| Where they are and the main action   | One `PageHeader` with an `h1`                      | Calendar and Add event                   |
+| A group of related cards             | `Section` with a subtitle                          | Shared in Settings                       |
+| One independently named group        | `Card` with a heading and optional action          | Members and Add member                   |
+| Repeated peers                       | `List` and `ListRow` with aligned trailing actions | Household members                        |
+| Another view of the same information | `SegmentedControl`                                 | Agenda, Day, Week, Month, People         |
+| Distinct panels on the same page     | `Tabs`                                             | A set of sections with one panel visible |
+
+Use the same visual role for a filled and empty state. “No lists yet” and
+the active list name are both subtitles. Give the empty state one clear
+way to start. A failed read needs an explanation and recovery action before
+someone can rely on an empty state.
+
+## Margins, padding and borders
+
+The [shell](../apps/web/src/styles.css) owns the page width, outer gutters,
+top inset and clearance for navigation and safe areas. Align notices, the
+page heading and the first group to the same edge. Keep page margins out of
+individual cards. Wall navigation already leaves space above the content.
+
+Let the parent set the gap with `Stack`, `Row` or `Grid`. Use the relationship
+between items to choose it. One unit is 0.25rem at either reading distance.
+At the default 16px root, the [gap scale](component-library.md#layout-and-text)
+runs from 2px to 48px. Use the component defaults for these common pairs.
+
+| Relationship                     | Standard | Wall |
+| -------------------------------- | -------: | ---: |
+| Icon and button text             |      6px |  6px |
+| Label and description            |      4px |  4px |
+| Related actions or repeated rows |      8px |  8px |
+| Card heading and content         |     12px | 12px |
+| Card padding                     |     16px | 24px |
+| Cards in one section             |     16px | 16px |
+| Page sections                    |     24px | 32px |
+
+- Give an independent group one surface and a 1px `line` border. Use 16px
+  corners on cards, 8px on controls and 6px on inner selections. Dialogs
+  keep 20px corners. Reserve pill shapes for controls such as chips.
+- Choose a compact Card when repeated groups need less space. Its 12px
+  padding and 8px gap keep the same border and corners. On a wall, both
+  Card variants use the wall spacing.
+- Inside a group, use space first. For shared columns, follow the
+  [dinner plan](../apps/web/src/meals/meals.css) and use a single
+  `--fd-orchard-line` divider between rows. Keep dividers inside the inset.
+- Use `--fd-orchard-control-border` for control boundaries. Reserve the same
+  space in selected, unselected and error states so content stays still.
+  Focus must remain visible on a selected control.
+- Measure **between tap areas**. Leave at least two units between the
+  Members header action and the first edit button. A segmented control is
+  a single choice group whose options can share an edge.
+
+## Type, icons and color
+
+Use **Fraunces 560** for headings and **Figtree** for reading and controls
+(400 regular, 600 emphasis). Choose the heading level from the page outline
+and its size from its role. Use `title` for the page, `subtitle` for a
+section or active list, `heading` for a card, `body` for reading and
+`caption` for supporting detail. Choose `label` for short semibold labels.
+Reserve `metadata` for supplementary information such as an update time. Save `display` for a prominent readout.
+The [density scale](component-library.md#density) sets the sizes. A standard
+tablet keeps the same 36px title as a phone at the default text setting.
+
+Keep button labels to one or two words when possible. Omit context the
+heading already supplies. Use a quiet `IconButton` when the symbol is clear
+and give it a complete accessible name such as “Edit Kit”. Keep the main
+action, Save, Cancel, Discard and destructive actions in words. Use the
+existing [Lucide glyphs](component-library.md#icons) for arrows and
+checkmarks. Hide decorative glyphs from assistive technology.
+
+Use at most one green primary button per screen or dialog. A dialog or
+sheet footer has at most two actions, with the exit first. If more actions
+compete for attention, separate the decisions. Disabled buttons leave the
+tab order by default. Use `pending` for an action in progress.
+
+Use `canvas` for the page, `surface` for groups, `ink` for content and
+`muted` for supporting text. Pair `accent` with `on-accent`. Keep warning
+and danger colors tied to their meanings across palettes. Add a label,
+shape or checkmark wherever color communicates state.
+
+## When space runs out
+
+Let actions move below a heading and let complete options move to another
+row before splitting a label. Allow an unusually long name to wrap within
+the available width. Keep every action reachable by touch and keyboard.
+The last control must scroll clear of fixed navigation.
+
+At standard density a button can look 40px tall and still reserve 44px for
+taps. Wall controls keep at least 56px. Request [compact controls](component-library.md#density)
+for secondary desktop actions when a tighter layout helps. They use a
+36px target only on sufficiently wide screens with a fine, hovering pointer
+and no coarse pointer. Keep the default for primary actions. Check
+the [chip hit areas](component-library.md#density) separately. Wall density
+can appear on a narrow screen. Screen width alone never selects a type role.
+
+## Review a change
+
+| Check                    | Passing example                                                                                                                                  | Regression coverage                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Narrow and enlarged text | At 320px the five Calendar views fit in two rows at normal wall size. At 200% text each common label stays whole and arrow keys still select it. | [Calendar](../e2e/web/household.spec.ts) and [layout](../e2e/web/components/ui/layout.spec.ts) |
+| Long and repeated labels | The first and last letters remain visible beside aligned actions. Tapping Edit operates on the intended member.                                  | [Members](../e2e/web/household.spec.ts)                                                        |
+| Density changes          | At 1279px and 1280px in wall mode the list name stays on the subtitle scale.                                                                     | Compare the active and empty Lists screens in both sizes.                                      |
+| Selection and focus      | One check follows the chosen palette. Focus stays visible and the preview remains legible in light and dark.                                     | [Appearance](../e2e/web/display-appearance.spec.ts)                                            |
+| End of page              | The final control scrolls above the phone navigation at enlarged text sizes.                                                                     | [Navigation](../e2e/web/smoke.spec.ts)                                                         |
+
+Review the story and the actual screen in portrait and landscape. Try empty,
+loading, failed and conflicting updates where relevant. Follow the
+[visual review checklist](../AGENTS.md#visual-review-for-ui-changes) for evidence.
+
+When an existing pattern falls short, document the failing example, proposed
+rule and affected screens. Get Jeremy’s approval for the specific shared
+component or token change. Update the rule, component example and closest
+regression check together.

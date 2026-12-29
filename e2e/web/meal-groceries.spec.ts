@@ -393,7 +393,7 @@ test("replays a committed wall-display send while another device changes the lis
         data: { id: "other-quantity", text: "4 limes" },
       }),
     ).toBeOK();
-    await expect(firstAdd).toHaveAttribute("aria-disabled", "true");
+    await expect(firstAdd).toHaveJSProperty("disabled", true);
     await expect(dialog.getByRole("alert")).toHaveText(/The meal or list changed/);
     await dialog.getByRole("button", { name: "Back to ingredients", exact: true }).tap();
     await expect(ingredient(dialog, "4 limes")).toBeDisabled();

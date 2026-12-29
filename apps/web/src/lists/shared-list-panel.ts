@@ -14,6 +14,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
 import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
@@ -31,7 +32,7 @@ import { ShoppingAisles } from "./shopping-aisles.ts";
 
 export function EmptyLists<M>(h: Html.H<M>, nested = false) {
   const message = [
-    h.h2("No lists yet"),
+    Heading(h, { level: 2, size: "subtitle", children: ["No lists yet"] }),
     Text(h, {
       tone: "muted",
       children: ["Create a list for groceries, errands, or anything you share."],
@@ -732,9 +733,12 @@ export const SharedListPanelNoDeps = Html.component({
       !empty && AsyncResult.isFailure(result) ? listFailure : null,
       list &&
         Row(h, {
-          justify: "between",
+          grow: "first",
           element: h.header,
-          children: [h.h2(list.name), rename === null && renameButton],
+          children: [
+            Heading(h, { level: 2, size: "subtitle", children: [list.name] }),
+            rename === null && renameButton,
+          ],
         }),
       renameForm(),
       addForm(),

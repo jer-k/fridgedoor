@@ -7,12 +7,12 @@ import {
   buttonClasses,
   ButtonLabel,
   ButtonSpinner,
+  type ButtonSize,
   type ButtonVariant,
 } from "./internal/button-look.ts";
 import { disabledPart } from "./internal/disabled-part.ts";
-import "./button.css";
 
-export type { ButtonVariant } from "./internal/button-look.ts";
+export type { ButtonSize, ButtonVariant } from "./internal/button-look.ts";
 
 export const buttonVariants: ReadonlyArray<ButtonVariant> = [
   "primary",
@@ -20,13 +20,6 @@ export const buttonVariants: ReadonlyArray<ButtonVariant> = [
   "quiet",
   "danger",
 ];
-
-const focusedDisabledFill: Record<ButtonVariant, string> = {
-  primary: "focus-visible:bg-accent/50",
-  secondary: "focus-visible:bg-fill/50",
-  quiet: "",
-  danger: "focus-visible:bg-danger-surface/50",
-};
 
 export const pressWithId =
   <M>(pressed: (id: string) => NoInfer<M>) =>
@@ -36,6 +29,7 @@ export const pressWithId =
 export type ButtonOptions<M, R, Label extends string> = {
   readonly label: Label;
   readonly variant?: ButtonVariant | undefined;
+  readonly size?: ButtonSize | undefined;
   readonly icon?: IconGlyph | undefined;
   readonly trailingIcon?: IconGlyph | undefined;
   readonly accessibleLabel?: `${string}${NoInfer<Label>}${string}` | undefined;
@@ -75,16 +69,12 @@ export const Button = <M, const Label extends string, R = never>(
   const pending = options.pending === true;
   const disabled = options.disabled === true && !pending;
 
-  const classes = [
-    buttonClasses({ variant: options.variant, disabled, pending }),
-    "px-inset",
-    disabled && "fd-button-disabled focus-visible:opacity-100",
-    disabled && focusedDisabledFill[options.variant ?? "secondary"],
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const look = buttonClasses({ variant: options.variant, disabled, pending });
+  const classes = `${look} px-control-pad-x py-control-pad-y`;
 
   let bare: ButtonElement<M> = h.button.forward((node) => node.attr("class", classes));
+
+  if (options.size !== undefined) bare = bare.attr("data-control-size", options.size);
 
   if (id !== undefined) bare = bare.id(id);
 
@@ -96,12 +86,12 @@ export const Button = <M, const Label extends string, R = never>(
 
   let button: ButtonElement<M, R> =
     options.part !== undefined && disabled
-      ? disabledPart(h, bare, options.part)
+      ? disabledPart(h, bare, options.part, false)
       : KitButton(h, {
           element: options.part === undefined ? bare : options.part(bare),
           props: {
             disabled: disabled || pending,
-            focusableWhenDisabled: disabled || pending,
+            focusableWhenDisabled: pending,
             type: options.type,
           },
           onPress: options.onPress,

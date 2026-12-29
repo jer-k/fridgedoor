@@ -8,7 +8,7 @@ import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
 const props = Schema.Struct({
   text: Schema.String,
-  size: Schema.optional(Schema.Literals(["body", "caption"])),
+  size: Schema.optional(Schema.Literals(["body", "caption", "label", "metadata"])),
   tone: Schema.optional(Schema.Literals(["ink", "muted", "accent", "warning", "danger"])),
   strong: Schema.optional(Schema.Boolean),
   numbers: Schema.optional(Schema.Boolean),
@@ -39,6 +39,8 @@ const sentence = "Recycling goes out on Tuesday night.";
 export const textExamples = {
   plain: { props: { text: sentence } },
   caption: { props: { text: "Kit · Evening", size: "caption", tone: "muted" } },
+  label: { props: { text: "Recycling day", size: "label" } },
+  metadata: { props: { text: "Added last Tuesday", size: "metadata" } },
   strong: { props: { text: "$12.50 earned", strong: true, numbers: true } },
   long: { props: { text: unbroken, narrow: true } },
   rtl: { props: { text: sentence, rtl: true } },
@@ -64,11 +66,7 @@ export const TextShowcase = Html.component({
   view: (h) =>
     h.div.class("fd-showcase").children(
       textSizes.map((size) =>
-        ShowcaseRow(
-          h,
-          size === "body" ? "size: body (default)" : "size: caption",
-          frame(h, Text(h, { size, children: [sentence] })),
-        ),
+        ShowcaseRow(h, `size: ${size}`, frame(h, Text(h, { size, children: [sentence] }))),
       ),
       ShowcaseRow(
         h,

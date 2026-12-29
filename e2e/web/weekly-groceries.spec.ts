@@ -30,11 +30,8 @@ async function chooseList(review: Locator, name: string) {
   const page = review.page();
   await review.getByRole("combobox", { name: "Destination list" }).click();
   const option = page.getByRole("option", { name });
-  await expect(option).toBeVisible();
-  const box = await option.boundingBox();
-
-  if (box === null) throw new Error("The list option has no box");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await option.click();
+  await expect(review.getByRole("combobox", { name: "Destination list" })).toHaveText(name);
 }
 
 test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
@@ -392,11 +389,12 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   await preparing.promise;
 
   try {
+    await expect(selection).toHaveAttribute("aria-busy", "true");
     await expect(selection).toBeDisabled();
     await expect(selection).toBeFocused();
     await expect(close).toBeDisabled();
     await page.keyboard.press("Shift+Tab");
-    await expect(close).toBeFocused();
+    await expect(scroller(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
     await expect(review).toBeVisible();

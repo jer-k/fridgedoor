@@ -17,6 +17,8 @@ import { Card } from "#components/ui/card";
 import { Chips } from "#components/ui/chips";
 import { Field } from "#components/ui/field";
 import { HiddenText } from "#components/ui/hidden-text";
+import { Icon } from "#components/ui/icon";
+import { check } from "#components/ui/icons/check";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
@@ -174,12 +176,9 @@ export const AppearanceSettingsNoDeps = Html.component({
 
       const { id, ...payload } = draft;
 
-      return $.evolve({ saving: true, issue: null }).run(
-        focusSave,
-        SaveAppearance.make({ id, payload }),
-      );
+      return $.evolve({ saving: true, issue: null }).run(SaveAppearance.make({ id, payload }));
     },
-    ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }).run(focusSave),
+    ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }),
     ClickedKeepChoices: ($, { version }) => {
       const { draft, saving } = $.model;
       const result = $.queries.appearance;
@@ -336,7 +335,7 @@ export const AppearanceSettingsNoDeps = Html.component({
                         h.span.class("appearance-preview-lines"),
                         h.span
                           .class("appearance-preview-accent")
-                          .children(choices.palette === palette ? "✓" : null),
+                          .children(choices.palette === palette && Icon(h, { icon: check })),
                       ),
                   ),
                 h.span(paletteNames[palette]),

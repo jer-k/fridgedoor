@@ -3,7 +3,9 @@
 `apps/web/src/components/ui/` is the app's shared component library. Build
 UI from it rather than styling raw elements. `button.ts` is the pattern
 every other component copies. The Storybook page **Library/Overview** shows
-everything it holds.
+everything it holds. The [Orchard design system](design-system.md) explains
+how to choose components, [space groups and draw borders](design-system.md#margins-padding-and-borders),
+and review a screen at both densities.
 
 **Every change to this folder needs Jeremy's explicit approval first**,
 including new components, new options and token changes. Only a new icon file
@@ -15,21 +17,57 @@ instead of changing or overriding a component.
 1. Write `components/ui/<name>.ts`. Build on the Effect UI kit where it has
    the part, and draw it as a plain view function, `Name(h, options)`.
 2. Style it with theme utilities in string literals, written out in full.
-   Tailwind finds classes by scanning the source text of `components/ui/`,
-   and only there: `` `gap-icon${x}` `` generates nothing, and Tailwind
-   classes do nothing elsewhere in the app. A word such as `hidden` in a
-   comment generates that utility too, so check that no app class has the
-   same name.
+   The app scans TypeScript under `apps/web/src/` for Tailwind classes.
+   A computed name such as `` `gap-icon${x}` `` generates nothing.
+   A word such as `hidden` in a comment generates that utility too, so
+   check that no app class has the same name.
 3. There is no preflight reset. Set each element's box sizing, margin,
    border, background, font, color and appearance yourself.
 4. Add `test/components/ui/<name>.cases.ts` with cases, a `<Name>Showcase`
    and a `showcase` export, plus a scene test and, for one story,
-   `<name>.stories.ts` titled `Library/<Group>/<Name>`.
+   `<name>.stories.ts` titled `App/Components/UI/<Name>`.
 
-Adding a component edits no shared file. The overview finds showcases, and
-lint and Storybook match by folder. CSS that utilities can't express goes in
-`components/ui/<name>.css`, imported by `<name>.ts`, inside
-`@layer utilities`.
+The overview finds showcases, and lint and Storybook match by folder.
+Keep Tailwind utilities beside the markup. If the theme lacks a token,
+describe the gap and propose a token for review.
+
+## Layout utilities
+
+Start with `Stack`, `Row` or `Grid`. If a layout needs specific geometry,
+put Tailwind classes on the wrapper you own. Use the shared scale for
+padding, margins, gaps, typography, colors, borders, radii and shadows.
+Keep control sizes in the component that owns the control.
+
+| Layout need                            | Allowed example                             |
+| -------------------------------------- | ------------------------------------------- |
+| An icon beside text that can shrink    | `grid grid-cols-[auto_minmax(0,1fr)] gap-3` |
+| A column spanning the remaining tracks | `col-[2/-1]`                                |
+| An overlay above the safe area         | `bottom-[env(safe-area-inset-bottom)]`      |
+| A readable maximum line length         | `max-inline-[65ch]`                         |
+
+Use these values for the geometry of the layout. Keep shared components
+intact. For example, put a width on the form wrapper and let its buttons
+use their own sizing. A new appearance or control size needs a library
+review.
+
+## Reviewing a component
+
+Open **App → Components → UI** just below **Foundations**. Move one story
+at a time from its existing Library group. Keep the showcase in
+**Library/Overview** so the full inventory stays available during review.
+
+Show the variants together when they fit. Reuse the component cases and
+use Controls to try different content and states. Check the narrowest
+layout, both themes and wall density. Capture the Storybook canvas for
+review, including any state that takes an interaction to reach.
+
+Review the implementation alongside the screenshots. Check which tokens
+set spacing, borders and typography. As each component comes up for review,
+replace its dedicated component and example stylesheets with Tailwind
+utilities, preserving the appearance and behavior. If a rule still needs CSS,
+report what it does and why it must stay. Keep the rule in place until
+reviewed. Don't move selectors to a shared file or weaken lint to remove it.
+Wait for Jeremy's review before moving to the next component.
 
 ## Closed API
 
@@ -55,17 +93,18 @@ in the result's type.
 element it submits or commands should still ignore repeat requests, and
 announce progress in a `role="status"` element.
 
-A disabled `Button` stays focusable and in the tab order, so focus isn't lost
-when a press disables it. It has `aria-disabled` rather than `disabled`, sends
-no press, submits and resets no form, and its `part` doesn't act. Test for
-`aria-disabled="true"`.
+A disabled `Button` uses native `disabled`. Tab skips it and it cannot
+submit, reset or activate a trigger. Let the browser handle focus when
+an action becomes unavailable. Use `pending` only while a request is in
+progress. Test native availability with `toBeDisabled()` and check
+`aria-busy` for pending work.
 
 A button that opens a dialog with `part: dialog.trigger` says so itself. When
 `onPress` sends the message that opens one, add `opensDialog: true`.
 
-A disabled `IconButton` leaves the tab order unless it has
-`keepFocusWhenDisabled`. Then it does what a disabled `Button` does, with
-`onPress` or `part`.
+A disabled `IconButton` also uses native `disabled` by default. Its
+`keepFocusWhenDisabled` option uses `aria-disabled` to preserve a keyboard
+position, for example when a date navigator reaches its last month.
 
 `IconButton` takes `expanded`, `controls` and `opensDialog` as `Button` does,
 with `onPress` only. It draws nothing different for them: pass another icon,
@@ -104,14 +143,15 @@ motion scales are removed. Propose a new token only when no existing one fits.
 | Kind   | Utilities                                                                                                                                                                                                                                         |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Color  | `canvas`, `surface`, `tint`, `ink`, `muted`, `line`, `accent`, `accent-hover`, `accent-surface`, `on-accent`, `control`, `focus`, `warning`, `warning-surface`, `danger`, `danger-surface`, `danger-surface-hover`, `fill`, `fill-hover`, `scrim` |
-| Type   | `text-caption`, `text-body`, `text-heading`, `text-subtitle`, `text-title`, `text-display`                                                                                                                                                        |
+| Type   | `text-metadata`, `text-caption`, `text-label`, `text-action`, `text-body`, `text-heading`, `text-subtitle`, `text-title`, `text-display`                                                                                                          |
 | Family | `font-sans` (Figtree), `font-serif` (Fraunces, headings only)                                                                                                                                                                                     |
 | Weight | `font-normal` 400, `font-semibold` 600, `font-heading` 560                                                                                                                                                                                        |
-| Size   | `min-h-target`, `gap-icon` (0.45em), `px-inset` (1.05em), `min-w-label`                                                                                                                                                                           |
-| Radius | `rounded-inner` 8px, `rounded-control` 12px, `rounded-card` 20px, `rounded-pill`                                                                                                                                                                  |
+| Size   | `min-h-target`, `min-h-control-hit`, `gap-icon` (6px), `px-control-pad-x`, `py-control-pad-y`, `min-w-label`                                                                                                                                      |
+| Radius | `rounded-inner` 6px, `rounded-control` 8px, `rounded-card` 16px, `rounded-dialog` 20px, `rounded-pill`                                                                                                                                            |
 | Shadow | `shadow-panel`, `shadow-popup`                                                                                                                                                                                                                    |
 
-`inner` is concentric inside a `control` corner with 4px of padding.
+Use `inner` for a selected segment inside its `control` track. A dialog
+keeps its own larger radius when the surrounding card is compact.
 
 ## Card focus
 
@@ -155,9 +195,11 @@ unresolved edits. Closing with Cancel or Discard drops the draft.
 
 ## Popups
 
-A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` opens a popup 8px
-from its trigger, with `shadow-popup`: the panel shadow and a deeper one, so it
-stands off a card of its own color. `Dialog`, `ConfirmDialog`, `Sheet` and
+A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` leaves one
+[small gap](../apps/web/src/components/ui/internal/spacing.ts) between the
+trigger and the popup. The positioner takes that gap in CSS pixels for
+both the offset and edge clearance. Use `shadow-popup` to distinguish the
+popup from a card of the same color. `Dialog`, `ConfirmDialog`, `Sheet` and
 `Toast` keep `shadow-panel`.
 
 A `Menu` can show which of a few values is current, beside its actions. The
@@ -237,18 +279,39 @@ Set `disabled` to disable both the swatches and the chooser.
 
 ## Density
 
-Density comes from tokens, never from a prop or variant. Under
-`data-density="wall"` or `.app[data-wall]`, type sizes, the target size
-(44px to 56px) and the spacing unit (4px to 5.33px, so `gap-3` goes from
-12px to 16px) grow. A nested `data-density="standard"` restores them.
+Use the default for everyday actions. The table gives CSS pixels at the
+default root size. A control can grow to accommodate its content.
 
-Wall type also grows with the width of the screen: it holds its first size
-up to 1280px wide and reaches its second at 1920px. Standard type doesn't.
+| Action   | Minimum face | Minimum hit area | Side padding | Vertical padding | Label | Icon |
+| -------- | -----------: | ---------------: | -----------: | ---------------: | ----: | ---: |
+| Compact  |           36 |               36 |           12 |                6 |    14 |   16 |
+| Standard |           40 |               44 |           16 |                8 |    16 |   20 |
+| Wall     |           56 |               56 |           24 |               10 |    22 |   28 |
 
-| Type     | caption | body  | heading | subtitle | title | display |
-| -------- | ------- | ----- | ------- | -------- | ----- | ------- |
-| Standard | 14      | 16    | 20      | 24       | 36    | 56      |
-| Wall     | 18–23   | 22–28 | 28–36   | 34–43    | 48–61 | 76–97   |
+Request `size: "compact"` on a secondary `Button`, `IconButton` or
+`LinkButton` in a dense desktop toolbar. A compact scope uses
+`data-density="compact"`. Compact sizing requires a viewport at least
+64rem wide, a fine pointer with hover and no coarse pointer. Touch devices
+and smaller screens keep standard targets. Wall sizing takes precedence.
+An icon-only action keeps a square hit area.
+
+Card spacing is independent of input. A standard Card has 16px padding
+and a 12px gap. `density: "compact"` gives a Card 12px padding and an 8px
+gap. Both use 24px padding and a 12px gap on the wall. Page sections use
+24px between them, increasing to 32px on the wall. The base spacing unit
+stays at 0.25rem.
+
+Under `data-density="wall"` or `.app[data-wall]`, content type holds its
+first size up to 1280px wide and reaches its second at 1920px. Standard
+type stays the same. Button text follows the control sizes above.
+
+| Type     | metadata | caption | label | body  | heading | subtitle | title | display |
+| -------- | -------- | ------- | ----- | ----- | ------- | -------- | ----- | ------- |
+| Standard | 12       | 14      | 14    | 16    | 20      | 24       | 36    | 56      |
+| Wall     | 16–20    | 18–23   | 18–23 | 22–28 | 28–36   | 34–43    | 48–61 | 76–97   |
+
+Use `Text` with `size: "label"` for short semibold labels. Keep
+`size: "metadata"` for supplementary details such as a timestamp.
 
 `Chips` and `MultiChips` are the exception in size and type. On a wall a chip
 is 44px tall with 20px text at every width, its avatar is 36px, and it takes
@@ -297,7 +360,8 @@ Button(h, { label: "Add dinner", icon: plus });
 Icon(h, { icon: plus, label: "Add" });
 ```
 
-`Icon` is decorative unless labelled, and sized in `em`. The shapes come from
+`Icon` is decorative unless labelled. Numeric sizes use `em`. The
+`control` size follows the current button size. The shapes come from
 [Lucide](../apps/web/public/licenses/lucide-isc.txt). To add one, add a file.
 
 ## Layout and text
@@ -324,8 +388,9 @@ HiddenText(h, { element: h.p.attr("role", "status"), children: [model.announceme
 | `Text`       | text in the library's sizes | `size`, `tone`, `strong`, `numbers`, `element` |
 | `HiddenText` | words only read out         | `element`                                      |
 
-`gap` is `xsmall` 4px, `small` 8px, `medium` 12px (the default), `large` 16px
-or `xlarge` 24px, and grows on walls with the spacing unit. A `Stack`'s
+`gap` is `2xsmall` 2px, `xsmall` 4px, `small` 8px, `medium` 12px, `large` 16px, `xlarge` 24px, `2xlarge` 32px or `3xlarge` 48px.
+These gaps use the same scale on a wall. A `Row` defaults to 8px between
+related items. A `Stack` or `Grid` defaults to 12px. A `Stack`'s
 children are as wide as it is, buttons included. Put a button in a `Row` to
 keep its own width.
 
@@ -333,8 +398,8 @@ keep its own width.
 growing child that would be narrower than 7rem, first or last, goes on another
 line from what's beside it. Only a word wider than the growing child splits.
 
-`minColumn` is `narrow` 7rem, `medium` 11rem or `wide` 26rem, a third larger on
-walls, and never wider than the grid. Few items stretch across the row.
+`minColumn` is `narrow` 7rem, `medium` 11rem or `wide` 26rem,
+and never wider than the grid. Few items stretch across the row.
 
 `element` is the builder to draw on: `h.ul`, a `form` with its submit handler,
 a `section` with `aria-labelledby`, or one with a ref and a mount. The piece
@@ -346,7 +411,36 @@ Text and elements you put inside a piece keep their browser margins, so use
 `Heading` and `Text` rather than a bare `h.h2` or `h.p`. A helper that passes
 children on to a piece types them as `ReadonlyArray<View.Content<M, R>>`.
 
+## Storybook guides
+
+Storybook opens on **Foundations**. Each second-level heading in the
+[Foundations guide](design-system/foundations.md) pairs its guidance with
+the matching example from Library Overview. Keep the headings in the same
+order as the examples. The links after the horizontal rule appear at the
+bottom of the page.
+
+Card and Segmented control each have a **Guide** entry beside the story. Write the
+[design guidance](design-system.md#how-to-use-this-spec) in
+`docs/design-system/`. The matching MDX file imports it as raw Markdown and
+uses the [guide template](../apps/web/test/components/ui/docs/guide.mdx) to
+place a live example before the first second-level heading. Keep the opening
+paragraphs short and give the reader something to try. Guide links resolve
+inside Storybook through the [guide map](../apps/web/test/components/ui/docs/spec.ts).
+File links point to the source on GitHub.
+
+Use inline Canvas rendering for Effect UI so the example grows with its
+content and responds to Controls. Take presets from existing cases and key
+stateful examples by preset so the previous example’s state stays behind.
+Check the individual story and its guide in both development and static builds.
+
 ## Showcases and stories
+
+Use Tailwind utilities directly on example wrappers. Storybook and the
+workbench load [showcase.css](../apps/web/test/components/ui/showcase.css),
+which imports the app theme and adds `*.cases.ts`, `*.stories.ts` and
+`showcase.ts` under `test/components/ui/` to the scan. Classes used only
+in examples stay out of the app build. Use the shared spacing and type
+scale. Keep the component itself free of overrides.
 
 Each `<name>.cases.ts` exports `showcase: Showcase` from
 `test/components/ui/showcase.ts`: a group (Layout, Actions, Forms, Overlays,
@@ -374,9 +468,13 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   of the Effect UI kit's controls or `Field`. Overlays, behavior and types
   stay allowed. Older files are listed in `kitControlFiles`, which works
   like `rawControlFiles`.
-- `fridgedoor/no-arbitrary-tailwind`: no arbitrary values, properties or
-  variants. `components/ui/` may read the variables the kit measures, as in
-  `w-(--anchor-width)`, and use `data-[…]:` and `aria-[…]:` variants.
+- `fridgedoor/no-arbitrary-tailwind` allows custom [layout utilities](#layout-utilities)
+  for grid tracks and placement, offsets, translation, dimensions, flex basis
+  and aspect ratio. It rejects arbitrary CSS properties, selectors and visual
+  values such as `p-[13px]`, `text-[17px]` and `bg-[#228855]`. Only
+  `components/ui/` may use child and descendant variants (`*:` and `**:`),
+  `data-[…]:` and `aria-[…]:` variants, or read measured kit variables for
+  layout and transform origin, as in `w-(--anchor-width)`.
 - `fridgedoor/no-library-restyle`: outside `components/ui/`, no chaining onto
   a library component, no `class`, `className` or `style` options, no styling
   inside `part` or on the builder given as `element`, no new `IconGlyph`, and no imports from
@@ -403,5 +501,6 @@ library leaves unset. Stylesheets in `components/ui/` aren't wrapped, so keep
 their rules inside `@layer utilities`: an unlayered rule there beats every
 utility. See [What to remove when pages convert](component-library-conversion.md).
 
-`theme.css` is the first stylesheet in the app, Storybook and the workbench. A
-component's own rules therefore come after the utilities and win over them.
+The app loads `theme.css` first. Storybook and the workbench load it through
+`showcase.css`. In all three, a component's own rules come after the utilities
+and win over them.

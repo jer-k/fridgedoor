@@ -95,7 +95,7 @@ it.effect("saves only tenths, retries an ambiguous write unchanged, and clears t
       yield* play.type(longitude, "-140.15");
       yield* play.click(unit);
       yield* play.click(HtmlLocator.role("option", { name: "Fahrenheit (°F)" }));
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       expect(api.writes).toEqual([]);
 
       api.loseResponse();

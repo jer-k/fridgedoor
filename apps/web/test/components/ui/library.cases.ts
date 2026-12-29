@@ -3,6 +3,9 @@ import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Icon } from "../../../src/components/ui/icon.ts";
+import { Row } from "../../../src/components/ui/row.ts";
+import { gaps, type Gap } from "../../../src/components/ui/stack.ts";
+import { colorGroups } from "./docs/colors.ts";
 import { iconGlyphs } from "./icons.ts";
 import { showcaseGroups, type Showcase } from "./showcase.ts";
 import "./library.cases.css";
@@ -24,52 +27,45 @@ export const librarySections = showcaseGroups
   .filter((section) => section.showcases.length > 0);
 
 const types = [
-  { name: "display", sample: "Dinner", sizes: "56px, wall 76–97px", serif: true },
-  { name: "title", sample: "Meals", sizes: "36px, wall 48–61px", serif: true },
-  { name: "subtitle", sample: "This week", sizes: "24px, wall 34–43px", serif: true },
-  { name: "heading", sample: "Tonight", sizes: "20px, wall 28–36px", serif: true },
+  { name: "display", sample: "Dinner" },
+  { name: "title", sample: "Meals" },
+  { name: "subtitle", sample: "This week" },
+  { name: "heading", sample: "Tonight" },
   {
     name: "body",
     sample: "Sheet-pan chicken and greens",
-    sizes: "16px, wall 22–28px",
-    serif: false,
   },
-  { name: "caption", sample: "Kit · Evening", sizes: "14px, wall 18–23px", serif: false },
+  { name: "label", sample: "Serves four" },
+  { name: "caption", sample: "Kit · Evening" },
+  { name: "metadata", sample: "Updated 5 minutes ago" },
 ];
 
-const colors = [
-  "canvas",
-  "surface",
-  "tint",
-  "ink",
-  "muted",
-  "line",
-  "accent",
-  "accent-hover",
-  "accent-surface",
-  "on-accent",
-  "control-border",
-  "focus",
-  "warning",
-  "warning-surface",
-  "danger",
-  "danger-surface",
-  "danger-surface-hover",
-  "fill",
-  "fill-hover",
-  "scrim",
-];
+const colors = colorGroups.flatMap(({ rows }) => rows.map(([name]) => name));
 
-const corners = [
-  { name: "inner", radius: "0.5rem" },
-  { name: "control", radius: "var(--fd-orchard-control-radius)" },
-  { name: "card", radius: "var(--fd-orchard-panel-radius)" },
-  { name: "pill", radius: "999px" },
-];
+const corners = ["inner", "control", "card", "dialog", "pill"];
 
 const anchor = (name: string) => `library-${name.toLowerCase().replaceAll(" ", "-")}`;
 
-const foundations = ["Type", "Colors", "Corners", "Icons"];
+export const foundations = [
+  "Spacing",
+  "Borders",
+  "Touch targets",
+  "Typography",
+  "Colors",
+  "Corners",
+  "Icons",
+] as const;
+
+const gapExamples: Record<Gap, string> = {
+  "2xsmall": "Text and a close annotation",
+  xsmall: "Label and description",
+  small: "Adjacent actions or repeated rows",
+  medium: "Heading and card content",
+  large: "Cards in a section",
+  xlarge: "Sections of a page",
+  "2xlarge": "Sections on a wall",
+  "3xlarge": "Independent page regions",
+};
 
 /** Headed at level 2, so no heading a showcase ends on can make the next one skip a level. */
 const section = <M>(h: Html.H<M>, title: string, content: View.Input<M, any>) =>
@@ -99,6 +95,103 @@ const links = <M>(h: Html.H<M>, title: string, names: ReadonlyArray<string>) =>
     ),
   );
 
+export const specimen = <M>(
+  h: Html.H<M>,
+  name: (typeof foundations)[number],
+  values: Readonly<Record<string, string>> = {},
+) => {
+  switch (name) {
+    case "Spacing":
+      return h.ul.class("fd-library__spacing").children(
+        gaps.map((name) =>
+          h.li.key(name).children(
+            h.strong(name),
+            h.div
+              .class("fd-library__measure")
+              .attr("data-size", name)
+              .children(Row(h, { gap: name, children: [h.span, h.span] })),
+            h.span(gapExamples[name], values[name] !== undefined && h.strong(` · ${values[name]}`)),
+          ),
+        ),
+      );
+    case "Borders":
+      return h.ul
+        .class("fd-library__tiles")
+        .children(
+          ["line", "control-border", "focus"].map((token) =>
+            h.li
+              .key(token)
+              .children(
+                h.span.class("fd-library__boundary").attr("data-token", token),
+                token,
+                values["hex-" + token] !== undefined && h.code(values["hex-" + token]),
+              ),
+          ),
+        );
+    case "Touch targets":
+      return h.div
+        .class("fd-library__targets")
+        .children(
+          h.span.class("fd-library__target").attr("aria-hidden", "true"),
+          h.span(
+            values.target
+              ? `Minimum tap area · ${values.target} × ${values.target}`
+              : "Minimum tap area · 44px standard, 56px wall",
+          ),
+        );
+    case "Typography":
+      return h.div
+        .class("fd-library__types")
+        .children(
+          types.map(({ name, sample }) =>
+            h.div
+              .key(name)
+              .children(
+                h.p
+                  .class("fd-library__note")
+                  .children(
+                    h.code(`text-${name}`),
+                    values[name] !== undefined && ` · ${values[name]}`,
+                  ),
+                h.p.attr("data-type", name).children(sample),
+              ),
+          ),
+        );
+    case "Colors":
+      return h.ul.class("fd-library__tiles").children(
+        colors.map((name) =>
+          h.li.key(name).children(
+            h.span.class("fd-library__swatch").style({
+              background: `var(--fd-orchard-${name})`,
+            }),
+            name,
+          ),
+        ),
+      );
+    case "Corners":
+      return h.ul
+        .class("fd-library__tiles")
+        .children(
+          corners.map((name) =>
+            h.li
+              .key(name)
+              .children(
+                h.span.class("fd-library__corner").attr("data-corner", name),
+                values[name] ? `${name} · ${values[name]}` : name,
+              ),
+          ),
+        );
+    case "Icons":
+      return h.ul
+        .class("fd-library__tiles")
+        .children(
+          Array.from(iconGlyphs, ([name, icon]) =>
+            h.li.key(name).children(Icon(h, { icon, size: 1.75 }), name),
+          ),
+        );
+  }
+};
+
 const LibraryOverview = Html.component({
   name: "LibraryOverview",
   model: Schema.Struct({}),
@@ -124,62 +217,7 @@ const LibraryOverview = Html.component({
       group(
         h,
         "Foundations",
-        section(
-          h,
-          "Type",
-          h.div.class("fd-library__types").children(
-            types.map(({ name, sample, sizes, serif }) =>
-              h.div.key(name).children(
-                h.p.class("fd-library__note").children(`${name} · ${sizes}`),
-                h.p
-                  .class(serif ? "fd-library__serif" : "fd-library__sans")
-                  .style({ fontSize: `var(--fd-ui-text-${name})` })
-                  .children(sample),
-              ),
-            ),
-          ),
-        ),
-        section(
-          h,
-          "Colors",
-          h.ul.class("fd-library__tiles").children(
-            colors.map((name) =>
-              h.li.key(name).children(
-                h.span.class("fd-library__swatch").style({
-                  background: `var(--fd-orchard-${name})`,
-                }),
-                name,
-              ),
-            ),
-          ),
-        ),
-        section(
-          h,
-          "Corners",
-          h.ul
-            .class("fd-library__tiles")
-            .children(
-              corners.map(({ name, radius }) =>
-                h.li
-                  .key(name)
-                  .children(
-                    h.span.class("fd-library__corner").style({ borderRadius: radius }),
-                    name,
-                  ),
-              ),
-            ),
-        ),
-        section(
-          h,
-          "Icons",
-          h.ul
-            .class("fd-library__tiles")
-            .children(
-              Array.from(iconGlyphs, ([name, icon]) =>
-                h.li.key(name).children(Icon(h, { icon, size: 1.75 }), name),
-              ),
-            ),
-        ),
+        foundations.map((name) => section(h, name, specimen(h, name))),
       ),
       librarySections.map((entry) =>
         group(

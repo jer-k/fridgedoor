@@ -97,8 +97,8 @@ test("reviews live per-display settings before saving a pending change", async (
   await form.idle.fill("119");
   await form.idle.press("Enter");
   await expect(form.idle).toHaveValue("120");
-  await expect(form.save).toBeFocused();
-  await expect(form.save).toBeDisabled();
+  await expect(form.save).toHaveJSProperty("disabled", true);
+  await expect(form.save).not.toBeFocused();
   await expect(form.toggle).toBeChecked();
   await expect
     .poll(async () => (await request.get(endpoint)).json())
@@ -112,7 +112,8 @@ test("reviews live per-display settings before saving a pending change", async (
   await form.slide.fill("20");
   await discard.tap();
   await expect(discard).toBeDisabled();
-  await expect(form.save).toBeFocused();
+  await expect(form.save).toHaveJSProperty("disabled", true);
+  await expect(form.save).not.toBeFocused();
   await expect(form.slide).toHaveValue("10");
 });
 

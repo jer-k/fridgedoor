@@ -489,7 +489,7 @@ it.effect("resumes following local midnight with Today and restores a pinned dat
 
       yield* play.expect(button(/Evening walk/)).toExist();
       yield* play.click(today);
-      yield* play.expect(today).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(today).toBeDisabled();
       expect(history.current().url).toBe(
         AppRoute.Calendar.href({ search: { ...search, date: undefined } }),
       );
@@ -500,7 +500,7 @@ it.effect("resumes following local midnight with Today and restores a pinned dat
       yield* play.click(dayButton(date));
       yield* play.expect(picker).toBeAbsent();
       expect(history.entries()).toEqual(beforePick);
-      yield* play.expect(today).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(today).toBeDisabled();
 
       yield* TestClock.adjust(1_000);
       yield* play.expect(button(/Morning swim/)).toExist();
@@ -902,7 +902,7 @@ it.effect("restores the view and date across week paging, resizing, and member c
       const today = button("Today");
 
       yield* play.click(today);
-      yield* play.expect(today).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(today).toBeDisabled();
       expect(history.current().url).toBe(
         AppRoute.Calendar.href({ search: { ...daySearch, date: undefined } }),
       );
@@ -1065,7 +1065,7 @@ it.effect(
         expect(history.current().url).toBe(monthUrl("2027-02-19"));
 
         yield* play.click(button("Today"));
-        yield* play.expect(button("Today")).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(button("Today")).toBeDisabled();
         yield* play.expect(day("2027-03-15")).toHaveAttribute("aria-current", "date");
         expect(history.current().url).toBe(monthUrl());
 
@@ -1436,15 +1436,15 @@ it.effect("keeps a selected preparation chore for review after a peer changes th
       yield* play.click(button(/Basketball practice/u));
       yield* play.click(chore);
       yield* play.click(HtmlLocator.role("option", { name: label }));
-      yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(button("Link chore")).toBeDisabled(false);
       play.root.setProps({ route, timeZone: newZone });
       yield* play.expect(Locator.text("Updating event details…")).toExist();
       yield* Deferred.succeed(refreshed, [practice]);
       yield* play.expect(chore).toHaveText(label);
-      yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(button("Link chore")).toBeDisabled();
       yield* play.click(button("Review latest preparation"));
       yield* play.expect(chore).toHaveText(label);
-      yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(button("Link chore")).toBeDisabled(false);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -1635,7 +1635,7 @@ it.effect.each(["before", "after"] as const)(
         if (order === "after") yield* fail;
 
         yield* play.expect(unread).toExist();
-        yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(save).toBeDisabled();
         reachable = true;
         yield* play.click(button("Retry review"));
         yield* play.expect(unread).toBeAbsent();
@@ -1643,7 +1643,7 @@ it.effect.each(["before", "after"] as const)(
         yield* play.expect(day).toHaveValue("12/13/2026");
         yield* play.expect(Locator.text("Dec 13, 2026")).toExist();
         yield* play.expect(Locator.text("11:30\u00a0AM – 12:30\u00a0PM")).toExist();
-        yield* play.expect(save).toHaveAttribute("aria-disabled", false);
+        yield* play.expect(save).toBeDisabled(false);
         yield* play.click(save);
         yield* play.expect(HtmlLocator.role("dialog", { name: "Schedule saved" })).toExist();
         expect(saved).toMatchObject([{ day: "2026-12-13", clock: "11:30" }]);

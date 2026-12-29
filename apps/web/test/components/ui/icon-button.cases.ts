@@ -215,6 +215,7 @@ export const LibraryIconButtonExample = Html.component({
     label: Schema.String,
     icon: Schema.String,
     variant: Schema.Literals(["primary", "secondary", "quiet", "danger"]),
+    size: Schema.optional(Schema.Literals(["standard", "compact"])),
     disabled: Schema.optional(Schema.Boolean),
     keepFocusWhenDisabled: Schema.optional(Schema.Boolean),
     pending: Schema.optional(Schema.Boolean),
@@ -248,6 +249,7 @@ export const LibraryIconButtonExample = Html.component({
           IconButton(h, {
             label,
             variant,
+            size: h.props.size,
             disabled,
             keepFocusWhenDisabled,
             pending,
@@ -293,6 +295,7 @@ const more = { label: "More", icon: "ellipsis", variant: "secondary" as const };
 
 export const iconButtonExamples = {
   secondary: { props: more },
+  compact: { props: { ...more, size: "compact" } },
   primary: { props: { label: "Add dinner", icon: "plus", variant: "primary" } },
   quiet: { props: { label: "Close", icon: "x", variant: "quiet" } },
   danger: { props: { label: "Delete chore", icon: "trash-2", variant: "danger" } },

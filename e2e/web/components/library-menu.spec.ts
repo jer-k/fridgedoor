@@ -3,7 +3,9 @@ import { workbenchURL } from "../../../playwright.config.ts";
 
 test.use({ viewport: { width: 320, height: 568 } });
 
-test("opens 8px from its trigger, and a press in the gap only closes it", async ({ page }) => {
+test("opens one small gap from its trigger, and a press in the gap only closes it", async ({
+  page,
+}) => {
   await page.goto(`${workbenchURL}MenuExample/rows?bare`);
   const trigger = page.getByRole("button", { name: "More for Feed the cat" });
   const menu = page.getByRole("menu");
@@ -17,11 +19,14 @@ test("opens 8px from its trigger, and a press in the gap only closes it", async 
     return button === null || popup === null ? NaN : popup.y - (button.y + button.height);
   };
 
-  await expect.poll(gap).toBeCloseTo(8, 0);
+  const row = page.getByRole("listitem").filter({ has: trigger });
+  const spacing = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
+  expect(spacing).toBeGreaterThan(0);
+  await expect.poll(gap).toBeCloseTo(spacing, 0);
 
   const box = (await trigger.boundingBox())!;
 
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height + 4);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height + spacing / 2);
   await expect(menu).toBeHidden();
   await expect(page.getByRole("status")).toHaveText("Sent: closed");
   await expect(page.locator("[aria-haspopup='menu'][aria-expanded='true']")).toHaveCount(0);

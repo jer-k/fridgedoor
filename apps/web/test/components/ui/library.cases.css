@@ -1,3 +1,5 @@
+@reference "../../../src/components/ui/theme.css";
+
 .fd-library {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -25,11 +27,10 @@
 
 .fd-library > h1,
 .fd-library__group > h2,
-.fd-library__section > h2,
-.fd-library__serif {
+.fd-library__section > h2 {
   font-family: var(--fd-orchard-heading-font);
   font-weight: 560;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .fd-library > h1 {
@@ -121,12 +122,41 @@
 
 .fd-library__types {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: calc(var(--fd-ui-spacing) * 4);
 }
 
-.fd-library__sans,
-.fd-library__serif {
-  line-height: 1.2;
+.fd-library__types [data-type="display"] {
+  @apply font-serif font-heading text-display;
+}
+
+.fd-library__types [data-type="title"] {
+  @apply font-serif font-heading text-title;
+}
+
+.fd-library__types [data-type="subtitle"] {
+  @apply font-serif font-heading text-subtitle;
+}
+
+.fd-library__types [data-type="heading"] {
+  @apply font-serif font-heading text-heading;
+}
+
+.fd-library__types [data-type="body"] {
+  @apply font-sans font-normal text-body;
+}
+
+.fd-library__types [data-type="label"] {
+  @apply font-sans font-semibold text-label;
+}
+
+.fd-library__types [data-type="metadata"] {
+  @apply font-sans font-normal text-metadata;
+}
+
+.fd-library__types [data-type="caption"] {
+  @apply font-sans font-normal text-caption;
 }
 
 .fd-library__note {
@@ -136,7 +166,7 @@
 
 .fd-library__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(8.5em, 100%), 1fr));
   gap: calc(var(--fd-ui-spacing) * 3);
   font-size: var(--fd-ui-text-caption);
 }
@@ -147,7 +177,7 @@
   align-content: start;
   gap: calc(var(--fd-ui-spacing) * 2);
   min-inline-size: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .fd-library__swatch,
@@ -169,4 +199,113 @@
 .fd-library nav ul {
   display: grid;
   gap: calc(var(--fd-ui-spacing) * 2);
+}
+
+.fd-library__spacing {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: calc(var(--fd-ui-spacing) * 3);
+}
+
+.fd-library__spacing li {
+  display: grid;
+  grid-template-columns: 5em calc(var(--fd-ui-spacing) * 12) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--fd-ui-spacing) * 2);
+  overflow-wrap: anywhere;
+}
+
+.fd-library__measure {
+  inline-size: max-content;
+  block-size: 1.25em;
+  background: var(--fd-orchard-accent);
+}
+
+.fd-library__boundary {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 3rem;
+  background: var(--fd-orchard-surface);
+  border: 1px solid var(--fd-orchard-line);
+  @apply rounded-card;
+}
+
+.fd-library__boundary[data-token="control-border"],
+.fd-library__boundary[data-token="focus"] {
+  border-color: var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+}
+
+.fd-library__boundary[data-token="focus"] {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.fd-library__targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--fd-ui-spacing) * 3);
+  align-items: center;
+}
+
+.fd-library__target {
+  box-sizing: border-box;
+  inline-size: var(--fd-orchard-target-size);
+  block-size: var(--fd-orchard-target-size);
+  border: 1px dashed var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent-surface);
+}
+
+.fd-foundations {
+  gap: calc(var(--fd-ui-spacing) * 6);
+}
+
+.fd-foundations .fd-library__section {
+  scroll-margin-block-start: 1rem;
+}
+
+.fd-foundations .fd-library__section > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.fd-foundations a {
+  color: var(--fd-orchard-accent);
+  text-underline-offset: 0.2em;
+}
+
+.fd-library__corner[data-corner="inner"] {
+  @apply rounded-inner;
+}
+
+.fd-library__corner[data-corner="control"] {
+  @apply rounded-control;
+}
+
+.fd-library__corner[data-corner="card"] {
+  @apply rounded-card;
+}
+
+.fd-library__corner[data-corner="dialog"] {
+  @apply rounded-dialog;
+}
+
+.fd-library__corner[data-corner="pill"] {
+  @apply rounded-pill;
+}
+
+.fd-library__spacing {
+  container-type: inline-size;
+}
+
+@container (width < 22em) {
+  .fd-library__spacing li {
+    grid-template-columns: minmax(0, 1fr) calc(var(--fd-ui-spacing) * 12);
+    row-gap: 0;
+  }
+  .fd-library__spacing li > :last-child {
+    grid-column: 1 / -1;
+  }
 }

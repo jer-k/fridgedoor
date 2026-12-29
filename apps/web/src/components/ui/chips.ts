@@ -7,10 +7,10 @@ import { Icon, type IconGlyph } from "./icon.ts";
 import "./chips.css";
 
 const group =
-  "fd-ui-chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-2 p-0 font-sans";
+  "fd-ui-chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-related p-0 font-sans";
 
 const chip =
-  "fd-ui-chip m-0 box-border flex min-h-target min-w-target max-w-full appearance-none items-center justify-center gap-icon border font-sans text-body font-semibold touch-manipulation select-none tap-transparent duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "fd-ui-chip m-0 box-border flex min-h-target min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-pill border font-sans text-body font-semibold touch-manipulation select-none tap-transparent duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const pressable = "cursor-pointer motion-safe:active:scale-97";
 
@@ -111,7 +111,7 @@ const contents = <M, Value extends string>(
   return View.build(h.span.class("contents"), [
     avatar !== undefined &&
       Avatar(h, { name: avatar.name, color: avatar.color, size: "small", decorative: true }),
-    icon !== undefined && Icon(h, { icon }),
+    icon !== undefined && Icon(h, { icon, size: "control" }),
     dot !== undefined &&
       h.span.class("fd-ui-chip-dot").attr("aria-hidden", "true").style({ "--fd-ui-chip-dot": dot }),
     h.span

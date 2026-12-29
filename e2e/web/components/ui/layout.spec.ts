@@ -179,3 +179,115 @@ test("HiddenText changes the words of one live region and takes no room", async 
   await expect.poll(async () => (await frame.boundingBox())?.height).toBe(before?.height);
   await expect(status).toMatchAriaSnapshot(`- status: Added milk. 1 on the list.`);
 });
+
+test("keeps Calendar options whole and selectable at 320px with 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`${workbenchURL}SegmentedControlExample/five?bare`);
+  const options = page.getByRole("radio");
+  await expect(options).toHaveCount(5);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+
+    return document.fonts.ready;
+  });
+
+  const labels = await options.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const range = document.createRange();
+      const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode();
+
+      if (!text) throw new Error("Missing option label");
+      range.selectNodeContents(text);
+      const label = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+
+      return {
+        lines: range.getClientRects().length,
+        inside:
+          label.left >= box.left &&
+          label.right <= box.right &&
+          box.left >= 0 &&
+          box.right <= innerWidth,
+      };
+    }),
+  );
+
+  for (const label of labels) expect(label).toEqual({ lines: 1, inside: true });
+
+  await page.getByRole("radio", { name: "Week" }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
+});
+
+test("compact actions keep larger targets on touch and in wall density", async ({
+  browser,
+  page,
+}) => {
+  const viewport = { width: 1280, height: 900 };
+
+  await page.setViewportSize(viewport);
+  await page.goto(`${workbenchURL}ButtonExample/compact?bare`);
+  const touch = page.getByRole("button", { name: "Save" });
+  await expect(touch).toHaveCSS("height", "44px");
+  await expect(touch).toHaveCSS("font-size", "16px");
+
+  const desktop = await browser.newPage({ viewport, hasTouch: false });
+
+  try {
+    await desktop.goto(`${workbenchURL}ButtonExample/compact?bare`);
+    const save = desktop.getByRole("button", { name: "Save" });
+    const icon = save.locator("svg");
+    await expect(save).toHaveCSS("height", "36px");
+    await expect(save).toHaveCSS("font-size", "14px");
+    await expect(save).toHaveCSS("padding-inline-start", "12px");
+    await expect(icon).toHaveCSS("width", "16px");
+
+    await desktop.setViewportSize({ width: 1023, height: viewport.height });
+    await expect(save).toHaveCSS("height", "44px");
+    await expect(save).toHaveCSS("font-size", "16px");
+    await expect(save).toHaveCSS("padding-inline-start", "16px");
+    await expect(icon).toHaveCSS("width", "20px");
+    const target = await save.boundingBox();
+
+    if (target === null) throw new Error("The save button must be visible");
+
+    await expect(save).toHaveCSS("border-top-width", "2px");
+    await expect(save).toHaveCSS("background-clip", "padding-box");
+    await desktop.mouse.click(target.x + target.width / 2, target.y + 1);
+    await expect(desktop.getByRole("status")).toHaveText("Presses: 1");
+
+    await desktop.setViewportSize(viewport);
+    await desktop.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
+    await expect(save).toHaveCSS("height", "56px");
+    await expect(save).toHaveCSS("font-size", "22px");
+    await expect(save).toHaveCSS("padding-inline-start", "24px");
+    await expect(icon).toHaveCSS("width", "28px");
+
+    await desktop.goto(`${workbenchURL}LibraryIconButtonExample/compact?bare`);
+    const more = desktop.getByRole("button", { name: "More" });
+    await expect(more).toHaveCSS("width", "36px");
+    await expect(more).toHaveCSS("height", "36px");
+    await expect(more.locator("svg")).toHaveCSS("width", "16px");
+
+    await desktop.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
+    await expect(more).toHaveCSS("width", "56px");
+    await expect(more).toHaveCSS("height", "56px");
+    await expect(more.locator("svg")).toHaveCSS("width", "28px");
+  } finally {
+    await desktop.close();
+  }
+});
+
+test("wall input text grows while label and inset spacing stay readable", async ({ page }) => {
+  await page.goto(`${workbenchURL}InputExample/empty?bare`);
+  const input = page.getByRole("textbox", { name: "Dinner name" });
+  const label = page.getByText("Dinner name", { exact: true });
+  await expect(input).toHaveCSS("height", "44px");
+  await expect(input).toHaveCSS("font-size", "16px");
+  await expect(label).toHaveCSS("font-size", "14px");
+  await expect(label).toHaveCSS("font-weight", "600");
+
+  await page.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
+  await expect(input).toHaveCSS("height", "56px");
+  await expect(input).toHaveCSS("font-size", "22px");
+  await expect(input).toHaveCSS("padding-inline-start", "24px");
+});

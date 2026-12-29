@@ -12,7 +12,7 @@ const config: StorybookConfig = {
   },
   core: { disableWhatsNewNotifications: true, disableTelemetry: true },
   staticDirs: ["../public"],
-  addons: ["@storybook/addon-a11y"],
+  addons: ["@storybook/addon-a11y", "@storybook/addon-docs"],
   viteFinal: (config, { configType }) => {
     config.plugins = [...(config.plugins ?? []), legacyLayer(), tailwindcss()];
 
@@ -22,10 +22,12 @@ const config: StorybookConfig = {
 
     return config;
   },
+  storySorts: [{ order: ["Foundations", "App", ["Components", ["UI", "*"], "*"], "*"] }],
   stories: [
     "../../../packages/calendar/test/**/*.stories.ts",
     "../../../packages/components/test/**/*.stories.ts",
     "../test/**/*.stories.ts",
+    "../test/components/ui/*.mdx",
   ],
 };
 

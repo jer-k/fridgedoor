@@ -201,7 +201,7 @@ it.effect(
         yield* play.click(list);
         yield* play.click(option);
         yield* play.expect(button("Retry add")).toBeAbsent();
-        yield* play.expect(selection).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(selection).toBeDisabled();
         expect(commits).toHaveLength(1);
         expect(commits[0]?.selectedIds).toEqual([firstLime]);
         expect(commits[0]?.pantryExcludedIds).toEqual([secondLime]);

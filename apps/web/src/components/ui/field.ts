@@ -9,7 +9,7 @@ const root = "relative m-0 box-border grid min-w-0 grid-cols-1 content-start gap
 
 const stack = "grid min-w-0 grid-cols-1 gap-1.5";
 
-const name = "m-0 box-border block min-w-0 text-start text-body font-semibold wrap-anywhere";
+const name = "m-0 box-border block min-w-0 text-start text-label font-semibold wrap-anywhere";
 
 const row = "relative m-0 box-border flex min-w-0 items-start font-sans";
 

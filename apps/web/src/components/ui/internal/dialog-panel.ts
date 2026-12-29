@@ -28,7 +28,7 @@ export const overlayBackdrop = `fixed inset-0 bg-scrim transition-opacity data-s
 export const dialogViewport =
   "fd-dialog-viewport fixed inset-0 box-border flex items-center justify-center max-sm:items-end";
 
-export const dialogPopup = `fd-overlay-motion fd-dialog-motion flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-card outline-none max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${overlaySurface} ${overlayTiming}`;
+export const dialogPopup = `fd-overlay-motion fd-dialog-motion flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-dialog outline-none max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${overlaySurface} ${overlayTiming}`;
 
 /** Whether the keyboard asked for this open or close, which then has no motion. */
 export const isInstant = (parts: OverlayParts) =>
@@ -323,7 +323,7 @@ export const DialogPanel = <M, RC = never, RA = never>(
       ),
     h.div
       .class(
-        "fd-dialog-footer flex flex-none flex-wrap justify-end gap-3 px-5 pt-3 max-sm:*:min-w-fit max-sm:*:flex-1 max-sm:*:basis-0",
+        "fd-dialog-footer flex flex-none flex-wrap justify-end gap-related px-5 pt-3 max-sm:*:min-w-fit max-sm:*:flex-1 max-sm:*:basis-0",
       )
       .children(...actions),
   ];

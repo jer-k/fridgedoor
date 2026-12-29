@@ -247,7 +247,7 @@ export const AdminPageNoDeps = Html.component({
             draft: { ...$.model.draft, version: $.model.saved.version },
           }).run(focusSave)
         : $.model,
-    DiscardedName: ($) => $.evolve({ draft: null, phase: "editing" }).run(focusSave),
+    DiscardedName: ($) => $.evolve({ draft: null, phase: "editing" }),
   },
   view: (h, model) => {
     const { mode, saved, draft, phase, guide } = model;

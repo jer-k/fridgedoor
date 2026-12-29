@@ -148,9 +148,7 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));
         yield* play.expect(complete).toHaveAttribute("aria-disabled", "true");
         yield* play.expect(complete).toBeFocused();
-        yield* play.expect(close).toHaveAttribute("aria-disabled", "true");
-        yield* play.click(close);
-        yield* play.expectIgnored();
+        yield* play.expect(close).toBeDisabled();
         yield* play.expect(HtmlLocator.role("dialog")).toExist();
         assert.lengthOf(calls, 1);
         const [first] = calls;

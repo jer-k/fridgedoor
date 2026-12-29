@@ -19,6 +19,7 @@ const meta: Meta = {
   argTypes: {
     label: { control: "text" },
     variant: { control: "radio", options: buttonVariants },
+    size: { control: "radio", options: ["standard", "compact"] },
     icon: { control: "select", options: icons },
     trailingIcon: { control: "select", options: icons },
     accessibleLabel: { control: "text" },

@@ -1,7 +1,8 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-const base = "box-border mx-auto my-0 flex w-full min-w-0 flex-col gap-6 pt-4 wrap-break-word";
+const base =
+  "box-border mx-auto my-0 flex w-full min-w-0 flex-col gap-sections pt-4 wrap-break-word";
 
 const widths = {
   full: "",

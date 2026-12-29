@@ -18,6 +18,7 @@ const meta: Meta = {
     label: { control: "text" },
     icon: { control: "select", options: [...iconGlyphs.keys()] },
     variant: { control: "radio", options: buttonVariants },
+    size: { control: "radio", options: ["standard", "compact"] },
     disabled: { control: "boolean" },
     keepFocusWhenDisabled: { control: "boolean" },
     pending: { control: "boolean" },

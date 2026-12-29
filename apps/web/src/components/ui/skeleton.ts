@@ -51,7 +51,7 @@ const rows = <M>(h: Html.H<M>, count: number) =>
 
     return h.div
       .class(
-        "box-border flex min-h-target items-center gap-3 border-0 border-t border-line py-3 first:border-t-0 first:pt-0 last:pb-0",
+        "box-border flex min-h-target items-center gap-related border-0 border-t border-line py-row-inset first:border-t-0 first:pt-0 last:pb-0",
       )
       .children(
         h.span.class("size-6 shrink-0 rounded-pill bg-fill"),

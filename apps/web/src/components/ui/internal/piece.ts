@@ -1,16 +1,37 @@
 import type { Html } from "effect/ui/html";
+import { smallGap } from "./spacing.ts";
 import "./piece.css";
 
-export type Gap = "xsmall" | "small" | "medium" | "large" | "xlarge";
+export type Gap =
+  | "2xsmall"
+  | "xsmall"
+  | "small"
+  | "medium"
+  | "large"
+  | "xlarge"
+  | "2xlarge"
+  | "3xlarge";
 
-export const gaps: ReadonlyArray<Gap> = ["xsmall", "small", "medium", "large", "xlarge"];
+export const gaps: ReadonlyArray<Gap> = [
+  "2xsmall",
+  "xsmall",
+  "small",
+  "medium",
+  "large",
+  "xlarge",
+  "2xlarge",
+  "3xlarge",
+];
 
 export const gapClasses: Record<Gap, string> = {
+  "2xsmall": "gap-2xsmall",
   xsmall: "gap-1",
-  small: "gap-2",
+  small: smallGap.className,
   medium: "gap-3",
   large: "gap-4",
   xlarge: "gap-6",
+  "2xlarge": "gap-2xlarge",
+  "3xlarge": "gap-3xlarge",
 };
 
 const reset = "fd-piece m-0 box-border min-w-0 border-0 p-0";

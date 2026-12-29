@@ -36,7 +36,7 @@ describe("IconButton in a real host", () => {
       });
       yield* play.click(trigger);
       yield* play.expect(trigger).toHaveAttribute("aria-expanded", "true");
-      yield* play.expect(trigger).toHaveAttribute("class", /size-target/);
+      yield* play.expect(trigger).toHaveAttribute("class", /\bfd-ui-icon-button\b/);
       yield* play.click(button("Done"));
       yield* play.expect(trigger).toHaveAttribute("aria-expanded", "false");
     }).pipe(Effect.provide(TestHost.layer())),

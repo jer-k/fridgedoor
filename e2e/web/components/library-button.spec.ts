@@ -9,71 +9,51 @@ const open = async (page: Page, id: string) => {
   return page.getByRole("status");
 };
 
-const press = async (page: Page, name: string) => {
+const pressDisabled = async (page: Page, name: string) => {
   const button = page.getByRole("button", { name, exact: true });
 
+  await expect(button).toHaveJSProperty("disabled", true);
+  await expect(button).not.toHaveAttribute("aria-disabled");
   await button.click({ force: true });
   await button.tap({ force: true });
+  await button.dispatchEvent("click");
   await button.focus();
-  await expect(button).toBeFocused();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Space");
-
-  for (let repeat = 0; repeat < 5; repeat++) await page.keyboard.down("Enter");
-
-  await page.keyboard.up("Enter");
+  await expect(button).not.toBeFocused();
 };
 
-test("keeps focus when a press disables it, and takes no second press", async ({ page }) => {
+test("skips a disabled action on Tab and ignores repeated activation", async ({ page }) => {
   const log = await open(page, "save");
   const save = page.getByRole("button", { name: "Save dinner" });
+  const next = page.getByRole("button", { name: "Next" });
 
   await expect(save).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(save).toBeFocused();
   await page.keyboard.press("Enter");
-
-  await expect(save).toHaveAttribute("aria-disabled", "true");
-  await expect(save).toBeFocused();
-  await press(page, "Save dinner");
-  await expect(log).toHaveText("Log: save");
-
+  await pressDisabled(page, "Save dinner");
+  await expect(save).toHaveCSS("opacity", "0.5");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Next" })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(save).toBeFocused();
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(log).toHaveText("Log: save, next");
 });
 
-test("shows a full-strength focus ring on a faded look while disabled", async ({ page }) => {
-  await open(page, "save");
-
+test("preserves focus and blocks repeat activation while a request is pending", async ({
+  page,
+}) => {
+  await page.goto(`${workbenchURL}ButtonExample/pending?bare`);
   const save = page.getByRole("button", { name: "Save dinner" });
 
-  const look = () =>
-    save.evaluate((node) => ({
-      button: getComputedStyle(node).opacity,
-      ring: getComputedStyle(node).outlineStyle,
-      fill: getComputedStyle(node).backgroundColor,
-      label: getComputedStyle(node.querySelector("span")!).color,
-    }));
-
-  await expect(save).toBeVisible();
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  await expect(save).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Tab");
   await expect(save).toBeFocused();
-
-  const enabled = await look();
-
+  await expect(save).toHaveCSS("outline-style", "solid");
+  await expect(save).toHaveCSS("opacity", "1");
   await page.keyboard.press("Enter");
-  await expect(save).toHaveAttribute("aria-disabled", "true");
-
-  const focused = await look();
-
-  expect(focused).toMatchObject({ button: "1", ring: "solid" });
-  expect(focused.fill).not.toBe(enabled.fill);
-  expect(focused.label).not.toBe(enabled.label);
-
-  await page.keyboard.press("Tab");
-  expect((await look()).button).toBe("0.5");
+  await page.keyboard.press("Space");
+  await expect(save).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("Presses: 0");
 });
 
 for (const form of ["plainForm", "kitForm"]) {
@@ -81,8 +61,12 @@ for (const form of ["plainForm", "kitForm"]) {
     const log = await open(page, form);
 
     await page.getByRole("textbox", { name: "Dinner" }).press("Enter");
-    await press(page, "Save");
-    await press(page, "Start over");
+    await pressDisabled(page, "Save");
+    await pressDisabled(page, "Start over");
+    await page.getByRole("textbox", { name: "Dinner" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Save" })).not.toBeFocused();
+    await expect(page.getByRole("button", { name: "Start over" })).not.toBeFocused();
     await page.getByRole("textbox", { name: "Dinner" }).press("Enter");
 
     await expect(log).toHaveText("Log:");
@@ -102,7 +86,7 @@ test("opens nothing from a disabled kit trigger", async ({ page }) => {
   const log = await open(page, "parts");
 
   for (const name of ["Dialog", "Sheet", "Menu", "Popover", "Elsewhere"]) {
-    await press(page, name);
+    await pressDisabled(page, name);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name, exact: true }).hover({ force: true });
@@ -120,10 +104,11 @@ test("closes nothing from a disabled close button", async ({ page }) => {
 
   await page.getByRole("button", { name: "Closers" }).click();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
-  await press(page, "Cancel");
+  await pressDisabled(page, "Cancel");
   await expect(log).toHaveText("Log: open closers");
   await expect(dialog).toBeVisible();
 
+  await dialog.getByRole("button", { name: "Leave" }).focus();
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Leave" })).toBeFocused();
   await page.keyboard.press("Enter");

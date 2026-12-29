@@ -2,13 +2,13 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Grid, gridMinColumns } from "../../../src/components/ui/grid.ts";
+import { gaps, Grid, gridMinColumns } from "../../../src/components/ui/grid.ts";
 import { frame, tile, unbroken } from "./piece-fixtures.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
 const props = Schema.Struct({
   minColumn: Schema.optional(Schema.Literals(["narrow", "medium", "wide"])),
-  gap: Schema.optional(Schema.Literals(["xsmall", "small", "medium", "large", "xlarge"])),
+  gap: Schema.optional(Schema.Literals(gaps)),
   items: Schema.Array(Schema.String),
   narrow: Schema.optional(Schema.Boolean),
   rtl: Schema.optional(Schema.Boolean),

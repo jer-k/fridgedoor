@@ -46,7 +46,7 @@ export type SelectOptions<M, Value extends string> = {
   readonly required?: boolean | undefined;
 };
 
-const trigger = `fd-select flex items-center gap-2 enabled:cursor-pointer ${controlClasses}`;
+const trigger = `fd-select flex items-center gap-icon enabled:cursor-pointer ${controlClasses}`;
 
 const row =
   "box-border flex min-h-target min-w-0 scroll-my-8 items-center gap-3 rounded-inner px-3 py-2 text-start font-sans text-body select-none tap-transparent touch-manipulation data-highlighted:bg-fill focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus";
@@ -190,7 +190,7 @@ export const Select = <M, const Value extends string>(
             .children(text),
           h.span
             .class("ms-auto flex shrink-0 text-muted")
-            .children(Icon(h, { icon: chevronDown, size: 1.25 })),
+            .children(Icon(h, { icon: chevronDown, size: "control" })),
         );
 
         const draw = (choice: SelectOption<Value>) => {
@@ -210,7 +210,7 @@ export const Select = <M, const Value extends string>(
 
           return select.item({ element, value: item }).children(
             h.span
-              .class("grid min-w-0 flex-1 grid-cols-1 gap-0.5")
+              .class("grid min-w-0 flex-1 grid-cols-1 gap-label-detail")
               .children(
                 h.span
                   .id(labelId)
@@ -223,9 +223,9 @@ export const Select = <M, const Value extends string>(
                     .children(h.span.attr("dir", "auto").children(choice.detail)),
               ),
             h.span
-              .class("flex w-5 shrink-0 justify-center text-accent")
+              .class("flex w-control-icon shrink-0 justify-center text-accent")
               .attr("aria-hidden", "true")
-              .children(item === value && Icon(h, { icon: check })),
+              .children(item === value && Icon(h, { icon: check, size: "control" })),
           );
         };
 

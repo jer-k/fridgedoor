@@ -16,7 +16,7 @@ const group = (name: string) => HtmlLocator.role("group", { name });
 
 const status = HtmlLocator.role("status");
 
-const wrappers = Locator.attr("class", /items-center gap-2$/);
+const wrappers = Locator.attr("class", /items-center gap-related$/);
 
 class Hints extends Context.Service<Hints, { readonly hint: string }>()("test/Hints") {}
 

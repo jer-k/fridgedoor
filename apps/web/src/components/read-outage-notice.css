@@ -7,8 +7,8 @@
 }
 
 .read-outage[data-visible] {
-  margin-block: 0.75rem 0.5rem;
-  padding: 0.25rem 0.75rem;
+  margin-block-end: var(--fd-orchard-gap);
+  padding: var(--fd-ui-spacing) var(--fd-orchard-gap);
   border: 1px solid var(--fd-orchard-line);
   border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-tint);

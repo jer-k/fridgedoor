@@ -15,7 +15,7 @@
 
 .allowance-row,
 .allowance-candidate {
-  padding-block: 0.75rem;
+  padding-block: var(--fd-orchard-gap);
   border-block-start: 1px solid var(--fd-orchard-line);
   overflow-wrap: anywhere;
 }
@@ -29,17 +29,17 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
-  gap: 0.75rem;
-  min-block-size: var(--fd-orchard-target-size, 44px);
+  gap: var(--fd-orchard-gap);
+  min-block-size: var(--fd-orchard-target-size);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .allowance-disclosure > summary {
   display: list-item;
-  padding-block: 0.625rem;
-  min-block-size: var(--fd-orchard-target-size, 44px);
-  border-radius: 12px;
+  padding-block: calc(2 * var(--fd-ui-spacing));
+  min-block-size: var(--fd-orchard-target-size);
+  border-radius: var(--fd-orchard-control-radius);
   cursor: pointer;
   font-weight: 650;
 }

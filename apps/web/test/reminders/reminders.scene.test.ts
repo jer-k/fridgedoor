@@ -3,7 +3,6 @@ import { ReminderReadFailed } from "#queries/get-reminder-settings";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Component, Mount } from "effect/ui";
-import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import {
   Checkbox,
@@ -57,8 +56,8 @@ it.effect(
         .childEmit(NumberField, NumberFieldEvents.Updated({ value: 45, reason: "input-change" }));
       scene.loaded("settings", { ...overnightSettings, version: 2, eventLeadMinutes: 60 });
       scene.expect(lead).toHaveValue("45");
-      scene.expect(save).toHaveAttributes({ "aria-disabled": "true" });
-      scene.click(useSaved).resolve(HtmlCommand.Focus, { found: true });
+      scene.expect(save).toBeDisabled();
+      scene.click(useSaved);
       scene.expect(lead).toHaveValue("60");
     }),
 );

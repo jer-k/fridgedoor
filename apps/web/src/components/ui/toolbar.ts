@@ -1,7 +1,7 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-const group = "box-border flex min-w-0 max-w-full flex-wrap items-center gap-2";
+const group = "box-border flex min-w-0 max-w-full flex-wrap items-center gap-related";
 
 export type ToolbarEntries<M> = ReadonlyArray<View.Content<M, any> | false | null | undefined>;
 

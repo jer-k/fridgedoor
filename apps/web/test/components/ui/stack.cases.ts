@@ -12,7 +12,7 @@ const Message = UiSchema.TaggedEnum({ Submitted: {} });
 const model = Schema.Struct({ saved: Schema.Int });
 
 const props = Schema.Struct({
-  gap: Schema.optional(Schema.Literals(["xsmall", "small", "medium", "large", "xlarge"])),
+  gap: Schema.optional(Schema.Literals(gaps)),
   as: Schema.optional(Schema.Literals(["div", "list", "form", "section"])),
   items: Schema.Array(Schema.String),
   narrow: Schema.optional(Schema.Boolean),

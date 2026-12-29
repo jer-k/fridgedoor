@@ -114,7 +114,7 @@ export const GuardReminderPress = Mount.make("GuardReminderPress", {}, (root: HT
             : {
                 button,
                 identity: identityOf(button),
-                enabled: event.isPrimary && button.getAttribute("aria-disabled") !== "true",
+                enabled: event.isPrimary && !button.matches(':disabled, [aria-disabled="true"]'),
               };
       },
       options,
@@ -148,7 +148,7 @@ export const GuardReminderPress = Mount.make("GuardReminderPress", {}, (root: HT
           start.enabled &&
           button === start.button &&
           identityOf(button) === start.identity &&
-          button.getAttribute("aria-disabled") !== "true"
+          !button.matches(':disabled, [aria-disabled="true"]')
         ) {
           if (start.button.matches("button"))
             previous = { x: event.clientX, y: event.clientY, at: event.timeStamp };

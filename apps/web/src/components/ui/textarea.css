@@ -1,9 +1,6 @@
 @layer utilities {
   textarea.fd-textarea {
-    --fd-textarea-pad: max(
-      calc(var(--fd-ui-spacing) * 2),
-      calc((var(--fd-orchard-target-size) - 1lh - 2px) / 2)
-    );
+    --fd-textarea-pad: var(--fd-ui-control-pad-y);
     --fd-textarea-frame: calc(var(--fd-textarea-pad) * 2 + 2px);
     padding-block: var(--fd-textarea-pad);
     overflow-y: auto;
@@ -23,7 +20,7 @@
       field-sizing: content;
       min-block-size: min(
         max(
-          var(--fd-orchard-target-size),
+          var(--fd-ui-control-hit),
           calc(var(--fd-textarea-rows) * 1lh + var(--fd-textarea-frame))
         ),
         calc((100dvh - var(--keyboard-inset, 0px)) / 2)

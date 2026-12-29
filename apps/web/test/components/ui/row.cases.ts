@@ -13,7 +13,7 @@ import { Heading } from "../../../src/components/ui/heading.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { Stack } from "../../../src/components/ui/stack.ts";
 import { Text } from "../../../src/components/ui/text.ts";
-import { Row } from "../../../src/components/ui/row.ts";
+import { gaps, Row } from "../../../src/components/ui/row.ts";
 import { frame, tile, unbroken } from "./piece-fixtures.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
@@ -24,7 +24,7 @@ const model = Schema.Struct({ presses: Schema.Int });
 const props = Schema.Struct({
   text: Schema.String,
   control: Schema.String,
-  gap: Schema.optional(Schema.Literals(["xsmall", "small", "medium", "large", "xlarge"])),
+  gap: Schema.optional(Schema.Literals(gaps)),
   align: Schema.optional(Schema.Literals(["center", "start", "baseline"])),
   justify: Schema.optional(Schema.Literals(["start", "between", "end"])),
   grow: Schema.optional(Schema.Literals(["first", "last"])),

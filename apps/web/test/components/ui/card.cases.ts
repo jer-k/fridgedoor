@@ -42,6 +42,7 @@ export const CardExample = Html.component({
   name: "CardExample",
   props: Schema.Struct({
     title: Schema.optional(Schema.String),
+    density: Schema.optional(Schema.Literals(["standard", "compact"])),
     headingLevel: Schema.optional(Schema.Literals([2, 3, 4, 5, 6])),
     action: Schema.optional(Schema.String),
     focusTitle: Schema.optional(Schema.Boolean),
@@ -62,12 +63,13 @@ export const CardExample = Html.component({
     },
   },
   view: (h, { presses }) => {
-    const { title, headingLevel, action, items } = h.props;
+    const { title, density, headingLevel, action, items } = h.props;
     const children = lines(h, items);
 
     const card = title
       ? Card(h, {
           title,
+          density,
           headingLevel,
           titleRef: h.props.focusTitle ? Title : undefined,
           action: action
@@ -75,7 +77,7 @@ export const CardExample = Html.component({
             : undefined,
           children,
         })
-      : Card(h, { children });
+      : Card(h, { children, density });
 
     return h.div
       .class("fd-showcase")
@@ -93,6 +95,7 @@ export const cardExamples = {
   titled: { props: tonight },
   untitled: { props: { items: chores } },
   action: { props: { ...tonight, action: "Edit" } },
+  compact: { props: { ...tonight, density: "compact" } },
   focus: { props: { ...tonight, headingLevel: 3, action: "Focus title", focusTitle: true } },
   nested: { props: { ...tonight, headingLevel: 3 } },
   long: { props: { title: longTitle, action: "Edit", items: chores, narrow: true } },

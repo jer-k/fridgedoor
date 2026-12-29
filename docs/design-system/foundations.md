@@ -1,0 +1,107 @@
+# Foundations
+
+Switch **Standard** to **Wall** in the toolbar to see how spacing, type and
+touch targets adapt to reading distance. Try a different palette in light
+and dark themes to compare the colors across the examples.
+
+## Spacing
+
+Use a small gap for related actions, a medium gap between a heading and its
+content, and a large gap between cards. Let the parent layout set the gap
+once. One unit measures a quarter of a rem at both reading distances.
+Wall layouts give a [card](card.md) more padding and page sections more space.
+The bars show the actual gap between two items in a Row.
+Use the names below for the `gap` option on Row, Stack and Grid.
+
+## Layout
+
+The shell sets page margins and safe areas. The usual gutter is
+`clamp(1rem, 3vw, 3rem)`. Narrow layouts can reclaim space. Reading pages
+cap the column at 168 spacing units (672px at the default text size).
+
+Select **Show measurements** and compare the [Card layout](../../apps/web/src/components/ui/card.ts)
+at both densities. Shading marks padding, stripes mark the gap and a dashed box
+marks the hit area. **Compact** shrinks the action only on wide desktops
+without touch input. Wall mode keeps the same layout for both.
+
+## Borders
+
+Give a group one outer border and separate repeated rows with a single inset
+divider. Use a stronger border for interactive edges. Keep the focus ring
+visible even when the control is selected. The examples show a 1px line,
+a 1px control border and a 3px focus outline with a 2px offset.
+
+## Touch targets
+
+Measure the whole interactive area, including invisible padding. The
+`--fd-orchard-target-size` token sets a 44px standard or 56px wall target.
+The standard button face starts at 40px tall. Desktop toolbars can request a
+36px compact button. The dashed square around the [checkbox](../../apps/web/src/components/ui/checkbox.ts)
+shows how a smaller visible control can keep a generous hit area. Check the
+[chip exception](../component-library.md#density) when laying out adjacent rows.
+
+## Typography
+
+Use Fraunces for headings and Figtree for labels and body text. A page gets
+a title, a section gets a subtitle and a card gets a heading. Save display
+type for a readout such as a clock. A tablet in standard mode keeps the
+phone’s type scale. Choose label for short semibold text and metadata for
+secondary details such as an update time. Keep essential text at 14px or
+larger. Each sample shows its theme utility, font, weight,
+size, line height and letter spacing.
+
+## Colors
+
+Pair ink with canvas or surface, and on-accent with accent. Reinforce a
+color change with a label or check so people can recognize the state in
+any palette. Copy a CSS variable with the Copy button. A ratio compares
+the two named colors on a surface. Translucent colors include an alpha
+channel in their hex value. Decorative lines and backdrops are shown for
+reference.
+
+## Corners
+
+Use the card radius for grouped content, the dialog radius for an overlay,
+the control radius for an input and the
+inner radius for a selection inside a [segmented control](segmented-control.md).
+Use a pill for a compact, rounded label.
+
+## Elevation
+
+A Card rests on the page with a border. A dialog uses the panel shadow.
+Use the deeper popup shadow when a menu floats above a panel of the same
+color.
+
+## Motion
+
+Compare a pointer press with opening the menu from the keyboard. The
+keyboard opens it immediately. The values below are the theme defaults.
+With reduced motion, movement drops out while short fades can remain.
+
+## Interaction states
+
+Hover over the primary button, tab to it and hold Space to see the pressed
+state. Release to register a press. Tab skips the disabled button.
+A pending button keeps its accessible name and focus while the request
+runs. Pressing it again has no effect.
+
+## Accessibility
+
+Check normal text against its background at [4.5 to 1](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
+Check identifying control edges against adjacent colors at [3 to 1](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+Use the keyboard to check the focus ring stays visible. At 200% zoom,
+confirm long labels wrap and actions remain reachable. Try the checkbox
+at its edges and check that neighboring targets never overlap.
+
+## Icons
+
+The [icon library](../../apps/web/src/components/ui/icons) uses a 24-unit
+grid and a 2-unit stroke. An icon on its own defaults to 1.2em. Button
+glyphs are 16px in compact mode, 20px at standard density and 28px on a wall.
+Use familiar symbols for common actions. Give an icon button a name that
+explains what will happen, such as “Edit Kit”. Keep a visible label when
+the action would be hard to guess.
+
+---
+
+[Sizing rules and trade-offs](rules.md) · [Orchard variables](../../apps/web/src/components/orchard.css) · [Theme tokens](../../apps/web/src/components/ui/theme.css) · [Visual review](../../AGENTS.md#visual-review-for-ui-changes)

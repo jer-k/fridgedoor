@@ -390,7 +390,7 @@ const picked =
 const unpicked =
   "border-transparent bg-transparent text-ink hover:bg-fill active:bg-fill-hover focus-visible:outline-offset-0";
 
-const trigger = `block pe-target tabular-nums enabled:cursor-pointer ${controlClasses}`;
+const trigger = `block pe-control-hit tabular-nums enabled:cursor-pointer ${controlClasses}`;
 
 const view = <M>(
   h: Html.H<M>,
@@ -444,9 +444,9 @@ const view = <M>(
               h.span
                 .id(parts.anchorId)
                 .class(
-                  "absolute inset-y-0 end-0 flex w-target items-center justify-center text-muted",
+                  "absolute inset-y-0 end-0 flex w-control-hit items-center justify-center text-muted",
                 )
-                .children(Icon(h, { icon: clockIcon, size: 1.25 })),
+                .children(Icon(h, { icon: clockIcon, size: "control" })),
             ),
           required === true &&
             parts

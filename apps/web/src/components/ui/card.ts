@@ -3,6 +3,8 @@ import type { Html } from "effect/ui/html";
 
 export type CardOptions<M, R, C extends View.Children<M>> = {
   readonly children: C;
+  /** Use compact spacing when several small groups sit together. */
+  readonly density?: "standard" | "compact" | undefined;
 } & (
   | {
       readonly title: string;
@@ -21,7 +23,7 @@ export type CardOptions<M, R, C extends View.Children<M>> = {
 );
 
 const surface =
-  "box-border m-0 grid min-w-0 grid-cols-1 content-start gap-3 rounded-card border border-line bg-surface p-4 font-sans text-body font-normal text-ink wrap-break-word";
+  "box-border m-0 grid min-w-0 grid-cols-1 content-start rounded-card border border-line bg-surface font-sans text-body font-normal text-ink wrap-break-word";
 
 /**
  * A surface that groups related content, such as tonight's chores. Give it a
@@ -32,10 +34,14 @@ export const Card = <M, const C extends View.Children<M>, R = never>(
   h: Html.H<M>,
   options: CardOptions<M, R, C>,
 ): View.Element<M, R | View.Requirements<C[number]>> => {
-  const { action, children, headingLevel = 2, title, titleRef } = options;
+  const { action, children, density, headingLevel = 2, title, titleRef } = options;
 
-  const root =
-    title === undefined ? h.div.class(surface) : h.section.class(surface).attr("aria-label", title);
+  const spacing =
+    density === "compact"
+      ? "gap-card-gap-compact p-card-padding-compact"
+      : "gap-card-gap p-card-padding";
+
+  const root = title === undefined ? h.div : h.section.attr("aria-label", title);
 
   const heading = () => {
     const element = h[`h${headingLevel}`].class(
@@ -55,12 +61,11 @@ export const Card = <M, const C extends View.Children<M>, R = never>(
   const header =
     title !== undefined &&
     h.div
-      .class("flex min-w-0 flex-wrap items-center gap-3")
+      .class("flex min-w-0 flex-wrap items-center gap-related")
       .children(
         heading().children(title),
-        action !== undefined &&
-          h.div.class("-my-2 ms-auto flex min-w-0 max-w-full").children(action),
+        action !== undefined && h.div.class("ms-auto flex min-w-0 max-w-full").children(action),
       );
 
-  return View.build(root, [header, children]);
+  return View.build(root.class(`${surface} ${spacing}`), [header, children]);
 };

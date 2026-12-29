@@ -2,6 +2,7 @@
 @import "./components/member-avatar.css";
 
 :root {
+  --app-nav-content-height: 2.75rem;
   font-family: system-ui, sans-serif;
   accent-color: var(--fd-orchard-accent);
 }
@@ -13,6 +14,7 @@ body {
 }
 
 .app {
+  --app-gutter: clamp(1rem, 3vw, 3rem);
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
   min-block-size: 100dvh;
@@ -48,16 +50,22 @@ body {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-block-size: 45px;
-  min-inline-size: 45px;
-  padding: 0.45rem 0.7rem;
-  border-radius: 0.6rem;
+  min-block-size: var(--fd-orchard-target-size);
+  min-inline-size: var(--fd-orchard-target-size);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--fd-orchard-control-radius);
   color: var(--fd-orchard-ink);
   text-decoration: none;
 }
 
+@media (hover: hover) {
+  .app-nav a:hover {
+    background: var(--fd-orchard-fill);
+  }
+}
+
 .app-nav a[aria-current="page"] {
-  background: var(--fd-orchard-tint);
+  background: var(--fd-orchard-accent-surface);
   color: var(--fd-orchard-accent);
   font-weight: 700;
 }
@@ -69,7 +77,9 @@ body {
 
 .app-main {
   min-inline-size: 0;
-  padding-inline: clamp(1rem, 3vw, 3rem);
+  inline-size: calc(100% - 2 * var(--app-gutter));
+  margin-inline: auto;
+  padding-block-start: clamp(1rem, 2.5vw, 1.5rem);
   padding-block-end: 1.5rem;
 }
 
@@ -83,7 +93,7 @@ body {
   flex-wrap: wrap;
   justify-content: end;
   min-block-size: 0;
-  padding: 0.5rem clamp(1rem, 3vw, 3rem);
+  padding: 0.5rem var(--app-gutter);
   border: 0;
   background: transparent;
 }
@@ -91,11 +101,6 @@ body {
 .app:not([data-wall]) .app-nav[data-density="wall"] {
   max-block-size: 100dvh;
   overflow: auto;
-}
-
-.app-nav[data-density="wall"] a {
-  min-block-size: var(--fd-orchard-target-size);
-  min-inline-size: var(--fd-orchard-target-size);
 }
 
 .app[data-wall] .app-nav a {
@@ -108,13 +113,32 @@ body {
   margin: 0 auto 0 0;
 }
 
-.app[data-wall] [data-task-board] {
+.app[data-wall] .app-main {
   padding-block-start: 0;
 }
 
-.settings-page {
+.app-main:has(> .settings-page) {
   max-inline-size: 42rem;
-  margin-inline: auto;
+}
+
+.app-main:has(> .lists-page) {
+  max-inline-size: 54rem;
+}
+
+.app-main:has(> :is(.today-dashboard, .calendar-page)) {
+  max-inline-size: 65rem;
+}
+
+.app-main:has(> .calendar-page[data-calendar-view="week"]) {
+  max-inline-size: 70rem;
+}
+
+.app[data-wall] .app-main:has(> :is(.today-dashboard, .calendar-page)) {
+  max-inline-size: 88rem;
+}
+
+.app-main:has(> .meals-page) {
+  max-inline-size: 100rem;
 }
 
 .member-colour {
@@ -144,21 +168,19 @@ body {
 
 @media (max-width: 600px) and (orientation: portrait) {
   :root:has(.app:not([data-wall])) {
-    --app-nav-row-size: max(45px, 2.75rem);
+    --app-nav-row-size: max(var(--fd-orchard-touch-target), var(--app-nav-content-height));
     --app-nav-gap: 0.25rem;
     --app-nav-padding: 0.5rem;
     --app-nav-single: calc(var(--app-nav-row-size) + 2 * var(--app-nav-padding) + 1px);
     --app-nav-double: calc(var(--app-nav-single) + var(--app-nav-gap) + var(--app-nav-row-size));
-    scroll-padding-block-end: calc(var(--app-nav-double) + env(safe-area-inset-bottom));
+    --app-nav-triple: calc(var(--app-nav-double) + var(--app-nav-gap) + var(--app-nav-row-size));
   }
 
   :root:has(.app-nav[data-density="wall"]) {
-    --app-nav-row-size: max(var(--fd-orchard-wall-target), 2.75rem);
-    --app-nav-triple: calc(var(--app-nav-double) + var(--app-nav-gap) + var(--app-nav-row-size));
-    scroll-padding-block-end: 0;
+    --app-nav-row-size: max(var(--fd-orchard-wall-target), var(--app-nav-content-height));
   }
 
-  .app-nav[data-density="wall"]
+  .app-nav
     + .app-main
     :is(a, button, input, select, textarea, [tabindex]):not(
       [role="dialog"] *,
@@ -195,7 +217,7 @@ body {
   }
 
   .app:not([data-wall]) .app-nav a {
-    padding-inline: 0.125rem;
+    padding-inline: 0.25rem;
     font-size: 1rem;
   }
 
@@ -232,10 +254,12 @@ body {
 }
 
 @container phone-shell (max-width: max(15.5rem, 31ex)) {
-  .app-nav[data-density="wall"] + .app-main {
+  .app:not([data-wall]) .app-main {
+    --app-gutter: clamp(1.25 * var(--fd-ui-spacing), (100cqi - 9.5rem) / 2, 1rem);
     --app-nav-space: var(--app-nav-triple);
   }
 
+  .app:not([data-wall]) .app-nav,
   .app .app-nav[data-density="wall"] {
     grid-template-columns: repeat(2, minmax(max-content, 1fr));
   }
@@ -290,7 +314,7 @@ body {
   .app[data-wall] .app-nav {
     gap: 0.25rem;
     padding-inline: 0.5rem;
-    grid-auto-rows: max(var(--fd-orchard-wall-target), 2.75rem);
+    grid-auto-rows: max(var(--fd-orchard-wall-target), var(--app-nav-content-height));
   }
 
   .app[data-wall] .app-brand {
@@ -315,26 +339,20 @@ body {
 }
 
 [data-task-board] {
-  /* Keep sampled edge points a full CSS pixel inside fractional hit-test bounds. */
-  --task-target: 45px;
-  --task-gap: 0.85rem;
   --task-column: 17rem;
   --task-font: 1rem;
   color: var(--fd-orchard-ink);
   font-family: var(--fd-orchard-font);
   font-size: var(--task-font);
-  padding-block: clamp(1rem, 3dvh, 2.5rem);
 }
 
 [data-task-board][data-density="wall"] {
-  --task-target: 64px;
-  --task-gap: 1.1rem;
   --task-column: 21rem;
   --task-font: clamp(1.25rem, 2vw, 2rem);
 }
 
 [data-part="task-header"] {
-  margin-block-end: 0.65em;
+  margin-block-end: var(--fd-orchard-gap);
 }
 
 .task-panel {
@@ -363,7 +381,7 @@ body {
 
 [data-part="task-sections"] {
   display: grid;
-  gap: var(--task-gap);
+  gap: var(--fd-orchard-gap);
 }
 
 [data-part="task-sections"][data-layout="columns"] {
@@ -371,12 +389,12 @@ body {
   grid-auto-columns: minmax(min(85%, var(--task-column)), 1fr);
   align-items: start;
   overflow-x: auto;
-  padding-bottom: 0.75rem;
+  padding-block-end: var(--fd-orchard-gap);
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
   [data-part="task-sections"][data-layout="columns"] {
-    --lane-gap: min(var(--task-gap), 5vw);
+    --lane-gap: min(var(--fd-orchard-gap), 5vw);
     column-gap: var(--lane-gap);
     grid-auto-columns: minmax(calc(100% - var(--lane-gap) - 24px), 1fr);
   }
@@ -433,7 +451,7 @@ body {
   grid-template-columns: var(--task-box-side) minmax(0, 1fr) var(--task-side);
   align-items: start;
   column-gap: 0.25rem;
-  border-top: 1px solid var(--fd-orchard-line);
+  border-block-start: 1px solid var(--fd-orchard-line);
   font-size: var(--task-font);
 }
 
@@ -611,7 +629,7 @@ body {
   inset-block-end: 1rem;
   width: max-content;
   max-width: calc(100% - 2rem);
-  border-radius: 12px;
+  border-radius: var(--fd-orchard-control-radius);
   box-shadow: var(--fd-orchard-panel-shadow);
 }
 
@@ -628,7 +646,7 @@ body {
 [data-task-board] [data-part="task-title"] {
   grid-area: 1 / 1;
   justify-self: start;
-  min-inline-size: var(--task-target);
+  min-inline-size: var(--fd-orchard-target-size);
   min-block-size: var(--task-first-line);
   font: inherit;
   max-inline-size: 100%;
@@ -692,12 +710,12 @@ body {
   align-content: center;
   padding: 0.5em 0.75em;
   border: 2px solid var(--fd-orchard-accent);
-  border-radius: 0.6rem;
+  border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-surface);
-  box-shadow: 0 0.25rem 0.75rem #0003;
+  box-shadow: var(--fd-orchard-panel-shadow);
 }
 
 .page-not-found {
   display: grid;
-  gap: 1rem;
+  gap: var(--fd-orchard-gap);
 }

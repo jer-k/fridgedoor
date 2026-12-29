@@ -164,7 +164,7 @@ test("Settings keeps both drafts when restoring visibility triggers a failed acc
   await expect(zone).toHaveText("Asia/Tokyo");
 });
 
-test("Save name keeps keyboard focus after a failed save and a successful retry @phone", async ({
+test("Save name keeps keyboard focus for retry and leaves the tab order after success @phone", async ({
   page,
   adminHousehold,
 }) => {
@@ -181,7 +181,8 @@ test("Save name keeps keyboard focus after a failed save and a successful retry 
   await expect(name).toHaveValue("Keyboard household");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Household name saved.")).toBeVisible();
-  await expect(save).toBeFocused();
+  await expect(save).toHaveJSProperty("disabled", true);
+  await expect(save).not.toBeFocused();
   await expect(name).toHaveValue("Keyboard household");
 });
 

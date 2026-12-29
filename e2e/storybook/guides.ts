@@ -1,0 +1,182 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+for (const [id, title] of [
+  ["foundations", "Foundations"],
+  ["library-layout-card", "Card"],
+  ["library-actions-segmented-control", "Segmented control"],
+] as const) {
+  test(`${title} guide renders its interactive examples`, async ({ page }, info) => {
+    const wall = info.project.name === "wall";
+    const globals = wall ? "theme:dark;density:wall" : "theme:light;density:standard";
+
+    if (wall && title === "Foundations") {
+      await page.goto("/");
+      await expect(page).toHaveURL(/\?path=\/docs\/foundations--guide/);
+      const roots = page.getByRole("row", { level: 1 });
+      const firstRow = roots.first();
+
+      await expect(firstRow).toHaveAccessibleName(/^Foundations/);
+      await expect(roots.nth(1)).toHaveAccessibleName(/^App\b/);
+      const frame = page.frameLocator("#storybook-preview-iframe");
+
+      await frame.getByRole("link", { name: "Typography" }).click();
+      await expect(frame.getByRole("heading", { name: "Typography" })).toBeInViewport();
+      await expect(firstRow).toBeVisible();
+    }
+
+    if (!wall) await page.setViewportSize({ width: 320, height: 800 });
+
+    await page.goto(`/iframe.html?viewMode=docs&id=${id}--guide&globals=${globals}`);
+    const guide = page.locator(".orchard-guide");
+    const canvas = guide.locator(".sbdocs-preview");
+    const example = canvas.locator(".effect-story");
+    const control = guide.getByRole("combobox");
+
+    await expect(guide.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await expect(example).toHaveAttribute("data-density", wall ? "wall" : "standard");
+    await expect(example).toHaveAttribute("data-theme", wall ? "dark" : "light");
+
+    if (title === "Foundations") {
+      await expect(control).toHaveCount(0);
+      await expect(example.getByRole("heading", { level: 2 })).toHaveText([
+        "Spacing",
+        "Layout",
+        "Borders",
+        "Touch targets",
+        "Typography",
+        "Colors",
+        "Corners",
+        "Elevation",
+        "Motion",
+        "Interaction states",
+        "Accessibility",
+        "Icons",
+      ]);
+      await expect(example.getByText("Adjacent actions", { exact: false })).toBeVisible();
+      await expect(example.getByText("Tonight", { exact: true })).toBeVisible();
+      await expect(example.getByText(/text-title · Fraunces/)).toContainText(
+        wall ? "61px" : "36px",
+      );
+      await expect(example.getByText(/text-body · Figtree/)).toContainText(wall ? "28px" : "16px");
+      await expect(example.getByText(/text-label · Figtree 600/)).toContainText(
+        wall ? "23px" : "14px",
+      );
+      await expect(example.getByText(/text-metadata · Figtree 400/)).toContainText(
+        wall ? "20px" : "12px",
+      );
+      await expect(example.getByText(/Independent page regions/)).toContainText("48px");
+      await example.getByRole("button", { name: "Show measurements" }).click();
+      await expect(
+        example.getByText(wall ? "56px square" : "44px square", { exact: true }),
+      ).toBeVisible();
+      const readings = example.locator("#layout .fd-readings");
+      await expect(readings).toContainText(wall ? "Padding24px" : "Padding16px");
+      await expect(readings).toContainText(wall ? "Button face56px" : "Button face40px");
+      await example.getByRole("radio", { name: "Compact" }).click();
+      await expect(readings).toContainText(wall ? "Padding24px" : "Padding12px");
+      await expect(readings).toContainText(wall ? "Hit area56px square" : "Hit area44px square");
+      await example.getByRole("button", { name: "Change dinner" }).click();
+      await expect(example.getByText("Bean tacos")).toBeVisible();
+      await example.getByRole("button", { name: "Hide measurements" }).click();
+      const box = example.getByRole("checkbox");
+      await box.scrollIntoViewIfNeeded();
+      const bounds = await box.boundingBox();
+
+      if (!bounds) throw new Error("Missing checkbox");
+      await page.mouse.click(bounds.x - 3, bounds.y + bounds.height / 2);
+      await expect(box).toBeChecked();
+      await expect(
+        example.getByText(wall ? /#f4efe4 · .*∶1 with surface/ : /#292921 · .*∶1 with surface/),
+      ).toBeVisible();
+
+      if (!wall) {
+        await page.context().grantPermissions(["clipboard-write", "clipboard-read"]);
+        await example.getByRole("button", { name: "Copy accent", exact: true }).click();
+        await expect(example.getByText("Copied", { exact: true })).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+          "--fd-orchard-accent",
+        );
+      }
+
+      await example.getByRole("button", { name: "Open dialog" }).click();
+      await example
+        .getByRole("dialog")
+        .getByRole("button", { name: "Close", exact: true })
+        .last()
+        .click();
+      await expect(example.getByRole("dialog")).toHaveCount(0);
+      await example.getByRole("button", { name: "Press me" }).click();
+      await expect(example.getByText("Presses · 1")).toBeVisible();
+      await expect(example.getByRole("button", { name: "Disabled", exact: true })).toHaveJSProperty(
+        "disabled",
+        true,
+      );
+      await expect(example.getByRole("button", { name: "Saving" })).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+      await example.getByRole("link", { name: "Icons", exact: true }).click();
+      await expect(example.getByRole("heading", { name: "Icons" })).toBeInViewport();
+      await expect(example.getByText("calendar", { exact: true })).toBeVisible();
+      await expect(guide.getByRole("link", { name: "card", exact: true })).toHaveAttribute(
+        "href",
+        "./?path=/docs/library-layout-card--guide",
+      );
+    } else if (title === "Card") {
+      await example.getByRole("button", { name: "Edit" }).click();
+      await expect(example.getByRole("status")).toHaveText("Presses: 1");
+      await control.selectOption({ label: "Wide action" });
+      await expect(
+        example.getByRole("button", { name: "Add something to tonight’s list" }),
+      ).toBeVisible();
+      await expect(example.getByRole("status")).toHaveText("Presses: 0");
+    } else {
+      await control.selectOption({ label: "Narrow" });
+      await expect(example.getByRole("radio")).toHaveCount(5);
+      await example.getByRole("radio", { name: "Week" }).press("ArrowRight");
+      await expect(example.getByRole("radio", { name: "Month" })).toBeChecked();
+    }
+
+    if (title !== "Foundations") {
+      await expect(guide.getByRole("link", { name: "Foundations" })).toHaveAttribute(
+        "href",
+        "./?path=/docs/foundations--guide",
+      );
+    }
+
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(0);
+    expect(
+      await example.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      await canvas.evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeLessThanOrEqual(1);
+    const audit = await new AxeBuilder({ page }).include(".orchard-guide").analyze();
+
+    expect(audit.violations).toEqual([]);
+
+    if (title === "Foundations") {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+
+        return document.fonts.ready;
+      });
+      const action = example.getByRole("button", { name: "Change dinner" });
+      const target = await action.boundingBox();
+
+      if (!target) throw new Error("Missing dinner action");
+      expect(target.width).toBe(target.height);
+      expect(target.width).toBeGreaterThanOrEqual(wall ? 56 : 44);
+      await example.getByRole("button", { name: "Show measurements" }).click();
+      await expect(example.locator(".fd-hit")).toHaveCSS("width", `${target.width}px`);
+      expect(
+        await example.locator("#colors").evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+  });
+}

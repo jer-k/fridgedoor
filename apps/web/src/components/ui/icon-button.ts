@@ -2,15 +2,21 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
 import { Icon, type IconGlyph } from "./icon.ts";
-import { buttonClasses, ButtonSpinner, type ButtonVariant } from "./internal/button-look.ts";
+import {
+  buttonClasses,
+  ButtonSpinner,
+  type ButtonSize,
+  type ButtonVariant,
+} from "./internal/button-look.ts";
 import { disabledPart } from "./internal/disabled-part.ts";
 
-export type { ButtonVariant } from "./internal/button-look.ts";
+export type { ButtonSize, ButtonVariant } from "./internal/button-look.ts";
 
 export type IconButtonOptions<M, R> = {
   readonly label: string;
   readonly icon: IconGlyph;
   readonly variant?: ButtonVariant | undefined;
+  readonly size?: ButtonSize | undefined;
   readonly disabled?: boolean | undefined;
   readonly describedBy?: string | undefined;
   readonly id?: string | undefined;
@@ -54,13 +60,15 @@ export const IconButton = <M, R = never>(
 
   const classes = [
     buttonClasses({ variant: options.variant, disabled, pending }),
-    "size-target min-w-target shrink-0 px-0",
+    "fd-ui-icon-button size-icon-button shrink-0 p-0",
     keepsFocus && focusableDisabled,
   ]
     .filter(Boolean)
     .join(" ");
 
   let bare: ButtonElement<M> = h.button.forward((node) => node.attr("class", classes));
+
+  if (options.size !== undefined) bare = bare.attr("data-control-size", options.size);
 
   if (id !== undefined) bare = bare.id(id);
 
@@ -71,8 +79,8 @@ export const IconButton = <M, R = never>(
   if (disabled) bare = bare.disabled(true);
 
   let button: ButtonElement<M, R> = (
-    options.part !== undefined && keepsFocus
-      ? disabledPart(h, bare, options.part)
+    options.part !== undefined && disabled
+      ? disabledPart(h, bare, options.part, keepsFocus)
       : KitButton(h, {
           element: options.part === undefined ? bare : options.part(bare),
           props: {
@@ -97,7 +105,7 @@ export const IconButton = <M, R = never>(
 
   if (ref !== undefined) button = button.ref(ref);
 
-  const glyph = Icon(h, { icon, size: 1.25 });
+  const glyph = Icon(h, { icon, size: "control" });
 
   return View.build(button, [
     pending

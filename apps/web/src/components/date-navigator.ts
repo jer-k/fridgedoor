@@ -30,7 +30,7 @@ export interface DateNavigatorOptions<M, Action> {
 
 /**
  * Render a controlled date navigation header. The parent handles each press and
- * supplies the new label and boundaries. Disabled buttons retain keyboard focus.
+ * supplies the new label and boundaries. The previous and next arrows retain focus at a range boundary.
  * The control order follows the surrounding direction.
  */
 export function DateNavigator<M, S, const Action extends View.Input<M, S> = never>(

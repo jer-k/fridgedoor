@@ -432,6 +432,12 @@ test.describe("Meals planner", () => {
     const slot = dinnerSlot(page);
     const add = slot.getByRole("button", { name: /Add dinner/ });
     const dialog = page.getByRole("dialog", { name: `Dinner for ${label}` });
+    const empty = (await slot.getByText("No dinner planned").boundingBox())!;
+    const action = (await add.boundingBox())!;
+
+    expect(empty.x + empty.width).toBeLessThan(action.x);
+    expect(action.y + action.height / 2).toBeGreaterThanOrEqual(empty.y);
+    expect(action.y + action.height / 2).toBeLessThanOrEqual(empty.y + empty.height);
 
     await add.press("Enter");
     const input = dialog.getByRole("textbox", { name: "Dinner name" });
@@ -442,7 +448,10 @@ test.describe("Meals planner", () => {
     await expect(slot.getByText("Leftovers", { exact: true })).toBeVisible();
 
     const edit = slot.getByRole("button", { name: /Edit dinner/ });
+    const planned = (await slot.getByText("Leftovers", { exact: true }).boundingBox())!;
 
+    expect(planned.x).toBeCloseTo(empty.x, 0);
+    expect(planned.y + planned.height).toBeLessThan((await edit.boundingBox())!.y);
     await edit.press("Enter");
     await expect(input).toHaveValue("Leftovers");
 
@@ -1151,13 +1160,7 @@ test.describe("Meals planner", () => {
     const save = editor.getByRole("button", { name: "Save meal" });
     const steps = editor.getByRole("group", { name: "Cooking steps (optional)" });
 
-    const stepGapInEm = await steps.evaluate((fieldset) => {
-      const { rowGap, fontSize } = getComputedStyle(fieldset);
-
-      return Number.parseFloat(rowGap) / Number.parseFloat(fontSize);
-    });
-
-    expect(stepGapInEm).toBeCloseTo(0.9);
+    await expect(steps).toHaveCSS("row-gap", "16px");
     await nameField.fill("My draft");
     await nameField.focus();
     await peerEdit("Skillet tacos", 6);
@@ -2081,7 +2084,12 @@ test("switching custom colors keeps member and calendar actions in place @fixed-
 test("renames, recolours and removes a household member", async ({ page, emptyHousehold }) => {
   await page.goto(`${emptyHousehold}/settings`);
   await addMember(page, "Kit", "Clay");
-  await page.getByRole("button", { name: "Edit Kit" }).tap();
+  const edit = page.getByRole("button", { name: "Edit Kit" });
+  const add = page.getByRole("button", { name: "Add member" });
+  const addBottom = await add.evaluate((button) => button.getBoundingClientRect().bottom);
+  const editTop = await edit.evaluate((button) => button.getBoundingClientRect().top);
+  expect(editTop - addBottom).toBeGreaterThanOrEqual(8);
+  await edit.tap();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Katherine");
   await page.getByRole("radio", { name: "Mint", exact: true }).tap();
   await page.getByRole("button", { name: "Save member" }).tap();
@@ -2388,6 +2396,8 @@ test.describe("Calendar Agenda route", () => {
     await expect(jump).toBeEnabled();
     await jump.press("Enter");
     await expect(selectedDay).toBeFocused();
+    const month = picker.getByRole("grid", { name: "December 2027" });
+    await expect(month).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("PageDown");
     await expect(picker.getByRole("grid", { name: "January 2028" })).toBeVisible();
     await expect(page).toHaveURL(firstUrl);

@@ -1,3 +1,4 @@
+import { smallGap } from "./spacing.ts";
 import "./popup-look.css";
 
 /**
@@ -20,7 +21,10 @@ export const popupPositioner = "m-0 overflow-visible border-0 bg-transparent p-0
  */
 export const popupSurface = `fd-popup fd-overlay-motion origin-(--transform-origin) outline-none ease-out duration-menu data-ending-style:duration-menu-exit data-instant:duration-0 box-border border border-solid border-line bg-surface font-sans text-body text-ink shadow-popup`;
 
-export const popupSpacing = { sideOffset: 8, collisionPadding: 8 } as const;
+export const popupSpacing = {
+  sideOffset: smallGap.pixels,
+  collisionPadding: smallGap.pixels,
+} as const;
 
 /**
  * Marks `root` while the last input inside it was a key, which turns its

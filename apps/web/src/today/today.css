@@ -3,23 +3,15 @@
 
   container: today / inline-size;
   display: grid;
-  gap: clamp(0.75rem, 1.5vw, 1.25rem);
-  max-inline-size: 65rem;
-  margin-inline: auto;
-  padding-block-start: clamp(0.75rem, 2vw, 2rem);
+  gap: var(--fd-orchard-gap);
   color: var(--fd-orchard-ink);
-}
-
-.today-dashboard[data-density="wall"] {
-  max-inline-size: 88rem;
-  padding-block-start: 0;
 }
 
 .today-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 0.75rem;
+  gap: var(--fd-orchard-gap);
   padding-inline: calc(var(--today-card-padding) + 1px);
 }
 
@@ -27,7 +19,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(0px, 100% - 8rem, min(42%, 18rem));
   align-items: center;
-  gap: 0.25rem 0.75rem;
+  gap: var(--fd-ui-spacing) var(--fd-orchard-gap);
 }
 
 .today-clock {
@@ -43,7 +35,7 @@
   display: grid;
   align-items: start;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--fd-orchard-gap);
   min-block-size: max(
     var(--fd-orchard-target-size),
     1.4 * (var(--fd-ui-text-body) + var(--fd-ui-text-caption))
@@ -70,12 +62,12 @@
 }
 
 .today-pending-members {
-  min-block-size: 44px;
+  min-block-size: var(--fd-orchard-target-size);
 }
 
 @container today (max-width: 26rem) {
   .today-pending-members {
-    min-block-size: calc(88px + 2 * var(--fd-ui-spacing));
+    min-block-size: calc(2 * var(--fd-orchard-target-size) + 2 * var(--fd-ui-spacing));
   }
 }
 

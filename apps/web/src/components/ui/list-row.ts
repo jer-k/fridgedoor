@@ -6,7 +6,7 @@ import "./list-row.css";
 const list = "m-0 box-border min-w-0 list-none p-0";
 
 const row =
-  "group relative isolate m-0 box-border flex min-h-target min-w-0 items-center gap-3 border-0 border-t border-line py-3 font-sans text-body text-ink first:border-t-0 first:pt-0 last:pb-0";
+  "group relative isolate m-0 box-border flex min-h-target min-w-0 items-center gap-related border-0 border-t border-line py-row-inset font-sans text-body text-ink first:border-t-0 first:pt-0 last:pb-0";
 
 const titleText = "m-0 block font-sans text-body font-semibold text-ink wrap-anywhere";
 
@@ -80,10 +80,10 @@ export const ListRow = <M, L = never, T = never>(
     leading !== undefined &&
       h.div.class("flex shrink-0 items-center").attr("data-list-row-slot", "").children(leading),
     h.div
-      .class("flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2")
+      .class("flex min-w-0 flex-1 flex-wrap items-center gap-related")
       .children(
         h.div
-          .class("min-w-0 grow basis-2/5")
+          .class("flex min-w-0 grow basis-2/5 flex-col gap-label-detail")
           .children(
             heading,
             detail !== undefined &&

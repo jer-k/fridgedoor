@@ -1,9 +1,15 @@
 @layer utilities {
-  button.fd-button-disabled {
-    transition: none;
+  .fd-ui-button {
+    --fd-ui-button-face-inset: max(0px, (var(--fd-ui-control-hit) - var(--fd-ui-control-face)) / 2);
+    --fd-ui-button-radius-block: calc(
+      var(--fd-orchard-control-radius) + var(--fd-ui-button-face-inset)
+    );
+    border-width: var(--fd-ui-button-face-inset) 0;
+    border-radius: var(--fd-orchard-control-radius) / var(--fd-ui-button-radius-block);
   }
 
-  .fd-button-disabled:focus-visible > span {
-    color: color-mix(in srgb, currentColor 50%, var(--color-surface));
+  .fd-ui-icon-button {
+    border-inline-width: var(--fd-ui-button-face-inset);
+    border-radius: var(--fd-ui-button-radius-block);
   }
 }

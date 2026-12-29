@@ -5,7 +5,7 @@
 }
 
 .routine-person {
-  padding-block-end: 0.65rem;
+  padding-block-end: var(--fd-orchard-gap);
   border-block-end: 1px solid var(--fd-orchard-line);
 }
 
@@ -14,7 +14,7 @@
 }
 
 .routine-current {
-  padding: 0.8em;
+  padding: var(--fd-orchard-gap);
   border: 1px solid var(--fd-orchard-line);
   border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-accent-surface);
@@ -32,6 +32,6 @@
 }
 
 .routine-next {
-  padding-inline: 0.8em;
+  padding-inline: var(--fd-orchard-gap);
   border-inline-start: 3px solid var(--fd-orchard-line);
 }

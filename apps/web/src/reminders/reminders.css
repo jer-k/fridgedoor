@@ -1,23 +1,10 @@
 .reminder-center {
   display: flow-root;
-  margin-inline: auto;
-}
-
-.reminder-center:has(~ .today-dashboard) {
-  max-inline-size: 65rem;
-}
-
-.reminder-center:has(~ .today-dashboard[data-density="wall"]) {
-  max-inline-size: 88rem;
-}
-
-.reminder-center:has(~ .settings-page) {
-  max-inline-size: 42rem;
 }
 
 .reminder-inbox {
   min-inline-size: 0;
-  margin-block-end: 1rem;
+  margin-block-end: var(--fd-orchard-gap);
 }
 
 .reminder-inbox[data-empty]:not(:focus-visible) {
@@ -35,7 +22,7 @@
 }
 
 .reminder-settings:focus-visible {
-  border-radius: 1.25rem;
+  border-radius: var(--fd-orchard-panel-radius);
 }
 
 .reminder-empty {
@@ -49,7 +36,7 @@
 
 .reminder-items {
   box-sizing: border-box;
-  max-block-size: min(35dvh, 21rem);
+  max-block-size: min(42dvh, 21rem);
   margin: 0;
   padding: 0;
   overflow: auto;
@@ -62,7 +49,7 @@
 }
 
 .reminder-row + .reminder-row {
-  margin-block-start: 0.5rem;
+  margin-block-start: calc(2 * var(--fd-ui-spacing));
 }
 
 .reminder-clock {

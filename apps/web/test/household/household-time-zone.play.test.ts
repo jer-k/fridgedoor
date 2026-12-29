@@ -35,7 +35,7 @@ it.effect("reviews a peer version and confirms a lost response without writing a
       yield* Effect.yieldNow;
       yield* TestHost.settle;
 
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* play.submit(zone);
       expect(fixture.writes).toEqual([]);
       yield* play.expect(zone).toHaveText("Asia/Tokyo");
@@ -96,7 +96,7 @@ it.effect("retries the first read and preserves the selected draft through a fai
         )
         .toExist();
       yield* play.expect(zone).toHaveText("Asia/Tokyo");
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
 
       fixture.set({ timeZone: "America/Los_Angeles", version: 1 });
       yield* play.click(retry);

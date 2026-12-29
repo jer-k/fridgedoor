@@ -222,7 +222,6 @@ function DinnerActions(
       id: triggerId,
       label: "Edit dinner",
       accessibleLabel: `Edit dinner for ${label}`,
-      variant: "primary",
       opensDialog: true,
       controls: mealEditorId(h),
       onPress: edit,
@@ -251,7 +250,6 @@ function DinnerActions(
       id: recipeId,
       label: "View recipe",
       accessibleLabel: `View recipe for dinner on ${label}`,
-      variant: "primary",
       href: recipeHref(meal.id),
     }),
     Menu(h, {
@@ -311,6 +309,7 @@ function DinnerWeek(
         return h.li
           .key(date)
           .class("meals-day")
+          .attr("data-planned", "dinner" in day && day.dinner !== null ? "" : undefined)
           .attr("data-highlighted", date === (selected ?? today) ? "" : undefined)
           .children(
             Text(h, {
@@ -347,11 +346,13 @@ function DinnerWeek(
                       .class("meals-title-stand-in")
                       .children(Skeleton(h, { kind: "text", count: 1, label: "Loading dinner" })),
                   )
-              : Text(h, {
-                  strong: day.dinner !== null,
-                  tone: day.dinner === null ? "muted" : "ink",
-                  children: [dinnerTitle(day.dinner)],
-                }),
+              : h.div.class("meals-dinner").children(
+                  Text(h, {
+                    strong: day.dinner !== null,
+                    tone: day.dinner === null ? "muted" : "ink",
+                    children: [dinnerTitle(day.dinner)],
+                  }),
+                ),
             h.div
               .class("meals-day-actions")
               .children("dinner" in day && DinnerActions(h, day, label, menu, recipeHref)),

@@ -27,15 +27,29 @@ for (const id of ["person", "icons"]) {
     await page.goto(`${workbenchURL}ChipsExample/${id}?bare`);
     const chip = page.getByRole("radio").first();
 
-    const look = () =>
-      chip.evaluate((node) => ({
-        height: node.getBoundingClientRect().height,
-        radius: Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
-      }));
+    const checkEnds = async () => {
+      const { height, radii } = await chip.evaluate((node) => {
+        const style = getComputedStyle(node);
+
+        return {
+          height: node.getBoundingClientRect().height,
+          radii: [
+            style.borderTopLeftRadius,
+            style.borderBottomLeftRadius,
+            style.borderTopRightRadius,
+            style.borderBottomRightRadius,
+          ].map(Number.parseFloat),
+        };
+      });
+
+      expect(Math.min(...radii)).toBeGreaterThanOrEqual(height / 2);
+
+      return height;
+    };
 
     for (const root of ["100%", "200%"]) {
       await setText(page, "standard", wallText[0], root);
-      expect((await look()).radius).toBe(22);
+      await checkEnds();
     }
 
     for (const text of wallText) {
@@ -44,7 +58,7 @@ for (const id of ["person", "icons"]) {
         ["200%", 88],
       ] as const) {
         await setText(page, "wall", text, root);
-        expect(await look()).toEqual({ height: size, radius: size / 2 });
+        expect(await checkEnds()).toBe(size);
       }
     }
   });

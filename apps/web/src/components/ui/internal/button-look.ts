@@ -2,9 +2,10 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Icon, type IconGlyph } from "../icon.ts";
 import { loaderCircle } from "../icons/loader-circle.ts";
+import "../button.css";
 
 const base =
-  "relative box-border m-0 inline-flex max-w-full min-h-target items-center justify-center rounded-control border border-transparent py-2 text-center font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent transition-press duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "fd-ui-button relative box-border m-0 inline-flex max-w-full min-h-control-hit min-w-control-hit items-center justify-center border-solid border-transparent bg-clip-padding text-center font-sans text-action font-semibold appearance-none touch-manipulation select-none tap-transparent transition-press duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const variants = {
   primary: { rest: "bg-accent text-on-accent", hover: "hover:bg-accent-hover" },
@@ -14,6 +15,9 @@ const variants = {
 };
 
 export type ButtonVariant = keyof typeof variants;
+
+/** Compact actions keep standard sizing when the device can be used by touch. */
+export type ButtonSize = "standard" | "compact";
 
 export const buttonClasses = (options: {
   readonly variant?: ButtonVariant | undefined;
@@ -54,9 +58,9 @@ export const ButtonLabel = <M>(
       .class((icon !== undefined || trailingIcon !== undefined) && "text-start")
       .class(hidden === true && "opacity-0"),
     [
-      icon !== undefined && Icon(h, { icon }),
+      icon !== undefined && Icon(h, { icon, size: "control" }),
       h.span.class(wrapping(label)).children(label),
-      trailingIcon !== undefined && Icon(h, { icon: trailingIcon }),
+      trailingIcon !== undefined && Icon(h, { icon: trailingIcon, size: "control" }),
     ],
   );
 };
@@ -65,5 +69,5 @@ export const ButtonSpinner = <M>(h: Html.H<M>): View.Element<M> =>
   View.build(h.span.class("absolute inset-0 flex items-center justify-center"), [
     h.span
       .class("flex motion-safe:animate-spin motion-reduce:animate-busy")
-      .children(Icon(h, { icon: loaderCircle })),
+      .children(Icon(h, { icon: loaderCircle, size: "control" })),
   ]);

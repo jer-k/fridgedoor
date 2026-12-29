@@ -34,6 +34,7 @@ test("keeps phone navigation links separate and clears the end of the page @phon
     [320, 568, 3, 16],
     [390, 844, 6, 16],
     [390, 844, 3, 24],
+    [320, 760, 2, 32],
     [320, 500, 2, 24, true],
     [390, 844, 3, 16, true],
     [433, 844, 6, 16, true],

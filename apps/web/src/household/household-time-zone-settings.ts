@@ -143,7 +143,6 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
 
       return draft !== null && editState($.props, draft, phase).canSave
         ? $.evolve({ phase: "saving", denial: null }).run(
-            focusSave,
             SaveHouseholdTimeZone.make(draft).pipe(Command.afterRefetch("6 seconds")),
           )
         : $.model;
@@ -154,7 +153,6 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
 
       return draft !== null && phase === "unconfirmed" && fresh && !confirmed && !review
         ? $.evolve({ phase: "saving", denial: null }).run(
-            focusSave,
             SaveHouseholdTimeZone.make(draft).pipe(Command.afterRefetch("6 seconds")),
           )
         : $.model;
@@ -180,7 +178,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
     DiscardedTimeZone: ($) =>
       $.model.phase === "saving"
         ? $.model
-        : $.evolve({ draft: null, phase: "editing", denial: null }).run(focusSave),
+        : $.evolve({ draft: null, phase: "editing", denial: null }),
     RequestedRetry: ($) => $.run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop)),
     SavedTimeZone: ($) => $.evolve({ phase: "saved", draft: null }),
     DeniedTimeZone: ($, { reason }) => $.evolve({ phase: "editing", denial: reason }),

@@ -22,7 +22,7 @@ const workbenchCases = [
 ];
 
 const workbenchBase = [
-  "/src/components/ui/theme.css",
+  "/test/components/ui/showcase.css",
   "/src/styles.css",
   "@fridgedoor/calendar/ui/base.css",
   "@fridgedoor/components/swipe-actions/base.css",

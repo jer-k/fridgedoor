@@ -3,9 +3,7 @@ import { workbenchURL } from "../../../playwright.config.ts";
 
 const exampleURL = `${workbenchURL}DateNavigatorExample/`;
 
-test("retains keyboard focus as the parent changes the range and disables controls", async ({
-  page,
-}) => {
+test("keeps focus on boundary arrows and skips the disabled Today button", async ({ page }) => {
   await page.goto(`${exampleURL}week?bare`);
   const heading = page.getByRole("heading", { name: "December 7–13, 2026" });
   const previous = page.getByRole("button", { name: "Previous week" });
@@ -37,8 +35,11 @@ test("retains keyboard focus as the parent changes the range and disables contro
   await expect(today).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading).toBeVisible();
-  await expect(today).toBeDisabled();
-  await expect(today).toBeFocused();
+  await expect(today).toHaveJSProperty("disabled", true);
+  await expect(today).not.toBeFocused();
+  await next.focus();
+  await page.keyboard.press("Tab");
+  await expect(today).not.toBeFocused();
 });
 
 test("keeps the full date and touch targets in view at phone and wall densities", async ({

@@ -208,18 +208,16 @@ export const ScreensaverSettingsNoDeps = Html.component({
 
       return validWrite(payload)
         ? $.evolve({ saving: true, issue: null }).run(
-            focusSave,
             SaveScreensaver.make({ id: saved.id, payload }),
           )
         : $.model;
     },
-    ClickedDiscardDraft: ($) =>
-      $.model.saving ? $.model : $.evolve({ draft: null, issue: null }).run(focusSave),
+    ClickedDiscardDraft: ($) => ($.model.saving ? $.model : $.evolve({ draft: null, issue: null })),
     ClickedUseSaved: ($, { version }) => {
       const saved = AsyncResult.getOrElse($.queries.screensaver, () => null);
 
       return !$.model.saving && saved?.id === $.props.id && saved.version === version
-        ? $.evolve({ draft: null, issue: null }).run(focusSave)
+        ? $.evolve({ draft: null, issue: null })
         : $.model;
     },
     ClickedKeepDraft: ($, { version }) => {

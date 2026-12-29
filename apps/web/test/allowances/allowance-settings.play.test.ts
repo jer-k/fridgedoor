@@ -205,9 +205,9 @@ it.effect("shows both weekly dates and limits a saved bonus without personal slo
         ),
       )
       .toExist();
-    yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(save).toBeDisabled();
     yield* play.type(amount, "2.75");
-    yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(save).toBeDisabled();
     expect(writes).toEqual([]);
     yield* play.type(amount, "0.00");
     yield* play.click(save);

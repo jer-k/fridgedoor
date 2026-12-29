@@ -58,10 +58,9 @@ it.effect("disables the reload of a conflicting save while the saved settings re
       .expectMount(numberBox(1), SettleOnEnter({}))
       .click(HtmlLocator.role("switch", { name: "Enable demo slideshow" }))
       .submit(HtmlLocator.role("button", { name: "Save screensaver" }))
-      .resolve(HtmlCommand.Focus, { found: true })
       .resolve(SaveScreensaver, Message.FinishedSave({ saved: null, issue: "conflict" }));
-    scene.expect(reload).toHaveAttribute("aria-disabled", false);
+    scene.expect(reload).toBeDisabled(false);
     scene.loaded("screensaver", defaultScreensaver, { waiting: true });
-    scene.expect(reload).toHaveAttribute("aria-disabled", "true");
+    scene.expect(reload).toBeDisabled();
   }),
 );

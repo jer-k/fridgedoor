@@ -44,10 +44,10 @@ it.effect(
       yield* play.expect(feed).toHaveText("Choose a feed");
       yield* play.expect(owner).toHaveText("Choose an owner");
       yield* play.expect(zone).toHaveText("America/Los_Angeles");
-      yield* play.expect(submit).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(submit).toBeDisabled();
 
       yield* pick(play, feed, "School timetable");
-      yield* play.expect(submit).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(submit).toBeDisabled();
       yield* pick(play, owner, "Robin");
       yield* pick(play, zone, "Europe/Paris");
       server.answer(() => Deferred.await(answer));
@@ -104,13 +104,13 @@ it.effect("keeps owner and time zone through conflicts and a disappearing catalo
     server.aliases = [club];
     yield* play.click(button("Refresh choices"));
     yield* play.expect(Locator.text("A calendar already uses this feed.")).toExist();
-    yield* play.expect(submit).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(submit).toBeDisabled();
     yield* play.expect(feed).toHaveText("Unavailable feed");
     yield* play.expect(owner).toHaveText("No owner");
     yield* play.expect(zone).toHaveText("Europe/Paris");
     server.answer(() => Effect.sync(() => new Response(null, { status: 404 })));
     yield* pick(play, feed, "Club calendar");
-    yield* play.expect(submit).toHaveAttribute("aria-disabled", false);
+    yield* play.expect(submit).toBeDisabled(false);
     expect(server.writes[0]?.body).toEqual({ ownerId: null, timeZone: "Europe/Paris" });
   }).pipe(Effect.provide([server.layer, TestHost.layer()]));
 });

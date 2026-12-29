@@ -301,7 +301,7 @@ describe("IconButton", () => {
         .expect(button("More"))
         .toHaveAttribute("data-part", "trigger")
         .expect(button("More"))
-        .toHaveAttribute("class", /rounded-control/)
+        .toHaveAttribute("class", /\bfd-ui-icon-button\b/)
         .expect(button("More"))
         .toHaveAttribute("class", /^(?!.*sneak)/);
     }),

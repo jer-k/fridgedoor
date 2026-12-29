@@ -34,8 +34,7 @@ it.effect("requires review of a newer revision before resubmitting a draft", () 
       .send(Message.ClickedKeepChoices({ version: 1 }))
       .resolve(HtmlCommand.Focus, { found: true })
       .send(Message.SubmittedAppearance())
-      .expectExact(HtmlCommand.Focus, SaveAppearance)
-      .resolve(HtmlCommand.Focus, { found: true });
+      .expectExact(SaveAppearance);
 
     expect(story.pending[0]?.command.args).toEqual({
       id: displayId,
@@ -46,7 +45,7 @@ it.effect("requires review of a newer revision before resubmitting a draft", () 
 
     expect(story.model.draft).toMatchObject({ version: 1, colorScheme: "system", palette: "plum" });
 
-    story.send(Message.ClickedUseSaved()).resolve(HtmlCommand.Focus, { found: true }).expectNone();
+    story.send(Message.ClickedUseSaved()).expectNone();
 
     expect(story.model.draft).toBeNull();
   }),
@@ -78,7 +77,6 @@ it.effect("clears an unconfirmed draft once the saved choices arrive", () =>
       .loaded("appearance", orchardAppearance)
       .send(Message.SelectedPalette({ palette: "plum" }))
       .send(Message.SubmittedAppearance())
-      .resolve(HtmlCommand.Focus, { found: true })
       .resolve(SaveAppearance, Message.FinishedSave({ appearance: null, issue: "unconfirmed" }))
       .loaded("appearance", { ...orchardAppearance, palette: "plum", version: 1 });
 
@@ -96,7 +94,6 @@ it.effect("takes new choices once the saved appearance confirms a save still in 
       .loaded("appearance", orchardAppearance)
       .send(Message.SelectedPalette({ palette: "plum" }))
       .send(Message.SubmittedAppearance())
-      .resolve(HtmlCommand.Focus, { found: true })
       .loaded("appearance", saved)
       .send(Message.SelectedPalette({ palette: "slate" }))
       .resolve(SaveAppearance, Message.FinishedSave({ appearance: saved, issue: null }));
