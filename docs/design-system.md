@@ -19,7 +19,7 @@ open **Guide** beside the story. The same rules are available here in Markdown.
 | Guide                                                   | Try it in Storybook                                                                                                                       |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | [Foundations](design-system/foundations.md)             | [Compare spacing, borders and touch targets](http://localhost:6006/?path=/docs/foundations--guide) at both reading distances.             |
-| [Card](design-system/card.md)                           | [Try a long heading](http://localhost:6006/?path=/docs/library-layout-card--guide) and check the action at narrow widths.                 |
+| [Card](design-system/card.md)                           | [Compare card spacing](http://localhost:6006/?path=/docs/app-components-ui-card--guide) and try a long heading beside an action.          |
 | [Segmented control](design-system/segmented-control.md) | [Select a view](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide) with the arrow keys and try a refused choice. |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.

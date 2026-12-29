@@ -4,8 +4,8 @@ Group content that belongs together, such as tonight’s chores. Give the
 group a title when people need to find it by name. Use one card with rows
 for a roster so the names and actions line up.
 
-Try **Edit** below, then choose **Compact** to compare the spacing. Use
-**Long title** or **Wide action** to check the layout in a narrow column.
+Compare the standard and compact cards below. Try **Edit**, then
+use **Long title** or **Wide action** to check the layout in a narrow column.
 
 ## Choosing a container
 
@@ -15,24 +15,29 @@ card background should leave the screen unchanged.
 
 ## Anatomy and spacing
 
-- **Surface.** A card has a surface background, a 1px line border, card
-  corners of 16px and 16px of padding at standard density. The surrounding
-  layout owns the gap between cards.
-- **Heading.** Use the heading type role. Choose its level from the page
-  outline. A title also names the region for assistive technology. An
-  untitled card groups content without adding a landmark.
-- **Action.** Keep it at the trailing edge. Let the title wrap and move the
-  action below it when space runs out. Use a specific accessible name for
-  icon buttons.
-- **Body.** Allow 12px between content groups by default. Separate repeated rows
-  with one inset divider. Check the distance between actual tap targets.
+- **Surface.** Use a 1px line border, 16px corners and no shadow. The
+  surrounding layout owns the margin and the gap between cards.
+- **Heading.** The title names the region for assistive technology. Choose
+  `headingLevel` from the page outline. It defaults to 2 and can go up to 6
+  without changing the type style. An untitled card adds no landmark.
+- **Action.** A titled card can have one quiet action. Leave 8px between
+  the heading and its control. When the control moves below the title,
+  it stays at the trailing edge. Give an icon-only Button a specific
+  `label`, such as “Add member”.
+- **Body.** Each direct child gets the card’s row gap. Group related items
+  in a list when they need their own spacing or inset dividers.
 
 ## Choosing the spacing
 
 Choose `density: "compact"` for repeated groups that benefit from a shorter
-card. It reduces padding to 12px and the gap to 8px. The title, radius,
-border and action size stay the same. Buttons have their own size option.
-On a wall, both Card variants use 24px padding and a 12px gap.
+card. The heading, border and action size stay the same. Buttons have
+their own size option. On the wall, both densities use the same spacing.
+
+| Card     | Padding | Row gap |
+| -------- | ------: | ------: |
+| Standard |    16px |    12px |
+| Compact  |    12px |     8px |
+| Wall     |    24px |    12px |
 
 ## Review the extremes
 

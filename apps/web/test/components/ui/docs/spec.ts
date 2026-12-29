@@ -1,6 +1,6 @@
 const guides = new Map([
   ["foundations.md", "foundations"],
-  ["card.md", "library-layout-card"],
+  ["card.md", "app-components-ui-card"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

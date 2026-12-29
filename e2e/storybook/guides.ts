@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 for (const [id, title] of [
   ["foundations", "Foundations"],
-  ["library-layout-card", "Card"],
+  ["app-components-ui-card", "Card"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const) {
   test(`${title} guide renders its interactive examples`, async ({ page }, info) => {
@@ -141,11 +141,28 @@ for (const [id, title] of [
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();
       await expect(guide.getByRole("link", { name: "card", exact: true })).toHaveAttribute(
         "href",
-        "./?path=/docs/library-layout-card--guide",
+        "./?path=/docs/app-components-ui-card--guide",
       );
     } else if (title === "Card") {
-      await example.getByRole("button", { name: "Edit" }).click();
+      await example
+        .getByRole("region", { name: "Tonight", exact: true })
+        .getByRole("button", { name: "Edit", exact: true })
+        .click();
       await expect(example.getByRole("status")).toHaveText("Presses: 1");
+      await example
+        .getByRole("region", { name: "Tomorrow", exact: true })
+        .getByRole("button", { name: "Edit chores" })
+        .click();
+      await expect(example.getByRole("status")).toHaveText("Presses: 2");
+
+      const focusCard = example.getByRole("region", { name: "Before school" });
+      const heading = focusCard.getByRole("heading", { name: "Before school" });
+
+      await focusCard.getByRole("button", { name: "Focus title" }).press("Enter");
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveAttribute("tabindex", "-1");
+      await expect(heading).toHaveCSS("outline-style", "solid");
+
       await control.selectOption({ label: "Wide action" });
       await expect(
         example.getByRole("button", { name: "Add something to tonight’s list" }),
@@ -178,6 +195,28 @@ for (const [id, title] of [
     const audit = await new AxeBuilder({ page }).include(".orchard-guide").analyze();
 
     expect(audit.violations).toEqual([]);
+
+    if (title === "Card" && !wall) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+
+        return document.fonts.ready;
+      });
+
+      const card = example.getByRole("region", { name: "Tonight" });
+      const heading = card.getByRole("heading", { name: "Tonight" });
+      const action = card.getByRole("button", { name: "Add something to tonight’s list" });
+      const headingBounds = await heading.boundingBox();
+      const actionBounds = await action.boundingBox();
+
+      if (!headingBounds || !actionBounds) throw new Error("Missing Card heading or action");
+      expect(actionBounds.y).toBeGreaterThanOrEqual(headingBounds.y + headingBounds.height);
+      expect(
+        await card.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await action.click();
+      await expect(example.getByRole("status")).toHaveText("Presses: 1");
+    }
 
     if (title === "Foundations") {
       await page.setViewportSize({ width: 320, height: 800 });
