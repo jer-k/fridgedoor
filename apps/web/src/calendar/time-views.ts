@@ -864,7 +864,6 @@ export const CalendarTimeViewsNoDeps = Html.component({
             props: { occurrence: event, calendar, timeZone, triggerId: openerId },
             onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
           }),
-        keepOpenOnOutsidePress: travel !== undefined,
       }),
     );
   },

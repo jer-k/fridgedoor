@@ -489,7 +489,6 @@ export const TodayLayoutEditorNoDeps = Html.component({
         open,
         title: "Today layout",
         focusTitle: true,
-        keepOpenOnOutsidePress: true,
         onOpen: Message.OpenedEditor(),
         onClose: Message.ClosedEditor(),
         trigger: (part) =>

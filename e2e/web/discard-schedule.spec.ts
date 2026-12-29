@@ -132,9 +132,8 @@ test("asks before Escape loses a new time @phone @tablet @landscape", async ({
   }
 
   await expect(change).toHaveText("Resize from end");
+  await settledSheet(dialog);
   await tapOutside(page, dialog);
-  await expect(question).toHaveCount(0);
-  await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
   await settledSheet(question);
   await axe(page, "[role=alertdialog]");

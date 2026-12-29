@@ -1258,7 +1258,6 @@ function confirmation(
   return Dialog(h, {
     open: draft !== null,
     title: label,
-    keepOpenOnOutsidePress: true,
     focusTitle: true,
     triggerId: model.triggerId,
     onClose: Message.RequestedClose({ discard: false }),

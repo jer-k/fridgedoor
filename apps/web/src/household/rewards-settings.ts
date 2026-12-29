@@ -1563,7 +1563,6 @@ function RedemptionDialog(h: RewardsH, model: Model, returnTo: string) {
             { strong: review.reward.name },
             ` · ${starLabel(review.reward.starCost)}`,
           ],
-    keepOpenOnOutsidePress: true,
     focusTitle: true,
     triggerId: open ? returnTo : null,
     onClose: Message.ClosedRedemption(),

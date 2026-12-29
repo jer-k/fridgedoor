@@ -514,7 +514,6 @@ export const KitchenTimersNoDeps = Html.component({
       id: h.props.dialogId,
       open,
       title: "Kitchen timers",
-      keepOpenOnOutsidePress: true,
       focusTitle: true,
       triggerId: showTrigger ? triggerId : h.props.fallbackFocusId,
       onSubmit: Message.SubmittedStart(),

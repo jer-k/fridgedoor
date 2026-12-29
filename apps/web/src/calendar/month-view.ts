@@ -544,7 +544,6 @@ export const MonthViewNoDeps = Html.component({
             props: { occurrence, calendar, timeZone, triggerId },
             onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
           }),
-        keepOpenOnOutsidePress: travel !== undefined,
       }),
     );
   },

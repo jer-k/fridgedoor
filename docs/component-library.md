@@ -345,6 +345,14 @@ text direction. Keep links and controls in `children`.
 
 ## Closing a Dialog or Sheet
 
+An outside click or tap requests the same close as Escape. Only the top
+dialog responds. In `ConfirmDialog` this means Cancel, or Keep editing when
+asked to discard a draft. A pending confirmation stays open.
+
+Handle unsaved changes in `Dialog`’s `onClose` so every way out protects the
+draft. Reserve `keepOpenOnOutsidePress` for a decision the user must make
+before continuing.
+
 Pass `saving: true` to `Sheet` while a write is in flight. The header Close
 button dims and keeps focus without sending a close request. The editor
 still decides how to handle Escape, Back, a swipe and its own actions.

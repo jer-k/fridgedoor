@@ -788,7 +788,6 @@ export const IngredientReviewNoDeps = Html.component({
         ? h.queries.meal.value.name
         : initialMeal.name,
       triggerId: triggerId ?? null,
-      keepOpenOnOutsidePress: true,
       onClose: Message.ClosedDialog(),
       children: [
         content,

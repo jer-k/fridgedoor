@@ -362,7 +362,6 @@ function CountdownEditor(
     title,
     triggerId: removing && busy ? h.id("add-countdown") : draft?.triggerId,
     openMethod,
-    keepOpenOnOutsidePress: true,
     onClose: Message.RequestedClose({ discard: false }),
     onSubmit: Message.SubmittedCountdown(),
     children: [

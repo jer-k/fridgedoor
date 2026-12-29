@@ -63,7 +63,6 @@ export interface CalendarDetailsOptions<M, Content, RE = never> {
   readonly edit?: View.Content<M, RE> | false | undefined;
   /** A nested question so Keep editing returns to the same details. */
   readonly discard?: Parameters<typeof DiscardQuestion<M>>[1];
-  readonly keepOpenOnOutsidePress?: boolean | undefined;
 }
 
 export function CalendarDetails<
@@ -87,7 +86,6 @@ export function CalendarDetails<
     onClose,
     focusTitle: true,
     ...(options.triggerId !== undefined && { triggerId: options.triggerId }),
-    ...(options.keepOpenOnOutsidePress && { keepOpenOnOutsidePress: true }),
     children: [content, question],
     actions: (close) => [
       Button(h, { label: "Close", part: close, ref: options.closeRef }),

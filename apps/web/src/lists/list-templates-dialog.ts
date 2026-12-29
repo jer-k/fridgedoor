@@ -735,7 +735,6 @@ export const ListTemplatesDialogNoDeps = Html.component({
       open,
       title,
       titleRef: TemplateTitle,
-      keepOpenOnOutsidePress: true,
       triggerId,
       onClose: Message.RequestedCloseTemplates(),
       onSubmit: Message.SubmittedTemplateForm(),

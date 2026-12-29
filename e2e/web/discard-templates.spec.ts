@@ -41,12 +41,10 @@ test("a template name is kept until someone agrees to discard it @phone", async 
   await page.getByRole("button", { name: "Save as template" }).tap();
   await field.fill("Sunday shop");
 
-  await tapOutside(page, dialog);
-  await expect(question).toHaveCount(0);
   await settledSheet(dialog);
   await axe(page);
 
-  await page.keyboard.press("Escape");
+  await tapOutside(page, dialog);
   await expect(keep).toBeFocused();
   await settledSheet(question);
   await axe(page, "question");

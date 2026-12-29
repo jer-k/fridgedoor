@@ -608,7 +608,6 @@ export const RecognitionSettingsNoDeps = Html.component({
     const dialog = Dialog(h, {
       open,
       title: "Household stars",
-      keepOpenOnOutsidePress: true,
       focusTitle: true,
       onOpen: Message.RequestedOpenReview(),
       onClose: Message.RequestedCloseReview(),

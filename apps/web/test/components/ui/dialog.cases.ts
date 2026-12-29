@@ -235,7 +235,6 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         ...opener,
         title: "Plan the party",
         description: "Saturday afternoon",
-        keepOpenOnOutsidePress: true,
         onSubmit: submit,
         children: partyFields.map((label) => field(h, state.values, label)),
         actions: cancelSave(h, "Save plan"),

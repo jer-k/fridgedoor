@@ -412,7 +412,6 @@ export function MealEditor(
     open: draft !== null,
     title,
     triggerId,
-    keepOpenOnOutsidePress: true,
     onClose: Message.ClosedDinnerEditor(),
     onSubmit: Message.SubmittedDinnerEditor(),
     children: [

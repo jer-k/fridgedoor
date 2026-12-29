@@ -798,7 +798,6 @@ export const TodayAnnouncementsNoDeps = Html.component({
           ? viewId
           : postId,
       openMethod: model.openMethod,
-      keepOpenOnOutsidePress: true,
       onClose: Message.RequestedClose(),
       onSubmit: Message.SubmittedAnnouncement(),
       children: [

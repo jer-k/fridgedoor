@@ -67,11 +67,11 @@ export async function swipe(page: Page, sheet: Locator, browserName: string, fro
   await session.detach();
 }
 
-export async function tapOutside(page: Page, sheet: Locator) {
-  const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+export async function tapOutside(page: Page, panel: Locator) {
+  const { x, y, width, height } = await measure(panel);
 
-  if (await beside(page, sheet)) await page.touchscreen.tap(20, viewport.height / 2);
-  else await page.touchscreen.tap(viewport.width / 2, 20);
+  if (x > 0) await page.touchscreen.tap(x / 2, y + height / 2);
+  else await page.touchscreen.tap(x + width / 2, y / 2);
 }
 
 export const ways = {

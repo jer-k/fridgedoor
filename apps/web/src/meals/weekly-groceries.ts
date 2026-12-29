@@ -1291,7 +1291,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
           open: false,
           title: "Weekly groceries",
           triggerId,
-          keepOpenOnOutsidePress: true,
           focusTitle: true,
           onClose: Message.Closed(),
           children: [],
@@ -1347,7 +1346,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
         title: "Weekly groceries",
         description: editing ? calendarPeriodLabel(start, 7, locale) : undefined,
         triggerId,
-        keepOpenOnOutsidePress: true,
         focusTitle: true,
         onClose: Message.Closed(),
         children: [

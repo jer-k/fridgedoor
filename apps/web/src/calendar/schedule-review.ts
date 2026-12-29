@@ -909,7 +909,6 @@ export const ScheduleReviewNoDeps = Review.make({
       open: true,
       title,
       focusTitle: true,
-      keepOpenOnOutsidePress: true,
       onClose: Message.RequestedClose(),
       children: [
         summary,
