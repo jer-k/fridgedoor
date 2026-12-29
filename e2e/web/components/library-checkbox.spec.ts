@@ -52,3 +52,31 @@ test("aligns each choice with its label and suppresses tap highlights", async ({
 
   expect(Math.abs(square.y + square.height / 2 - (label.y + label.height / 2))).toBeLessThan(1);
 });
+
+test("wraps inline choices by available width and keeps stacked choices on separate lines", async ({
+  page,
+}) => {
+  const choices = page.getByRole("checkbox");
+
+  const rows = () =>
+    choices.evaluateAll(
+      (boxes) => new Set(boxes.map((box) => box.getBoundingClientRect().top)).size,
+    );
+
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto(`${workbenchURL}CheckboxExample/activitiesInline?bare`);
+  await expect(choices).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await rows()).toBe(1);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await rows()).toBeGreaterThan(1);
+  await page.getByText("Family game night").tap();
+  await expect(page.getByRole("checkbox", { name: "Family game night" })).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto(`${workbenchURL}CheckboxExample/activitiesStacked?bare`);
+  await expect(choices).toHaveCount(3);
+  expect(await rows()).toBe(3);
+});

@@ -1,10 +1,9 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Checkbox as KitCheckbox } from "effect/ui/kit";
+import { CheckboxRowIndicator } from "./checkbox.ts";
 import { Icon } from "./icon.ts";
-import { check } from "./icons/check.ts";
 import { loaderCircle } from "./icons/loader-circle.ts";
-import { checkboxMark, checkboxSquare } from "./internal/checkbox-look.ts";
 
 const row =
   "m-0 box-border flex min-w-0 flex-wrap items-center gap-x-2 border-0 border-t border-line font-sans text-body text-ink first:border-t-0 first:pt-0 last:pb-0";
@@ -14,8 +13,6 @@ const control =
 
 const pressable =
   "cursor-pointer transition-press duration-press ease-out hover:bg-fill active:bg-fill-hover";
-
-const box = `${checkboxSquare} border-control data-checked:border-accent group-focus-visible/checkbox:duration-0`;
 
 const stateTones = {
   muted: "text-muted",
@@ -109,9 +106,7 @@ export const CheckRow = <M, R = never>(
                     .class("flex motion-safe:animate-spin motion-reduce:animate-busy")
                     .children(Icon(h, { icon: loaderCircle, size: 1 })),
                 )
-            : parts
-                .indicator(h.span.class(`${box} ${disabled ? "opacity-50" : ""}`))
-                .children(h.span.class(checkboxMark).children(Icon(h, { icon: check, size: 1 }))),
+            : CheckboxRowIndicator(h, parts.indicator, disabled),
           h.span.class("flex min-w-0 flex-1 flex-wrap items-center gap-x-3").children(
             text.children(
               h.span

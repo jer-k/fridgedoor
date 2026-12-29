@@ -28,7 +28,7 @@ type Model = typeof model.Type;
 
 const init = (): Model => ({ checked: {}, picked: {}, sent: [] });
 
-const fixtures = ["field", "alone", "weekdays", "errands", "chores"] as const;
+const fixtures = ["field", "alone", "weekdays", "errands", "activities", "chores"] as const;
 
 export const checkboxExampleProps = Schema.Struct({
   fixture: Schema.Literals(fixtures),
@@ -38,6 +38,7 @@ export const checkboxExampleProps = Schema.Struct({
   error: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
   disabledChoice: Schema.optional(Schema.String),
+  layout: Schema.optional(Schema.Literals(["inline", "stacked"])),
   /** Leaves out the padding and the log of messages. */
   embedded: Schema.optional(Schema.Boolean),
   narrow: Schema.optional(Schema.Boolean),
@@ -59,6 +60,12 @@ const errands = [
     value: "word",
     label: "Supercalifragilisticexpialidocioushouseholderrandwithoutanyspaces",
   },
+];
+
+const activities = [
+  { value: "pickup", label: "School pickup" },
+  { value: "homework", label: "Homework time" },
+  { value: "games", label: "Family game night" },
 ];
 
 const chores = [
@@ -121,8 +128,9 @@ const content = (h: Html.H<Message>, state: Model, props: Props): View.Node<Mess
         onToggle: (checked) => Message.ToggledBox({ id: "alone", checked }),
       });
     case "weekdays":
-    case "errands": {
-      const items = (fixture === "weekdays" ? weekdays : errands).map((item) => ({
+    case "errands":
+    case "activities": {
+      const items = { weekdays, errands, activities }[fixture].map((item) => ({
         ...item,
         disabled: item.value === props.disabledChoice,
       }));
@@ -137,6 +145,7 @@ const content = (h: Html.H<Message>, state: Model, props: Props): View.Node<Mess
         control: (field) =>
           CheckboxGroup(h, {
             field,
+            layout: props.layout,
             options: items,
             value: state.picked[fixture] ?? [items[0]?.value ?? ""],
             onChange: (days) => Message.ChangedDays({ id: fixture, days }),
@@ -225,12 +234,22 @@ export const checkboxExamples = {
   refused: { props: { ...setting, refuses: true } },
   alone: { props: { fixture: "alone", label: "Done: Buy milk" } },
   aloneDisabled: { props: { fixture: "alone", label: "Done: Buy eggs", disabled: true } },
-  weekdays: { props: { ...days, narrow: true } },
-  weekdaysError: { props: { ...days, error: "Choose at least two days", narrow: true } },
-  weekdaysDisabled: { props: { ...days, disabled: true } },
-  oneDisabled: { props: { ...days, disabledChoice: "Wed" } },
-  errands: { props: { fixture: "errands", label: "Errands to include", narrow: true } },
-  refusedDays: { props: { ...days, refuses: true } },
+  weekdays: { props: { ...days, layout: "inline", narrow: true } },
+  weekdaysError: {
+    props: { ...days, layout: "inline", error: "Choose at least two days", narrow: true },
+  },
+  weekdaysDisabled: { props: { ...days, layout: "inline", disabled: true } },
+  oneDisabled: { props: { ...days, layout: "inline", disabledChoice: "Wed" } },
+  errands: {
+    props: { fixture: "errands", label: "Errands to include", layout: "stacked", narrow: true },
+  },
+  refusedDays: { props: { ...days, layout: "inline", refuses: true } },
+  activitiesInline: {
+    props: { fixture: "activities", label: "Activities to show", layout: "inline" },
+  },
+  activitiesStacked: {
+    props: { fixture: "activities", label: "Activities to show", layout: "stacked" },
+  },
   chores: { props: evening },
   choresNarrow: { props: { ...evening, narrow: true } },
   choresRefused: { props: { ...evening, label: "Chores awaiting approval", refuses: true } },
@@ -292,6 +311,8 @@ export const CheckboxShowcase = Html.component({
             show("weekdaysError", "Choice group with error"),
             show("weekdaysDisabled", "Disabled group"),
             show("oneDisabled", "One disabled choice"),
+            show("activitiesInline", "Inline layout"),
+            show("activitiesStacked", "Stacked layout"),
             show("errands", "Long choices"),
             show("refusedDays", "Refused group update"),
           ),

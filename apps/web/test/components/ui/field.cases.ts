@@ -145,6 +145,7 @@ const draw = (
       control: (field) =>
         CheckboxGroup(h, {
           field,
+          layout: "inline",
           value: values.days,
           options: days,
           onChange: (value) => Message.UpdatedDays({ value }),

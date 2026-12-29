@@ -252,9 +252,13 @@ Use `CheckRow` when pressing the whole row should toggle the item.
 
 Use `CheckboxGroup` in a `Field` with `kind: "group"` for independent choices.
 The group returns selected values in option order. Disable one option on
-the option itself or the whole set on the Field. Labels up to 12 characters
-share a wrapping row. If any label is longer, the group stacks all choices.
-The first line aligns with the square using `py-target-label`.
+the option itself or the whole set on the Field.
+
+Groups default to `layout: "stacked"`, one choice per line. Use
+`layout: "inline"` for related choices such as weekdays. Choices wrap
+onto new lines as the available space changes. A long label wraps within
+its choice and the square stays aligned with its first line. Editing or
+translating a label never switches the group's layout.
 
 Checkbox and Check Row share a 24px square with a 1.5px border and the same
 checkmark. Keyboard changes appear immediately. Reduced motion removes
