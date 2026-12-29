@@ -167,7 +167,6 @@ test("an announcement waits for its save, then asks about text the server refuse
 
 test("Customize Today keeps your place when you keep editing @phone @tablet @landscape", async ({
   page,
-  browserName,
   emptyHousehold,
 }, testInfo) => {
   const { editor, open, agenda, save, close, cancel } = layout(page);
@@ -210,11 +209,11 @@ test("Customize Today keeps your place when you keep editing @phone @tablet @lan
   await settledSheet(question);
   await axe(page, "question");
 
-  if (browserName === "chromium") {
-    await tapOutside(page, question);
-    await expect(question).toBeVisible();
-  }
-
+  await tapOutside(page, question);
+  await expect(question).toHaveCount(0);
+  await expect(agenda).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(keep).toBeFocused();
   await discard.tap();
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);

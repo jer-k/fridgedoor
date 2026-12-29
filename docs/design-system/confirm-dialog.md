@@ -40,9 +40,10 @@ wall text. Long actions wrap onto separate lines.
 
 ## Interaction and accessibility
 
-Focus starts on the safe choice. Escape and Back cancel the question.
-Tapping outside leaves it open. In **Over another dialog**, press Escape
-once to return to the editor.
+Focus starts on the safe choice. Clicking or tapping outside, pressing Escape
+or using Back cancels the question without taking the action. In **Over
+another dialog**, tap outside once to return to the editor with its draft
+intact. While the action is pending, the question stays open.
 
 Focus returns to the trigger when possible. If the action removes that
 trigger, move focus to a useful place such as the next row. The component

@@ -99,7 +99,6 @@ async function axe(page: Page, only?: string) {
 test("asks before Escape loses a new time @phone @tablet @landscape", async ({
   page,
   request,
-  browserName,
   schedule,
 }) => {
   const { dialog, event, change, date, time } = review(page);
@@ -140,14 +139,10 @@ test("asks before Escape loses a new time @phone @tablet @landscape", async ({
   await settledSheet(question);
   await axe(page, "[role=alertdialog]");
 
-  if (browserName === "chromium") {
-    await tapOutside(page, question);
-    await expect(question).toBeVisible();
-  }
-
-  await page.keyboard.press("Escape");
+  await tapOutside(page, question);
   await expect(question).toHaveCount(0);
-  await expect(dialog).toBeVisible();
+  await expect(change).toHaveText("Resize from end");
+  await expect(change).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
   await discard.tap();

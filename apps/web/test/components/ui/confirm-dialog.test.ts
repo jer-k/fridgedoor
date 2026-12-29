@@ -89,15 +89,16 @@ describe("ConfirmDialog with the real kit", () => {
     }),
   );
 
-  it.effect("sends nothing for a press outside", () =>
+  it.effect("cancels once on an outside press and returns focus without confirming", () =>
     Effect.gen(function* () {
       const { button, counts } = yield* mount("delete");
+      const trigger = () => button("Delete recipe");
 
-      yield* open(() => button("Delete recipe"));
+      yield* open(trigger);
       press(asked()!.parentElement!);
-      escape();
-
       yield* poll(counts, "Confirmed: 0, cancelled: 1");
+      yield* poll(questions, 0);
+      yield* poll(() => document.activeElement === trigger(), true);
     }),
   );
 
@@ -123,6 +124,7 @@ describe("ConfirmDialog with the real kit", () => {
       expect(button("Cancel", asked()!).hasAttribute("disabled")).toBe(true);
       confirm.click();
       button("Cancel", asked()!).click();
+      press(asked()!.parentElement!);
       escape();
       asked()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       expect(counts()).toBe("Confirmed: 1, cancelled: 0");
