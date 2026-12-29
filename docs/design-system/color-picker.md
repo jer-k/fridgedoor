@@ -18,7 +18,8 @@ Keep the name visible so people can tell similar colors apart.
 
 The field supplies its own “Color” label. Eleven named swatches wrap in
 rows with 8px gaps. Each target is 44px across, or 56px on a wall. A 2px
-border and 4px of padding surround the colored circle.
+border and 4px of padding surround the colored circle. The checkmark scales
+with its background so it stays inside the circle when text is enlarged.
 
 The plus [Button](button.md) opens the device’s color chooser. The layout
 reserves space for a custom swatch so changing colors keeps the controls

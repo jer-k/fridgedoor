@@ -109,9 +109,9 @@ export const ColorPicker = <M>(h: Html.H<M>, options: ColorPickerOptions<M>): Vi
                         checked &&
                           h.span
                             .class(
-                              "grid size-2/3 grid-cols-1 grid-rows-1 place-items-center rounded-full bg-surface text-caption text-ink",
+                              "grid size-2/3 grid-cols-1 grid-rows-1 place-items-center rounded-full bg-surface text-ink *:size-3/5",
                             )
-                            .children(Icon(h, { icon: check, size: 0.9 })),
+                            .children(Icon(h, { icon: check })),
                       ),
                   );
               }),
