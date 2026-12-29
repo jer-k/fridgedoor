@@ -440,7 +440,9 @@ workbench load [showcase.css](../apps/web/test/components/ui/showcase.css),
 which imports the app theme and adds `*.cases.ts`, `*.stories.ts` and
 `showcase.ts` under `test/components/ui/` to the scan. Classes used only
 in examples stay out of the app build. Use the shared spacing and type
-scale. Keep the component itself free of overrides.
+scale. A custom grid template can live beside the examples it arranges,
+as in [Alert](../apps/web/test/components/ui/alert.cases.ts). Keep the
+component itself free of overrides.
 
 Each `<name>.cases.ts` exports `showcase: Showcase` from
 `test/components/ui/showcase.ts`: a group (Layout, Actions, Forms, Overlays,

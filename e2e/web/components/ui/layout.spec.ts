@@ -277,6 +277,20 @@ test("compact actions keep larger targets on touch and in wall density", async (
   }
 });
 
+test("Alert keeps a gap between the wall-sized icon and its title", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`${workbenchURL}AlertExample/action?bare`);
+  await page.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
+  const icon = page.getByRole("img", { name: "Error" });
+  const title = page.getByText("Couldn't save the dinner", { exact: true });
+  await expect(title).toHaveCSS("font-size", "28px");
+  const glyph = await icon.boundingBox();
+  const label = await title.boundingBox();
+
+  if (!glyph || !label) throw new Error("Missing Alert icon or title");
+  expect(label.x - (glyph.x + glyph.width)).toBeCloseTo(12, 1);
+});
+
 test("wall input text grows while label and inset spacing stay readable", async ({ page }) => {
   await page.goto(`${workbenchURL}InputExample/empty?bare`);
   const input = page.getByRole("textbox", { name: "Dinner name" });

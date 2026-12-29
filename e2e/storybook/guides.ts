@@ -18,11 +18,31 @@ for (const [id, title] of [
 
       await expect(firstRow).toHaveAccessibleName(/^Foundations/);
       await expect(roots.nth(1)).toHaveAccessibleName(/^App\b/);
+      const components = page.getByRole("row", { level: 2 }).first();
+      await expect(components).toHaveAccessibleName(/^Components\b/);
+      await components.click();
+      const ui = page.getByRole("row", { level: 3 }).first();
+      await expect(ui).toHaveAccessibleName(/^UI\b/);
+      await ui.click();
+      const alert = page.getByRole("row", { level: 4, name: /^Alert\b/ });
+      await expect(alert).toBeVisible();
       const frame = page.frameLocator("#storybook-preview-iframe");
 
       await frame.getByRole("link", { name: "Typography" }).click();
       await expect(frame.getByRole("heading", { name: "Typography" })).toBeInViewport();
       await expect(firstRow).toBeVisible();
+
+      await alert.click();
+      const infoIcon = frame.getByRole("img", { name: "Info" }).first();
+      const successIcon = frame.getByRole("img", { name: "Success" }).first();
+      await expect(infoIcon).toBeVisible();
+      await expect(successIcon).toBeVisible();
+      const first = await infoIcon.boundingBox();
+      const second = await successIcon.boundingBox();
+
+      if (!first || !second) throw new Error("Missing Alert examples");
+      expect(second.y).toBeCloseTo(first.y, 0);
+      expect(second.x).toBeGreaterThan(first.x + first.width);
     }
 
     if (!wall) await page.setViewportSize({ width: 320, height: 800 });
