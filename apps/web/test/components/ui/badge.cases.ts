@@ -16,37 +16,41 @@ const longLabel = "Waiting for someone to put the recycling bins back beside the
 
 const unbrokenLabel = "Supercalifragilisticexpialidocioushouseholdchores";
 
+export const collectionLabel = "RecyclingCollections";
+
 export const BadgeExample = Html.component({
   name: "BadgeExample",
   props: Schema.Struct({
-    label: Schema.String,
+    label: Schema.optional(Schema.String),
     tone: Schema.optional(Schema.Literals(["neutral", "accent", "warning", "danger"])),
     icon: Schema.optional(Schema.String),
     narrow: Schema.optional(Schema.Boolean),
+    gallery: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({}),
   message: Message,
 }).make({
   init: () => ({}),
   update: {},
-  view: (h) =>
-    h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .children(
-        h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
-          h.div.children(
-            Badge(h, {
-              label: h.props.label,
-              tone: h.props.tone,
-              icon: iconGlyphs.get(h.props.icon ?? ""),
-            }),
-          ),
+  view: (h) => {
+    if (h.props.gallery === true) return badgeGallery(h);
+
+    return h.div.class("fd-showcase p-4").children(
+      h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
+        h.div.children(
+          Badge(h, {
+            label: h.props.label ?? "Late",
+            tone: h.props.tone,
+            icon: iconGlyphs.get(h.props.icon ?? ""),
+          }),
         ),
       ),
+    );
+  },
 });
 
 export const badgeExamples = {
+  gallery: { props: { gallery: true } },
   neutral: { props: { label: "Weekly" } },
   accent: { props: { label: "Done", tone: "accent" } },
   warning: { props: { label: "Late", tone: "warning", icon: "clock" } },
@@ -67,18 +71,13 @@ const toneExamples = {
 
 const beside = <M>(h: Html.H<M>, title: string, badge: View.Input<M, never>) =>
   h.div
-    .style({ display: "flex", alignItems: "center", gap: "0.75rem", alignSelf: "stretch" })
-    .children(h.span.style({ flex: "1 1 auto", minInlineSize: "0" }).children(title), badge);
+    .class("flex flex-col self-stretch items-start gap-3 @3xs:flex-row @3xs:items-center")
+    .children(h.span.class("min-w-0 flex-auto").children(title), badge);
 
-export const BadgeShowcase = Html.component({
-  name: "BadgeShowcase",
-  model: Schema.Struct({}),
-  message: Message,
-}).make({
-  init: () => ({}),
-  update: {},
-  view: (h) =>
-    h.div.class("fd-showcase").children(
+const badgeGallery = <M>(h: Html.H<M>) =>
+  h.div
+    .class("fd-showcase mx-auto box-border w-full max-w-5xl p-4 text-body sm:p-6")
+    .children(
       ShowcaseRow(
         h,
         "Tones",
@@ -89,13 +88,12 @@ export const BadgeShowcase = Html.component({
         "With icons",
         ...badgeTones.map((tone) => Badge(h, { ...toneExamples[tone], tone })),
       ),
-      ShowcaseRow(h, "Count", Badge(h, { label: "3" }), Badge(h, { label: "128 items" })),
+      ShowcaseRow(h, "Counts", Badge(h, { label: "3" }), Badge(h, { label: "128 items" })),
       ShowcaseRow(
         h,
-        "In a wrapping row",
+        "Wrapping row",
         h.div
-          .class("fd-showcase-narrow")
-          .style({ flexDirection: "row", flexWrap: "wrap" })
+          .class("flex w-full max-w-80 flex-wrap gap-3")
           .children(
             Badge(h, { label: "Every week" }),
             Badge(h, { label: "Morning" }),
@@ -107,9 +105,9 @@ export const BadgeShowcase = Html.component({
       ),
       ShowcaseRow(
         h,
-        "Beside long text and long labels in 320px",
+        "Beside other text",
         h.div
-          .class("fd-showcase-narrow")
+          .class("@container flex w-full max-w-80 flex-col items-start gap-3")
           .children(
             beside(
               h,
@@ -121,11 +119,31 @@ export const BadgeShowcase = Html.component({
               "Set the table",
               Badge(h, { label: longLabel, tone: "warning", icon: clock }),
             ),
-            Badge(h, { label: longLabel, tone: "accent" }),
-            Badge(h, { label: unbrokenLabel, tone: "danger", icon: circleAlert }),
           ),
       ),
-    ),
+      ShowcaseRow(
+        h,
+        "Long and unbroken labels",
+        h.div
+          .class("flex w-full max-w-80 flex-col items-start gap-3")
+          .children(
+            Badge(h, { label: longLabel, tone: "accent" }),
+            Badge(h, { label: unbrokenLabel, tone: "danger", icon: circleAlert }),
+            h.div
+              .class("w-full max-w-36")
+              .children(Badge(h, { label: collectionLabel, icon: clock })),
+          ),
+      ),
+    );
+
+export const BadgeShowcase = Html.component({
+  name: "BadgeShowcase",
+  model: Schema.Struct({}),
+  message: Message,
+}).make({
+  init: () => ({}),
+  update: {},
+  view: badgeGallery,
 });
 
 export const showcase: Showcase = { group: "Feedback", name: "Badge", component: BadgeShowcase };

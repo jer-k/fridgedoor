@@ -170,6 +170,17 @@ wide wall displays. `tracking-normal` keeps the initials independent of
 heading letter spacing. `bg-member-tint` mixes 22% of the member color with
 the surface and falls back to the accent for missing or invalid colors.
 
+## Badge
+
+Use a Badge for a status or count. Use a Button for an action. Make the
+label meaningful on its own because the icon is decorative. Use neutral
+for facts and counts, accent for progress or success, warning for something
+that needs attention soon and danger for a failure or urgent problem.
+
+Short labels stay together beside other content when space permits.
+Labels wrap at spaces first. Even a single word can break across lines
+when it would otherwise spill out of the badge.
+
 ## Card focus
 
 Pass a heading ref as `titleRef` on a titled `Card` to focus the heading
