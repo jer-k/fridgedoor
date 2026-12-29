@@ -153,6 +153,23 @@ motion scales are removed. Propose a new token only when no existing one fits.
 Use `inner` for a selected segment inside its `control` track. A dialog
 keeps its own larger radius when the surrounding card is compact.
 
+## Avatar
+
+Use `small` beside a name and `medium` for a standalone avatar. When the
+name is already visible, set `decorative: true` so screen readers announce
+the name once. The avatar itself has no action.
+
+Pass a photo URL as `src` to fill the circle with a centered crop. The name
+still labels the avatar. Initials appear while the photo loads and when the
+URL is blank or fails to load. For repeated photos of the same size and
+name under one parent, give each avatar a stable `key`.
+
+`size-avatar-small` scales with the surrounding text and caption size.
+`size-avatar-medium` follows the target size and grows with body text on
+wide wall displays. `tracking-normal` keeps the initials independent of
+heading letter spacing. `bg-member-tint` mixes 22% of the member color with
+the surface and falls back to the accent for missing or invalid colors.
+
 ## Card focus
 
 Pass a heading ref as `titleRef` on a titled `Card` to focus the heading

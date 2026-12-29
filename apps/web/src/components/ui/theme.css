@@ -26,6 +26,11 @@
   --color-accent: var(--fd-orchard-accent);
   --color-accent-hover: var(--fd-orchard-accent-hover);
   --color-accent-surface: var(--fd-orchard-accent-surface);
+  --color-member-tint: color-mix(
+    in srgb,
+    var(--fd-ui-avatar-color, var(--fd-orchard-accent)) 22%,
+    var(--fd-orchard-surface)
+  );
   --color-on-accent: var(--fd-orchard-on-accent);
   --color-control: var(--fd-orchard-control-border);
   --color-focus: var(--fd-orchard-focus);
@@ -44,6 +49,7 @@
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
   --font-weight-heading: 560;
+  --tracking-normal: normal;
 
   --text-metadata: var(--fd-ui-text-metadata);
   --text-metadata--line-height: 1.4;
@@ -73,6 +79,10 @@
   --spacing-2xlarge: 2rem;
   --spacing-3xlarge: 3rem;
   --spacing-target: var(--fd-orchard-target-size);
+  --spacing-avatar-small: max(1.75em, 2.4 * var(--fd-ui-text-caption));
+  --spacing-avatar-medium: calc(
+    var(--fd-orchard-target-size) + max(0px, 56 / 22 * (var(--fd-ui-text-body) - 1.375rem))
+  );
   --spacing-control-hit: var(--fd-ui-control-hit);
   --spacing-control-icon: var(--fd-ui-control-icon);
   --spacing-icon-button: max(
