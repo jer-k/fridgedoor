@@ -69,8 +69,7 @@ export const Button = <M, const Label extends string, R = never>(
   const pending = options.pending === true;
   const disabled = options.disabled === true && !pending;
 
-  const look = buttonClasses({ variant: options.variant, disabled, pending });
-  const classes = `${look} px-control-pad-x py-control-pad-y`;
+  const classes = buttonClasses({ variant: options.variant, disabled, pending, face: "button" });
 
   let bare: ButtonElement<M> = h.button.forward((node) => node.attr("class", classes));
 

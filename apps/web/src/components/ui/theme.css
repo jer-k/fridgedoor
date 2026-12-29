@@ -95,6 +95,8 @@
   );
   --spacing-control-pad-x: var(--fd-ui-control-pad-x);
   --spacing-control-pad-y: var(--fd-ui-control-pad-y);
+  --spacing-button-pad-x: var(--fd-ui-button-pad-x);
+  --spacing-button-pad-y: var(--fd-ui-button-pad-y);
   --spacing-icon: 0.375rem;
   --spacing-label: 1.5em;
   --spacing-label-detail: 0.25rem;
@@ -108,6 +110,7 @@
   --spacing-sections: var(--fd-ui-section-gap);
 
   --border-width-control-inset: --theme(--spacing-control-face-inset);
+  --border-width-button-inset: max(0px, (var(--fd-ui-control-hit) - var(--fd-ui-button-face)) / 2);
 
   --radius-inner: var(--fd-orchard-inner-radius);
   --radius-control: var(--fd-orchard-control-radius);
@@ -115,6 +118,8 @@
     --theme(--radius-control) + --theme(--spacing-control-face-inset)
   );
   --radius-control-hit: --theme(--radius-control) / --theme(--radius-control-hit-square);
+  --radius-button-hit: --theme(--radius-control) /
+    calc(--theme(--radius-control) + --theme(--border-width-button-inset));
   --radius-card: var(--fd-orchard-panel-radius);
   --radius-dialog: var(--fd-orchard-dialog-radius);
   --radius-pill: calc(infinity * 1px);
@@ -176,6 +181,9 @@
     [data-control-size="standard"]:not([data-density="wall"] *, .app[data-wall] *)
   ) {
     --fd-ui-control-face: 2.5rem;
+    --fd-ui-button-face: 2.25rem;
+    --fd-ui-button-pad-x: 0.75rem;
+    --fd-ui-button-pad-y: 0.375rem;
     --fd-ui-control-hit: var(--fd-orchard-touch-target);
     --fd-ui-control-pad-x: 1rem;
     --fd-ui-control-pad-y: 0.5rem;
@@ -193,6 +201,9 @@
     --fd-ui-text-title: clamp(3rem, 1.375rem + 2.03125vw, 3.8125rem);
     --fd-ui-text-display: clamp(4.75rem, 2.125rem + 3.28125vw, 6.0625rem);
     --fd-ui-control-face: max(3.5rem, var(--fd-orchard-wall-target));
+    --fd-ui-button-face: var(--fd-ui-control-face);
+    --fd-ui-button-pad-x: var(--fd-ui-control-pad-x);
+    --fd-ui-button-pad-y: var(--fd-ui-control-pad-y);
     --fd-ui-control-hit: var(--fd-ui-control-face);
     --fd-ui-control-pad-x: 1.5rem;
     --fd-ui-control-pad-y: 0.625rem;

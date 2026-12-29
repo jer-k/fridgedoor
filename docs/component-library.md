@@ -189,11 +189,11 @@ destructive action. Use an IconButton for a familiar action that needs
 no visible label and a LinkButton for navigation.
 
 The [control sizes](#density) distinguish the visible face from the
-area that accepts a press. The transparent border adds the difference
-above and below a text button and on all four sides of an icon button.
-`border-y-control-inset` and `border-control-inset` share the same inset.
-`rounded-control-hit` and `rounded-control-hit-square` account for that
-border so the visible corners keep the control radius.
+area that accepts a press. A standard Button has a 36px face and
+a 44px target. `border-y-button-inset` adds 4px of transparent border above
+and below the face. `rounded-button-hit` keeps the visible corners at the
+control radius. `px-button-pad-x` and `py-button-pad-y` set the label padding
+independently of form fields.
 
 ## Card focus
 
@@ -321,13 +321,13 @@ Set `disabled` to disable both the swatches and the chooser.
 
 ## Density
 
-Use the default for everyday actions. The table gives CSS pixels at the
+Use the default for everyday actions. The table shows Button sizes in CSS pixels at the
 default root size. A control can grow to accommodate its content.
 
 | Action   | Minimum face | Minimum hit area | Side padding | Vertical padding | Label | Icon |
 | -------- | -----------: | ---------------: | -----------: | ---------------: | ----: | ---: |
 | Compact  |           36 |               36 |           12 |                6 |    14 |   16 |
-| Standard |           40 |               44 |           16 |                8 |    16 |   20 |
+| Standard |           36 |               44 |           12 |                6 |    16 |   20 |
 | Wall     |           56 |               56 |           24 |               10 |    22 |   28 |
 
 Request `size: "compact"` on a secondary `Button`, `IconButton` or
@@ -335,6 +335,7 @@ Request `size: "compact"` on a secondary `Button`, `IconButton` or
 `data-density="compact"`. Compact sizing requires a viewport at least
 64rem wide, a fine pointer with hover and no coarse pointer. Touch devices
 and smaller screens keep standard targets. Wall sizing takes precedence.
+Standard LinkButton and IconButton faces remain 40px high inside a 44px target.
 An icon-only action keeps a square hit area.
 
 Card spacing is independent of input. A standard Card has 16px padding

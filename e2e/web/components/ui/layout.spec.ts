@@ -225,10 +225,16 @@ test("compact actions keep larger targets on touch and in wall density", async (
   const viewport = { width: 1280, height: 900 };
 
   await page.setViewportSize(viewport);
-  await page.goto(`${workbenchURL}ButtonExample/compact?bare`);
   const touch = page.getByRole("button", { name: "Save" });
-  await expect(touch).toHaveCSS("height", "44px");
-  await expect(touch).toHaveCSS("font-size", "16px");
+
+  for (const example of ["primary", "compact"]) {
+    await page.goto(`${workbenchURL}ButtonExample/${example}?bare`);
+    await expect(touch).toHaveCSS("height", "44px");
+    await expect(touch).toHaveCSS("border-top-width", "4px");
+    await expect(touch).toHaveCSS("border-bottom-width", "4px");
+    await expect(touch).toHaveCSS("padding-inline-start", "12px");
+    await expect(touch).toHaveCSS("font-size", "16px");
+  }
 
   const desktop = await browser.newPage({ viewport, hasTouch: false });
 
@@ -237,6 +243,7 @@ test("compact actions keep larger targets on touch and in wall density", async (
     const save = desktop.getByRole("button", { name: "Save" });
     const icon = save.locator("svg");
     await expect(save).toHaveCSS("height", "36px");
+    await expect(save).toHaveCSS("border-top-width", "0px");
     await expect(save).toHaveCSS("font-size", "14px");
     await expect(save).toHaveCSS("padding-inline-start", "12px");
     await expect(icon).toHaveCSS("width", "16px");
@@ -244,15 +251,16 @@ test("compact actions keep larger targets on touch and in wall density", async (
     await desktop.setViewportSize({ width: 1023, height: viewport.height });
     await expect(save).toHaveCSS("height", "44px");
     await expect(save).toHaveCSS("font-size", "16px");
-    await expect(save).toHaveCSS("padding-inline-start", "16px");
+    await expect(save).toHaveCSS("padding-inline-start", "12px");
+    await expect(save).toHaveCSS("padding-block-start", "6px");
     await expect(icon).toHaveCSS("width", "20px");
     const target = await save.boundingBox();
 
     if (target === null) throw new Error("The save button must be visible");
 
-    await expect(save).toHaveCSS("border-top-width", "2px");
+    await expect(save).toHaveCSS("border-top-width", "4px");
     await expect(save).toHaveCSS("border-inline-start-width", "0px");
-    await expect(save).toHaveCSS("border-top-left-radius", "8px 10px");
+    await expect(save).toHaveCSS("border-top-left-radius", "8px 12px");
     await expect(save).toHaveCSS("background-clip", "padding-box");
     await desktop.mouse.click(target.x + target.width / 2, target.y + 1);
     await expect(desktop.getByRole("status")).toHaveText("Presses: 1");
@@ -260,6 +268,7 @@ test("compact actions keep larger targets on touch and in wall density", async (
     await desktop.setViewportSize(viewport);
     await desktop.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
     await expect(save).toHaveCSS("height", "56px");
+    await expect(save).toHaveCSS("border-top-width", "0px");
     await expect(save).toHaveCSS("font-size", "22px");
     await expect(save).toHaveCSS("padding-inline-start", "24px");
     await expect(icon).toHaveCSS("width", "28px");

@@ -18,20 +18,24 @@ export type ButtonVariant = keyof typeof variants;
 /** Compact actions keep standard sizing when the device can be used by touch. */
 export type ButtonSize = "standard" | "compact";
 
+const faceClasses = {
+  button: "border-x-0 border-y-button-inset rounded-button-hit px-button-pad-x py-button-pad-y",
+  control: "border-x-0 border-y-control-inset rounded-control-hit",
+  icon: "border-control-inset rounded-control-hit-square",
+};
+
 export const buttonClasses = (options: {
   readonly variant?: ButtonVariant | undefined;
   readonly disabled: boolean;
   readonly pending: boolean;
-  readonly iconOnly?: boolean | undefined;
+  readonly face?: keyof typeof faceClasses;
 }): string => {
   const { disabled, pending } = options;
   const variant = variants[options.variant ?? "secondary"];
 
   return [
     base,
-    options.iconOnly === true
-      ? "border-control-inset rounded-control-hit-square"
-      : "border-x-0 border-y-control-inset rounded-control-hit",
+    faceClasses[options.face ?? "control"],
     variant.rest,
     disabled && "cursor-default opacity-50",
     pending && "cursor-default",

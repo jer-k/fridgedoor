@@ -131,7 +131,7 @@ row before splitting a label. Allow an unusually long name to wrap within
 the available width. Keep every action reachable by touch and keyboard.
 The last control must scroll clear of fixed navigation.
 
-At standard density a button can look 40px tall and still reserve 44px for
+At standard density a Button can look 36px tall and still reserve 44px for
 taps. Wall controls keep at least 56px. Request [compact controls](component-library.md#density)
 for secondary desktop actions when a tighter layout helps. They use a
 36px target only on sufficiently wide screens with a fine, hovering pointer

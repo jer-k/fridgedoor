@@ -35,8 +35,8 @@ a 1px control border and a 3px focus outline with a 2px offset.
 
 Measure the whole interactive area, including invisible padding. The
 `--fd-orchard-target-size` token sets a 44px standard or 56px wall target.
-The standard button face starts at 40px tall. Desktop toolbars can request a
-36px compact button. The dashed square around the [checkbox](../../apps/web/src/components/ui/checkbox.ts)
+A standard Button has a 36px face inside a 44px target. Compact desktop
+buttons keep the 36px face and reduce the target to 36px. The dashed square around the [checkbox](../../apps/web/src/components/ui/checkbox.ts)
 shows how a smaller visible control can keep a generous hit area. Check the
 [chip exception](../component-library.md#density) when laying out adjacent rows.
 
