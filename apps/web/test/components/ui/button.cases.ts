@@ -44,9 +44,7 @@ const dialogExample = <M>(
     onClose: options.onClose,
     trigger: (part) => Button(h, { label: "Open settings", part }),
     title: "Settings",
-    children: [
-      h.p.style({ margin: "0" }).children("A button can open a dialog and close it again."),
-    ],
+    children: [h.p.class("m-0").children("A button can open a dialog and close it again.")],
     actions: (close) => [Button(h, { label: "Close", variant: "primary", part: close })],
   });
 
@@ -62,7 +60,7 @@ const messageDialog = <M>(
     title: options.draftId ? "New draft" : "Rename",
     children: [
       h.p
-        .style({ margin: "0" })
+        .class("m-0")
         .children(
           options.draftId
             ? `Draft ${options.draftId.slice(0, 8)} is ready to edit.`
@@ -75,8 +73,8 @@ const messageDialog = <M>(
 export const ButtonExample = Html.component({
   name: "ButtonExample",
   props: Schema.Struct({
-    label: Schema.String,
-    variant: Schema.Literals(["primary", "secondary", "quiet", "danger"]),
+    label: Schema.optional(Schema.String),
+    variant: Schema.optional(Schema.Literals(["primary", "secondary", "quiet", "danger"])),
     size: Schema.optional(Schema.Literals(["standard", "compact"])),
     icon: Schema.optional(Schema.String),
     trailingIcon: Schema.optional(Schema.String),
@@ -87,6 +85,7 @@ export const ButtonExample = Html.component({
     kitTrigger: Schema.optional(Schema.Boolean),
     newDraft: Schema.optional(Schema.Boolean),
     narrow: Schema.optional(Schema.Boolean),
+    gallery: Schema.optional(Schema.Boolean),
   }),
   model,
   message: Message,
@@ -99,55 +98,64 @@ export const ButtonExample = Html.component({
     OpenedByMessage: ($, { id }) => $.evolve({ byMessage: true, draftId: id ?? null }),
     ClosedByMessage: ($) => $.evolve({ byMessage: false }),
   },
-  view: (h, { presses, open, byMessage, draftId }) => {
-    const { label, variant, accessibleLabel, disabled, pending, opensDialog } = h.props;
+  view: (h, state) => {
+    if (h.props.gallery === true) return buttonGallery(h, state);
 
-    return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .children(
-        h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
-          h.props.newDraft === true
-            ? Button(h, {
-                label: "New draft",
-                disabled,
-                variant,
-                part: pressWithId((id) => Message.OpenedByMessage({ id })),
-                opensDialog: true,
-                controls: "button-rename",
+    const { presses, open, byMessage, draftId } = state;
+
+    const {
+      label = "Save",
+      variant = "secondary",
+      accessibleLabel,
+      disabled,
+      pending,
+      opensDialog,
+    } = h.props;
+
+    return h.div.class("fd-showcase p-4").children(
+      h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
+        h.props.newDraft === true
+          ? Button(h, {
+              label: "New draft",
+              disabled,
+              variant,
+              part: pressWithId((id) => Message.OpenedByMessage({ id })),
+              opensDialog: true,
+              controls: "button-rename",
+            })
+          : h.props.kitTrigger === true
+            ? dialogExample(h, {
+                open,
+                onOpen: Message.OpenedDialog(),
+                onClose: Message.ClosedDialog(),
               })
-            : h.props.kitTrigger === true
-              ? dialogExample(h, {
-                  open,
-                  onOpen: Message.OpenedDialog(),
-                  onClose: Message.ClosedDialog(),
-                })
-              : h.div.children(
-                  Button(h, {
-                    label,
-                    variant,
-                    size: h.props.size,
-                    accessibleLabel,
-                    disabled,
-                    pending,
-                    opensDialog,
-                    icon: iconGlyphs.get(h.props.icon ?? ""),
-                    trailingIcon: iconGlyphs.get(h.props.trailingIcon ?? ""),
-                    onPress:
-                      opensDialog === true ? Message.OpenedByMessage({}) : Message.PressedButton(),
-                  }),
-                ),
-        ),
-        (opensDialog === true || h.props.newDraft === true) &&
-          messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage(), draftId }),
-        h.output(draftId === null ? `Presses: ${presses}` : `Draft: ${draftId.slice(0, 8)}`),
-      );
+            : h.div.children(
+                Button(h, {
+                  label,
+                  variant,
+                  size: h.props.size,
+                  accessibleLabel,
+                  disabled,
+                  pending,
+                  opensDialog,
+                  icon: iconGlyphs.get(h.props.icon ?? ""),
+                  trailingIcon: iconGlyphs.get(h.props.trailingIcon ?? ""),
+                  onPress:
+                    opensDialog === true ? Message.OpenedByMessage({}) : Message.PressedButton(),
+                }),
+              ),
+      ),
+      (opensDialog === true || h.props.newDraft === true) &&
+        messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage(), draftId }),
+      h.output(draftId === null ? `Presses: ${presses}` : `Draft: ${draftId.slice(0, 8)}`),
+    );
   },
 });
 
 const plain = { label: "Save", variant: "secondary" as const };
 
 export const buttonExamples = {
+  gallery: { props: { gallery: true } },
   primary: { props: { label: "Save", variant: "primary" } },
   secondary: { props: plain },
   quiet: { props: { label: "Cancel", variant: "quiet" } },
@@ -223,7 +231,7 @@ export const ButtonDisabledExample = Html.component({
   view: (h, state) => {
     const disabled = h.props.enabled !== true;
     const output = h.output(`Log: ${state.log.join(", ")}`);
-    const frame = h.div.class("fd-showcase").style({ padding: "1rem" });
+    const frame = h.div.class("fd-showcase p-4");
 
     const fields = [
       Field(h, {
@@ -361,31 +369,29 @@ export const buttonDisabledExamples = {
 
 export const ButtonDisabledCases = Case.make(ButtonDisabledExample, buttonDisabledExamples);
 
-export const ButtonShowcase = Html.component({
-  name: "ButtonShowcase",
-  model,
-  message: Message,
-}).make({
-  init,
-  update: {
-    PressedButton: ($) => $.evolve({ presses: $.model.presses + 1 }),
-    OpenedDialog: ($) => $.evolve({ open: true }),
-    ClosedDialog: ($) => $.evolve({ open: false }),
-    OpenedByMessage: ($) => $.evolve({ byMessage: true }),
-    ClosedByMessage: ($) => $.evolve({ byMessage: false }),
-  },
-  view: (h, { presses, open, byMessage }) => {
-    const press = Message.PressedButton();
+const buttonGallery = (
+  h: Html.H<typeof Message.Type>,
+  { presses, open, byMessage }: typeof model.Type,
+) => {
+  const press = Message.PressedButton();
 
-    const captions = { primary: "Save", secondary: "Edit", quiet: "Cancel", danger: "Delete" };
+  const captions = { primary: "Save", secondary: "Edit", quiet: "Cancel", danger: "Delete" };
 
-    const each = (state: { readonly disabled?: boolean; readonly pending?: boolean }) =>
-      buttonVariants.map((variant) =>
-        Button(h, { key: variant, label: captions[variant], variant, onPress: press, ...state }),
-      );
+  const each = (state: { readonly disabled?: boolean; readonly pending?: boolean }) =>
+    buttonVariants.map((variant) =>
+      Button(h, { key: variant, label: captions[variant], variant, onPress: press, ...state }),
+    );
 
-    return h.div.class("fd-showcase").children(
+  return h.div
+    .class("fd-showcase mx-auto box-border w-full max-w-5xl p-4 text-body sm:p-6")
+    .children(
       ShowcaseRow(h, "Variants", ...each({})),
+      ShowcaseRow(
+        h,
+        "Sizes (compact on desktop only)",
+        Button(h, { label: "Standard", size: "standard", onPress: press }),
+        Button(h, { label: "Compact", size: "compact", onPress: press }),
+      ),
       ShowcaseRow(
         h,
         "With icons",
@@ -403,17 +409,13 @@ export const ButtonShowcase = Html.component({
           onOpen: Message.OpenedDialog(),
           onClose: Message.ClosedDialog(),
         }),
-      ),
-      ShowcaseRow(
-        h,
-        "Opens a dialog by message",
         Button(h, { label: "Rename", opensDialog: true, onPress: Message.OpenedByMessage({}) }),
         messageDialog(h, { open: byMessage, onClose: Message.ClosedByMessage() }),
       ),
       ShowcaseRow(
         h,
-        "Short, long and unbroken labels in 320px",
-        h.div.class("fd-showcase-narrow").children(
+        "Short, long and unbroken labels",
+        h.div.class("flex w-full max-w-80 flex-col items-start gap-3").children(
           Button(h, { label: "OK", onPress: press }),
           Button(h, {
             label: "Add the slow-cooked chicken and vegetable casserole to next week",
@@ -430,7 +432,22 @@ export const ButtonShowcase = Html.component({
       ),
       h.output(`Presses: ${presses}`),
     );
+};
+
+export const ButtonShowcase = Html.component({
+  name: "ButtonShowcase",
+  model,
+  message: Message,
+}).make({
+  init,
+  update: {
+    PressedButton: ($) => $.evolve({ presses: $.model.presses + 1 }),
+    OpenedDialog: ($) => $.evolve({ open: true }),
+    ClosedDialog: ($) => $.evolve({ open: false }),
+    OpenedByMessage: ($) => $.evolve({ byMessage: true }),
+    ClosedByMessage: ($) => $.evolve({ byMessage: false }),
   },
+  view: buttonGallery,
 });
 
 export const showcase: Showcase = { group: "Actions", name: "Button", component: ButtonShowcase };

@@ -59,7 +59,7 @@ export const IconButton = <M, R = never>(
   const keepsFocus = disabled && options.keepFocusWhenDisabled === true;
 
   const classes = [
-    buttonClasses({ variant: options.variant, disabled, pending }),
+    buttonClasses({ variant: options.variant, disabled, pending, iconOnly: true }),
     "fd-ui-icon-button size-icon-button shrink-0 p-0",
     keepsFocus && focusableDisabled,
   ]

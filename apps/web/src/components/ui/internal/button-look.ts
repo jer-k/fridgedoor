@@ -2,7 +2,6 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Icon, type IconGlyph } from "../icon.ts";
 import { loaderCircle } from "../icons/loader-circle.ts";
-import "../button.css";
 
 const base =
   "fd-ui-button relative box-border m-0 inline-flex max-w-full min-h-control-hit min-w-control-hit items-center justify-center border-solid border-transparent bg-clip-padding text-center font-sans text-action font-semibold appearance-none touch-manipulation select-none tap-transparent transition-press duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -23,12 +22,16 @@ export const buttonClasses = (options: {
   readonly variant?: ButtonVariant | undefined;
   readonly disabled: boolean;
   readonly pending: boolean;
+  readonly iconOnly?: boolean | undefined;
 }): string => {
   const { disabled, pending } = options;
   const variant = variants[options.variant ?? "secondary"];
 
   return [
     base,
+    options.iconOnly === true
+      ? "border-control-inset rounded-control-hit-square"
+      : "border-x-0 border-y-control-inset rounded-control-hit",
     variant.rest,
     disabled && "cursor-default opacity-50",
     pending && "cursor-default",

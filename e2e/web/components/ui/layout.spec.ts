@@ -251,6 +251,8 @@ test("compact actions keep larger targets on touch and in wall density", async (
     if (target === null) throw new Error("The save button must be visible");
 
     await expect(save).toHaveCSS("border-top-width", "2px");
+    await expect(save).toHaveCSS("border-inline-start-width", "0px");
+    await expect(save).toHaveCSS("border-top-left-radius", "8px 10px");
     await expect(save).toHaveCSS("background-clip", "padding-box");
     await desktop.mouse.click(target.x + target.width / 2, target.y + 1);
     await expect(desktop.getByRole("status")).toHaveText("Presses: 1");
@@ -268,6 +270,13 @@ test("compact actions keep larger targets on touch and in wall density", async (
     await expect(more).toHaveCSS("height", "36px");
     await expect(more.locator("svg")).toHaveCSS("width", "16px");
 
+    await desktop.setViewportSize({ width: 1023, height: viewport.height });
+    await expect(more).toHaveCSS("width", "44px");
+    await expect(more).toHaveCSS("height", "44px");
+    await expect(more).toHaveCSS("border-width", "2px");
+    await expect(more).toHaveCSS("border-top-left-radius", "10px");
+
+    await desktop.setViewportSize(viewport);
     await desktop.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
     await expect(more).toHaveCSS("width", "56px");
     await expect(more).toHaveCSS("height", "56px");

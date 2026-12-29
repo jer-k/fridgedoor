@@ -107,8 +107,14 @@
   --spacing-cards: 1rem;
   --spacing-sections: var(--fd-ui-section-gap);
 
+  --border-width-control-inset: --theme(--spacing-control-face-inset);
+
   --radius-inner: var(--fd-orchard-inner-radius);
   --radius-control: var(--fd-orchard-control-radius);
+  --radius-control-hit-square: calc(
+    --theme(--radius-control) + --theme(--spacing-control-face-inset)
+  );
+  --radius-control-hit: --theme(--radius-control) / --theme(--radius-control-hit-square);
   --radius-card: var(--fd-orchard-panel-radius);
   --radius-dialog: var(--fd-orchard-dialog-radius);
   --radius-pill: calc(infinity * 1px);

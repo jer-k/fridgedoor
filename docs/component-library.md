@@ -181,6 +181,20 @@ Short labels stay together beside other content when space permits.
 Labels wrap at spaces first. Even a single word can break across lines
 when it would otherwise spill out of the badge.
 
+## Button
+
+Use the default secondary variant for everyday actions. Reserve primary
+for the main action, quiet for low-emphasis choices and danger for a
+destructive action. Use an IconButton for a familiar action that needs
+no visible label and a LinkButton for navigation.
+
+The [control sizes](#density) distinguish the visible face from the
+area that accepts a press. The transparent border adds the difference
+above and below a text button and on all four sides of an icon button.
+`border-y-control-inset` and `border-control-inset` share the same inset.
+`rounded-control-hit` and `rounded-control-hit-square` account for that
+border so the visible corners keep the control radius.
+
 ## Card focus
 
 Pass a heading ref as `titleRef` on a titled `Card` to focus the heading
