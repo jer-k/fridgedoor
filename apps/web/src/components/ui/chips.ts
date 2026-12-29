@@ -4,13 +4,18 @@ import { Checkbox, CheckboxGroup, RadioGroup } from "effect/ui/kit";
 import { Avatar, type AvatarOptions } from "./avatar.ts";
 import type { FieldGroupControl } from "./field.ts";
 import { Icon, type IconGlyph } from "./icon.ts";
-import "./chips.css";
 
 const group =
-  "fd-ui-chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-related p-0 font-sans";
+  "group/chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-x-related gap-y-chip-row-gap p-0 font-sans";
 
 const chip =
-  "fd-ui-chip m-0 box-border flex min-h-target min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-pill border font-sans text-body font-semibold touch-manipulation select-none tap-transparent duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "group/chip relative m-0 box-border flex min-h-chip-face min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-pill border font-sans text-chip font-semibold touch-manipulation select-none tap-transparent transition-chip duration-press ease-out group-has-focus-visible/chips:duration-0 after:content-chip-hit after:absolute after:-inset-x-px after:inset-y-chip-hit-inset focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+const dotClasses =
+  "fd-ui-chip-dot size-chip-dot shrink-0 rounded-pill bg-chip-dot outline-1 -outline-offset-1 outline-current/55 forced-color-adjust-none group-aria-checked/chip:shadow-chip-dot";
+
+const avatarContents =
+  "contents *:first:size-chip-avatar *:first:*:text-chip-initials forced-colors:*:first:forced-color-adjust-auto";
 
 const pressable = "cursor-pointer motion-safe:active:scale-97";
 
@@ -79,13 +84,17 @@ type ChipState = {
 
 const look = ({ picked, disabled, invalid }: ChipState) => {
   if (disabled) {
-    return `text-muted ${picked ? "border-control bg-fill-hover" : "border-line bg-surface"}`;
+    return picked
+      ? "text-muted border-control bg-fill-hover forced-colors:forced-color-adjust-none forced-colors:border-system-gray-text forced-colors:bg-system-gray-text forced-colors:text-system-canvas"
+      : "text-muted border-line bg-surface forced-colors:border-system-gray-text";
   }
 
   if (picked) {
-    const outline = invalid ? "border-danger" : "border-accent hover:border-accent-hover";
+    const outline = invalid
+      ? "border-danger"
+      : "border-accent not-forced-colors:hover:border-accent-hover";
 
-    return `${outline} bg-accent text-on-accent hover:bg-accent-hover`;
+    return `${outline} bg-accent text-on-accent not-forced-colors:hover:bg-accent-hover forced-colors:forced-color-adjust-none forced-colors:border-system-highlight forced-colors:bg-system-highlight forced-colors:text-system-highlight-text`;
   }
 
   const outline = invalid ? "border-danger" : "border-control";
@@ -96,7 +105,9 @@ const look = ({ picked, disabled, invalid }: ChipState) => {
 const chipClasses = <Value extends string>(option: ChipOption<Value>, state: ChipState) =>
   [
     chip,
-    option.avatar === undefined ? "px-3.25 py-2" : "py-1 ps-1 pe-3.25",
+    option.avatar === undefined
+      ? "px-3.25 py-chip-pad"
+      : "py-chip-avatar-pad ps-chip-avatar-pad pe-3.25",
     state.disabled ? "cursor-default" : pressable,
     look(state),
   ].join(" ");
@@ -108,12 +119,12 @@ const contents = <M, Value extends string>(
   const { avatar, dot, icon, label } = option;
   const centered = avatar === undefined && icon === undefined && dot === undefined;
 
-  return View.build(h.span.class("contents"), [
+  return View.build(h.span.class(avatar === undefined ? "contents" : avatarContents), [
     avatar !== undefined &&
       Avatar(h, { name: avatar.name, color: avatar.color, size: "small", decorative: true }),
     icon !== undefined && Icon(h, { icon, size: "control" }),
     dot !== undefined &&
-      h.span.class("fd-ui-chip-dot").attr("aria-hidden", "true").style({ "--fd-ui-chip-dot": dot }),
+      h.span.class(dotClasses).attr("aria-hidden", "true").style({ "--fd-ui-chip-dot": dot }),
     h.span
       .class(`min-w-0 ${centered ? "text-center" : "text-start"} ${wrapping(label)}`)
       .attr("dir", "auto")

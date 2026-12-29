@@ -264,6 +264,25 @@ Checkbox and Check Row share a 24px square with a 1.5px border and the same
 checkmark. Keyboard changes appear immediately. Reduced motion removes
 the scale animation.
 
+## Chips
+
+Use chips to pick from a short list of options, such as a time of day
+or the people to show. A `Badge` reports a status or count and has no
+interaction. For example, “Morning” can be a chip in a chore editor
+and a badge in the saved schedule.
+
+- `Chips` allows one selection. The group has one Tab stop and arrow keys
+  move the selection. Pass `null` before the first choice.
+- `MultiChips` allows any number of selections, including none. Each chip
+  has its own Tab stop. Space toggles it. The callback returns selected
+  values in option order.
+
+Give the group a Field or its own `label` and stable `key`. Use
+`accessibleLabel` to expand abbreviations and name emoji. A chip can
+include one icon, avatar or color dot. Keep the text short. For longer
+choices, use radio cards or a [checkbox group](#checkbox).
+See [density](#density) for wall sizing and spacing.
+
 ## Field guidance
 
 Use `invalid: true` when the existing hint already explains what to enter.

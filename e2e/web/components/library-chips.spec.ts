@@ -59,7 +59,58 @@ for (const id of ["person", "icons"]) {
       ] as const) {
         await setText(page, "wall", text, root);
         expect(await checkEnds()).toBe(size);
+
+        if (id === "person") {
+          const avatar = chip.locator(".fd-ui-avatar");
+          const scale = root === "100%" ? 1 : 2;
+
+          await expect(avatar).toHaveCSS("width", `${36 * scale}px`);
+          await expect(avatar.locator("span")).toHaveCSS("font-size", `${16 * scale}px`);
+        }
       }
     }
   });
 }
+
+test("keeps wrapped wall targets separate and switches selection immediately by keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`${workbenchURL}ChipsExample/weekdays?bare`);
+  await setText(page, "wall", wallText[0]);
+  const days = page.getByRole("checkbox");
+  await expect(days).toHaveCount(7);
+  await page.evaluate(() => document.fonts.ready);
+
+  const first = days.first();
+
+  const nextRow = await days.evaluateAll((chips) => {
+    const firstTop = chips[0]?.getBoundingClientRect().top;
+
+    return chips.findIndex((chip) => chip.getBoundingClientRect().top !== firstTop);
+  });
+
+  expect(nextRow).toBeGreaterThan(0);
+
+  const second = days.nth(nextRow);
+  const above = await first.boundingBox();
+  const below = await second.boundingBox();
+
+  if (above === null || below === null) throw new Error("Missing wrapped chip");
+
+  expect(below.y - above.y - above.height).toBe(12);
+  const x = above.x + above.width / 2;
+  const selected = await second.isChecked();
+
+  await page.touchscreen.tap(x, above.y + above.height + 5);
+  await expect(first).not.toBeChecked();
+  await expect(second).toBeChecked({ checked: selected });
+  await page.touchscreen.tap(x, below.y - 5);
+  await expect(second).toBeChecked({ checked: !selected });
+  await expect(first).not.toBeChecked();
+
+  await first.press("Space");
+  await expect(first).toBeChecked();
+  await expect(first).toHaveCSS("transition-duration", "0s");
+  await expect(second).toHaveCSS("transition-duration", "0s");
+});
