@@ -6,8 +6,9 @@ import { Badge } from "../../../src/components/ui/badge.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { Checkbox, CheckboxGroup } from "../../../src/components/ui/checkbox.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({
   ToggledBox: { id: Schema.String, checked: Schema.Boolean },
@@ -29,7 +30,7 @@ const init = (): Model => ({ checked: {}, picked: {}, sent: [] });
 
 const fixtures = ["field", "alone", "weekdays", "errands", "chores"] as const;
 
-const exampleProps = Schema.Struct({
+export const checkboxExampleProps = Schema.Struct({
   fixture: Schema.Literals(fixtures),
   label: Schema.String,
   checked: Schema.optional(Schema.Boolean),
@@ -44,7 +45,7 @@ const exampleProps = Schema.Struct({
   refuses: Schema.optional(Schema.Boolean),
 });
 
-type Props = typeof exampleProps.Type;
+type Props = typeof checkboxExampleProps.Type;
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => ({
   value: day,
@@ -61,18 +62,19 @@ const errands = [
 ];
 
 const chores = [
-  { id: "bag", title: "Pack school bag", detail: "Kit · Morning", badge: "Done", done: true },
-  { id: "table", title: "Set the table", detail: "Kit · Evening", badge: "Late", done: false },
-  { id: "plants", title: "Water the plants", detail: "Alex · Evening", badge: "", done: false },
+  { id: "bag", title: "Pack school bag", detail: "Kit · Morning", late: false, done: true },
+  { id: "table", title: "Set the table", detail: "Kit · Evening", late: true, done: false },
+  { id: "plants", title: "Water the plants", detail: "Alex · Evening", late: false, done: false },
 ] as const;
 
 const chore = (
   h: Html.H<Message>,
   state: Model,
   props: Props,
-  { id, title, detail, badge, done }: (typeof chores)[number],
+  { id, title, detail, late, done }: (typeof chores)[number],
 ): View.Element<Message> => {
   const checked = state.checked[id] ?? done;
+  const badge = checked ? "Done" : late ? "Late" : "";
 
   return ListRow(h, {
     key: id,
@@ -161,12 +163,12 @@ const sent = (state: Model, line: string) => [...state.sent, line];
 const framed = (h: Html.H<Message>, state: Model, props: Props) =>
   h.div
     .attr("dir", props.rtl === true ? "rtl" : "ltr")
-    .style(props.narrow === true ? { inlineSize: "320px", maxInlineSize: "100%" } : {})
+    .class(props.narrow === true ? "w-full max-w-[320px] min-w-0" : "min-w-0")
     .children(content(h, state, props));
 
 export const CheckboxExample = Html.component({
   name: "CheckboxExample",
-  props: exampleProps,
+  props: checkboxExampleProps,
   model,
   message: Message,
 }).make({
@@ -188,9 +190,13 @@ export const CheckboxExample = Html.component({
     h.props.embedded === true
       ? framed(h, state, h.props)
       : h.div
-          .class("fd-showcase")
-          .style({ padding: "1rem" })
-          .children(framed(h, state, h.props), h.output(`Sent: ${state.sent.join(", ")}`)),
+          .class("grid min-w-0 gap-5 p-4")
+          .children(
+            framed(h, state, h.props),
+            h.output
+              .class("min-w-0 text-caption text-muted wrap-anywhere")
+              .children(`Sent: ${state.sent.join(", ")}`),
+          ),
 });
 
 const setting = { fixture: "field", label: "Remind me the night before" } as const;
@@ -220,14 +226,14 @@ export const checkboxExamples = {
   alone: { props: { fixture: "alone", label: "Done: Buy milk" } },
   aloneDisabled: { props: { fixture: "alone", label: "Done: Buy eggs", disabled: true } },
   weekdays: { props: { ...days, narrow: true } },
-  weekdaysError: { props: { ...days, error: "Pick at least one day", narrow: true } },
+  weekdaysError: { props: { ...days, error: "Choose at least two days", narrow: true } },
   weekdaysDisabled: { props: { ...days, disabled: true } },
   oneDisabled: { props: { ...days, disabledChoice: "Wed" } },
   errands: { props: { fixture: "errands", label: "Errands to include", narrow: true } },
   refusedDays: { props: { ...days, refuses: true } },
   chores: { props: evening },
   choresNarrow: { props: { ...evening, narrow: true } },
-  choresRefused: { props: { ...evening, refuses: true } },
+  choresRefused: { props: { ...evening, label: "Chores awaiting approval", refuses: true } },
 } as const;
 
 export const CheckboxCases = Case.make(CheckboxExample, checkboxExamples);
@@ -240,48 +246,62 @@ export const CheckboxShowcase = Html.component({
   init: () => ({}),
   update: {},
   view: (h) => {
-    const show = (key: string, props: Props) =>
+    const show = (key: keyof typeof checkboxExamples, heading: string) =>
       h.div
         .key(key)
-        .style({ maxInlineSize: "100%" })
-        .children(CheckboxExample(h, { key, props: { ...props, embedded: true } }));
+        .class("grid min-w-0 gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
+          CheckboxExample(h, {
+            key,
+            props: {
+              ...checkboxExamples[key].props,
+              embedded: true,
+              ...(checkboxExamples[key].props.fixture === "weekdays" && { narrow: true }),
+            },
+          }),
+        );
 
-    const examples = checkboxExamples;
-
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(
-        h,
-        "A form setting",
-        show("setting", examples.setting.props),
-        show("ticked", examples.ticked.props),
-        show("hint", examples.hint.props),
-        show("error", examples.error.props),
-        show("ticked-error", examples.tickedError.props),
-        show("disabled", examples.disabled.props),
-        show("ticked-disabled", examples.tickedDisabled.props),
-      ),
-      ShowcaseRow(
-        h,
-        "Long text, right to left and on its own",
-        show("long", examples.long.props),
-        show("rtl", examples.rtl.props),
-        show("alone", examples.alone.props),
-        show("alone-disabled", examples.aloneDisabled.props),
-      ),
-      ShowcaseRow(
-        h,
-        "A set of choices",
-        show("weekdays", examples.weekdays.props),
-        show("weekdays-error", { ...examples.weekdaysError.props, label: "Practice on" }),
-        show("weekdays-disabled", {
-          ...examples.weekdaysDisabled.props,
-          label: "Bins go out on",
-        }),
-        show("one-disabled", { ...examples.oneDisabled.props, label: "Swimming on" }),
-        show("errands", examples.errands.props),
-      ),
-      ShowcaseRow(h, "Ticking off chores", show("chores", examples.choresNarrow.props)),
-    );
+    return h.div
+      .class("@container mx-auto grid w-full min-w-0 max-w-5xl gap-6")
+      .children(
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("setting", "Unchecked"),
+            show("ticked", "Checked"),
+            show("hint", "Hint"),
+            show("error", "Error"),
+            show("tickedError", "Checked with error"),
+            show("disabled", "Disabled"),
+            show("tickedDisabled", "Checked and disabled"),
+            show("refused", "Refused update"),
+          ),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("alone", "Accessible label only"),
+            show("aloneDisabled", "Accessible label only, disabled"),
+            show("long", "Long text"),
+            show("rtl", "Right to left"),
+          ),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("weekdays", "Choice group"),
+            show("weekdaysError", "Choice group with error"),
+            show("weekdaysDisabled", "Disabled group"),
+            show("oneDisabled", "One disabled choice"),
+            show("errands", "Long choices"),
+            show("refusedDays", "Refused group update"),
+          ),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("chores", "In interactive rows"),
+            show("choresRefused", "Rows with refused updates"),
+          ),
+      );
   },
 });
 

@@ -4,19 +4,18 @@ import { Checkbox as KitCheckbox, CheckboxGroup as KitCheckboxGroup } from "effe
 import type { FieldControl, FieldGroupControl } from "./field.ts";
 import { Icon } from "./icon.ts";
 import { check } from "./icons/check.ts";
-import "./checkbox.css";
+import { checkboxMark, checkboxSquare } from "./internal/checkbox-look.ts";
 
 const box =
-  "fd-checkbox relative m-0 box-border grid size-6 shrink-0 appearance-none place-items-center rounded-inner border-solid bg-surface p-0 font-sans text-body text-on-accent touch-manipulation select-none tap-transparent outline-0 data-checked:bg-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";
+  "group/checkbox relative m-0 appearance-none p-0 font-sans text-body touch-manipulation select-none tap-transparent outline-0 focus-visible:duration-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";
 
 const boxClass = (disabled: boolean, invalid: boolean) =>
   [
+    checkboxSquare,
     box,
     invalid ? "border-danger" : "border-control data-checked:border-accent",
     disabled ? "cursor-default opacity-50" : "cursor-pointer",
   ].join(" ");
-
-const markClass = "fd-checkbox-mark flex";
 
 const tick = <M>(h: Html.H<M>) => Icon(h, { icon: check, size: 1 });
 
@@ -60,7 +59,9 @@ export const Checkbox = <M>(h: Html.H<M>, options: CheckboxOptions<M>): View.Nod
       const bare = h.button.class(boxClass(disabled, field?.invalid === true));
       const root = field === undefined ? bare.attr("aria-label", label) : field.part(bare);
 
-      return parts.root(root).children(parts.indicator(h.span.class(markClass)).children(tick(h)));
+      return parts
+        .root(root)
+        .children(parts.indicator(h.span.class(checkboxMark)).children(tick(h)));
     },
   });
 };
@@ -120,11 +121,11 @@ export const CheckboxGroup = <M>(h: Html.H<M>, options: CheckboxGroupOptions<M>)
                     view: (parts) =>
                       parts
                         .root(field.part(h.button.class(boxClass(disabled, field.invalid))))
-                        .children(parts.indicator(h.span.class(markClass)).children(tick(h))),
+                        .children(parts.indicator(h.span.class(checkboxMark)).children(tick(h))),
                   }),
                 ),
                 h.span
-                  .class("fd-checkbox-choice-label min-w-0 wrap-anywhere")
+                  .class("min-w-0 py-target-label wrap-anywhere")
                   .attr("dir", "auto")
                   .children(item.label),
               );

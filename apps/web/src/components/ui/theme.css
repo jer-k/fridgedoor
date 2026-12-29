@@ -79,6 +79,7 @@
   --spacing-2xlarge: 2rem;
   --spacing-3xlarge: 3rem;
   --spacing-target: var(--fd-orchard-target-size);
+  --spacing-target-label: max(0px, (--theme(--spacing-target) - 1lh) / 2);
   --spacing-avatar-small: max(1.75em, 2.4 * var(--fd-ui-text-caption));
   --spacing-avatar-medium: calc(
     var(--fd-orchard-target-size) + max(0px, 56 / 22 * (var(--fd-ui-text-body) - 1.375rem))
@@ -106,6 +107,7 @@
   --spacing-cards: 1rem;
   --spacing-sections: var(--fd-ui-section-gap);
 
+  --border-width-checkbox: 1.5px;
   --border-width-control-inset: --theme(--spacing-control-face-inset);
   --border-width-button-inset: max(0px, (var(--fd-ui-button-hit) - var(--fd-ui-button-face)) / 2);
 
@@ -134,6 +136,8 @@
   --transition-duration-dialog: 240ms;
   --transition-duration-dialog-exit: 180ms;
 
+  --transition-property-checkbox: background-color, border-color;
+  --transition-property-checkmark: opacity, scale;
   --transition-property-press: scale, background-color, color;
 
   --animate-spin: fd-ui-spin 1s linear infinite;
