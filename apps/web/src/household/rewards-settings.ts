@@ -22,6 +22,7 @@ import { ListMembers } from "#queries/list-members";
 import { GetMemberRewards, ListRewardReceipts, ListRewards } from "#queries/rewards";
 import type { Member } from "@fridgedoor/domain/members";
 import {
+  maxRewardStarCost,
   MemberRewards,
   Reward,
   RewardCreate,
@@ -570,7 +571,7 @@ export const RewardsSettingsNoDeps = Html.component({
           original: reward,
           createId: null,
           name: reward.name,
-          cost: String(reward.starCost),
+          cost: reward.starCost > maxRewardStarCost ? "" : String(reward.starCost),
         },
         catalogIssue: null,
       }).run(HtmlCommand.focus(RewardName, () => Component.noop));
@@ -1114,13 +1115,17 @@ function CatalogView(h: RewardsH, model: Model) {
     const cost = Field(h, {
       key: "cost",
       label: "Star cost",
+      hint:
+        draft.original !== null && draft.original.starCost > maxRewardStarCost
+          ? `Current cost is ${starLabel(draft.original.starCost)}. Enter 1 to ${maxRewardStarCost} stars to save changes.`
+          : undefined,
       disabled: catalogBusy,
       control: (field) =>
         NumberInput(h, {
           field,
           value: draft.cost === "" ? null : Number(draft.cost),
           min: 1,
-          max: 2_147_483_647,
+          max: maxRewardStarCost,
           required: true,
           onChange: (value) => Message.ChangedCost({ value: value === null ? "" : String(value) }),
         }),

@@ -54,7 +54,9 @@ submit a confirmation.
 | `POST /api/reward-redemptions`           | `{ requestId, memberId, rewardId, rewardVersion, balanceVersion, confirmed: true }`. Returns the durable receipt.                                                                                   |
 
 Names must contain 1 to 120 characters with no leading or trailing
-whitespace. Costs must be positive integers up to 2,147,483,647.
+whitespace. New and edited costs must be whole numbers from 1 to 999.
+Older rewards keep their original prices until edited. The limit does not
+change receipts, balances or the ability to redeem or archive an older reward.
 Catalog edits, archiving and goal changes use the versions from their
 corresponding reads. Reusing an existing catalog ID or editing a stale
 version returns `Conflict`.

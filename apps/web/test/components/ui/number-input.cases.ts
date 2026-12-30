@@ -1,3 +1,4 @@
+import { maxRewardStarCost } from "@fridgedoor/domain/rewards";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -130,7 +131,7 @@ export const NumberInputExample = Html.component({
   },
 });
 
-const stars = { label: "Star cost", min: 1, max: 2147483647 } as const;
+const stars = { label: "Star cost", min: 1, max: maxRewardStarCost } as const;
 
 const minutes = { label: "Minutes", min: 0, max: 1440 } as const;
 
@@ -152,7 +153,7 @@ export const numberInputExamples = {
   atMinimum: { props: { ...minutes, value: 0 } },
   atMaximum: { props: { ...minutes, value: 1440 } },
   stepped: { props: { label: "Screensaver seconds", value: 30, min: 0, max: 600, step: 5 } },
-  large: { props: { ...stars, value: 2147483647, narrow: true } },
+  large: { props: { ...stars, value: maxRewardStarCost, narrow: true } },
   pair: { props: { ...minutes, value: 1440, pair: true } },
   form: { props: { ...minutes, value: 25, form: true } },
   lockedOnSave: { props: { ...minutes, value: 25, form: true, locksOnSave: true } },
@@ -195,7 +196,7 @@ export const NumberInputShowcase = Html.component({
         show("atMinimum", "At minimum"),
         show("atMaximum", "At maximum"),
         show("stepped", "Five-second steps"),
-        show("large", "Large value"),
+        show("large", "Maximum star cost"),
         show("pair", "Minutes and seconds"),
         h.div.class("grid w-full min-w-0 grid-cols-1 self-start gap-2").children(
           Heading(h, { level: 3, children: ["Reward card"] }),

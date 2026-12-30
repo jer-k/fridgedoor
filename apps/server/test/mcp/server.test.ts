@@ -347,6 +347,13 @@ describe.each([
         const taskId = "personal";
         yield* call("members_create", { id: memberId, name: "Ada", colour: "blue" });
 
+        const overpriced = yield* client.callTool({
+          name: "rewards_create",
+          arguments: { id: "story", name: "Choose a story", starCost: 1000 },
+        });
+
+        assert.isTrue(overpriced.isError);
+
         const reward = yield* Schema.decodeUnknownEffect(Reward)(
           yield* call("rewards_create", { id: "story", name: "Choose a story", starCost: 1 }),
         );

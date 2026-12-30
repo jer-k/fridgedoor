@@ -62,6 +62,30 @@ it.effect("retries the same confirmed redemption after the price and balance cha
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });
 
+it.effect("requires an explicit new price to edit an older reward above the limit", () => {
+  const { state, layer } = rewardsFixture();
+  state.catalog = [{ ...stargazing, starCost: 1000 }];
+  state.history = state.history.map((receipt) => ({ ...receipt, starCost: 1000 }));
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(RewardsSettings, rewardsProps);
+    yield* play.click(manage);
+    yield* play.click(button("Edit reward"));
+    const cost = HtmlLocator.role("textbox", { name: "Star cost" });
+    const save = button("Save reward");
+
+    yield* play.expect(Locator.text("Current cost is 1000 stars")).toExist();
+    yield* play.expect(cost).toHaveValue("");
+    yield* play.type(HtmlLocator.role("textbox", { name: "Reward name" }), "Family movie");
+    yield* play.expect(save).toBeDisabled();
+    yield* play.type(cost, "999");
+    yield* play.click(save);
+    yield* play.expect(save).toBeAbsent();
+    expect(state.catalog[0]?.starCost).toBe(999);
+    expect(state.history[0]?.starCost).toBe(1000);
+  }).pipe(Effect.provide([layer, TestHost.layer()]));
+});
+
 it.effect("keeps a changed review from spending again without a new confirmation", () => {
   const { state, redemptions, layer } = rewardsFixture();
   state.rejectRedemption = true;

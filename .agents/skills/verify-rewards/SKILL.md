@@ -202,4 +202,8 @@ pin their ledger effects directly. When intentionally changing a covered file,
 review the diff and action mapping, run the suite, and replace the single
 fingerprint with the value printed by the test. Run the suite again.
 
-**Covered fingerprint:** `sha256:09fcb56e259d30f06888e7755ecd355ff11618e3d1cb59c5278a8b05606ad56e`
+The API accepts prices from 1 through 999 on create and update. The model
+uses prices 1 and 2 to exercise affordability and price changes. Existing
+catalog and receipt prices still enter the ledger at their original value.
+
+**Covered fingerprint:** `sha256:52a7091968f1f9efbdc1a907ed98d9672db1ee19f1d4528fbfb522966b10f93e`

@@ -38,7 +38,8 @@ stars**. Award or remove stars through the existing **Review stars** panel.
   If the goal or selected reward changes while you edit, choose **Discard
   goal change**, then review the latest details.
 - Use **Add reward**, **Edit reward** or **Archive reward** in **Reward
-  catalog**. Prices are whole stars. If the reward changes while you edit it,
+  catalog**. Prices range from 1 to 999 whole stars. When editing an older reward
+  above the limit, enter a new price before saving. If the reward changes while you edit it,
   **Use latest version** keeps your entered name and cost for another review.
   Archiving keeps the reward visible in the catalog and in past receipts.
 - Choose **Review redemption** to check the member, reward and cost. Choose

@@ -59,7 +59,7 @@ const meta: Meta = {
         "At minimum": fromCase(NumberInputCases.atMinimum).args,
         "At maximum": fromCase(NumberInputCases.atMaximum).args,
         "Five-second steps": fromCase(NumberInputCases.stepped).args,
-        "Large value": fromCase(NumberInputCases.large).args,
+        "Maximum star cost": fromCase(NumberInputCases.large).args,
         "Minutes and seconds": fromCase(NumberInputCases.pair).args,
         Form: fromCase(NumberInputCases.form).args,
         "Disabled after save": fromCase(NumberInputCases.lockedOnSave).args,

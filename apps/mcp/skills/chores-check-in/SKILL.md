@@ -18,6 +18,7 @@ For a calendar date, use `tasks_occurrences` with `projection: "calendar"` and l
 
 - Completing a chore does not give a star automatically. For explicit review of a done personal slot, call `task_recognition_list` and use that slot's completion and recognition versions with `task_recognition_set`.
 - Use `rewards_list` and `rewards_get_member` to show the member's active rewards, current goal, available stars and any shortfall. Use `rewards_set_goal` only when asked to select or clear a goal. A goal never spends stars.
+- Set a whole-number cost from 1 to 999 stars for `rewards_create` and `rewards_update`. Ask for a new price before editing a reward above 999 stars.
 - Before calling `rewards_redeem`, show the member's name, chosen active reward, current star cost and available stars. Wait for the user to explicitly confirm this purchase. Generate a UUID and submit the reviewed reward version and balance version with `confirmed: true`.
 - If the outcome is unknown, retry with the same UUID and every original argument. If the review changed, read the catalog and balance again and get fresh confirmation before using a new UUID. If the member has a shortfall, future earned stars cover it before they can spend. Use `rewards_history` for original receipt details.
 - Undoing or skipping a starred completion or deleting its chore removes earned stars. Spending history stays and can leave a shortfall. Deleting a member ends their reward account. Recreating an ID starts a new account.

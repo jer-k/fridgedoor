@@ -4,17 +4,24 @@ import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.t
 
 const name = Schema.Trimmed.check(Schema.isBetweenLength(1, 120));
 
-const starCost = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }));
+export const maxRewardStarCost = 999;
+
+/** Older catalog entries and receipt snapshots retain their original prices. */
+const storedStarCost = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 }));
 
 const starCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
 const requestId = Schema.String.check(Schema.isUUID(), Schema.isLowercased());
 
-const rewardDetails = { name, starCost };
+const rewardDetails = {
+  name,
+  starCost: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxRewardStarCost })),
+};
 
 export const Reward = Schema.Struct({
   id: Id,
-  ...rewardDetails,
+  name,
+  starCost: storedStarCost,
   archived: Schema.Boolean,
   version: Version,
 });
@@ -79,7 +86,7 @@ export const RewardReceipt = Schema.Struct({
   memberIncarnation: Version,
   rewardId: Id,
   rewardName: name,
-  starCost,
+  starCost: storedStarCost,
   redeemedAt: Schema.String,
   balance: RewardBalance,
 });
@@ -94,7 +101,12 @@ export class RewardReviewChanged extends Schema.TaggedError<
 export class InsufficientRewardStars extends Schema.TaggedError<
   InsufficientRewardStars,
   { readonly brand: unique symbol }
->()("InsufficientRewardStars", { memberId: Id, rewardId: Id, available: starCount, starCost }) {}
+>()("InsufficientRewardStars", {
+  memberId: Id,
+  rewardId: Id,
+  available: starCount,
+  starCost: storedStarCost,
+}) {}
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
