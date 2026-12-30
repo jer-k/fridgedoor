@@ -13,8 +13,7 @@ import { Menu } from "../../../src/components/ui/menu.ts";
 import { Popover, type PopoverOptions } from "../../../src/components/ui/popover.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
 import { Switch } from "../../../src/components/ui/switch.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./popover.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 /** Every popover the showcase can draw. */
 export const popoverKinds = [
@@ -103,7 +102,7 @@ const paragraphs = [
 ];
 
 const text = <M>(h: Html.H<M>, content: string) =>
-  h.p.key(content).class("fd-popover-text").attr("dir", "auto").children(content);
+  h.p.key(content).class("m-0").attr("dir", "auto").children(content);
 
 type Options = PopoverOptions<Message, never, never>;
 
@@ -131,7 +130,7 @@ const peopleChoices = (h: Html.H<Message>, state: Model, group: string) =>
   people.map((person) =>
     h.div
       .key(`${group}-${person.id}`)
-      .class("fd-popover-person")
+      .class("flex min-w-0 items-center gap-3 [&>:first-child]:flex-1")
       .children(
         Field(h, {
           key: `${group}-${person.id}`,
@@ -219,7 +218,7 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
           [text(h, "This panel grows toward the start.")],
           "end",
         ),
-        "fd-popover-edge",
+        "box-border flex w-full max-w-80 justify-end",
       );
     case "icon":
       return one(
@@ -319,7 +318,7 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
                 }),
           ),
         }),
-        "fd-popover-frame",
+        "w-full max-w-80",
       );
   }
 };
@@ -353,25 +352,37 @@ export const PopoverExample = Html.component({
   },
   view: (h, state) => {
     const { kind } = h.props;
-    const output = h.output.class("fd-popover-output").children(`Sent: ${state.sent.join(", ")}`);
+    const output = h.output.class("wrap-anywhere").children(`Sent: ${state.sent.join(", ")}`);
     const each = (name: Kind) => draw(h, state, name);
 
     return kind === undefined
       ? h.div
-          .class("fd-showcase")
+          .class("mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 gap-6")
           .children(
-            ShowcaseRow(h, "Reading and settings", each("text"), each("people"), each("switch")),
-            ShowcaseRow(h, "Long content and titles", each("long"), each("title")),
-            ShowcaseRow(h, "Aligned to the end", each("edge")),
-            ShowcaseRow(h, "From an icon button", each("icon")),
-            ShowcaseRow(h, "In overlays", each("dialog"), each("sheet"), each("menu")),
-            ShowcaseRow(h, "In a list", each("rows")),
+            h.div
+              .class(
+                "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-5",
+              )
+              .children(
+                ...popoverKinds.map((name) =>
+                  h.article
+                    .key(name)
+                    .class(
+                      "grid min-w-0 grid-cols-1 content-start gap-3 rounded-card border border-line bg-surface p-card-padding",
+                    )
+                    .children(
+                      h.p
+                        .class("m-0 font-sans text-body font-semibold text-ink")
+                        .children(popoverLabels[name]),
+                      each(name),
+                    ),
+                ),
+              ),
             output,
           )
       : h.div
-          .class("fd-showcase")
-          .style({ padding: "1rem" })
-          .children(h.div.class("fd-showcase-row__examples").children(each(kind)), output);
+          .class("box-border grid w-full min-w-0 grid-cols-1 gap-5 p-4")
+          .children(h.div.class("min-w-0").children(each(kind)), output);
   },
 });
 
@@ -388,6 +399,20 @@ export const popoverExamples = {
   menu: { props: { kind: "menu" } },
   rows: { props: { kind: "rows" } },
 } as const;
+
+export const popoverLabels: Record<Kind, string> = {
+  text: "Text",
+  people: "Checkboxes",
+  switch: "Switch",
+  long: "Long content",
+  title: "Long title",
+  edge: "End aligned",
+  icon: "Icon trigger",
+  dialog: "Inside a dialog",
+  sheet: "Inside a sheet",
+  menu: "With a menu",
+  rows: "Repeated in a list",
+};
 
 export const PopoverCases = Case.make(PopoverExample, popoverExamples);
 

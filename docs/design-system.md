@@ -45,6 +45,7 @@ and open **Guide** beside the story.
 | [Number Input](design-system/number-input.md)           | [Try limits, steps and paired fields](http://localhost:6006/?path=/docs/app-components-ui-number-input--guide).   |
 | [Page](design-system/page.md)                           | [Compare full and reading widths](http://localhost:6006/?path=/docs/app-components-ui-page--guide).               |
 | [Page Header](design-system/page-header.md)             | [Try titles, actions and wrapping](http://localhost:6006/?path=/docs/app-components-ui-page-header--guide).       |
+| [Popover](design-system/popover.md)                     | [Try inline settings and dismissal](http://localhost:6006/?path=/docs/app-components-ui-popover--guide).          |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.

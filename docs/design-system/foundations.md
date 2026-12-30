@@ -9,38 +9,39 @@ and dark themes to compare the colors across the examples.
 Start with the task. A person might read “Late”, choose whose chores to see,
 or mark a chore done. Each action needs a different cue.
 
-| What someone wants to do                         | Use                                       |
-| ------------------------------------------------ | ----------------------------------------- |
-| See a status or count, such as “Late”            | [Badge](badge.md)                         |
-| Understand a problem and retry                   | [Alert](alert.md)                         |
-| Recognize a household member                     | [Avatar](avatar.md)                       |
-| Set a member or calendar color                   | [Color Picker](color-picker.md)           |
-| Find a group of related items                    | [Card](card.md)                           |
-| Save a change or open an editor                  | [Button](button.md)                       |
-| Confirm a removal or discard unsaved changes     | [Confirm Dialog](confirm-dialog.md)       |
-| Enter a due date or pick a day on a calendar     | [Date Input](date-input.md)               |
-| Edit a list without leaving the page             | [Dialog](dialog.md)                       |
-| Learn why a list has no items                    | [Empty State](empty-state.md)             |
-| Name a form control and explain what to enter    | [Field](field.md)                         |
-| Compare related items in equal columns           | [Grid](grid.md)                           |
-| Arrange a page header and sections in one column | [Page](page.md)                           |
-| Name a page and group its main actions           | [Page Header](page-header.md)             |
-| Find a section by name                           | [Heading](heading.md)                     |
-| Hear an update without moving focus              | [Hidden Text](hidden-text.md)             |
-| Recognize a familiar action or status            | [Icon](icon.md)                           |
-| Enter a name, search term or amount              | [Input](input.md)                         |
-| Adjust a whole number in steps                   | [Number Input](number-input.md)           |
-| Open an item or use a separate row action        | [List Row](list-row.md)                   |
-| Offer secondary actions or switch views          | [Menu](menu.md)                           |
-| Turn “Show chores” on or off immediately         | Switch                                    |
-| Include an option when saving a form             | [Checkbox](checkbox.md)                   |
-| Choose several assignees                         | [Checkbox group](checkbox.md)             |
-| Mark a whole shopping list row done              | [Check Row](check-row.md)                 |
-| Filter Today by one person                       | [Chips](chips.md)                         |
-| Pick repeat days from a familiar set             | [MultiChips](chips.md)                    |
-| Pick one value from a long list                  | Select                                    |
-| Change the same calendar from Day to Week        | [Segmented control](segmented-control.md) |
-| Move between lists such as Groceries and Errands | Tabs                                      |
+| What someone wants to do                          | Use                                       |
+| ------------------------------------------------- | ----------------------------------------- |
+| See a status or count, such as “Late”             | [Badge](badge.md)                         |
+| Understand a problem and retry                    | [Alert](alert.md)                         |
+| Recognize a household member                      | [Avatar](avatar.md)                       |
+| Set a member or calendar color                    | [Color Picker](color-picker.md)           |
+| Find a group of related items                     | [Card](card.md)                           |
+| Save a change or open an editor                   | [Button](button.md)                       |
+| Confirm a removal or discard unsaved changes      | [Confirm Dialog](confirm-dialog.md)       |
+| Enter a due date or pick a day on a calendar      | [Date Input](date-input.md)               |
+| Edit a list without leaving the page              | [Dialog](dialog.md)                       |
+| Learn why a list has no items                     | [Empty State](empty-state.md)             |
+| Name a form control and explain what to enter     | [Field](field.md)                         |
+| Compare related items in equal columns            | [Grid](grid.md)                           |
+| Arrange a page header and sections in one column  | [Page](page.md)                           |
+| Name a page and group its main actions            | [Page Header](page-header.md)             |
+| Find a section by name                            | [Heading](heading.md)                     |
+| Hear an update without moving focus               | [Hidden Text](hidden-text.md)             |
+| Recognize a familiar action or status             | [Icon](icon.md)                           |
+| Enter a name, search term or amount               | [Input](input.md)                         |
+| Adjust a whole number in steps                    | [Number Input](number-input.md)           |
+| Open an item or use a separate row action         | [List Row](list-row.md)                   |
+| Offer secondary actions or switch views           | [Menu](menu.md)                           |
+| Read a detail or adjust a setting beside a button | [Popover](popover.md)                     |
+| Turn “Show chores” on or off immediately          | Switch                                    |
+| Include an option when saving a form              | [Checkbox](checkbox.md)                   |
+| Choose several assignees                          | [Checkbox group](checkbox.md)             |
+| Mark a whole shopping list row done               | [Check Row](check-row.md)                 |
+| Filter Today by one person                        | [Chips](chips.md)                         |
+| Pick repeat days from a familiar set              | [MultiChips](chips.md)                    |
+| Pick one value from a long list                   | Select                                    |
+| Change the same calendar from Day to Week         | [Segmented control](segmented-control.md) |
+| Move between lists such as Groceries and Errands  | Tabs                                      |
 
 When people might wonder whether they can pick more than one option, show
 checkboxes. Use chips for multiple choices only when the set makes that

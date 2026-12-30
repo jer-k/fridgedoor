@@ -24,6 +24,7 @@ const guides = new Map([
   ["number-input.md", "app-components-ui-number-input"],
   ["page.md", "app-components-ui-page"],
   ["page-header.md", "app-components-ui-page-header"],
+  ["popover.md", "app-components-ui-popover"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

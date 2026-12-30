@@ -27,6 +27,7 @@ const guides = [
   ["app-components-ui-number-input", "Number Input"],
   ["app-components-ui-page", "Page"],
   ["app-components-ui-page-header", "Page Header"],
+  ["app-components-ui-popover", "Popover"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -382,6 +383,24 @@ for (const [id, title, preset, result] of guides) {
       await expect(
         example.getByRole("button", { name: "Increase Screensaver seconds" }),
       ).toBeDisabled();
+    } else if (title === "Popover") {
+      await expect(example.getByText("Inside a sheet", { exact: true })).toBeVisible();
+      await control.selectOption({ label: "Checkboxes" });
+      const trigger = example.getByRole("button", { name: "Who’s shown" });
+      const panel = page.getByRole("dialog", { name: "Who’s shown" });
+      const kit = panel.getByRole("checkbox", { name: "Kit" });
+
+      await trigger.press("Enter");
+      await expect(kit).toBeChecked();
+      await kit.click();
+      await expect(kit).not.toBeChecked();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+      await expect(kit).not.toBeChecked();
+      await trigger.click();
+      await expect(panel).toBeHidden();
     } else if (title === "Menu") {
       await expect(example.getByRole("heading", { name: "In context" })).toBeVisible();
       await control.selectOption({ label: "Current choice" });

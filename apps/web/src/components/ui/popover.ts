@@ -32,7 +32,7 @@ export type PopoverOptions<M, RC, RT> = {
   readonly align?: "start" | "end" | undefined;
 };
 
-const surface = `fd-popover flex w-max flex-col rounded-card text-start font-normal focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${popupSurface}`;
+const surface = `flex w-max flex-col scroll-pt-12 rounded-card text-start font-normal focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${popupSurface}`;
 
 /**
  * Makes a keyboard-driven popover instant, and keeps focus on the page when its
@@ -96,7 +96,7 @@ export const Popover = <M, RC = never, RT = never>(
                       popover
                         .title(
                           h.h2.class(
-                            "fd-popover-title m-0 shrink-0 bg-surface px-4 pt-4 pb-1.5 text-body font-semibold wrap-anywhere",
+                            "fd-popover-title sticky top-0 z-1 m-0 shrink-0 bg-surface px-4 pt-4 pb-1.5 text-body font-semibold wrap-anywhere",
                           ),
                         )
                         .attr("dir", "auto")

@@ -316,6 +316,7 @@ trigger. `DateInput` and `TimeInput` size to their calendar or time columns
 and actions. All five stay within the space available on screen.
 
 See the [Menu guide](design-system/menu.md) for placement, grouping and keyboard interaction.
+Use [Popover](design-system/popover.md) for a short explanation or settings that apply immediately.
 
 A `Menu` can show which of a few values is current, beside its actions. The
 `title` names the group, and `titleHidden` keeps it from being drawn. The
