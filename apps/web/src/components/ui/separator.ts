@@ -20,8 +20,6 @@ const rules = {
 
 const side = "box-border h-0 min-w-4 flex-1 border-0 border-t border-solid border-line";
 
-const wrapping = (label: string) => (/\S{20}/u.test(label) ? "wrap-anywhere" : "wrap-break-word");
-
 /**
  * A thin line between two groups that belong together but differ, such as a
  * form's settings and its delete action. Rows of a list have their own
@@ -40,9 +38,7 @@ export const Separator = <M>(h: Html.H<M>, options: SeparatorOptions = {}): View
   return View.build(h.div.class("m-0 flex w-full min-w-0 items-center gap-3"), [
     h.span.class(side),
     h.span
-      .class(
-        "min-w-label text-center font-sans text-caption font-normal text-muted " + wrapping(label),
-      )
+      .class("min-w-label text-center font-sans text-caption font-normal text-muted wrap-anywhere")
       .children(label),
     h.span.class(side),
   ]);
