@@ -314,6 +314,8 @@ popup from a card of the same color. `Dialog`, `ConfirmDialog`, `Sheet` and
 trigger. `DateInput` and `TimeInput` size to their calendar or time columns
 and actions. All five stay within the space available on screen.
 
+See the [Menu guide](design-system/menu.md) for placement, grouping and keyboard interaction.
+
 A `Menu` can show which of a few values is current, beside its actions. The
 `title` names the group, and `titleHidden` keeps it from being drawn. The
 current choice has a check at its end, and picking it again only closes the

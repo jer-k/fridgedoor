@@ -23,6 +23,7 @@ const guides = [
   ["app-components-ui-icon", "Icon"],
   ["app-components-ui-input", "Input"],
   ["app-components-ui-list-row", "List Row"],
+  ["app-components-ui-menu", "Menu"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -327,6 +328,20 @@ for (const [id, title, preset, result] of guides) {
       expect(actionBounds.x).toBeCloseTo(rowBounds.x);
       await move.click();
       await expect(status).toHaveText("Sent: open bins, move plants");
+    } else if (title === "Menu") {
+      await expect(example.getByRole("heading", { name: "In context" })).toBeVisible();
+      await control.selectOption({ label: "Current choice" });
+      const trigger = example.getByRole("button", { name: "More for Tasks" });
+      const choice = page.getByRole("menuitemradio", { name: "By time of day" });
+
+      await trigger.press("ArrowDown");
+      await expect(choice).toHaveAttribute("aria-checked", "false");
+      await choice.click();
+      await expect(example.getByRole("status")).toHaveText("Sent: By time of day, closed");
+      await trigger.click();
+      await expect(choice).toHaveAttribute("aria-checked", "true");
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
     } else if (title === "Icon") {
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();
       await expect(example.getByText("shopping-cart", { exact: true })).toBeVisible();

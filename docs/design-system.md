@@ -41,6 +41,7 @@ and open **Guide** beside the story.
 | [Icon](design-system/icon.md)                           | [Compare glyphs, sizes and labels](http://localhost:6006/?path=/docs/app-components-ui-icon--guide).              |
 | [Input](design-system/input.md)                         | [Try single-line fields and keyboard options](http://localhost:6006/?path=/docs/app-components-ui-input--guide).  |
 | [List Row](design-system/list-row.md)                   | [Try row actions and independent controls](http://localhost:6006/?path=/docs/app-components-ui-list-row--guide).  |
+| [Menu](design-system/menu.md)                           | [Try actions and checked choices](http://localhost:6006/?path=/docs/app-components-ui-menu--guide).               |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.

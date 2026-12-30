@@ -5,6 +5,7 @@ import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { calendar } from "../../../src/components/ui/icons/calendar.ts";
 import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
 import { pencil } from "../../../src/components/ui/icons/pencil.ts";
@@ -12,8 +13,7 @@ import { trash2 } from "../../../src/components/ui/icons/trash-2.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
 import { Menu, type MenuOptions } from "../../../src/components/ui/menu.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./menu.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 /** Every menu the showcase can draw. */
 export const menuKinds = [
@@ -233,12 +233,12 @@ const liveMenu = (h: Html.H<Message>, state: Model) => {
 
   return h.div
     .key("live")
-    .class("fd-menu-frame")
+    .class("min-w-0 w-full max-w-80")
     .attr("data-changes", String(state.changes.length))
     .onMount(HearChanges())
     .children(
       Array.from({ length: rows }, (_, index) =>
-        h.div.key(`row-${index}`).style({ height: "3rem" }).children("Another chore"),
+        h.div.key(`row-${index}`).class("h-12").children("Another chore"),
       ),
       h.div
         .key("menu")
@@ -247,7 +247,7 @@ const liveMenu = (h: Html.H<Message>, state: Model) => {
         ),
       h.div
         .key("after")
-        .style({ display: "grid" })
+        .class("grid")
         .children(
           Array.from({ length: 12 }, (_, index) =>
             Button(h, {
@@ -259,6 +259,24 @@ const liveMenu = (h: Html.H<Message>, state: Model) => {
         ),
     );
 };
+
+export const menuLabels = {
+  plain: "Actions",
+  icons: "Actions with icons",
+  danger: "Danger action",
+  disabled: "Disabled action",
+  groups: "Grouped actions",
+  choices: "Current choice",
+  mixed: "Actions and choices",
+  choicePair: "Two choice groups",
+  twenty: "Twenty actions",
+  long: "Long labels",
+  edge: "End aligned",
+  rows: "In list rows",
+  dialog: "Opens a dialog",
+  remove: "Removes its row",
+  live: "Live updates",
+} as const satisfies Record<Kind, string>;
 
 const names: Record<Kind, string> = {
   plain: "Chore",
@@ -320,7 +338,7 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
     case "remove":
       return h.div
         .key(kind)
-        .class("fd-menu-frame")
+        .class("min-w-0 w-full max-w-80")
         .children(
           List(h, {
             label: kind === "rows" ? "Menu chores" : "Removable chores",
@@ -383,7 +401,7 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
     case "edge":
       return h.div
         .key(kind)
-        .class("fd-menu-edge")
+        .class("box-border flex w-full min-w-0 max-w-80 justify-end")
         .children(menu(h, state, id, name, items.edge, true));
     default:
       return h.div
@@ -392,6 +410,36 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
         .children(menu(h, state, id, name, items[kind]));
   }
 };
+
+const gallerySection = (
+  h: Html.H<Message>,
+  state: Model,
+  title: string,
+  kinds: ReadonlyArray<Kind>,
+  wide = false,
+) =>
+  h.section.class("grid min-w-0 grid-cols-1 gap-3").children(
+    Heading(h, { level: 3, size: "subtitle", children: [title] }),
+    h.div
+      .class(
+        wide
+          ? "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-5"
+          : "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-5",
+      )
+      .children(
+        kinds.map((kind) =>
+          h.div
+            .key(`gallery-${kind}`)
+            .class(
+              "grid min-w-0 grid-cols-1 justify-items-start gap-3 rounded-control border border-line bg-surface p-4",
+            )
+            .children(
+              h.p.class("m-0 text-caption text-muted").children(menuLabels[kind]),
+              draw(h, state, kind),
+            ),
+        ),
+      ),
+  );
 
 /** The menus of one kind, or every kind when no `kind` is given. */
 export const MenuExample = Html.component({
@@ -416,25 +464,31 @@ export const MenuExample = Html.component({
   },
   view: (h, state) => {
     const { kind } = h.props;
-    const output = h.output.class("fd-menu-output").children(`Sent: ${state.sent.join(", ")}`);
+
+    const output = h.output
+      .class("min-w-0 wrap-anywhere")
+      .children(`Sent: ${state.sent.join(", ")}`);
+
     const one = (each: Kind) => draw(h, state, each);
 
     return kind === undefined
       ? h.div
-          .class("fd-showcase")
+          .class("mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-6")
           .children(
-            ShowcaseRow(h, "Actions", one("plain"), one("icons"), one("danger"), one("disabled")),
-            ShowcaseRow(h, "Groups and long lists", one("groups"), one("twenty"), one("long")),
-            ShowcaseRow(h, "A current choice", one("choices"), one("mixed"), one("choicePair")),
-            ShowcaseRow(h, "Aligned to the end", one("edge")),
-            ShowcaseRow(h, "In a list", one("rows")),
-            ShowcaseRow(h, "Opens a dialog, removes its row", one("dialog"), one("remove")),
+            gallerySection(h, state, "Actions", ["plain", "icons", "danger", "disabled"]),
+            gallerySection(h, state, "Structure and selection", [
+              "groups",
+              "choices",
+              "mixed",
+              "choicePair",
+            ]),
+            gallerySection(h, state, "Length and placement", ["twenty", "long", "edge"]),
+            gallerySection(h, state, "In context", ["rows", "dialog", "remove"], true),
             output,
           )
       : h.div
-          .class("fd-showcase")
-          .style({ padding: "1rem" })
-          .children(h.div.class("fd-showcase-row__examples").children(one(kind)), output);
+          .class("grid min-w-0 grid-cols-1 justify-items-start gap-5")
+          .children(one(kind), output);
   },
 });
 

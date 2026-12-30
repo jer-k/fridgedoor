@@ -28,6 +28,7 @@ or mark a chore done. Each action needs a different cue.
 | Recognize a familiar action or status            | [Icon](icon.md)                           |
 | Enter a name, search term or amount              | [Input](input.md)                         |
 | Open an item or use a separate row action        | [List Row](list-row.md)                   |
+| Offer secondary actions or switch views          | [Menu](menu.md)                           |
 | Turn “Show chores” on or off immediately         | Switch                                    |
 | Include an option when saving a form             | [Checkbox](checkbox.md)                   |
 | Choose several assignees                         | [Checkbox group](checkbox.md)             |
