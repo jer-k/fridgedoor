@@ -1,75 +1,60 @@
-# Segmented control
+# Segmented Control
 
-Use a segmented control to **switch views of the same content**. It keeps
-all the choices visible and shows which one is active.
+Let people switch between views of the same content and see which view is active.
 
 ## When to use
 
-In Groceries, [List and By aisle](../../apps/web/src/lists/shopping-aisles.ts)
-rearrange the same items. In Calendar, Day and Week change the time span.
-Try the right arrow on Week in **Three options**.
+Use Segmented Control when the choices fit in a few short labels and
+the change takes effect immediately. In [Groceries](../../apps/web/src/lists/shopping-aisles.ts),
+**List** and **By aisle** rearrange the same items. In
+[Calendar](../../apps/web/src/pages/calendar.ts), **Day** and **Week**
+change the time span.
+
+Try **Narrow**. Press the right arrow on Week to select Month on the next row.
 
 ## When to avoid
 
-Use Tabs to open different lists such as Groceries and Errands. Use
-[Chips](chips.md) to filter by person, a Switch to show or hide chores
-and a [Button](button.md) to add a grocery item.
+Use Tabs for different panels, such as Groceries and Errands. Choose
+[Chips](chips.md) to filter by person or a Switch to show or hide chores.
+For a form choice that needs a description, use [Radio Cards](radio-cards.md).
+Use a [Button](button.md) for a command like adding a grocery item.
 
 ## Anatomy and spacing
 
-- **Group.** Give the group a short name such as “Calendar view”. One
-  `tint` background, a `control` radius and no dividers tie the choices together.
-- **Tap area.** Reserve the current control target in both dimensions.
-  Let adjacent options share an edge so the space around each label responds to taps.
-- **Selected surface.** Use `accent`, `on-accent` and the `inner` radius.
-  At standard density the 40px highlight sits inside a 44px tap area.
-- **Label.** Center short, parallel labels in semibold `text-action` type so people
-  can scan the choices. Use `muted` for unselected labels at rest.
+The track has a tinted background, 8px corners and 4px of space at
+each end. There are no borders or dividers. The selected option has
+an accent background and 6px corners. Labels use semibold action text.
 
-The [density scale](../../apps/web/src/components/orchard.css) sets the minimum
-target to 44px in standard mode and 56px on a wall. The
-[theme](../../apps/web/src/components/ui/theme.css) supplies the spacing,
-type, colors and corners. Measure the button when checking the target.
-The highlight can be smaller than its hit area.
+| At default text size         | Compact desktop | Standard | Wall |
+| ---------------------------- | --------------: | -------: | ---: |
+| Minimum target               |            36px |     44px | 56px |
+| Single-line highlight height |            36px |     40px | 56px |
+| Label size                   |            14px |     16px | 22px |
+
+Adjacent options share a tap boundary. Measure the whole button when
+checking the target. Compact sizing applies on large screens with a
+fine pointer and no touch input.
 
 ## Variants and states
 
-- **Selected.** Show the value accepted by the screen. If the screen declines
-  a change, leave the previous option checked. Expose the selection through
-  `aria-checked` and underline it in forced colors.
-- **Disabled.** Keep the option in place, dim it and skip it during arrow
-  navigation. A disabled option cannot change the view.
+- **Selected.** Keep one option checked. If the screen declines a change,
+  keep the previous selection. Try choosing Month in **Refused**.
+- **Disabled.** Keep unavailable options visible and dim them. Arrow keys
+  skip them. In **Disabled**, the right arrow moves from Week to Day.
+- **Narrow.** Wrap whole options before breaking a label. Four or more
+  choices split into two groups that can wrap independently. At 320px,
+  Calendar shows Agenda, Day and Week above Month and People. Enlarged
+  text can add rows. Try **Unbroken word** for a label longer than a row.
 
 ## Interaction and accessibility
 
-- **Focused.** Show the focus ring even on the selected option. Tabbing into
-  an enabled group visits one radio. The next Tab moves out of the group.
-- **Changing the view.** Tap an option to choose it. Space selects the focused
-  option. Arrow keys move and select in option order, wrapping at the ends.
-  A visual line break leaves that order intact.
+Give the radio group a name such as “Calendar view”. Tab enters the
+enabled group once and the next Tab leaves it. The arrow keys move and
+select in reading order, wrapping at the ends. Left and Right reverse
+in a right-to-left layout. Space selects the focused option.
 
-The keyboard model follows the [WAI-ARIA radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/)
-for a group outside an ARIA toolbar.
+Keep the focus ring visible even on the selected option. The checked
+radio exposes `aria-checked` and gets an underline in forced colors.
+See the [radio group keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/).
 
-### When space runs out
-
-Move complete options to another row before breaking a label. Let a label
-wrap if it needs more space than a whole row. Keep all options in reading
-order and preserve the minimum target size.
-
-- **[Calendar](../../apps/web/src/pages/calendar.ts) at 320px.** At wall
-  density with default text, Agenda, Day and Week share the first row. Month
-  and People share the second. The [app layout test](../../e2e/web/household.spec.ts)
-  checks for 56px targets.
-- **Five options at 200% text.** More rows are fine. At 320px each word
-  stays inside its button and the right arrow moves from Week to Month.
-  See the [browser layout test](../../e2e/web/components/ui/layout.spec.ts).
-- **Disabled and refused choices.** One option stays checked. Arrow keys
-  skip disabled options. In **Refused**, choosing Month leaves Week selected.
-  See the [semantics](../../apps/web/test/components/ui/segmented-control.scene.test.ts)
-  and [interaction tests](../../apps/web/test/components/ui/segmented-control.play.test.ts).
-- **Forced colors and long words.** Check that focus and selection remain
-  distinguishable. Try **Unbroken word** and check that the label wraps
-  inside the group without horizontal page scrolling.
-
-[Implementation](../../apps/web/src/components/ui/segmented-control.ts) · [Examples](../../apps/web/test/components/ui/segmented-control.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/components/ui/segmented-control.ts) · [Cases](../../apps/web/test/components/ui/segmented-control.cases.ts) · [Foundations](foundations.md)

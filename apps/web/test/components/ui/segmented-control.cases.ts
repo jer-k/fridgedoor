@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const option = Schema.Struct({
   value: Schema.String,
@@ -15,18 +15,37 @@ const Message = UiSchema.TaggedEnum({
   PickedView: { control: Schema.String, view: Schema.String },
 });
 
-const Picks = Schema.Record(Schema.String, Schema.String);
+export const segmentedControlExampleProps = Schema.Struct({
+  label: Schema.String,
+  value: Schema.String,
+  options: Schema.Array(option),
+  refuses: Schema.optional(Schema.String),
+  narrow: Schema.optional(Schema.Boolean),
+  rtl: Schema.optional(Schema.Boolean),
+});
+
+const example = (
+  h: Html.H<typeof Message.Type>,
+  { label, options, rtl, narrow }: typeof segmentedControlExampleProps.Type,
+  value: string,
+  key: string,
+) =>
+  h.div
+    .class("min-w-0", narrow === true ? "w-full max-w-[320px]" : "w-fit max-w-full")
+    .attr("dir", rtl === true ? "rtl" : "ltr")
+    .children(
+      SegmentedControl(h, {
+        key,
+        label,
+        value,
+        options,
+        onSelect: (view) => Message.PickedView({ control: key, view }),
+      }),
+    );
 
 export const SegmentedControlExample = Html.component({
   name: "SegmentedControlExample",
-  props: Schema.Struct({
-    label: Schema.String,
-    value: Schema.String,
-    options: Schema.Array(option),
-    refuses: Schema.optional(Schema.String),
-    narrow: Schema.optional(Schema.Boolean),
-    rtl: Schema.optional(Schema.Boolean),
-  }),
+  props: segmentedControlExampleProps,
   model: Schema.Struct({ picked: Schema.NullOr(Schema.String), asked: Schema.Int }),
   message: Message,
 }).make({
@@ -42,20 +61,12 @@ export const SegmentedControlExample = Html.component({
     const value = picked ?? h.props.value;
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .attr("dir", h.props.rtl === true ? "rtl" : "ltr")
+      .class("grid min-w-0 grid-cols-1 gap-2")
       .children(
-        h.div.class(h.props.narrow === true ? "fd-showcase-narrow" : "fd-showcase-row").children(
-          SegmentedControl(h, {
-            key: "example",
-            label: h.props.label,
-            value,
-            options: h.props.options,
-            onSelect: (view) => Message.PickedView({ control: "example", view }),
-          }),
-        ),
-        h.output(`Showing ${value}. Picks: ${asked}`),
+        example(h, h.props, value, "example"),
+        h.output
+          .class("text-caption text-muted wrap-anywhere")
+          .children(`Showing ${value}. Picks: ${asked}`),
       );
   },
 });
@@ -113,78 +124,58 @@ export const SegmentedControlCases = Case.make(SegmentedControlExample, segmente
 
 export const SegmentedControlShowcase = Html.component({
   name: "SegmentedControlShowcase",
-  model: Schema.Struct({ picks: Picks }),
+  model: Schema.Struct({ picks: Schema.Record(Schema.String, Schema.String) }),
   message: Message,
 }).make({
   init: () => ({ picks: {} }),
   update: {
     PickedView: ($, { control, view }) =>
       $.evolve({
-        picks: control === "refused" ? $.model.picks : { ...$.model.picks, [control]: view },
+        picks:
+          control === "refused" && view === segmentedControlExamples.refused.props.refuses
+            ? $.model.picks
+            : { ...$.model.picks, [control]: view },
       }),
   },
   view: (h, { picks }) => {
-    const control = (
-      name: string,
-      label: string,
-      initial: string,
-      options: ReadonlyArray<typeof option.Type>,
-    ) =>
-      SegmentedControl(h, {
-        key: name,
-        label,
-        value: picks[name] ?? initial,
-        options,
-        onSelect: (view) => Message.PickedView({ control: name, view }),
-      });
+    const sample = (
+      key: keyof typeof segmentedControlExamples,
+      caption: string,
+      label?: string,
+    ) => {
+      const { props } = segmentedControlExamples[key];
+
+      return h.div
+        .class("grid min-w-0 grid-cols-1 gap-2")
+        .children(
+          h.p.class("m-0 text-caption text-muted wrap-anywhere").children(caption),
+          example(h, { ...props, label: label ?? props.label }, picks[key] ?? props.value, key),
+        );
+    };
 
     return h.div
-      .class("fd-showcase")
+      .class("@container mx-auto w-full max-w-5xl min-w-0")
       .children(
-        ShowcaseRow(h, "Three options", control("three", "Calendar view", "week", three)),
-        ShowcaseRow(h, "Two options", control("two", "Task layout", "board", two)),
-        ShowcaseRow(h, "Five options", control("five", "Household calendar view", "agenda", five)),
-        ShowcaseRow(
-          h,
-          "Four and five options in 320px",
-          h.div
-            .class("fd-showcase-narrow")
-            .children(
-              control("four", "Compact calendar view", "day", five.slice(0, 4)),
-              control("five-narrow", "Narrow calendar view", "week", five),
-            ),
-        ),
-        ShowcaseRow(
-          h,
-          "A disabled option",
-          control("disabled", "Planning range", "day", [day, week, { ...month, disabled: true }]),
-        ),
-        ShowcaseRow(
-          h,
-          "Long and unbroken labels in 320px",
-          h.div
-            .class("fd-showcase-narrow")
-            .children(
-              control("long", "Whose tasks", "mine", long),
-              control("unbroken", "Range", "long", unbroken),
-            ),
-        ),
-        ShowcaseRow(
-          h,
-          "Refuses every pick",
-          control("refused", "Locked calendar view", "week", three),
-        ),
-        ShowcaseRow(
-          h,
-          "Right to left",
-          h.div.attr("dir", "rtl").children(control("rtl", "Right-to-left view", "day", three)),
-        ),
+        h.div
+          .class("grid min-w-0 grid-cols-1 items-start gap-6 @3xl:grid-cols-2")
+          .children(
+            sample("two", "Two options"),
+            sample("three", "Three options"),
+            sample("five", "Five options", "Household calendar view"),
+            sample("rtl", "Right to left", "Right-to-left view"),
+            sample("four", "Four options in 320px", "Compact calendar view"),
+            sample("fiveNarrow", "Five options in 320px", "Narrow calendar view"),
+            sample("disabled", "Disabled option", "Planning range"),
+            sample("refused", "Refused pick · Month", "Calendar with restricted views"),
+            sample("long", "Long labels"),
+            sample("unbroken", "Unbroken word"),
+          ),
       );
   },
 });
 
 export const showcase: Showcase = {
   group: "Actions",
-  name: "Segmented control",
+  name: "Segmented Control",
   component: SegmentedControlShowcase,
 };

@@ -253,6 +253,14 @@ a label. Update the value in response to `onSelect`. See the
 [Radio Cards guide](design-system/radio-cards.md) for when to show details
 and when to use Select.
 
+## Segmented Control
+
+Give `SegmentedControl` a stable `key`, an accessible `label` and options
+with unique values. Pass the active `value` and update it in response to
+`onSelect`. Set `disabled` on unavailable options. See the
+[Segmented Control guide](design-system/segmented-control.md) for view
+switching, wrapping and keyboard navigation.
+
 ## Chips
 
 See the [Chips guide](design-system/chips.md) for choosing between a filter,

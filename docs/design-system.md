@@ -50,7 +50,7 @@ and open **Guide** beside the story.
 | [Radio Cards](design-system/radio-cards.md)             | [Compare choices and try the arrow keys](http://localhost:6006/?path=/docs/app-components-ui-radio-cards--guide). |
 | [Row](design-system/row.md)                             | [Try wrapping, alignment and spacing](http://localhost:6006/?path=/docs/app-components-ui-row--guide).            |
 | [Section](design-system/section.md)                     | [Compare a title, detail and group action](http://localhost:6006/?path=/docs/app-components-ui-section--guide).   |
-| [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
+| [Segmented Control](design-system/segmented-control.md) | [Switch views with arrow keys](http://localhost:6006/?path=/docs/app-components-ui-segmented-control--guide).     |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 

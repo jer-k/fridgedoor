@@ -11,7 +11,7 @@ the surrounding heading makes the action clear, such as a plus beside
 ## When to avoid
 
 Use a Switch for an immediate on/off setting, a [Checkbox](checkbox.md)
-for a choice in a form and a [Segmented control](segmented-control.md)
+for a choice in a form and a [Segmented Control](segmented-control.md)
 for switching views. Use a plain link for navigation within a sentence.
 
 ## Anatomy and spacing

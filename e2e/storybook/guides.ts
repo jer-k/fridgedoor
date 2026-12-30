@@ -32,7 +32,7 @@ const guides = [
   ["app-components-ui-radio-cards", "Radio Cards"],
   ["app-components-ui-row", "Row"],
   ["app-components-ui-section", "Section"],
-  ["library-actions-segmented-control", "Segmented control"],
+  ["app-components-ui-segmented-control", "Segmented Control"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -618,7 +618,13 @@ for (const [id, title, preset, result] of guides) {
         example.getByRole("button", { name: "Add something to tonight’s list" }),
       ).toBeVisible();
       await expect(example.getByRole("status")).toHaveText("Presses: 0");
-    } else {
+    } else if (title === "Segmented Control") {
+      const calendar = example.getByRole("radiogroup", { name: "Calendar view", exact: true });
+
+      await expect(calendar.getByRole("radio", { name: "Week" })).toBeChecked();
+      await calendar.getByRole("radio", { name: "Day" }).click();
+      await expect(calendar.getByRole("radio", { name: "Day" })).toBeChecked();
+
       await control.selectOption({ label: "Narrow" });
       await expect(example.getByRole("radio")).toHaveCount(5);
       await example.getByRole("radio", { name: "Week" }).press("ArrowRight");

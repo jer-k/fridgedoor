@@ -14,7 +14,7 @@ people decide.
 - Use Select for a long list or when space is tight. The [task editor](../../apps/web/src/tasks/task-editor.ts)
   uses Select for two short answers to “Who completes it”.
 - Use a [Checkbox group](checkbox.md) to pick several assignees.
-- Use a [Segmented control](segmented-control.md) to switch views of the same
+- Use a [Segmented Control](segmented-control.md) to switch views of the same
   content, such as Day and Week in Calendar.
 
 ## Anatomy and spacing

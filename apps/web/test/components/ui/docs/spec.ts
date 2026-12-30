@@ -29,7 +29,7 @@ const guides = new Map([
   ["radio-cards.md", "app-components-ui-radio-cards"],
   ["row.md", "app-components-ui-row"],
   ["section.md", "app-components-ui-section"],
-  ["segmented-control.md", "library-actions-segmented-control"],
+  ["segmented-control.md", "app-components-ui-segmented-control"],
 ]);
 
 const base = "https://github.com/jer-k/fridgedoor/blob/main/docs/design-system/";

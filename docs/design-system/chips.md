@@ -10,7 +10,7 @@ choices themselves make multiple selection clear, such as weekdays under
 
 ## When to avoid
 
-Use a Switch for “Show chores” and a [Segmented control](segmented-control.md)
+Use a Switch for “Show chores” and a [Segmented Control](segmented-control.md)
 for Day or Week. Use a [checkbox group](checkbox.md) for assignees or any
 list where people may wonder whether they can choose several options.
 Use a [Badge](badge.md) for a status that people can only read.
