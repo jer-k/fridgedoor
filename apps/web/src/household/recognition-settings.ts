@@ -105,11 +105,16 @@ const FollowRefresh = Mount.make(
   { args: { chosen: Schema.Boolean, failed: Schema.Boolean } },
   (content: HTMLElement, _, changes) => {
     let onRefresh = false;
+    let onStar = false;
     let wasFailed = false;
 
     const view = content.ownerDocument.defaultView;
 
     const remember = ({ target }: Event) => {
+      onStar =
+        view !== null &&
+        target instanceof view.Element &&
+        target.closest("[data-recognition-star]") !== null;
       onRefresh =
         view !== null &&
         target instanceof view.Element &&
@@ -127,7 +132,11 @@ const FollowRefresh = Mount.make(
 
         if (!chosen || popup === null) return;
 
-        if (broke && activeElement?.closest("[data-recognition-star]")) {
+        if (
+          broke &&
+          onStar &&
+          (activeElement === body || activeElement?.closest("[data-recognition-star]"))
+        ) {
           content.querySelector<HTMLElement>("[data-recognition-refresh] button")?.focus();
         }
 
@@ -137,9 +146,11 @@ const FollowRefresh = Mount.make(
       }),
     );
 
+    const dialog = content.closest('[role="dialog"]') ?? content;
+
     return Effect.acquireRelease(
-      Effect.sync(() => content.addEventListener("focusin", remember)),
-      () => Effect.sync(() => content.removeEventListener("focusin", remember)),
+      Effect.sync(() => dialog.addEventListener("focusin", remember)),
+      () => Effect.sync(() => dialog.removeEventListener("focusin", remember)),
     ).pipe(Effect.andThen(follow), Effect.as(Component.noop));
   },
 );

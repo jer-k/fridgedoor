@@ -6,8 +6,8 @@ import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { Mount, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, Mount, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import {
   allowsPrivatePhotos,
   notifyPrivatePhotoChange,
@@ -24,6 +24,10 @@ import {
 } from "./private-photo-store.ts";
 import "./private-photo-settings.css";
 
+const playbackButton = Html.ref("PrivatePhotoPlayback", "button");
+
+const choosePhotos = Html.ref("PrivatePhotoChoose", "button");
+
 const Shown = Schema.Struct({
   hidden: Schema.Boolean,
   actions: Schema.Boolean,
@@ -31,6 +35,7 @@ const Shown = Schema.Struct({
   error: Schema.String,
   chooseDisabled: Schema.Boolean,
   approveDisabled: Schema.Boolean,
+  checkingApproval: Schema.Boolean,
   folderSupported: Schema.Boolean,
   review: Schema.Boolean,
   replacing: Schema.Boolean,
@@ -83,7 +88,6 @@ const ManagePrivatePhotos = Mount.makeStream(
         const previews = wrapper("previews");
         const save = wrapper("save");
         const cancel = wrapper("cancel");
-        const choose = wrapper("choose");
         const approve = wrapper("approve");
         const remove = wrapper("remove");
 
@@ -164,6 +168,7 @@ const ManagePrivatePhotos = Mount.makeStream(
               review: staged !== undefined,
               replacing: local !== null,
               chooseDisabled: blocked,
+              checkingApproval: checking && approve.contains(document.activeElement),
               approveDisabled: blocked || staged !== undefined || !matching || approved,
               running,
             }),
@@ -449,7 +454,6 @@ const ManagePrivatePhotos = Mount.makeStream(
           (event) => {
             if (!event.isTrusted || !onButton(event)) return;
             cancelImport();
-            choose.querySelector("button")?.focus();
           },
           options,
         );
@@ -470,7 +474,6 @@ const ManagePrivatePhotos = Mount.makeStream(
               return;
 
             discard();
-            approve.querySelector("button")?.focus();
             run(
               "save",
               async (signal) => {
@@ -642,19 +645,32 @@ export const PrivatePhotoSettings = Html.component({
     error: "",
     chooseDisabled: true,
     approveDisabled: true,
+    checkingApproval: false,
     folderSupported: false,
     review: false,
     replacing: false,
     running: null,
   }),
   update: {
-    ReportedPhotos: ($, { _tag, ...shown }) => $.evolve(shown),
+    ReportedPhotos: ($, { _tag, ...shown }) => {
+      const step = $.evolve(shown);
+
+      if (!$.model.review || shown.review) return step;
+
+      if (shown.running === "save")
+        return step.run(HtmlCommand.focus(playbackButton, () => Component.noop));
+
+      return shown.chooseDisabled
+        ? step
+        : step.run(HtmlCommand.focus(choosePhotos, () => Component.noop));
+    },
   },
   view: (h, shown) => {
     const { running } = shown;
 
     const chooseButton = Button(h, {
       key: "choose",
+      ref: choosePhotos,
       label: "Choose private photos",
       pending: running === "choose",
       disabled: shown.chooseDisabled || shown.review,
@@ -662,9 +678,10 @@ export const PrivatePhotoSettings = Html.component({
 
     const approveButton = Button(h, {
       key: "approve",
+      ref: playbackButton,
       label: "Approve playback",
       accessibleLabel: "Approve playback on this browser",
-      pending: running === "approve",
+      pending: running === "approve" || running === "save" || shown.checkingApproval,
       disabled: shown.approveDisabled,
     });
 

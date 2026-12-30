@@ -615,7 +615,7 @@ for (const removal of ["completion", "opt-out"] as const) {
     const box = await action.boundingBox();
 
     if (box === null) throw new Error("Expected dismiss target");
-    const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+    const point = { x: box.x + box.width - 16, y: box.y + 8 };
     const log: string[] = [];
     page.on("request", (r) => {
       if (r.method() === "POST" && actionRoute.test(r.url())) log.push(r.url());
@@ -756,7 +756,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   const box = await action.boundingBox();
 
   if (box === null) throw new Error("Expected dismiss target");
-  const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+  const point = { x: box.x + box.width - 16, y: box.y + 8 };
   const input = await page.context().newCDPSession(page);
 
   try {

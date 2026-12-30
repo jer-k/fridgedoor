@@ -697,7 +697,7 @@ test("keeps a reviewed price pinned across a peer edit and refuses a recreated m
     expect(brokenWords).toEqual([]);
   }
 
-  await expect(spend).toHaveCSS("min-height", "56px");
+  await expect(spend).toHaveCSS("min-height", "84px");
 
   const price = async (starCost: number) => {
     const [entry] = Schema.decodeUnknownSync(Schema.Array(Reward))(

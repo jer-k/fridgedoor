@@ -1,6 +1,23 @@
+import type { Locator } from "@playwright/test";
 import { expect, test } from "../../support/browser-test.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 import { settledSheet } from "../../support/settled-sheet.ts";
+
+async function expectChipTarget(choice: Locator) {
+  await choice.scrollIntoViewIfNeeded();
+  await expect(choice).toHaveCSS("height", "36px");
+  expect(
+    await choice.evaluate((chip) => {
+      const box = chip.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const center = box.top + box.height / 2;
+
+      return [center - 21.5, center + 21.5].every(
+        (y) => document.elementFromPoint(x, y)?.closest('[role="checkbox"]') === chip,
+      );
+    }),
+  ).toBe(true);
+}
 
 test("edits a task in a scrollable phone drawer and cancels deletion", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 });
@@ -17,7 +34,7 @@ test("edits a task in a scrollable phone drawer and cancels deletion", async ({ 
   const max = drawer.getByRole("checkbox", { name: "Max" });
 
   await expect(ada).toBeChecked();
-  expect((await ada.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expectChipTarget(ada);
   await ada.press("Space");
   await expect(ada).not.toBeChecked();
   await expect(ada).toBeFocused();
@@ -38,7 +55,7 @@ test("edits a task in a scrollable phone drawer and cancels deletion", async ({ 
   const friday = drawer.getByRole("checkbox", { name: "Friday" });
   await friday.tap();
   await expect(friday).toBeChecked();
-  expect((await friday.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expectChipTarget(friday);
 
   await drawer.getByRole("button", { name: "Delete task" }).tap();
   const confirm = page.getByRole("alertdialog", { name: "Delete task?" });

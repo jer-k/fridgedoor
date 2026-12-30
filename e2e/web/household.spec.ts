@@ -1014,6 +1014,7 @@ test.describe("Meals planner", () => {
 
     await page.touchscreen.tap(...point);
     await expect(nameField).toBeVisible();
+    await settledSheet(editor);
     await page.touchscreen.tap(...point);
     await editor.getByRole("button", { name: "Cancel" }).tap({ trial: true });
     await expect(editor).toBeVisible();

@@ -170,7 +170,7 @@ test("retries identical saves and copies after the source and template disappear
   const search = "?view=by-person&density=wall";
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${emptyHousehold}/lists${search}&list=${source.id}`);
-  await expect(launch(page)).toHaveCSS("min-height", "56px");
+  await expect(launch(page)).toHaveCSS("height", "56px");
   const name = await openSave(page);
   await name.fill("Camping");
 

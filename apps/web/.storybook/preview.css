@@ -28,7 +28,8 @@
 }
 
 #storybook-docs .sbdocs-wrapper:has(.orchard-guide) {
-  padding: clamp(1rem, 4vw, 3rem) !important;
+  padding-block: clamp(1rem, 4vw, 3rem) !important;
+  padding-inline: clamp(min(1rem, 5vw), 4vw, 3rem) !important;
 }
 
 .orchard-guide {

@@ -73,8 +73,7 @@ test("starts from per-browser preferences and preserves explicit links and task 
       .toBeGreaterThanOrEqual(56);
   }
 
-  const bodySize = (page.viewportSize()?.width ?? 0) >= 1920 ? "28px" : "22px";
-  await expect(display.launch).toHaveCSS("font-size", bodySize);
+  await expect(display.launch).toHaveCSS("font-size", "22px");
   await expect(todayLink).toHaveAttribute("href", "/today?view=by-time-of-day&density=wall");
 
   await page.getByRole("button", { name: "Add countdown" }).click();

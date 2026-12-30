@@ -57,4 +57,8 @@ The fingerprint follows the source paths listed in
 `apps/web/test/outage/outage-display-spec.ts`. Review behavior and rerun
 the tests before replacing it.
 
-**Covered fingerprint:** `sha256:0c6b2166a49de57654fec6b56ba74a93a91dfbbc74b240b05215028009c7bce9`
+The task board now uses a single Add action for both empty and populated
+boards. The same failed-read guard still controls board rendering, and
+the editor's inline title validation leaves the read cache untouched.
+
+**Covered fingerprint:** `sha256:c216945d6376452de3ff1b729befb0bced4b726c80324660b21ab42d24176cee`

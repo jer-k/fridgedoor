@@ -45,6 +45,7 @@ const Model = Schema.Struct({
   shuffle: Schema.Boolean,
   page: Schema.Natural,
   pending: Schema.NullOr(pending),
+  updatingPhoto: Schema.NullOr(text),
   code: Schema.NullOr(text),
   batch: Schema.NullOr(files),
   sent: Schema.Natural,
@@ -189,6 +190,7 @@ const initial: Model = {
   shuffle: false,
   page: 0,
   pending: null,
+  updatingPhoto: null,
   code: null,
   batch: null,
   sent: 0,
@@ -251,13 +253,14 @@ export const LibraryAdminNoDeps = Html.component({
 
       return $.evolve({
         phase: "ready",
+        updatingPhoto: null,
         data,
         ...albumFields(data, id),
         page: Math.min($.model.page, last),
       });
     },
     FailedLibrary: ($, { feedback }) =>
-      $.evolve({ phase: "failed", data: null, pending: null, feedback }),
+      $.evolve({ phase: "failed", data: null, pending: null, updatingPhoto: null, feedback }),
     SelectedAlbum: ($, { id }) =>
       $.model.phase === "ready" && $.model.data
         ? $.evolve({
@@ -277,6 +280,10 @@ export const LibraryAdminNoDeps = Html.component({
 
       return $.evolve({
         phase: "writing",
+        updatingPhoto:
+          change.action === "add" || change.action === "remove"
+            ? Redacted.make(change.photoId)
+            : null,
         pending: null,
         feedback: "",
         code: null,
@@ -711,6 +718,8 @@ function albumEditor(
                       ? `Remove from album · ${label}`
                       : `Add to album · ${label}`,
                     disabled,
+                    pending:
+                      model.updatingPhoto !== null && Redacted.value(model.updatingPhoto) === id,
                     onPress: request({
                       action: member ? "remove" : "add",
                       albumId: album.id,

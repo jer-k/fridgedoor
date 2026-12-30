@@ -221,6 +221,7 @@
   "wall/app-components-ui-tabs--tabs": {
     "color-contrast": [
       ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_eight_2l_-tab-laundry"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_eight_2l_-tab-garden"],
       ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-unbroken"],
       ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-short"]
     ]

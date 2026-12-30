@@ -1878,7 +1878,9 @@ test.describe("timed routine steps", () => {
       await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
       await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
       await expect(mark).toBeDisabled();
-      await mark.press("Enter");
+      await mark.scrollIntoViewIfNeeded();
+      const box = (await mark.boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
       expect(completions).toHaveLength(0);
     } finally {
       release.resolve();
