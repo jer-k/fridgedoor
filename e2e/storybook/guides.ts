@@ -629,6 +629,38 @@ for (const [id, title, preset, result] of guides) {
       await expect(example.getByRole("radio")).toHaveCount(5);
       await example.getByRole("radio", { name: "Week" }).press("ArrowRight");
       await expect(example.getByRole("radio", { name: "Month" })).toBeChecked();
+
+      await control.selectOption({ label: "With tabs" });
+      const groceries = example.getByRole("tab", { name: "Groceries" });
+      const errands = example.getByRole("tab", { name: "Errands" });
+      const list = example.getByRole("radio", { name: "List" });
+      const byAisle = example.getByRole("radio", { name: "By aisle" });
+      const items = example.getByRole("listitem");
+
+      await expect(items).toHaveText(["Milk", "Apples", "Yogurt", "Carrots"]);
+
+      const inset = await list.evaluate((button) => {
+        const target = button.getBoundingClientRect();
+        const highlight = button.firstElementChild?.getBoundingClientRect();
+
+        if (!highlight) throw new Error("Missing selection highlight");
+
+        return [target.height, highlight.top - target.top, target.bottom - highlight.bottom];
+      });
+
+      expect(inset).toEqual([wall ? 56 : 44, 4, 4]);
+
+      await list.press("ArrowRight");
+      await expect(byAisle).toBeChecked();
+      await expect(items).toHaveText(["Milk", "Yogurt", "Apples", "Carrots"]);
+      await groceries.press("ArrowRight");
+      await expect(errands).toBeFocused();
+      await expect(groceries).toHaveAttribute("aria-selected", "true");
+      await errands.press("Enter");
+      await expect(items).toHaveText(["Return library books", "Pick up dry cleaning"]);
+      await expect(byAisle).toBeHidden();
+      await groceries.click();
+      await expect(byAisle).toBeChecked();
     }
 
     if (title !== "Foundations") {

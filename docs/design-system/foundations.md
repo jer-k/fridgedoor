@@ -44,8 +44,13 @@ or mark a chore done. Each action needs a different cue.
 | Pick repeat days from a familiar set              | [MultiChips](chips.md)                    |
 | Compare a few choices and pick one                | [Radio Cards](radio-cards.md)             |
 | Pick one value from a long list                   | Select                                    |
-| Change the same calendar from Day to Week         | [Segmented Control](segmented-control.md) |
-| Move between lists such as Groceries and Errands  | Tabs                                      |
+| Change the order or view of the same items        | [Segmented Control](segmented-control.md) |
+| Open a different panel on the same page           | Tabs                                      |
+
+**Tabs or Segmented Control?** Use Tabs to choose **which list** is open
+(Groceries or Errands). Use [Segmented Control](segmented-control.md)
+to choose **how to show that list** (List or By aisle). Try the two
+together in **With tabs**.
 
 When people might wonder whether they can pick more than one option, show
 checkboxes. Use chips for multiple choices only when the set makes that

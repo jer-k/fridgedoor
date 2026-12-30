@@ -2,7 +2,9 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
+import { Card } from "../../../src/components/ui/card.ts";
 import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
+import { Tabs } from "../../../src/components/ui/tabs.ts";
 import type { Showcase } from "./showcase.ts";
 
 const option = Schema.Struct({
@@ -171,6 +173,77 @@ export const SegmentedControlShowcase = Html.component({
             sample("unbroken", "Unbroken word"),
           ),
       );
+  },
+});
+
+const ListName = Schema.Literals(["Groceries", "Errands"]);
+
+const Order = Schema.Literals(["List", "By aisle"]);
+
+const groceries = [
+  { name: "Milk", aisle: "Dairy" },
+  { name: "Apples", aisle: "Produce" },
+  { name: "Yogurt", aisle: "Dairy" },
+  { name: "Carrots", aisle: "Produce" },
+];
+
+const byAisle = Map.groupBy(groceries, (grocery) => grocery.aisle);
+
+const ListsMessage = UiSchema.TaggedEnum({
+  SelectedList: { list: ListName },
+  ChangedOrder: { order: Order },
+});
+
+export const ListsExample = Html.component({
+  name: "ListsExample",
+  model: Schema.Struct({ list: ListName, order: Order }),
+  message: ListsMessage,
+}).make({
+  init: () => ({ list: "Groceries", order: "List" }),
+  update: {
+    SelectedList: ($, { list }) => $.evolve({ list }),
+    ChangedOrder: ($, { order }) => $.evolve({ order }),
+  },
+  view: (h, { list, order }) => {
+    const items = (names: ReadonlyArray<string>) =>
+      h.ul
+        .class("m-0 grid gap-2 ps-5 wrap-anywhere")
+        .children(names.map((name) => h.li.key(name).children(name)));
+
+    return h.div.class("max-w-xl min-w-0").children(
+      Tabs(h, {
+        key: "lists",
+        label: "Household lists",
+        tabs: ListName.literals.map((value) => ({ value, label: value })),
+        value: list,
+        onSelect: (next) => ListsMessage.SelectedList({ list: next }),
+        panel: (active) =>
+          active === "Errands"
+            ? Card(h, { children: [items(["Return library books", "Pick up dry cleaning"])] })
+            : Card(h, {
+                children: [
+                  SegmentedControl(h, {
+                    key: "order",
+                    label: "Item order",
+                    value: order,
+                    options: Order.literals.map((value) => ({ value, label: value })),
+                    onSelect: (next) => ListsMessage.ChangedOrder({ order: next }),
+                  }),
+                  ...(order === "List"
+                    ? [items(groceries.map((grocery) => grocery.name))]
+                    : [...byAisle].map(([aisle, group]) =>
+                        h.div
+                          .key(aisle)
+                          .class("grid gap-2")
+                          .children(
+                            h.strong.class("text-label text-muted").children(aisle),
+                            items(group.map((grocery) => grocery.name)),
+                          ),
+                      )),
+                ],
+              }),
+      }),
+    );
   },
 });
 

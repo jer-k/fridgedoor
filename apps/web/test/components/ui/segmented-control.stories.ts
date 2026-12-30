@@ -7,12 +7,29 @@ import {
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import {
+  ListsExample,
   SegmentedControlCases,
   SegmentedControlExample,
   segmentedControlExampleProps,
   segmentedControlExamples,
   SegmentedControlShowcase,
 } from "./segmented-control.cases.ts";
+
+const presets = {
+  Gallery: {},
+  "With tabs": {},
+  Playground: fromCase(SegmentedControlCases.three).args,
+  "Two options": fromCase(SegmentedControlCases.two).args,
+  "Three options": fromCase(SegmentedControlCases.three).args,
+  "Four options in 320px": fromCase(SegmentedControlCases.four).args,
+  "Five options": fromCase(SegmentedControlCases.five).args,
+  Narrow: fromCase(SegmentedControlCases.fiveNarrow).args,
+  Disabled: fromCase(SegmentedControlCases.disabled).args,
+  "Long labels": fromCase(SegmentedControlCases.long).args,
+  "Unbroken word": fromCase(SegmentedControlCases.unbroken).args,
+  Refused: fromCase(SegmentedControlCases.refused).args,
+  "Right to left": fromCase(SegmentedControlCases.rtl).args,
+};
 
 const SegmentedControlStory = Html.component({
   name: "SegmentedControlStory",
@@ -21,7 +38,7 @@ const SegmentedControlStory = Html.component({
     label: Schema.optional(segmentedControlExampleProps.fields.label),
     value: Schema.optional(segmentedControlExampleProps.fields.value),
     options: Schema.optional(segmentedControlExampleProps.fields.options),
-    gallery: Schema.optional(Schema.Boolean),
+    preset: Schema.Literals(Object.keys(presets)),
   }),
   model: Schema.Void,
   message: Schema.Never,
@@ -29,12 +46,14 @@ const SegmentedControlStory = Html.component({
   init: () => undefined,
   update: () => undefined,
   view: (h) => {
-    if (h.props.gallery === true) return SegmentedControlShowcase(h, {});
+    if (h.props.preset === "Gallery") return SegmentedControlShowcase(h, {});
+
+    if (h.props.preset === "With tabs") return ListsExample(h, {});
 
     const defaults = segmentedControlExamples.three.props;
 
     const {
-      gallery: _,
+      preset: _,
       label = defaults.label,
       value = defaults.value,
       options = defaults.options,
@@ -45,31 +64,16 @@ const SegmentedControlStory = Html.component({
   },
 });
 
-const gallery = { gallery: true };
-
-const example = { arg: "preset", neq: "Gallery" };
+const example = { arg: "options", exists: true };
 
 const meta: Meta = {
   title: "App/Components/UI/Segmented Control",
   component: componentStory(SegmentedControlStory, { target: SegmentedControlExample }),
-  args: gallery,
+  args: { preset: "Gallery" },
   parameters: {
     effect: {
       key: (args) => String(args["preset"]),
-      presets: {
-        Gallery: gallery,
-        Playground: fromCase(SegmentedControlCases.three).args,
-        "Two options": fromCase(SegmentedControlCases.two).args,
-        "Three options": fromCase(SegmentedControlCases.three).args,
-        "Four options in 320px": fromCase(SegmentedControlCases.four).args,
-        "Five options": fromCase(SegmentedControlCases.five).args,
-        Narrow: fromCase(SegmentedControlCases.fiveNarrow).args,
-        Disabled: fromCase(SegmentedControlCases.disabled).args,
-        "Long labels": fromCase(SegmentedControlCases.long).args,
-        "Unbroken word": fromCase(SegmentedControlCases.unbroken).args,
-        Refused: fromCase(SegmentedControlCases.refused).args,
-        "Right to left": fromCase(SegmentedControlCases.rtl).args,
-      },
+      presets,
     },
   },
   argTypes: {
@@ -79,7 +83,6 @@ const meta: Meta = {
     refuses: { control: "text", if: example },
     narrow: { control: "boolean", if: example },
     rtl: { control: "boolean", if: example },
-    gallery: { table: { disable: true } },
   },
 };
 

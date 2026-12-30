@@ -8,7 +8,7 @@ const track =
 const row = "flex min-w-0 max-w-full flex-auto flex-wrap";
 
 const radio =
-  "group relative m-0 box-border flex min-h-control-hit min-w-control-hit max-w-full flex-auto appearance-none border-0 bg-transparent px-0 py-control-face-inset font-sans text-action font-semibold touch-manipulation select-none tap-transparent outline-0 focus-visible:z-10";
+  "group relative m-0 box-border flex min-h-control-hit min-w-control-hit max-w-full flex-auto appearance-none border-0 bg-transparent px-0 py-1 font-sans text-action font-semibold touch-manipulation select-none tap-transparent outline-0 focus-visible:z-10";
 
 const face =
   "box-border flex min-w-0 flex-1 items-center justify-center rounded-inner px-1 py-1 text-center wrap-break-word before:w-2 after:w-2 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus";

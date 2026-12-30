@@ -4,32 +4,35 @@ Let people switch between views of the same content and see which view is active
 
 ## When to use
 
-Use Segmented Control when the choices fit in a few short labels and
-the change takes effect immediately. In [Groceries](../../apps/web/src/lists/shopping-aisles.ts),
-**List** and **By aisle** rearrange the same items. In
-[Calendar](../../apps/web/src/pages/calendar.ts), **Day** and **Week**
-change the time span.
+- **Segmented Control** changes how you see the same content. Show
+  groceries in a list or group them by aisle. Show a calendar by day or
+  week.
+- **Tabs** open separate panels on the same page. Groceries and Errands
+  each have their own items and actions.
 
-Try **Narrow**. Press the right arrow on Week to select Month on the next row.
+Try **With tabs**. Choose **By aisle** to regroup the four groceries.
+Open **Errands** to see a different list. Return to **Groceries** and
+the same four items are still grouped by aisle.
 
 ## When to avoid
 
-Use Tabs for different panels, such as Groceries and Errands. Choose
-[Chips](chips.md) to filter by person or a Switch to show or hide chores.
-For a form choice that needs a description, use [Radio Cards](radio-cards.md).
-Use a [Button](button.md) for a command like adding a grocery item.
+Use Tabs for separate panels even if there are only two. Use a
+[Menu](menu.md) for view choices that need longer labels or rarely
+change. Choose [Chips](chips.md) to filter by person or a Switch to show
+or hide chores. Use [Radio Cards](radio-cards.md) for a form choice
+that needs a description.
 
 ## Anatomy and spacing
 
-The track has a tinted background, 8px corners and 4px of space at
-each end. There are no borders or dividers. The selected option has
-an accent background and 6px corners. Labels use semibold action text.
+The tinted track has 8px corners and no borders or dividers. The
+highlight has 6px corners and sits 4px inside the track. The inset
+stays tappable. Labels use semibold action text.
 
-| At default text size         | Compact desktop | Standard | Wall |
-| ---------------------------- | --------------: | -------: | ---: |
-| Minimum target               |            36px |     44px | 56px |
-| Single-line highlight height |            36px |     40px | 56px |
-| Label size                   |            14px |     16px | 22px |
+At default text size, a single line uses these dimensions.
+
+- **Standard** has a 44px target, a 36px highlight and a 16px label.
+- **Compact** has a 36px target, a 28px highlight and a 14px label.
+- **Wall** has a 56px target, a 48px highlight and a 22px label.
 
 Adjacent options share a tap boundary. Measure the whole button when
 checking the target. Compact sizing applies on large screens with a
@@ -48,10 +51,16 @@ fine pointer and no touch input.
 
 ## Interaction and accessibility
 
-Give the radio group a name such as “Calendar view”. Tab enters the
-enabled group once and the next Tab leaves it. The arrow keys move and
-select in reading order, wrapping at the ends. Left and Right reverse
-in a right-to-left layout. Space selects the focused option.
+Try the arrow keys on both controls in **With tabs**.
+
+- In **Segmented Control**, arrow keys move and select immediately,
+  wrapping at the ends. Left and Right reverse in
+  a right-to-left layout. Space selects the focused option.
+- In **Tabs**, arrow keys move focus between labels while the current
+  panel stays open. Press Enter or Space to open the focused tab.
+
+Give the radio group a name such as “Item order”. Tab enters the enabled
+group once and the next Tab leaves it.
 
 Keep the focus ring visible even on the selected option. The checked
 radio exposes `aria-checked` and gets an underline in forced colors.

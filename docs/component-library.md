@@ -255,6 +255,13 @@ and when to use Select.
 
 ## Segmented Control
 
+Use `Tabs` when each option opens its own panel. In [Lists](../apps/web/src/pages/lists.ts),
+the selected tab determines which list to load. Use `SegmentedControl`
+when a choice immediately changes how the current panel displays its
+content. In [Groceries](../apps/web/src/lists/shopping-aisles.ts), the
+item order changes while the list stays open. Keep that control inside
+the panel it affects. See **With tabs** in the Segmented Control story.
+
 Give `SegmentedControl` a stable `key`, an accessible `label` and options
 with unique values. Pass the active `value` and update it in response to
 `onSelect`. Set `disabled` on unavailable options. See the

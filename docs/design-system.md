@@ -74,14 +74,14 @@ the phone navigation.
 
 ## Build the page
 
-| What a person sees                   | Use                                                | Example                                  |
-| ------------------------------------ | -------------------------------------------------- | ---------------------------------------- |
-| Where they are and the main action   | One `PageHeader` with an `h1`                      | Calendar and Add event                   |
-| A group of related cards             | `Section` with a subtitle                          | Shared in Settings                       |
-| One independently named group        | `Card` with a heading and optional action          | Members and Add member                   |
-| Repeated peers                       | `List` and `ListRow` with aligned trailing actions | Household members                        |
-| Another view of the same information | `SegmentedControl`                                 | Agenda, Day, Week, Month, People         |
-| Distinct panels on the same page     | `Tabs`                                             | A set of sections with one panel visible |
+| What a person sees                   | Use                                                | Example                         |
+| ------------------------------------ | -------------------------------------------------- | ------------------------------- |
+| Where they are and the main action   | One `PageHeader` with an `h1`                      | Calendar and Add event          |
+| A group of related cards             | `Section` with a subtitle                          | Shared in Settings              |
+| One independently named group        | `Card` with a heading and optional action          | Members and Add member          |
+| Repeated peers                       | `List` and `ListRow` with aligned trailing actions | Household members               |
+| Another view of the same information | `SegmentedControl`                                 | Groceries in a list or by aisle |
+| Distinct panels on the same page     | `Tabs`                                             | Groceries or Errands            |
 
 Use the same visual role for a filled and empty state. “No lists yet” and
 the active list name are both subtitles. Give the empty state one clear
