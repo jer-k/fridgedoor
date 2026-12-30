@@ -14,7 +14,6 @@ import {
   popupSurface,
   trackPopupInput,
 } from "./internal/popup-look.ts";
-import "./select.css";
 
 export type SelectOption<Value extends string> = {
   /** Unique among the options. An empty string is a choice like any other. */
@@ -47,6 +46,24 @@ export type SelectOptions<M, Value extends string> = {
 };
 
 const trigger = `fd-select flex items-center gap-icon enabled:cursor-pointer ${controlClasses}`;
+
+/** Match wider triggers and stay on screen. The doubled selector wins over the shared popup width. */
+const popupWidth = [
+  "[&&]:min-inline-[min(max(var(--anchor-width),--spacing(40)),var(--available-width))]",
+  "[&&]:max-inline-[min(max(var(--anchor-width),--spacing(80)),var(--available-width))]",
+].join(" ");
+
+/** The covers scroll with the options, hiding each shadow when that end of the list is visible. */
+const scrollShadows = [
+  "[--scroll-ink:color-mix(in_srgb,var(--fd-orchard-ink)_16%,transparent)]",
+  "[--cover-top:linear-gradient(var(--fd-orchard-surface)_40%,transparent)_top/100%_3rem_no-repeat_local]",
+  "[--cover-bottom:linear-gradient(transparent,var(--fd-orchard-surface)_60%)_bottom/100%_3rem_no-repeat_local]",
+  "[--shade-top:linear-gradient(var(--scroll-ink),transparent)_top/100%_1rem_no-repeat_scroll]",
+  "[--shade-bottom:linear-gradient(transparent,var(--scroll-ink))_bottom/100%_1rem_no-repeat_scroll]",
+  "[background:var(--cover-top),var(--cover-bottom),var(--shade-top),var(--shade-bottom),var(--fd-orchard-surface)]",
+].join(" ");
+
+const popup = `${popupSurface} ${popupWidth} ${scrollShadows} rounded-control p-1`;
 
 const row =
   "box-border flex min-h-target min-w-0 scroll-my-8 items-center gap-3 rounded-inner px-3 py-2 text-start font-sans text-body select-none tap-transparent touch-manipulation data-highlighted:bg-fill focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus";
@@ -239,7 +256,7 @@ export const Select = <M, const Value extends string>(
                 .positioner(h.div.class(popupPositioner).attr("data-swipe-ignore", ""))
                 .children(
                   select
-                    .popup(h.div.class(`${popupSurface} fd-select-popup rounded-control p-1`))
+                    .popup(h.div.class(popup))
                     .children(
                       select.mounted && choices.map(draw),
                       select.mounted &&
