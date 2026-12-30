@@ -11,8 +11,8 @@ can select several names. Compare **Inline layout** and **Stacked layout**.
 ## When to avoid
 
 Use a Switch when a setting takes effect immediately. Use [Check Row](check-row.md)
-to complete a whole list item. For exactly one choice, use radio buttons
-or a Select. For a quick person filter, consider [Chips](chips.md).
+to complete a whole list item. For exactly one choice, use
+[Radio Cards](radio-cards.md) or a Select. For a quick person filter, consider [Chips](chips.md).
 
 ## Anatomy and spacing
 

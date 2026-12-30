@@ -40,6 +40,7 @@ or mark a chore done. Each action needs a different cue.
 | Mark a whole shopping list row done               | [Check Row](check-row.md)                 |
 | Filter Today by one person                        | [Chips](chips.md)                         |
 | Pick repeat days from a familiar set              | [MultiChips](chips.md)                    |
+| Compare a few choices and pick one                | [Radio Cards](radio-cards.md)             |
 | Pick one value from a long list                   | Select                                    |
 | Change the same calendar from Day to Week         | [Segmented control](segmented-control.md) |
 | Move between lists such as Groceries and Errands  | Tabs                                      |

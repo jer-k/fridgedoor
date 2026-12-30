@@ -29,6 +29,7 @@ const guides = [
   ["app-components-ui-page-header", "Page Header"],
   ["app-components-ui-popover", "Popover"],
   ["app-components-ui-progress", "Progress"],
+  ["app-components-ui-radio-cards", "Radio Cards"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -384,6 +385,26 @@ for (const [id, title, preset, result] of guides) {
       await expect(
         example.getByRole("button", { name: "Increase Screensaver seconds" }),
       ).toBeDisabled();
+    } else if (title === "Radio Cards") {
+      await expect(example.getByRole("radiogroup", { name: "Chore schedule" })).toBeVisible();
+      await control.selectOption({ label: "Playground" });
+      const group = example.getByRole("radiogroup", { name: "Who completes it" });
+      const anyone = group.getByRole("radio", { name: "Anyone" });
+      const everyone = group.getByRole("radio", { name: "Everyone" });
+
+      await expect(anyone).toBeChecked();
+      await anyone.press("ArrowRight");
+      await expect(everyone).toBeFocused();
+      await expect(everyone).toBeChecked();
+      await expect(everyone).toHaveAccessibleDescription("Each person ticks it off");
+
+      const rows = await group
+        .getByRole("radio")
+        .evaluateAll(
+          (cards) => new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
+        );
+
+      expect(rows).toBe(wall ? 1 : 3);
     } else if (title === "Progress") {
       const goal = example.getByRole("progressbar", { name: "Stars toward the zoo trip" });
       await expect(goal).toHaveAttribute("aria-valuetext", "4 of 10");

@@ -245,6 +245,14 @@ standalone box an accessible `label`. Use `CheckboxGroup` with
 `kind: "group"`. Groups return selected values in option order and accept
 `layout: "stacked"` (default) or `layout: "inline"`.
 
+## Radio Cards
+
+Use `RadioCards` in a Field with `kind: "group"`. Pass the current
+`value` or `null` for no selection. Give each option a unique value and
+a label. Update the value in response to `onSelect`. See the
+[Radio Cards guide](design-system/radio-cards.md) for when to show details
+and when to use Select.
+
 ## Chips
 
 See the [Chips guide](design-system/chips.md) for choosing between a filter,
