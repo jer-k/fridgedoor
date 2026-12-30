@@ -14,7 +14,8 @@ Press Escape once to return to the dinner with your edit intact.
 ## When to avoid
 
 Use [Confirm Dialog](confirm-dialog.md) for a single question with two
-choices. Keep a quick edit in the page when there's room for it. If a
+choices. Use a [Sheet](sheet.md) for a longer editor with several related
+fields. Keep a quick edit in the page when there's room for it. If a
 task needs several screens or a link of its own, give it a page.
 
 ## Anatomy and spacing

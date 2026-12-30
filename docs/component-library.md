@@ -415,6 +415,11 @@ text direction. Keep links and controls in `children`.
 
 ## Closing a Dialog or Sheet
 
+Use a [Dialog](design-system/dialog.md) for a focused task and a
+[Sheet](design-system/sheet.md) for a longer editor. Pass `onSubmit` to
+make a Sheet a form, and put its submit button in `actions`. Give each
+Sheet a unique `id` when a component draws more than one.
+
 An outside click or tap requests the same close as Escape. Only the top
 dialog responds. In `ConfirmDialog` this means Cancel, or Keep editing when
 asked to discard a draft. A pending confirmation stays open.

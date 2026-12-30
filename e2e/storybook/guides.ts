@@ -35,6 +35,7 @@ const guides = [
   ["app-components-ui-segmented-control", "Segmented Control"],
   ["app-components-ui-select", "Select"],
   ["app-components-ui-separator", "Separator"],
+  ["app-components-ui-sheet", "Sheet"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -725,6 +726,23 @@ for (const [id, title, preset, result] of guides) {
       await control.selectOption({ label: "With a label" });
       await expect(example.getByText("or", { exact: true })).toBeVisible();
       await expect(divider).toHaveCount(0);
+    } else if (title === "Sheet") {
+      await expect(example.getByRole("button", { name: "See piano lesson" })).toBeVisible();
+      await control.selectOption({ label: "Editor" });
+      await expect(example.getByRole("button")).toHaveCount(1);
+      const trigger = example.getByRole("button", { name: "Edit swim lesson" });
+      const editor = page.getByRole("dialog", { name: "Swim lesson" });
+      const bring = editor.getByRole("textbox", { name: "What to bring" });
+
+      await trigger.press("Enter");
+      await bring.fill("");
+      await editor.getByRole("button", { name: "Save" }).click();
+      await expect(bring).toHaveAccessibleDescription("Write something here before saving.");
+      await bring.fill("Goggles");
+      await bring.press("Enter");
+      await expect(editor).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(example.getByRole("status")).toContainText("saved: 1");
     }
 
     if (title !== "Foundations") {

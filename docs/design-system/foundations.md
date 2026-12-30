@@ -21,6 +21,7 @@ or mark a chore done. Each action needs a different cue.
 | Confirm a removal or discard unsaved changes      | [Confirm Dialog](confirm-dialog.md)       |
 | Enter a due date or pick a day on a calendar      | [Date Input](date-input.md)               |
 | Edit a list without leaving the page              | [Dialog](dialog.md)                       |
+| Work through a task’s details beside the list     | [Sheet](sheet.md)                         |
 | Learn why a list has no items                     | [Empty State](empty-state.md)             |
 | Name a form control and explain what to enter     | [Field](field.md)                         |
 | Compare related items in equal columns            | [Grid](grid.md)                           |
