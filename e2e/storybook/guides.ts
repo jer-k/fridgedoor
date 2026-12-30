@@ -712,6 +712,7 @@ for (const [id, title, preset, result] of guides) {
         const bottom = example.getByRole("combobox", { name: "Bottom start" });
 
         await expect(top).toBeVisible();
+        await expect(bottom).toBeVisible();
         const upper = await top.boundingBox();
         const lower = await bottom.boundingBox();
 
