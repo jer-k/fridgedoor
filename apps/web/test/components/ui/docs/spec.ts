@@ -13,6 +13,7 @@ const guides = new Map([
   ["date-input.md", "app-components-ui-date-input"],
   ["dialog.md", "app-components-ui-dialog"],
   ["empty-state.md", "app-components-ui-empty-state"],
+  ["field.md", "app-components-ui-field"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

@@ -3,7 +3,6 @@ import type { Html } from "effect/ui/html";
 import { Field as KitField } from "effect/ui/kit";
 import { Icon } from "./icon.ts";
 import { circleAlert } from "./icons/circle-alert.ts";
-import "./field.css";
 
 const root = "relative m-0 box-border grid min-w-0 grid-cols-1 content-start gap-1.5 font-sans";
 
@@ -219,8 +218,8 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
           disabled ? "text-muted" : "cursor-pointer text-ink",
           labelHidden === true
             ? "sr-only p-0"
-            : "fd-field-row-label w-full px-0 touch-manipulation select-none tap-transparent",
-          labelHidden !== true && noted && "fd-field-row-label--noted",
+            : "w-full px-0 touch-manipulation select-none tap-transparent",
+          labelHidden !== true && (noted ? "pt-target-label" : "py-target-label"),
         ]
           .filter(Boolean)
           .join(" ");

@@ -256,6 +256,8 @@ empty lists, searches and placement inside a card.
 
 ## Field guidance
 
+See the [Field guide](design-system/field.md) for labels, layout and shared guidance.
+
 Use `invalid: true` when the existing hint already explains what to enter.
 The control exposes its invalid state without an extra error message. Use
 `error` when there is a new message to announce.

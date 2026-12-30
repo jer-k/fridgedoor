@@ -16,6 +16,7 @@ const guides = [
   ["app-components-ui-date-input", "Date Input"],
   ["app-components-ui-dialog", "Dialog"],
   ["app-components-ui-empty-state", "Empty State"],
+  ["app-components-ui-field", "Field"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -67,7 +68,7 @@ for (const [id, title, preset, result] of guides) {
     const guide = page.locator(".orchard-guide");
     const canvas = guide.locator(".sbdocs-preview");
     const example = canvas.locator(".effect-story");
-    const control = guide.getByRole("combobox");
+    const control = guide.getByRole("combobox", { name: "preset" });
 
     await expect(guide.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expect(example).toHaveAttribute("data-density", wall ? "wall" : "standard");
@@ -238,6 +239,21 @@ for (const [id, title, preset, result] of guides) {
       await control.selectOption({ label: "Title only" });
       await expect(example.getByText("No reminders due")).toBeVisible();
       await expect(example.getByRole("button")).toHaveCount(0);
+    } else if (title === "Field") {
+      await expect(example.getByRole("textbox", { name: "Cooking notes Optional" })).toBeVisible();
+      await control.selectOption({ label: "Hint and error" });
+      const dinner = example.getByRole("textbox", { name: "Dinner name" });
+
+      await expect(dinner).toHaveAccessibleDescription(/Shown on the wall.*Give the dinner a name/);
+      await expect(dinner).toHaveAttribute("aria-invalid", "true");
+      await example.getByText("Dinner name", { exact: true }).click();
+      await expect(dinner).toBeFocused();
+      await control.selectOption({ label: "Switch" });
+      const reminder = example.getByRole("switch", { name: "Remind me" });
+
+      await expect(reminder).toBeChecked();
+      await example.getByText("Remind me", { exact: true }).click();
+      await expect(reminder).not.toBeChecked();
     } else if (title === "Dialog") {
       await expect(example.getByRole("button", { name: "Rename list" })).toBeVisible();
       await control.selectOption({ label: "Nested dialog" });

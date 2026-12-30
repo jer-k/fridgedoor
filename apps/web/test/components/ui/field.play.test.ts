@@ -36,3 +36,28 @@ describe("Field beside a real Switch and Checkbox", () => {
     );
   }
 });
+
+describe("Independent fields", () => {
+  it.effect("edits one answer without changing the adjacent input", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(FieldCases.pair);
+
+      yield* play.type(role("textbox", { name: "Dinner name" }), "Tacos");
+      yield* play.expect(role("textbox", { name: "Dinner name" })).toHaveValue("Tacos");
+      yield* play.expect(role("textbox", { name: "Dessert" })).toHaveValue("Pie");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("checks only the selected row", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(FieldCases.rows);
+      const bag = role("checkbox", { name: "Pack school bag" });
+
+      yield* play.click(bag);
+      yield* play.expect(bag).toHaveAttribute("aria-checked", "true");
+      yield* play
+        .expect(role("checkbox", { name: "Set the table" }))
+        .toHaveAttribute("aria-checked", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+});
