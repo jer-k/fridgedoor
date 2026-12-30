@@ -40,6 +40,7 @@ const guides = new Map([
   ["textarea.md", "app-components-ui-textarea"],
   ["time-input.md", "app-components-ui-time-input"],
   ["toast.md", "app-components-ui-toast"],
+  ["toolbar.md", "app-components-ui-toolbar"],
 ]);
 
 const base = "https://github.com/jer-k/fridgedoor/blob/main/docs/design-system/";

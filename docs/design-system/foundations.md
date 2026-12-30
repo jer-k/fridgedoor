@@ -54,6 +54,7 @@ or mark a chore done. Each action needs a different cue.
 | Pick a form value from a list                     | [Select](select.md)                       |
 | Change the order or view of the same items        | [Segmented Control](segmented-control.md) |
 | Open a different panel on the same page           | [Tabs](tabs.md)                           |
+| Change and move through one view                  | [Toolbar](toolbar.md)                     |
 
 **Tabs or Segmented Control?** Use Tabs to choose **which list** is open
 (Groceries or Errands). Use [Segmented Control](segmented-control.md)

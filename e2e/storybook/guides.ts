@@ -43,6 +43,7 @@ const guides = [
   ["app-components-ui-textarea", "Textarea"],
   ["app-components-ui-time-input", "Time Input"],
   ["app-components-ui-toast", "Toast", "Tones", "Plain toast"],
+  ["app-components-ui-toolbar", "Toolbar", "Start and end", "Previous"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
