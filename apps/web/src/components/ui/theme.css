@@ -89,6 +89,8 @@
   --spacing-3xlarge: 3rem;
   --spacing-target: var(--fd-orchard-target-size);
   --spacing-target-label: max(0px, (--theme(--spacing-target) - 1lh) / 2);
+  --spacing-calendar-week: calc(7 * --theme(--spacing-target));
+  --spacing-calendar-grid: calc(6 * --theme(--spacing-target) + 8 * var(--fd-ui-spacing));
   --spacing-avatar-small: max(1.75em, 2.4 * var(--fd-ui-text-caption));
   --spacing-avatar-medium: calc(
     var(--fd-orchard-target-size) + max(0px, 56 / 22 * (var(--fd-ui-text-body) - 1.375rem))

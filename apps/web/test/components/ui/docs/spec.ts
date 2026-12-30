@@ -10,6 +10,7 @@ const guides = new Map([
   ["chips.md", "app-components-ui-chips"],
   ["color-picker.md", "app-components-ui-color-picker"],
   ["confirm-dialog.md", "app-components-ui-confirm-dialog"],
+  ["date-input.md", "app-components-ui-date-input"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

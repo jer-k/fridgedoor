@@ -13,6 +13,7 @@ const guides = [
   ["app-components-ui-chips", "Chips", "Filtering a list", "Set the table"],
   ["app-components-ui-color-picker", "Color Picker"],
   ["app-components-ui-confirm-dialog", "Confirm Dialog"],
+  ["app-components-ui-date-input", "Date Input"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -202,6 +203,27 @@ for (const [id, title, preset, result] of guides) {
       await expect(question).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(example.getByRole("status")).toHaveText("Confirmed: 0, cancelled: 1");
+    } else if (title === "Date Input") {
+      await expect(example.getByRole("textbox", { name: "Visit date" })).toBeVisible();
+      await control.selectOption({ label: "Six-week month" });
+      await expect(example.getByRole("textbox")).toHaveValue("08/15/2026");
+      const trigger = example.getByRole("button", { name: "Choose date for Camp date" });
+      const popup = page.getByRole("dialog", { name: "Camp date" });
+
+      await trigger.press("Enter");
+      await expect(popup.getByRole("button", { name: /August 15, 2026/ })).toBeFocused();
+      const height = await popup.evaluate((node) => node.clientHeight);
+      const next = popup.getByRole("button", { name: "Next month" });
+      await popup.getByRole("button", { name: "Previous month" }).press("Enter");
+      await expect(popup.getByRole("grid", { name: "July 2026" })).toBeVisible();
+      await expect(popup).toHaveJSProperty("clientHeight", height);
+      await next.press("Enter");
+      await expect(popup.getByRole("grid", { name: "August 2026" })).toBeVisible();
+      await next.press("Enter");
+      await expect(popup.getByRole("grid", { name: "September 2026" })).toBeVisible();
+      await popup.getByRole("button", { name: /September 8, 2026/ }).click();
+      await expect(example.getByRole("textbox")).toHaveValue("09/08/2026");
+      await expect(trigger).toBeFocused();
     } else if (title === "Card") {
       await example
         .getByRole("region", { name: "Tonight", exact: true })

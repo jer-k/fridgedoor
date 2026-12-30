@@ -3,7 +3,6 @@ import { UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
-import { Card } from "../../../src/components/ui/card.ts";
 import {
   DateInput,
   DateDraft,
@@ -12,10 +11,10 @@ import {
 } from "../../../src/components/ui/date-input.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./date-input.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Day = Schema.NullOr(Schema.String);
 
@@ -32,7 +31,7 @@ const Message = UiSchema.TaggedEnum({
 
 type Message = typeof Message.Type;
 
-const exampleProps = Schema.Struct({
+export const dateInputExampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.optional(Day),
   today: Schema.optional(Schema.String),
@@ -54,7 +53,7 @@ const fillers = ["Who is going", "Where to", "What to bring", "Who drives", "Sna
 
 export const DateInputExample = Html.component({
   name: "DateInputExample",
-  props: exampleProps,
+  props: dateInputExampleProps,
   model: Schema.Struct({
     startDraft: DateDraft,
     endDraft: DateDraft,
@@ -155,8 +154,11 @@ export const DateInputExample = Html.component({
     const log = h.p.class("sr-only").attr("role", "log").children(JSON.stringify(model.sent));
 
     if (layout === "pair") {
-      return h.div.class("fd-showcase-narrow fd-date-input-cases__narrow").children(
-        h.div.class("fd-date-input-cases__pair").children(
+      return h.div
+        .class(
+          "grid w-full max-w-80 min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--fd-orchard-target-size)+6.6em)),1fr))] gap-2",
+        )
+        .children(
           first,
           date(
             "end",
@@ -165,13 +167,12 @@ export const DateInputExample = Html.component({
             (value) => Message.ChangedEnd({ value }),
             day ?? undefined,
           ),
-        ),
-      );
+        );
     }
 
     if (layout === "form") {
       return h.form
-        .class("fd-date-input-cases__form")
+        .class("grid gap-3")
         .on("submit", Message.Submitted(), { preventDefault: true })
         .children(
           first,
@@ -216,7 +217,7 @@ export const DateInputExample = Html.component({
     }
 
     return h.div
-      .class(layout === "narrow" ? "fd-showcase-narrow fd-date-input-cases__narrow" : "")
+      .class(layout === "narrow" ? "w-full max-w-80 min-w-0" : "min-w-0")
       .attr("dir", layout === "rtl" ? "rtl" : "ltr")
       .children(first, log);
   },
@@ -269,31 +270,39 @@ export const DateInputShowcase = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const show = (key: keyof typeof dateInputExamples) =>
+    const show = (key: keyof typeof dateInputExamples, heading: string) =>
       h.div
         .key(key)
-        .class("fd-date-input-cases__cell")
-        .children(DateInputExample(h, { key, props: dateInputExamples[key].props }));
+        .class("grid w-full min-w-0 grid-cols-1 self-start gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
+          DateInputExample(h, { key, props: dateInputExamples[key].props }),
+        );
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "Empty and filled", show("filled"), show("empty"), show("hint")),
-      ShowcaseRow(h, "States", show("error"), show("disabled"), show("optional")),
-      ShowcaseRow(h, "Limits and locale", show("limits"), show("british"), show("unreadable")),
-      ShowcaseRow(h, "Side by side and narrow", show("pair"), show("narrow")),
-      ShowcaseRow(h, "Right to left", show("rightToLeft")),
-      ShowcaseRow(h, "Overlays", show("dialog"), show("sheet"), show("lowInDialog")),
-      ShowcaseRow(
-        h,
-        "In a card",
-        h.div.class("fd-date-input-cases__cell").children(
-          Card(h, {
-            title: "Count down to a birthday",
-            headingLevel: 3,
-            children: [show("sixWeeks"), show("leapDay")],
-          }),
-        ),
-      ),
-    );
+    return h.div
+      .class(
+        "mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-5",
+      )
+      .children(
+        show("filled", "Filled"),
+        show("empty", "Empty"),
+        show("hint", "Hint"),
+        show("error", "Error"),
+        show("disabled", "Disabled"),
+        show("optional", "Optional"),
+        show("limits", "Limits"),
+        show("british", "British locale"),
+        show("unreadable", "Invalid stored value"),
+        show("rightToLeft", "Right to left"),
+        show("pair", "Date range"),
+        show("narrow", "Long label"),
+        show("sixWeeks", "Six-week month"),
+        show("leapDay", "Leap year"),
+        show("dialog", "Dialog"),
+        show("sheet", "Sheet"),
+        show("lowInDialog", "Low in dialog"),
+        show("form", "Form validation"),
+      );
   },
 });
 

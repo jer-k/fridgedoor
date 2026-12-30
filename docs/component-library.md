@@ -266,6 +266,9 @@ select to try it.
 
 ## Typed dates
 
+See the [Date Input guide](design-system/date-input.md) for date order,
+range limits and keyboard navigation.
+
 Give each `DateInput` its own `DateDraft` alongside the committed ISO date.
 Start a new editor with `emptyDateDraft`. Keep the draft sent by `onDraft`,
 including through a discard question, and reset it when `onChange` commits

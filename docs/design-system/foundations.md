@@ -18,6 +18,7 @@ or mark a chore done. Each action needs a different cue.
 | Find a group of related items                    | [Card](card.md)                           |
 | Save a change or open an editor                  | [Button](button.md)                       |
 | Confirm a removal or discard unsaved changes     | [Confirm Dialog](confirm-dialog.md)       |
+| Enter a due date or pick a day on a calendar     | [Date Input](date-input.md)               |
 | Turn “Show chores” on or off immediately         | Switch                                    |
 | Include an option when saving a form             | [Checkbox](checkbox.md)                   |
 | Choose several assignees                         | [Checkbox group](checkbox.md)             |

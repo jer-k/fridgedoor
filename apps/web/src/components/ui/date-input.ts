@@ -8,7 +8,6 @@ import { calendar as calendarIcon } from "./icons/calendar.ts";
 import { chevronLeft } from "./icons/chevron-left.ts";
 import { chevronRight } from "./icons/chevron-right.ts";
 import { PickerBox, PickerState } from "./internal/picker-box.ts";
-import "./date-input.css";
 
 const readDate = (text: string | null | undefined): DateTime.Utc | null => {
   if (text === null || text === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
@@ -347,7 +346,7 @@ const monthView = <M>(
       .attr("aria-label", label)
       .children(h.span.class("flex rtl:-scale-x-100").children(Icon(h, { icon, size: 1.25 })));
 
-  return calendar.root(h.div.class("fd-date-calendar")).children(
+  return calendar.root(h.div.class("box-border w-calendar-week max-w-full")).children(
     h.div
       .class("flex items-center justify-between gap-1")
       .children(
@@ -357,7 +356,7 @@ const monthView = <M>(
           .children(month.title),
         stepper(calendar.next, "Next month", chevronRight),
       ),
-    h.div.class("fd-date-weeks").children(
+    h.div.class("h-calendar-grid").children(
       month.grid(h.table.class("m-0 w-full table-fixed border-collapse")).children(
         h.thead.children(
           h.tr.children(
