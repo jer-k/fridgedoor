@@ -36,6 +36,7 @@ or mark a chore done. Each action needs a different cue.
 | Hear an update without moving focus               | [Hidden Text](hidden-text.md)             |
 | Recognize a familiar action or status             | [Icon](icon.md)                           |
 | Enter a name, search term or amount               | [Input](input.md)                         |
+| Write a note or instructions on several lines     | [Textarea](textarea.md)                   |
 | Adjust a whole number in steps                    | [Number Input](number-input.md)           |
 | Open an item or use a separate row action         | [List Row](list-row.md)                   |
 | Offer secondary actions or switch views           | [Menu](menu.md)                           |

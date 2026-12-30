@@ -1,42 +1,4 @@
 @layer utilities {
-  textarea.fd-textarea {
-    --fd-textarea-pad: var(--fd-ui-control-pad-y);
-    --fd-textarea-frame: calc(var(--fd-textarea-pad) * 2 + 2px);
-    padding-block: var(--fd-textarea-pad);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    max-block-size: min(
-      calc(12lh + var(--fd-textarea-frame)),
-      calc((100dvh - var(--keyboard-inset, 0px)) / 2)
-    );
-  }
-
-  textarea.fd-textarea[readonly] {
-    background-color: var(--fd-orchard-tint);
-  }
-
-  @supports (field-sizing: content) {
-    textarea.fd-textarea {
-      field-sizing: content;
-      min-block-size: min(
-        max(
-          var(--fd-ui-control-hit),
-          calc(var(--fd-textarea-rows) * 1lh + var(--fd-textarea-frame))
-        ),
-        calc((100dvh - var(--keyboard-inset, 0px)) / 2)
-      );
-    }
-  }
-
-  @supports (animation-timeline: scroll()) and (not (font: -apple-system-body)) {
-    textarea.fd-textarea {
-      overflow-y: hidden;
-      overscroll-behavior: auto;
-      animation: fd-textarea-overflow linear both;
-      animation-timeline: scroll(self);
-    }
-  }
-
   @keyframes fd-textarea-overflow {
     from,
     to {

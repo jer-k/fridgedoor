@@ -40,6 +40,7 @@ const guides = [
   ["app-components-ui-switch", "Switch"],
   ["app-components-ui-tabs", "Tabs"],
   ["app-components-ui-text", "Text"],
+  ["app-components-ui-textarea", "Textarea"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -187,6 +188,30 @@ for (const [id, title, preset, result] of guides) {
           `./?path=/docs/${guideId}--guide`,
         );
       }
+    } else if (title === "Textarea") {
+      await control.selectOption({ label: "One row" });
+      const oneRow = example.getByRole("textbox", { name: "Cooking step" });
+      const oneRowHeight = await oneRow.evaluate((node) => node.clientHeight);
+
+      await control.selectOption({ label: "Grown" });
+      const grown = example.getByRole("textbox", { name: "Add items" });
+      const grownHeight = await grown.evaluate((node) => node.clientHeight);
+
+      expect(grownHeight).toBeGreaterThan(oneRowHeight);
+
+      await control.selectOption({ label: "Pasted list" });
+      const capped = example.getByRole("textbox", { name: "Pasted items" });
+
+      const dimensions = await capped.evaluate((node) => ({
+        clientHeight: node.clientHeight,
+        scrollHeight: node.scrollHeight,
+      }));
+
+      expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
+
+      await capped.focus();
+      await capped.press("ControlOrMeta+End");
+      await expect.poll(() => capped.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     } else if (preset !== undefined) {
       await control.selectOption({ label: preset });
       await expect(example.getByText(result, { exact: true })).toBeVisible();
