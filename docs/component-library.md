@@ -122,6 +122,9 @@ On a submit button, use `controls` to name a mounted panel that submitting
 will focus, such as the current recipe when a save needs review. Remove
 the reference once the panel closes.
 
+See the [Input guide](design-system/input.md) for keyboard choices,
+read-only values and validation.
+
 Use `Input` with `kind: "numeric"` to request a whole-number keypad for
 fields such as portions and prep minutes. Use `decimal` for amounts with a
 fraction. Both keep the exact text, including an empty draft, leading zeros

@@ -3,9 +3,8 @@ import type { Html } from "effect/ui/html";
 import { Input as KitInput, type InputElement } from "effect/ui/kit";
 import type { FieldControl } from "./field.ts";
 import { controlClasses } from "./internal/control-look.ts";
-import "./input.css";
 
-const classes = `fd-input block text-ellipsis placeholder:text-muted placeholder:opacity-100 ${controlClasses}`;
+const classes = `block text-ellipsis placeholder:text-muted placeholder:opacity-100 autofill-surface ${controlClasses}`;
 
 const identifier = {
   autocapitalize: "none",
@@ -133,7 +132,7 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
   const enterKey = options.enterKey ?? kind.enterKey;
 
   let bare: InputElement<M> = field
-    .part(h.input.class(classes))
+    .part(h.input.class(classes, kind.type === "search" && "search-decoration-none"))
     .attr("type", kind.type)
     .attr("autocomplete", options.autoComplete ?? "off")
     .attr("autocapitalize", kind.autocapitalize)
@@ -156,7 +155,7 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
 
   const readOnly = options.readOnly === true;
 
-  if (readOnly) bare = bare.attr("readonly", "");
+  if (readOnly) bare = bare.attr("readonly", "").class("read-only:bg-tint");
 
   if (options.formOnly !== undefined) {
     const { name, resetKey } = options.formOnly;

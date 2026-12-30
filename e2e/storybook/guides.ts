@@ -21,6 +21,7 @@ const guides = [
   ["app-components-ui-heading", "Heading"],
   ["app-components-ui-hidden-text", "Hidden Text"],
   ["app-components-ui-icon", "Icon"],
+  ["app-components-ui-input", "Input"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -287,6 +288,18 @@ for (const [id, title, preset, result] of guides) {
       await expect(heading).toHaveCSS("outline-style", "solid");
       await control.selectOption({ label: "Long wrapping" });
       await expect(example.getByRole("heading", { level: 2 })).toBeVisible();
+    } else if (title === "Input") {
+      await control.selectOption({ label: "Search" });
+      const search = example.getByRole("searchbox", { name: "Search recipes" });
+
+      await search.fill("tacos");
+      await expect(search).toHaveValue("tacos");
+      await control.selectOption({ label: "Read only" });
+      const link = example.getByRole("textbox", { name: "Recipe link" });
+
+      await expect(link).toHaveValue("https://example.com/tacos");
+      await expect(link).toBeEnabled();
+      await expect(link).not.toBeEditable();
     } else if (title === "Icon") {
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();
       await expect(example.getByText("shopping-cart", { exact: true })).toBeVisible();

@@ -182,6 +182,21 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+@utility search-decoration-none {
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    appearance: none;
+  }
+}
+
+@utility autofill-surface {
+  &:autofill {
+    box-shadow: inset 0 0 0 100vmax var(--fd-orchard-surface);
+    caret-color: var(--fd-orchard-ink);
+    -webkit-text-fill-color: var(--fd-orchard-ink);
+  }
+}
+
 @layer theme {
   :where(:root, [data-density="standard"]) {
     --fd-ui-spacing: 0.25rem;

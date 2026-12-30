@@ -18,6 +18,7 @@ const guides = new Map([
   ["heading.md", "app-components-ui-heading"],
   ["hidden-text.md", "app-components-ui-hidden-text"],
   ["icon.md", "app-components-ui-icon"],
+  ["input.md", "app-components-ui-input"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

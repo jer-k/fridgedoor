@@ -8,6 +8,8 @@ test("a box that turns read-only during a save keeps focus and caret, then takes
 
   const box = page.getByRole("textbox", { name: "Dinner name" });
 
+  const surface = await box.evaluate((node) => getComputedStyle(node).backgroundColor);
+
   await box.click();
   await box.press("End");
   await box.press("ArrowLeft");
@@ -15,6 +17,7 @@ test("a box that turns read-only during a save keeps focus and caret, then takes
   await box.press("Enter");
   await expect(box).not.toBeEditable();
   await expect(box).toBeEnabled();
+  await expect(box).not.toHaveCSS("background-color", surface);
   await page.keyboard.type("zz");
   await page.keyboard.press("Delete");
   await expect(box).toHaveValue("Sheet-pan chicken");
@@ -23,6 +26,7 @@ test("a box that turns read-only during a save keeps focus and caret, then takes
 
   await box.press("Enter");
   await expect(box).toBeEditable();
+  await expect(box).toHaveCSS("background-color", surface);
   await page.keyboard.type("!");
   await expect(box).toHaveValue("Sheet-pan chick!en");
 });

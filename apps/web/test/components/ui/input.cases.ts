@@ -2,11 +2,10 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Card } from "../../../src/components/ui/card.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Input, inputKinds } from "../../../src/components/ui/input.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./input.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({
   UpdatedValue: { value: Schema.String },
@@ -14,7 +13,7 @@ const Message = UiSchema.TaggedEnum({
   ToggledSaving: {},
 });
 
-const exampleProps = Schema.Struct({
+export const inputExampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.optional(Schema.String),
   kind: Schema.optional(Schema.Literals(inputKinds)),
@@ -36,7 +35,7 @@ const exampleProps = Schema.Struct({
 
 export const InputExample = Html.component({
   name: "InputExample",
-  props: exampleProps,
+  props: inputExampleProps,
   model: Schema.Struct({
     typed: Schema.NullOr(Schema.String),
     cook: Schema.String,
@@ -56,7 +55,12 @@ export const InputExample = Html.component({
     const first = Field(h, {
       key: "first",
       label,
-      hint,
+      hint:
+        save === true
+          ? model.saving
+            ? "Saving… Press Enter to finish."
+            : "Press Enter to simulate saving."
+          : hint,
       error,
       optional,
       disabled,
@@ -80,13 +84,14 @@ export const InputExample = Html.component({
     });
 
     if (save === true) {
-      return h.form.on("submit", Message.ToggledSaving()).children(first);
+      return h.form
+        .attr("aria-label", "Simulate saving a meal")
+        .on("submit", Message.ToggledSaving())
+        .children(first);
     }
 
     if (pair !== true) {
-      return h.div
-        .class(narrow === true ? "fd-showcase-narrow fd-input-cases__narrow" : "")
-        .children(first);
+      return h.div.class(narrow === true ? "fd-showcase-narrow items-stretch" : "").children(first);
     }
 
     const second = Field(h, {
@@ -102,8 +107,8 @@ export const InputExample = Html.component({
     });
 
     return h.div
-      .class("fd-showcase-narrow fd-input-cases__narrow")
-      .children(h.div.class("fd-input-cases__pair").children(first, second));
+      .class("fd-showcase-narrow items-stretch")
+      .children(h.div.class("grid min-w-0 grid-cols-2 gap-3").children(first, second));
   },
 });
 
@@ -116,10 +121,19 @@ export const inputExamples = {
   formOnly: { props: { label: "Pairing code", formOnly: true, hint: "Enter a sample code." } },
   filled: { props: filled },
   hint: { props: { ...filled, hint: "Shown on the wall" } },
-  error: { props: { ...dinner, error: "Give the dinner a name" } },
+  error: { props: { label: "Recipe title", error: "Give the recipe a title" } },
   disabled: { props: { ...dinner, disabled: true } },
-  disabledFilled: { props: { ...filled, disabled: true } },
-  optional: { props: { ...dinner, optional: true } },
+  disabledFilled: { props: { ...filled, disabled: true, hint: "Disabled" } },
+  required: { props: { label: "Household name", required: true } },
+  maxLength: {
+    props: {
+      label: "Shopping list",
+      value: "School lunches",
+      maxLength: 24,
+      hint: "Up to 24 characters",
+    },
+  },
+  optional: { props: { label: "Cook", placeholder: "Jules", optional: true } },
   labelHidden: { props: { ...dinner, labelHidden: true } },
   search: { props: { label: "Search recipes", kind: "search", placeholder: "Tacos" } },
   email: { props: { label: "Email", kind: "email", placeholder: "sam@example.com" } },
@@ -128,12 +142,32 @@ export const inputExamples = {
   },
   password: { props: { label: "Household password", kind: "password", value: "correct horse" } },
   readOnly: {
-    props: { label: "Recipe link", value: "https://example.com/tacos", readOnly: true },
+    props: {
+      label: "Recipe link",
+      value: "https://example.com/tacos",
+      readOnly: true,
+      hint: "Read only",
+    },
   },
-  saving: { props: { ...filled, save: true, enterKey: "done" } },
+  saving: {
+    props: {
+      label: "Dinner name",
+      value: "Sheet-pan chicken",
+      save: true,
+      enterKey: "done",
+    },
+  },
   numeric: { props: { label: "Portions", kind: "numeric", placeholder: "4" } },
   decimal: { props: { label: "Weekly amount", kind: "decimal", placeholder: "12.50" } },
   negative: { props: { label: "Balance change", kind: "decimal", value: "-12.50" } },
+  keyboardDone: { props: { ...filled, enterKey: "done" } },
+  keyboardNext: { props: { label: "First name", value: "Kit", enterKey: "next" } },
+  keyboardSearch: {
+    props: { label: "Search recipes", kind: "search", placeholder: "Tacos", enterKey: "search" },
+  },
+  keyboardSend: {
+    props: { label: "Quick reply", value: "Dinner is ready", enterKey: "send" },
+  },
   long: {
     props: {
       label: "Dinner name",
@@ -166,44 +200,36 @@ export const InputShowcase = Html.component({
     const show = (key: keyof typeof inputExamples) =>
       h.div
         .key(key)
-        .class("fd-input-cases__cell")
+        .class("min-w-0")
         .children(InputExample(h, { key, props: inputExamples[key].props }));
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "Empty and filled", show("empty"), show("filled"), show("hint")),
-      ShowcaseRow(
-        h,
-        "States",
-        show("error"),
-        show("disabled"),
-        show("disabledFilled"),
-        show("optional"),
-        show("labelHidden"),
-        show("readOnly"),
-      ),
-      ShowcaseRow(h, "Kinds", show("search"), show("email"), show("url"), show("password")),
-      ShowcaseRow(h, "Read on submit", show("formOnly")),
-      ShowcaseRow(h, "Amounts", show("numeric"), show("decimal"), show("negative")),
-      ShowcaseRow(
-        h,
-        "Long, right to left and side by side",
-        show("long"),
-        show("unbroken"),
-        show("rightToLeft"),
-        show("pair"),
-      ),
-      ShowcaseRow(
-        h,
-        "In a card",
-        h.div.class("fd-input-cases__cell").children(
-          Card(h, {
-            title: "Add a recipe",
-            headingLevel: 3,
-            children: [InputExample(h, { key: "card", props: inputExamples.filled.props })],
-          }),
+    const section = (title: string, ...keys: ReadonlyArray<keyof typeof inputExamples>) =>
+      h.section
+        .class("grid min-w-0 grid-cols-1 gap-3")
+        .children(
+          Heading(h, { level: 3, size: "subtitle", children: [title] }),
+          h.div
+            .class(
+              "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] items-start gap-4",
+            )
+            .children(...keys.map(show)),
+        );
+
+    return h.div
+      .class("mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-6")
+      .children(
+        section(
+          "Everyday fields",
+          "required",
+          "filled",
+          "optional",
+          "maxLength",
+          "formOnly",
+          "error",
         ),
-      ),
-    );
+        section("Input kinds", "search", "email", "url", "password", "numeric", "decimal"),
+        section("Availability", "disabledFilled", "readOnly", "saving"),
+      );
   },
 });
 
