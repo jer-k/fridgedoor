@@ -11,8 +11,8 @@ visual hierarchy. Two headings can share a level and look different.
 
 ## When to avoid
 
-Let PageHeader supply the page title. Give a [Card](card.md) or Section
-its own title so the component can name its region and align any action.
+Let PageHeader supply the page title. Give a [Card](card.md) or
+[Section](section.md) its own title so the component can name its region and align any action.
 Use a [Field](field.md) label to name a form control.
 
 ## Anatomy and spacing

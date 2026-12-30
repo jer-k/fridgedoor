@@ -28,6 +28,7 @@ const guides = new Map([
   ["progress.md", "app-components-ui-progress"],
   ["radio-cards.md", "app-components-ui-radio-cards"],
   ["row.md", "app-components-ui-row"],
+  ["section.md", "app-components-ui-section"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

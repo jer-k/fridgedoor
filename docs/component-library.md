@@ -455,6 +455,7 @@ type stays the same. Button text follows the control sizes above.
 
 See [Page](design-system/page.md) for column widths and spacing between sections.
 Use [Page Header](design-system/page-header.md) for the page’s title and main actions.
+Use [Section](design-system/section.md) for related cards with a shared title and optional action.
 Choose [Heading](design-system/heading.md) levels from the page outline.
 Use the default size for a group and `subtitle` for a larger section heading.
 

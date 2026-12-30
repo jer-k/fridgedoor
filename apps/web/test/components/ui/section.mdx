@@ -1,0 +1,9 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./section.stories";
+import source from "../../../../../docs/design-system/section.md?raw";
+import Guide from "./docs/guide.mdx";
+import { spec } from "./docs/spec";
+
+<Meta of={Stories} name="Guide" />
+
+<Guide page={spec(source)} story={Stories.Section} control="preset" />

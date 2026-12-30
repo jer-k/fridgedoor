@@ -31,6 +31,7 @@ const guides = [
   ["app-components-ui-progress", "Progress"],
   ["app-components-ui-radio-cards", "Radio Cards"],
   ["app-components-ui-row", "Row"],
+  ["app-components-ui-section", "Section"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -406,6 +407,25 @@ for (const [id, title, preset, result] of guides) {
         );
 
       expect(rows).toBe(wall ? 1 : 3);
+    } else if (title === "Section") {
+      await expect(example.getByRole("region", { name: "Leftovers" })).toBeVisible();
+      await control.selectOption({ label: "Long title" });
+      const heading = example.getByRole("heading", { name: /Chores for the long holiday/ });
+      const add = example.getByRole("button", { name: "Add chore" });
+
+      await expect(add).toBeVisible();
+      const titleBox = await heading.boundingBox();
+      const actionBox = await add.boundingBox();
+
+      if (!titleBox || !actionBox) throw new Error("Missing section heading or action");
+      expect(actionBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+      await control.selectOption({ label: "Playground" });
+      const recipes = example.getByRole("region", { name: "Recipes", exact: true });
+
+      await expect(recipes.getByRole("heading", { level: 2, name: "Recipes" })).toBeVisible();
+      await expect(recipes.getByText("24 saved")).toBeVisible();
+      await recipes.getByRole("button", { name: "Add recipe" }).click();
+      await expect(example.getByRole("status")).toHaveText("Presses: 1");
     } else if (title === "Row") {
       const remove = example.getByRole("button", { name: "Remove from this week" });
 

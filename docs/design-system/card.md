@@ -10,7 +10,7 @@ roster so the names and actions line up. Compare **Long title** and
 
 ## When to avoid
 
-Use a Section to organize several cards and a List for repeated items.
+Use a [Section](section.md) to organize several cards and a List for repeated items.
 Keep actions on a [Button](button.md) or link. Tapping the card background
 should leave the screen unchanged.
 

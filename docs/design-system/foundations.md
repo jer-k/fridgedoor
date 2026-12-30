@@ -26,6 +26,7 @@ or mark a chore done. Each action needs a different cue.
 | Keep a label beside its action when space allows  | [Row](row.md)                             |
 | Arrange a page header and sections in one column  | [Page](page.md)                           |
 | Name a page and group its main actions            | [Page Header](page-header.md)             |
+| Group related cards under one title               | [Section](section.md)                     |
 | Find a section by name                            | [Heading](heading.md)                     |
 | Hear an update without moving focus               | [Hidden Text](hidden-text.md)             |
 | Recognize a familiar action or status             | [Icon](icon.md)                           |

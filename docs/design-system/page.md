@@ -6,7 +6,7 @@ Page puts a header and a series of sections in one column. Its width can follow 
 
 - Choose **Full width** for a planner or list that benefits from more room.
 - Choose **Reading width** for a settings form or instructions. The column stays centered on larger displays.
-- Start with a [Page Header](page-header.md). Pass each section as a separate child so Page can space them evenly.
+- Start with a [Page Header](page-header.md). Pass each [Section](section.md) as a separate child so Page can space them evenly.
 
 ## When to avoid
 
