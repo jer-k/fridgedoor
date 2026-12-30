@@ -47,23 +47,19 @@ export const Progress = <M>(h: Html.H<M>, options: ProgressOptions): View.Elemen
               .class(
                 options.labelHidden && options.valueHidden
                   ? "contents"
-                  : "flex items-baseline justify-between gap-3",
+                  : "flex flex-wrap items-baseline gap-x-3 gap-y-1",
               )
               .children(
                 progress
                   .label(
                     h.span.class(
-                      options.labelHidden === true
-                        ? "sr-only"
-                        : "min-w-0 flex-1 text-ink wrap-break-word",
+                      options.labelHidden === true ? "sr-only" : "min-w-0 text-ink wrap-anywhere",
                     ),
                   )
                   .children(label),
                 options.valueHidden !== true &&
                   progress.value(
-                    h.span.class(
-                      "ms-auto max-w-3/4 shrink-0 text-end text-muted tabular-nums wrap-break-word",
-                    ),
+                    h.span.class("ms-auto min-w-0 text-end text-muted tabular-nums wrap-anywhere"),
                   ),
               ),
             progress

@@ -391,11 +391,30 @@ for (const [id, title, preset, result] of guides) {
       await expect(goal).toHaveAttribute("aria-valuetext", "6 of 10");
       await expect(goal).toHaveAttribute("aria-valuenow", "6");
 
+      const bounds = (captions: Element[]) =>
+        captions.map((caption) => {
+          const { top, bottom } = caption.getBoundingClientRect();
+
+          return { top, bottom };
+        });
+
+      const long = example.getByRole("progressbar", { name: /^Stars Alexandria/ });
+
+      const [label, value] = await long
+        .getByText(/^Stars Alexandria|^1,250 of 2,000 stars$/)
+        .evaluateAll(bounds);
+
+      if (!label || !value) throw new Error("Missing long progress captions");
+      expect(value.top).toBeGreaterThanOrEqual(label.bottom);
+
       await control.selectOption({ label: "Playground" });
-      await expect(example.getByRole("progressbar", { name: "Chores done" })).toHaveAttribute(
-        "aria-valuetext",
-        "3 of 5",
-      );
+      const short = example.getByRole("progressbar", { name: "Chores done" });
+      await expect(short).toHaveAttribute("aria-valuetext", "3 of 5");
+
+      const [chores, count] = await short.getByText(/^(Chores done|3 of 5)$/).evaluateAll(bounds);
+
+      if (!chores || !count) throw new Error("Missing short progress captions");
+      expect(count.top).toBeCloseTo(chores.top, 0);
     } else if (title === "Popover") {
       await expect(example.getByText("Inside a sheet", { exact: true })).toBeVisible();
       await control.selectOption({ label: "Checkboxes" });

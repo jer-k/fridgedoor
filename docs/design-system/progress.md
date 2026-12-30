@@ -14,7 +14,7 @@ Use Progress to show how much of a known total someone has completed. A count su
 
 ## Anatomy and spacing
 
-The label and value share a baseline with a 12px gap. The value sits at the trailing edge. Both can wrap. The rounded track sits 6px below the captions and is 8px tall at the default text size.
+When the label and value fit side by side, they share a baseline with at least 12px between them. Otherwise the value moves 4px below the label, still aligned to the trailing edge. Each can wrap across the full width. The rounded track sits 6px below the captions and is 8px tall at the default text size.
 
 The fill starts at the leading edge, including in right-to-left layouts. Zero leaves the track empty. Even a small positive value shows at least the width of the rounded end, so keep the exact count visible when small differences matter.
 
