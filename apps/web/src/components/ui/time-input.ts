@@ -8,7 +8,7 @@ import { Icon } from "./icon.ts";
 import { clock as clockIcon } from "./icons/clock.ts";
 import { controlClasses } from "./internal/control-look.ts";
 import { TrackPickerRoot } from "./internal/picker-box.ts";
-import { popupPositioner, popupRoot, popupSpacing, popupSurface } from "./internal/popup-look.ts";
+import { pickerSurface, popupPositioner, popupRoot, popupSpacing } from "./internal/popup-look.ts";
 import "./time-input.css";
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -461,7 +461,7 @@ const view = <M>(
         popover.portal(h.div)?.children(
           popover.positioner(h.div.class(popupPositioner)).children(
             popover
-              .popup(h.div.class(`${popupSurface} fd-time-popup w-max rounded-control p-1`))
+              .popup(h.div.class(`${pickerSurface} flex flex-col`))
               .attr("aria-label", field.label)
               .attr("data-swipe-ignore", "")
               .children(
@@ -477,7 +477,7 @@ const view = <M>(
                   parts.clearable &&
                     h.div
                       .key("clear")
-                      .class("grid flex-1")
+                      .class("grid flex-auto")
                       .children(
                         Button(h, {
                           label: "Clear",
@@ -487,7 +487,7 @@ const view = <M>(
                       ),
                   h.div
                     .key("done")
-                    .class("grid flex-1")
+                    .class("grid flex-auto")
                     .children(
                       Button(h, {
                         label: "Done",

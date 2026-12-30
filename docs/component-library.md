@@ -293,6 +293,10 @@ both the offset and edge clearance. Use `shadow-popup` to distinguish the
 popup from a card of the same color. `Dialog`, `ConfirmDialog`, `Sheet` and
 `Toast` keep `shadow-panel`.
 
+`Menu` and `Popover` cap their width at 20rem. `Select` can match a wider
+trigger. `DateInput` and `TimeInput` size to their calendar or time columns
+and actions. All five stay within the space available on screen.
+
 A `Menu` can show which of a few values is current, beside its actions. The
 `title` names the group, and `titleHidden` keeps it from being drawn. The
 current choice has a check at its end, and picking it again only closes the

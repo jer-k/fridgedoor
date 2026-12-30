@@ -24,10 +24,11 @@ Give the field a visible label such as “Due date”. The calendar button
 sits inside the trailing edge of the field. Put a hint or correction below
 the box so it stays visible while someone types.
 
-The calendar opens 8px from its trigger when space permits. Seven columns
-share the available width. The grid reserves six weeks so a shorter
-month leaves space below its last row. Long month names can wrap above
-the grid.
+The calendar opens 8px from its trigger when space permits. It fits seven
+44px days at standard density or seven 56px days on a wall, plus padding
+and borders. On narrow screens the columns share the available width.
+The grid reserves six weeks so a shorter month leaves space below its
+last row. Long month names can wrap above the grid.
 
 ## Variants and states
 

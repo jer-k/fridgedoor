@@ -1,10 +1,4 @@
 @layer utilities {
-  .fd-popup.fd-time-popup {
-    display: flex;
-    flex-direction: column;
-    min-inline-size: min(calc(var(--fd-ui-spacing) * 40), var(--available-width));
-  }
-
   .fd-time-columns {
     display: flex;
     flex: 0 1 auto;

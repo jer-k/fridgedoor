@@ -7,10 +7,10 @@ import { Icon, type IconGlyph } from "../icon.ts";
 import { controlButtonClasses } from "./control-button.ts";
 import { controlClasses } from "./control-look.ts";
 import {
+  pickerSurface,
   popupPositioner,
   popupRoot,
   popupSpacing,
-  popupSurface,
   trackPopupInput,
 } from "./popup-look.ts";
 
@@ -127,7 +127,7 @@ export const PickerBox = <M>(h: Html.H<M>, options: PickerBoxOptions<M>): View.C
         popover.portal(h.div)?.children(
           popover.positioner(h.div.class(popupPositioner)).children(
             popover
-              .popup(h.div.class(`${popupSurface} w-max rounded-control p-1`))
+              .popup(h.div.class(pickerSurface))
               .attr("aria-label", field.label)
               .attr("data-swipe-ignore", "")
               .children(...options.children),

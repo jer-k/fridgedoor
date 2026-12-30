@@ -221,7 +221,11 @@ for (const [id, title, preset, result] of guides) {
       await expect(popup.getByRole("grid", { name: "August 2026" })).toBeVisible();
       await next.press("Enter");
       await expect(popup.getByRole("grid", { name: "September 2026" })).toBeVisible();
-      await popup.getByRole("button", { name: /September 8, 2026/ }).click();
+      await expect(popup).toHaveJSProperty("clientHeight", height);
+      const day = popup.getByRole("button", { name: /September 8, 2026/ });
+
+      if (wall) await expect(day).toHaveCSS("width", "56px");
+      await day.click();
       await expect(example.getByRole("textbox")).toHaveValue("09/08/2026");
       await expect(trigger).toBeFocused();
     } else if (title === "Card") {
