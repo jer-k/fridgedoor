@@ -71,7 +71,7 @@ export const closeToast = (id: string) => ({ _tag: "RequestedClose" as const, id
 
 export const Toasts = ToastProvider;
 
-const card = `rounded-card flex items-start gap-2 py-2 ps-4 pe-2 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
+const card = `@container/toast rounded-card text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
 
 const liveCard = [
   "absolute [inset-inline:0] [inset-block-end:0] z-1 pointer-events-auto [--fd-toast-gap:8px]",
@@ -96,15 +96,26 @@ const viewport = [
   "group/toast-viewport fixed m-0 [block-size:0] [max-inline-size:none] overflow-visible border-0 [background:none] p-0 text-inherit pointer-events-none outline-none",
   "[inset-block-start:auto] [inset-inline-start:auto]",
   "[inset-inline-end:max(1rem,env(safe-area-inset-right))]",
-  "[inset-block-end:calc(var(--fd-toast-clearance,0px)+var(--keyboard-inset,0px)+max(1rem,env(safe-area-inset-bottom)))]",
+  "[--toast-edge:1rem] max-sm:[--toast-edge:12px]",
+  "[--toast-bottom:calc(var(--fd-toast-clearance,0px)+var(--keyboard-inset,0px)+max(var(--toast-edge),env(safe-area-inset-bottom)))]",
+  "[inset-block-end:var(--toast-bottom)]",
+  "[--toast-space:calc(100dvh-var(--toast-bottom)-max(var(--toast-edge),env(safe-area-inset-top))-2px)]",
   "[inline-size:min(calc(var(--fd-ui-spacing)*96),calc(100%_-_2rem))]",
   "[&:focus-visible>[data-toast-root]]:outline-3 [&:focus-visible>[data-toast-root]]:outline-offset-2 [&:focus-visible>[data-toast-root]]:outline-focus",
   "max-sm:[inset-inline:max(12px,env(safe-area-inset-left))_max(12px,env(safe-area-inset-right))]",
-  "max-sm:[inset-block-end:calc(var(--fd-toast-clearance,0px)+var(--keyboard-inset,0px)+max(12px,env(safe-area-inset-bottom)))]",
   "max-sm:[inline-size:auto]",
 ].join(" ");
 
-const dismissButton = `${buttonClasses({ variant: "quiet", disabled: false, pending: false })} min-w-target flex-none p-0`;
+const content = [
+  "box-border grid grid-cols-[minmax(0,1fr)_auto] grid-rows-1 items-start gap-x-2 py-2 ps-4 pe-2",
+  "@max-[13em]/toast:grid-rows-[auto_minmax(0,1fr)] @max-[13em]/toast:items-center @max-[13em]/toast:px-2 @max-[13em]/toast:pt-1",
+].join(" ");
+
+const liveContent = `${content} max-h-(--toast-space)`;
+
+const dismissPosition = "col-start-2 row-start-1";
+
+const dismissButton = `${buttonClasses({ variant: "quiet", disabled: false, pending: false })} min-w-target p-0 ${dismissPosition}`;
 
 const ToastText = <M>(
   h: Html.H<M>,
@@ -120,17 +131,25 @@ const ToastText = <M>(
     options.tone === "loading" ? "motion-safe:animate-spin motion-reduce:animate-busy" : "";
 
   return View.build(
-    h.div.class(`relative min-w-0 grow self-center py-1 wrap-anywhere ${tone ? "ps-8" : ""}`),
+    h.div.class(
+      "flex min-h-0 min-w-0 max-h-full items-start gap-3 self-center py-1 @max-[13em]/toast:contents",
+    ),
     [
       tone !== undefined &&
         h.span
           .key(tone.name)
-          .class(`absolute start-0 top-1 flex h-lh items-center ${tone.color}`)
+          .class(
+            `flex h-lh shrink-0 items-center @max-[13em]/toast:justify-self-start ${tone.color}`,
+          )
           .children(
             h.span.class(`flex ${spin}`).children(Icon(h, { icon: tone.icon, label: tone.name })),
           ),
-      options.title,
-      options.detail,
+      h.div
+        .class(
+          "min-w-0 max-h-full overflow-clip wrap-anywhere data-[swipe-ignore]:overflow-y-auto data-[swipe-ignore]:overscroll-contain focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus @max-[13em]/toast:col-span-full @max-[13em]/toast:row-start-2",
+        )
+        .attr("data-toast-message", "")
+        .children(h.div.children(options.title, options.detail)),
     ],
   );
 };
@@ -145,17 +164,21 @@ const detailText = "m-0 block text-muted";
  */
 export const ToastPreview = <M>(h: Html.H<M>, options: Omit<ToastOptions, "id">): View.Element<M> =>
   View.build(h.div.class(`${card} ${stillCard}`), [
-    ToastText(h, {
-      tone: options.tone,
-      title: View.build(h.span.class(titleText).attr("dir", "auto"), [options.title]),
-      detail:
-        options.detail !== undefined &&
-        View.build(h.span.class(detailText).attr("dir", "auto"), [options.detail]),
-    }),
-    h.span
-      .class("flex min-h-target min-w-target flex-none items-center justify-center text-accent")
-      .attr("aria-hidden", "true")
-      .children(Icon(h, { icon: x })),
+    h.div.class(content).children(
+      ToastText(h, {
+        tone: options.tone,
+        title: View.build(h.span.class(titleText).attr("dir", "auto"), [options.title]),
+        detail:
+          options.detail !== undefined &&
+          View.build(h.span.class(detailText).attr("dir", "auto"), [options.detail]),
+      }),
+      h.span
+        .class(
+          `flex min-h-target min-w-target items-center justify-center text-accent ${dismissPosition}`,
+        )
+        .attr("aria-hidden", "true")
+        .children(Icon(h, { icon: x })),
+    ),
   ]);
 
 const isRtl = (node: Element) =>
@@ -183,6 +206,29 @@ const TrackTextDirection = Mount.makeStream(
     ),
 );
 
+/** Only scrolling messages need a tab stop and their own vertical touch gestures. */
+const watchMessage = (node: HTMLElement) => {
+  const message = node.querySelector<HTMLElement>("[data-toast-message]");
+  const body = message?.firstElementChild;
+  const view = node.ownerDocument.defaultView;
+
+  if (!message || !body || !view) return;
+
+  const sizes = new view.ResizeObserver(() => {
+    const scrolls = message.scrollHeight > message.clientHeight;
+
+    message.toggleAttribute("data-swipe-ignore", scrolls);
+
+    if (scrolls) message.tabIndex = 0;
+    else message.removeAttribute("tabindex");
+  });
+
+  sizes.observe(message);
+  sizes.observe(body);
+
+  return sizes;
+};
+
 const dismissKeys = new Set(["Enter", " ", "Escape"]);
 
 /**
@@ -197,6 +243,7 @@ const TrackToastKeys = Mount.makeStream("TrackToastKeys", { args: {} }, (node: H
         const toast = node.parentElement;
         const viewport = toast?.parentElement;
         const document = node.ownerDocument;
+        const sizes = watchMessage(node);
         const listening = new AbortController();
         const options = { capture: true, signal: listening.signal };
         let keyboard = false;
@@ -222,6 +269,7 @@ const TrackToastKeys = Mount.makeStream("TrackToastKeys", { args: {} }, (node: H
         toast?.addEventListener("pointerdown", () => use(false), options);
 
         return () => {
+          sizes?.disconnect();
           listening.abort();
 
           if (!keyboard) return;
@@ -342,7 +390,7 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
           const draw = (toast: ToastItem) =>
             provider.root({ element: h.div.class(liveCard), toast }).children(
               h.div
-                .class("flex min-w-0 grow items-start gap-2")
+                .class(liveContent)
                 .onMount(TrackToastKeys())
                 .children(
                   ToastText(h, {

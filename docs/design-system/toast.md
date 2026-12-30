@@ -25,11 +25,16 @@ on-screen keyboard and any app bar registered through `--fd-toast-clearance`.
 Below 40rem, the stack fills the available width with at least 12px on each
 side. On wider screens, it is at most 24rem wide with at least 1rem clearance.
 
-Each card uses the overlay surface and card radius. It has 16px at the leading
-edge, 8px at the other edges and an 8px gap between stacked cards. An optional
-status icon aligns with the first line. Title and detail wrap anywhere so a long
-name or address cannot widen the viewport. Dismiss keeps the shared touch target
-at the trailing edge.
+Cards use the overlay surface and card radius, with 8px between cards.
+At the default text size, each card has 16px of leading padding and 8px
+on the other edges. The optional status icon aligns with the first line
+and leaves a 12px gap before the title.
+
+When the card is narrower than 13em at its current text size, the icon and
+Dismiss share the top row. The message uses the full width below them with
+8px of padding on each side. Long words and URLs wrap. If the message still
+exceeds the space above the bottom edge, scroll the text to read the rest.
+Dismiss stays in view and keeps its full touch target.
 
 ## Variants and states
 
@@ -57,6 +62,9 @@ F6 moves focus into the toast region and F6 again returns to the page. Tab moves
 through the cards and Dismiss buttons. Escape closes the focused toast. From the
 region itself it returns to the page. Closing with the keyboard returns focus to
 the next toast, the previous toast or the page without animating focus away.
+
+When a message scrolls, Tab focuses the text so the arrow keys can scroll it.
+On touchscreens, drag the text to read it or swipe from the icon row to dismiss.
 
 Swipe toward the reading direction’s end to dismiss. A phone also accepts a
 downward swipe. The card follows the pointer, then exits in that direction.
