@@ -646,13 +646,14 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   of the Effect UI kit's controls or `Field`. Overlays, behavior and types
   stay allowed. Older files are listed in `kitControlFiles`, which works
   like `rawControlFiles`.
-- `fridgedoor/no-arbitrary-tailwind` allows custom [layout utilities](#layout-utilities)
-  for grid tracks and placement, offsets, translation, dimensions, flex basis
-  and aspect ratio. It rejects arbitrary CSS properties, selectors and visual
-  values such as `p-[13px]`, `text-[17px]` and `bg-[#228855]`. Only
-  `components/ui/` may use child and descendant variants (`*:` and `**:`),
-  `data-[…]:` and `aria-[…]:` variants, or read measured kit variables for
-  layout and transform origin, as in `w-(--anchor-width)`.
+- `fridgedoor/no-arbitrary-tailwind` applies to app source outside
+  `apps/web/src/components/ui/`. Pages, features and other wrappers can use
+  custom [layout utilities](#layout-utilities) for their own geometry.
+  Arbitrary properties, selectors, CSS variables and visual values such as
+  `p-[13px]`, `text-[17px]` and `bg-[#228855]` are rejected there.
+  Inside the component library, prefer Orchard tokens and use Tailwind
+  expressions for details such as popup sizing and scroll shadows.
+  Changes there still need Jeremy’s approval.
 - `fridgedoor/no-library-restyle`: outside `components/ui/`, no chaining onto
   a library component, no `class`, `className` or `style` options, no styling
   inside `part` or on the builder given as `element`, no new `IconGlyph`, and no imports from
