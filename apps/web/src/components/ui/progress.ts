@@ -1,7 +1,6 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Progress as KitProgress } from "effect/ui/kit";
-import "./progress.css";
 
 export type ProgressOptions = {
   /** Tells this bar apart from its siblings. Use a stable name, never a list index. */
@@ -76,7 +75,7 @@ export const Progress = <M>(h: Html.H<M>, options: ProgressOptions): View.Elemen
               .children(
                 h.div
                   .class(
-                    "fd-ui-progress-fill h-full w-full rounded-pill bg-accent ease-out motion-safe:transition-transform motion-safe:duration-250",
+                    "h-full w-full rounded-pill bg-accent ease-out motion-safe:transition-transform motion-safe:duration-250 forced-colors:bg-system-highlight forced-colors:forced-color-adjust-none",
                   )
                   .style({ translate: shift(progress.percentage ?? 0) }),
               ),

@@ -458,7 +458,7 @@ the separate wall sizes of the face, avatar and tap area.
 
 ### Progress captions
 
-Use `Progress` with `valueHidden: true` when nearby text already explains the
+Use [Progress](design-system/progress.md) with `valueHidden: true` when nearby text already explains the
 result, as for a reached reward goal. The bar keeps its numeric value and
 `aria-valuetext`, including custom `valueText`. Set `labelHidden` independently
 when the label also repeats nearby text. With both hidden, only the track

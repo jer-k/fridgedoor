@@ -28,6 +28,7 @@ const guides = [
   ["app-components-ui-page", "Page"],
   ["app-components-ui-page-header", "Page Header"],
   ["app-components-ui-popover", "Popover"],
+  ["app-components-ui-progress", "Progress"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -383,6 +384,18 @@ for (const [id, title, preset, result] of guides) {
       await expect(
         example.getByRole("button", { name: "Increase Screensaver seconds" }),
       ).toBeDisabled();
+    } else if (title === "Progress") {
+      const goal = example.getByRole("progressbar", { name: "Stars toward the zoo trip" });
+      await expect(goal).toHaveAttribute("aria-valuetext", "4 of 10");
+      await example.getByRole("button", { name: "Add stars" }).click();
+      await expect(goal).toHaveAttribute("aria-valuetext", "6 of 10");
+      await expect(goal).toHaveAttribute("aria-valuenow", "6");
+
+      await control.selectOption({ label: "Playground" });
+      await expect(example.getByRole("progressbar", { name: "Chores done" })).toHaveAttribute(
+        "aria-valuetext",
+        "3 of 5",
+      );
     } else if (title === "Popover") {
       await expect(example.getByText("Inside a sheet", { exact: true })).toBeVisible();
       await control.selectOption({ label: "Checkboxes" });

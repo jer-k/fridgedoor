@@ -25,6 +25,7 @@ const guides = new Map([
   ["page.md", "app-components-ui-page"],
   ["page-header.md", "app-components-ui-page-header"],
   ["popover.md", "app-components-ui-popover"],
+  ["progress.md", "app-components-ui-progress"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 
