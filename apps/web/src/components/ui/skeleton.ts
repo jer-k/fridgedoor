@@ -55,7 +55,7 @@ const rows = <M>(h: Html.H<M>, count: number) =>
       .children(
         h.span.class("size-6 shrink-0 rounded-pill bg-fill"),
         h.span
-          .class("flex min-w-0 flex-1 flex-col")
+          .class("flex min-w-0 flex-1 flex-col gap-label-detail")
           .children(
             bar(h, "text-body", widths?.title ?? "w-1/2"),
             bar(h, "text-caption", widths?.detail ?? "w-1/3"),

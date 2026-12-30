@@ -24,7 +24,9 @@ The parent sets the width and supplies any padding or card border. Match the
 number of lines or rows to the space the loaded content will need.
 
 - Text bars occupy one line of body text each. The final bar is shorter.
-- Each row has a round marker, an 8px gap and two bars for the title and detail.
+- Each row leaves 8px between the marker and the text. The two bars use
+  the same 4px gap as the title and detail in a [List Row](list-row.md).
+  A long title or detail can still wrap onto another line when it loads.
 - A block fills the available width and is 8rem tall.
 
 ## Variants and states

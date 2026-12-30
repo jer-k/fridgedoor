@@ -739,6 +739,13 @@ for (const [id, title, preset, result] of guides) {
       await expect(example.getByText("Bins go out tonight.")).toBeVisible();
       await example.getByRole("button", { name: "Load again" }).click();
       await expect(status).toHaveText("Loading announcements");
+      await control.selectOption({ label: "Swap to loaded rows" });
+      await expect(status).toHaveText("Loading chores");
+      const rows = example.getByTestId("swap-rows");
+      const height = await rows.evaluate((node) => node.clientHeight);
+      await example.getByRole("button", { name: "Finish loading" }).click();
+      await expect(rows.getByText("Pack school bag")).toBeVisible();
+      await expect(rows).toHaveJSProperty("clientHeight", height);
     }
 
     if (title !== "Foundations") {
