@@ -1146,7 +1146,7 @@ test("an interrupted context press cannot hide a new reminder on Tasks", async (
   await enableReminders(page, origin);
   const inbox = page.waitForResponse((response) => response.url().includes("/reminders?"));
   await page.goto(origin + "/tasks");
-  const add = page.getByRole("button", { name: "Add task", exact: true });
+  const add = page.getByRole("button", { name: /^Add (first )?task$/ });
   expect((await inbox).ok()).toBe(true);
   await expect(add).toBeEnabled();
 

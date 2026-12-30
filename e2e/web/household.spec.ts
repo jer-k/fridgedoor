@@ -1993,7 +1993,11 @@ test("sets up a household, assigns the first task, completes it and undoes it", 
   await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).tap();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person${density}`);
   await expect(page.getByText("Add your first task", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add first task" }).tap();
+  const first = page.getByRole("button", { name: "Add first task", exact: true });
+  const add = page.getByRole("button", { name: "Add task", exact: true });
+
+  await expect(add).toHaveCount(0);
+  await first.tap();
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(drawer);
   await drawer.getByRole("textbox", { name: "Title" }).fill("Feed the cat");
@@ -2003,6 +2007,9 @@ test("sets up a household, assigns the first task, completes it and undoes it", 
   await expectNoPageOverflow(page);
   await drawer.getByRole("button", { name: "Save task" }).tap();
   await expect(drawer).toHaveCount(0);
+
+  await expect(add).toBeEnabled();
+  await expect(first).toHaveCount(0);
 
   const done = page.getByRole("checkbox", { name: "Mark Feed the cat done for Robin" });
   const undo = page.getByRole("checkbox", { name: "Undo Feed the cat for Robin" });

@@ -198,7 +198,7 @@ test("refetches tasks created while the SSE connection was down", async ({ page,
   try {
     await addHouseholdMember(request);
     await page.goto("/tasks");
-    await expect(page.getByRole("button", { name: "Add task", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Add (first )?task$/ })).toBeEnabled();
 
     const id = randomUUID();
     const title = `Offline chore ${id.slice(0, 8)}`;
@@ -364,7 +364,7 @@ test("creates, edits and deletes a recurring task", async ({ page, request, empt
   const updated = "Fold towels";
   const member = await addHouseholdMember(request, emptyHousehold);
   await page.goto(`${emptyHousehold}/tasks?view=by-person`);
-  await page.getByRole("button", { name: "Add task", exact: true }).tap();
+  await page.getByRole("button", { name: "Add first task", exact: true }).tap();
 
   const task = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(task);
@@ -1941,7 +1941,7 @@ test("returns focus near the edited task and leaves it where the person moved on
 
   for (const [task, next] of [
     [first, second],
-    [second, page.getByRole("button", { name: "Add task", exact: true })],
+    [second, page.getByRole("button", { name: "Add first task", exact: true })],
   ] as const) {
     await task.press("Enter");
     await editor.getByRole("button", { name: "Delete task" }).press("Enter");

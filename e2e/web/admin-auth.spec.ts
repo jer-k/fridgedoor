@@ -137,7 +137,7 @@ test.describe("browser HTTP Basic", () => {
     await finish.tap();
     await expect(page).toHaveURL(installation + "/today?view=by-person");
     await page.getByRole("link", { name: "Tasks", exact: true }).tap();
-    await expect(button("Add task")).toBeEnabled();
+    await expect(button("Add first task")).toBeEnabled();
     await page.getByRole("tab", { name: "My routine" }).tap();
     await expect(button("Jules")).toBeVisible();
     expect(reads).toHaveLength(resumedReads);
