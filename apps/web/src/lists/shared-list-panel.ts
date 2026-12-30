@@ -688,7 +688,7 @@ export const SharedListPanelNoDeps = Html.component({
             ref: ItemsInput,
             value: text,
             rows: 2,
-            placeholder: "Type or paste one item per line",
+            placeholder: "One item per line",
             readOnly: adding || retry !== null,
             onInput: (value) => Message.UpdatedItems({ text: value }),
           }),
