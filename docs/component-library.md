@@ -431,6 +431,9 @@ type stays the same. Button text follows the control sizes above.
 | Standard | 12       | 14      | 14    | 16    | 20      | 24       | 36    | 56      |
 | Wall     | 16–20    | 18–23   | 18–23 | 22–28 | 28–36   | 34–43    | 48–61 | 76–97   |
 
+Choose [Heading](design-system/heading.md) levels from the page outline.
+Use the default size for a group and `subtitle` for a larger section heading.
+
 Use `Text` with `size: "label"` for short semibold labels. Keep
 `size: "metadata"` for supplementary details such as a timestamp.
 

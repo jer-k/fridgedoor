@@ -18,6 +18,7 @@ const guides = [
   ["app-components-ui-empty-state", "Empty State"],
   ["app-components-ui-field", "Field"],
   ["app-components-ui-grid", "Grid"],
+  ["app-components-ui-heading", "Heading"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -265,6 +266,25 @@ for (const [id, title, preset, result] of guides) {
       await expect(example.getByText("Tonight · Vegetable curry")).toBeVisible();
       await control.selectOption({ label: "Long content" });
       await expect(example.getByText("Pasta primavera")).toBeVisible();
+    } else if (title === "Heading") {
+      const dinners = example.getByRole("heading", { name: "This week’s dinners" });
+
+      await expect(dinners).toHaveCount(2);
+
+      const sizes = await dinners.evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).fontSize),
+      );
+
+      expect(sizes).toEqual(wall ? ["36px", "43px"] : ["20px", "24px"]);
+
+      const heading = example.getByRole("heading", { name: "Groceries", exact: true });
+
+      await example.getByRole("link", { name: "Jump to Groceries" }).press("Enter");
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveAttribute("tabindex", "-1");
+      await expect(heading).toHaveCSS("outline-style", "solid");
+      await control.selectOption({ label: "Long wrapping" });
+      await expect(example.getByRole("heading", { level: 2 })).toBeVisible();
     } else if (title === "Dialog") {
       await expect(example.getByRole("button", { name: "Rename list" })).toBeVisible();
       await control.selectOption({ label: "Nested dialog" });

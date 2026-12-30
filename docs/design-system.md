@@ -36,6 +36,7 @@ and open **Guide** beside the story.
 | [Empty State](design-system/empty-state.md)             | [Try an empty search](http://localhost:6006/?path=/docs/app-components-ui-empty-state--guide).                    |
 | [Field](design-system/field.md)                         | [Try labels, hints and errors](http://localhost:6006/?path=/docs/app-components-ui-field--guide).                 |
 | [Grid](design-system/grid.md)                           | [Compare column widths and gaps](http://localhost:6006/?path=/docs/app-components-ui-grid--guide).                |
+| [Heading](design-system/heading.md)                     | [Compare sizes and heading levels](http://localhost:6006/?path=/docs/app-components-ui-heading--guide).           |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
