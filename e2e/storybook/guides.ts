@@ -25,6 +25,7 @@ const guides = [
   ["app-components-ui-list-row", "List Row"],
   ["app-components-ui-menu", "Menu"],
   ["app-components-ui-number-input", "Number Input"],
+  ["app-components-ui-page", "Page"],
   ["app-components-ui-page-header", "Page Header"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
@@ -330,6 +331,23 @@ for (const [id, title, preset, result] of guides) {
       expect(actionBounds.x).toBeCloseTo(rowBounds.x);
       await move.click();
       await expect(status).toHaveText("Sent: open bins, move plants");
+    } else if (title === "Page") {
+      await expect(example.getByText("Reading width", { exact: true })).toBeVisible();
+      await control.selectOption({ label: "Reading width" });
+      const pageTitle = example.getByRole("heading", { level: 1 });
+
+      await expect(pageTitle).toHaveText("Meals");
+      await example.getByRole("button", { name: "Add dinner" }).click();
+      await expect(example.getByRole("status")).toHaveText("Last action: Add dinner");
+      await control.selectOption({ label: "Wide schedule" });
+      const schedule = example.getByRole("region", { name: "Meals by day" });
+
+      await expect(schedule).toBeVisible();
+      const left = await pageTitle.evaluate((node) => node.getBoundingClientRect().left);
+
+      await schedule.press("ArrowRight");
+      await expect.poll(() => schedule.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      expect(await pageTitle.evaluate((node) => node.getBoundingClientRect().left)).toBe(left);
     } else if (title === "Page Header") {
       await expect(example.getByRole("heading", { name: "Two actions" })).toBeVisible();
       await control.selectOption({ label: "Two actions" });

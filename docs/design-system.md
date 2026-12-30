@@ -43,6 +43,7 @@ and open **Guide** beside the story.
 | [List Row](design-system/list-row.md)                   | [Try row actions and independent controls](http://localhost:6006/?path=/docs/app-components-ui-list-row--guide).  |
 | [Menu](design-system/menu.md)                           | [Try actions and checked choices](http://localhost:6006/?path=/docs/app-components-ui-menu--guide).               |
 | [Number Input](design-system/number-input.md)           | [Try limits, steps and paired fields](http://localhost:6006/?path=/docs/app-components-ui-number-input--guide).   |
+| [Page](design-system/page.md)                           | [Compare full and reading widths](http://localhost:6006/?path=/docs/app-components-ui-page--guide).               |
 | [Page Header](design-system/page-header.md)             | [Try titles, actions and wrapping](http://localhost:6006/?path=/docs/app-components-ui-page-header--guide).       |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
