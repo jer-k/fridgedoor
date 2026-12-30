@@ -1415,11 +1415,7 @@ test.describe("Today dashboard", () => {
     expect(
       Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
     ).toBeLessThan(1);
-    expect(
-      await ada.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
-      ),
-    ).toBeGreaterThan(10);
+    await expect(ada).toHaveCSS("padding-inline-end", "10px");
     await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
     await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(
       "border-top-width",
