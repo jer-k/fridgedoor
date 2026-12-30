@@ -311,9 +311,10 @@ both the offset and edge clearance. Use `shadow-popup` to distinguish the
 popup from a card of the same color. `Dialog`, `ConfirmDialog`, `Sheet` and
 `Toast` keep `shadow-panel`.
 
-`Menu` caps its width at 20em of menu text and `Popover` at 20rem. `Select` can match a wider
-trigger. `DateInput` and `TimeInput` size to their calendar or time columns
-and actions. All five stay within the space available on screen.
+`Menu` and `Popover` cap their width at 20em so the panel grows with its
+text. `Select` can match a wider trigger. `DateInput` and `TimeInput` size
+to their calendar or time columns and actions. All five stay within the
+space available on screen.
 
 See the [Menu guide](design-system/menu.md) for placement, grouping and keyboard interaction.
 Use [Popover](design-system/popover.md) for a short explanation or settings that apply immediately.

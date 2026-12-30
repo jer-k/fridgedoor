@@ -16,7 +16,7 @@ Popover opens a small panel next to a button. People can read a detail or change
 
 The panel starts at the leading edge of the trigger. Align it to the end for a trailing button. The positioner leaves an 8px gap and 8px of clearance from the viewport edges when there is room. It can move the panel to the other side of the button.
 
-The panel grows with its contents up to 20rem or the space available. At the default text size it has a 1px border, 16px outer padding and 12px between the title and content and between items. The popup shadow separates it from the page.
+Like [Menu](menu.md), the panel grows with its contents up to 20em or the space available, whichever is smaller. The limit scales with the panel’s text size so names have more room on a wall display. At the default text size it has a 1px border, 16px outer padding and 12px between the title and content and between items. The popup shadow separates it from the page.
 
 ## Variants and states
 

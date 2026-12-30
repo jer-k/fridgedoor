@@ -3,6 +3,29 @@ import { workbenchURL } from "../../../playwright.config.ts";
 
 test.use({ viewport: { width: 320, height: 568 } });
 
+test("uses the available room for names on a wall display", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`${workbenchURL}PopoverExample/people?bare`);
+  await page.evaluate(() => document.documentElement.setAttribute("data-density", "wall"));
+  await page.getByRole("button", { name: "Who’s shown" }).tap();
+
+  const panel = page.getByRole("dialog", { name: "Who’s shown" });
+  const name = panel.getByText("Ana Lucía Fernández-Oyelaran");
+  await expect(name).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  const lines = await name.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+
+    return range.getClientRects().length;
+  });
+
+  expect(lines).toBe(1);
+  await name.tap();
+  await expect(panel.getByRole("checkbox", { name: /Ana Lucía/ })).not.toBeChecked();
+});
+
 const open = async (page: Page, kind: "dialog" | "sheet", host: string, trigger: string) => {
   await page.goto(`${workbenchURL}PopoverExample/${kind}?bare`);
   await page.getByRole("button", { name: host }).click();

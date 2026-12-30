@@ -355,7 +355,7 @@ export const Menu = <M, RT = never>(
             .positioner(h.div.class(popupPositioner))
             .children(
               menu
-                .popup(h.div.class(`${popupSurface} fd-menu-popup rounded-control p-1`))
+                .popup(h.div.class(`${popupSurface} rounded-control p-1`))
                 .children(
                   sections.map((section, index) =>
                     h.div

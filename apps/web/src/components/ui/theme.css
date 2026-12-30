@@ -5,6 +5,8 @@
 
 @source "../../**/*.ts";
 
+@custom-variant short-viewport (@media (height < 30rem));
+
 @theme inline {
   --color-*: initial;
   --text-*: initial;

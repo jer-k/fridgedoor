@@ -10,7 +10,6 @@ import {
   popupSurface,
   trackPopupInput,
 } from "./internal/popup-look.ts";
-import "./popover.css";
 
 export type PopoverPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
@@ -96,7 +95,7 @@ export const Popover = <M, RC = never, RT = never>(
                       popover
                         .title(
                           h.h2.class(
-                            "fd-popover-title sticky top-0 z-1 m-0 shrink-0 bg-surface px-4 pt-4 pb-1.5 text-body font-semibold wrap-anywhere",
+                            "sticky top-0 z-1 m-0 shrink-0 bg-surface px-4 pt-4 pb-1.5 text-body font-semibold wrap-anywhere short-viewport:static",
                           ),
                         )
                         .attr("dir", "auto")

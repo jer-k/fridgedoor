@@ -1,7 +1,0 @@
-@layer utilities {
-  @media (height < 30rem) {
-    .fd-popover-title {
-      position: static;
-    }
-  }
-}
