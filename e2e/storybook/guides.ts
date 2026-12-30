@@ -342,6 +342,34 @@ for (const [id, title, preset, result] of guides) {
       await expect(choice).toHaveAttribute("aria-checked", "true");
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
+
+      if (wall) {
+        await control.selectOption({ label: "Actions and choices" });
+        await example.getByRole("button", { name: "More for Board" }).click();
+        const menu = page.getByRole("menu");
+        const longLabel = menu.getByText(/^Everything/);
+
+        await expect(longLabel).toBeVisible();
+
+        const lines = await longLabel.evaluate((node) =>
+          Math.round(
+            node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight),
+          ),
+        );
+
+        expect(lines).toBeLessThanOrEqual(2);
+        const selected = menu.getByRole("menuitemradio", { checked: true });
+
+        const gap = await selected.evaluate((node) => {
+          const check = node.querySelector("svg")!.getBoundingClientRect();
+          const label = node.querySelector("[dir=auto]")!.getBoundingClientRect();
+
+          return label.left - check.right;
+        });
+
+        expect(gap).toBeCloseTo(12, 0);
+        await page.keyboard.press("Escape");
+      }
     } else if (title === "Icon") {
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();
       await expect(example.getByText("shopping-cart", { exact: true })).toBeVisible();

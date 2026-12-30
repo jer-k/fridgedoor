@@ -12,6 +12,11 @@
     overscroll-behavior: contain;
   }
 
+  .fd-popup.fd-menu-popup {
+    min-inline-size: min(max(var(--anchor-width), 10em), 20em, var(--available-width));
+    max-inline-size: min(20em, var(--available-width));
+  }
+
   .fd-popup.fd-picker-popup {
     min-inline-size: min(calc(var(--fd-ui-spacing) * 40), var(--available-width));
     max-inline-size: var(--available-width);

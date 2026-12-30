@@ -95,10 +95,12 @@ export type MenuOptions<M, RT> = {
   readonly align?: "start" | "end" | undefined;
 };
 
-const heading = "px-3 py-2 text-caption text-muted wrap-anywhere";
+const iconSlot = "flex w-control-icon flex-none justify-center";
+
+const heading = "px-menu-gutter py-2 text-caption text-muted wrap-anywhere";
 
 const item =
-  "box-border flex min-h-target min-w-0 items-center gap-3 rounded-inner px-3 py-2 text-start select-none tap-transparent touch-manipulation data-highlighted:bg-fill focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus";
+  "box-border flex min-h-target min-w-0 items-center gap-menu-gutter rounded-inner px-menu-gutter py-2 text-start select-none tap-transparent touch-manipulation data-highlighted:bg-fill focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus";
 
 const tone = (action: MenuAction<unknown>) => {
   if (action.disabled === true) return "cursor-default text-muted";
@@ -283,16 +285,17 @@ export const Menu = <M, RT = never>(
     view: (menu) => {
       const slot = (icon: IconGlyph | undefined) =>
         hasIcons &&
-        h.span
-          .class("flex w-5 flex-none justify-center")
-          .children(icon !== undefined && Icon(h, { icon }));
+        h.span.class(iconSlot).children(icon !== undefined && Icon(h, { icon, size: "control" }));
 
       const draw = (action: MenuAction<M>) =>
         menu
           .item({ element: h.div.class(`${item} ${tone(action)}`), value: action.key })
           .children(
             slot(action.icon),
-            h.span.class("min-w-0 wrap-anywhere").attr("dir", "auto").children(action.label),
+            h.span
+              .class("min-w-0 text-balance wrap-anywhere")
+              .attr("dir", "auto")
+              .children(action.label),
           );
 
       const drawChoice = ({ key, label }: MenuChoice<M>) =>
@@ -303,15 +306,17 @@ export const Menu = <M, RT = never>(
             closeOnClick: true,
           })
           .children(
-            slot(undefined),
-            h.span.class("min-w-0 flex-1 wrap-anywhere").attr("dir", "auto").children(label),
             h.span
-              .class("flex w-5 flex-none justify-center text-accent")
+              .class("min-w-0 flex-1 text-balance wrap-anywhere")
+              .attr("dir", "auto")
+              .children(label),
+            h.span
+              .class(`${iconSlot} text-accent ${hasIcons ? "order-first" : ""}`)
               .attr("aria-hidden", "true")
               .children(
                 menu
                   .radioItemIndicator({ element: h.span.class("flex"), value: key })
-                  ?.children(Icon(h, { icon: check })),
+                  ?.children(Icon(h, { icon: check, size: "control" })),
               ),
           );
 
@@ -350,7 +355,7 @@ export const Menu = <M, RT = never>(
             .positioner(h.div.class(popupPositioner))
             .children(
               menu
-                .popup(h.div.class(`${popupSurface} rounded-control p-1`))
+                .popup(h.div.class(`${popupSurface} fd-menu-popup rounded-control p-1`))
                 .children(
                   sections.map((section, index) =>
                     h.div

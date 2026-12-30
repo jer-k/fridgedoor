@@ -15,7 +15,9 @@ A Menu puts related actions behind a single button. A checkmark shows the curren
 ## Anatomy and spacing
 
 - Align the popup with the start of its trigger, or the end for a trailing action. Leave 8px to the trigger and viewport edges when space allows.
-- The surface has a 1px border and 4px inset. Each item has 12px horizontal and 8px vertical padding, with 12px between the label and its icon or checkmark.
+- The menu grows with its text, from 10em to 20em when space allows. At 28px wall text that gives long labels up to 560px of menu width.
+- The surface has a 1px border and a 4px inset at default text size. Items have 8px vertical padding. Horizontal padding and the gap beside an icon share a 12px gutter, capped at 4% of the viewport width so enlarged labels have room.
+- Reserve one control-icon column. The checkmark shares the leading column when actions have icons. Otherwise it sits at the end. Changing the selection keeps labels aligned.
 - Items are at least 44px high, or 56px on the wall. Long labels wrap and tall menus scroll.
 
 ## Variants and states

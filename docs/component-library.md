@@ -310,7 +310,7 @@ both the offset and edge clearance. Use `shadow-popup` to distinguish the
 popup from a card of the same color. `Dialog`, `ConfirmDialog`, `Sheet` and
 `Toast` keep `shadow-panel`.
 
-`Menu` and `Popover` cap their width at 20rem. `Select` can match a wider
+`Menu` caps its width at 20em of menu text and `Popover` at 20rem. `Select` can match a wider
 trigger. `DateInput` and `TimeInput` size to their calendar or time columns
 and actions. All five stay within the space available on screen.
 
@@ -318,8 +318,8 @@ See the [Menu guide](design-system/menu.md) for placement, grouping and keyboard
 
 A `Menu` can show which of a few values is current, beside its actions. The
 `title` names the group, and `titleHidden` keeps it from being drawn. The
-current choice has a check at its end, and picking it again only closes the
-menu.
+check shares the action icon column when present and otherwise sits at the
+end. Picking the current choice again only closes the menu.
 
 A finger picks the `Menu` item it went down on, even if a live update has moved
 the menu by the time it lifts. Nothing is picked if that item has gone or was
