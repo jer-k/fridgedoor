@@ -49,8 +49,8 @@ const trigger = `fd-select flex items-center gap-icon enabled:cursor-pointer ${c
 
 /** Match wider triggers and stay on screen. The doubled selector wins over the shared popup width. */
 const popupWidth = [
-  "[&&]:min-inline-[min(max(var(--anchor-width),--spacing(40)),var(--available-width))]",
-  "[&&]:max-inline-[min(max(var(--anchor-width),--spacing(80)),var(--available-width))]",
+  "[&&]:min-inline-[min(max(var(--anchor-width),10em),var(--available-width))]",
+  "[&&]:max-inline-[min(max(var(--anchor-width),20em),var(--available-width))]",
 ].join(" ");
 
 /** The covers scroll with the options, hiding each shadow when that end of the list is visible. */
@@ -201,7 +201,7 @@ export const Select = <M, const Value extends string>(
 
         const box = select.trigger(field.part(target)).children(
           h.span
-            .class("block min-w-0 truncate")
+            .class("block min-w-0 wrap-anywhere")
             .class(picked === undefined && "text-muted")
             .attr("dir", "auto")
             .children(text),

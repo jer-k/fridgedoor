@@ -21,9 +21,9 @@ A short list can work too. In the [task editor](../../apps/web/src/tasks/task-ed
 ## Anatomy and spacing
 
 - A [Field](field.md) supplies the label, hint and error. The closed box has a 1px border, 8px corners and a trailing chevron. At standard size it has 16px of horizontal padding and is at least 44px tall.
-- The list opens above or below the field with an 8px gap when space allows. It can grow wider than a narrow field to fit the options. A wide field sets the list width.
+- The list opens above or below the field with an 8px gap when space allows. The list can grow to 20em as text gets larger. It matches a wider field when there’s room.
 - Inside the 1px border, leave a 4px inset. Rows have 12px of horizontal padding and 8px of vertical padding. Each row reserves space for a checkmark so the labels stay aligned.
-- Options are at least 44px tall, or 56px on the wall. Long labels wrap in the list. The closed field shows one line and shortens it with an ellipsis.
+- Options are at least 44px tall, or 56px on the wall. Long labels wrap in the list and in the closed field. Keep the full answer visible so people can tell “Every week” from “Every month” without reopening the list.
 
 ## Variants and states
 

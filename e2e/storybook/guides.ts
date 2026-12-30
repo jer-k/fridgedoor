@@ -680,6 +680,29 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(goal).toBeFocused();
 
+      await control.selectOption({ label: "Long labels" });
+      const turns = example.getByRole("combobox", { name: "How turns work" });
+      const value = turns.getByText(/^Take turns,/);
+
+      await expect(value).toBeVisible();
+      expect(
+        await value.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await turns.click();
+      const choices = page.getByRole("listbox", { name: "How turns work" });
+      await expect(choices).toBeInViewport({ ratio: 1 });
+
+      if (wall) {
+        const field = await turns.boundingBox();
+        const popup = await choices.boundingBox();
+
+        if (!field || !popup) throw new Error("Missing Select field or popup");
+        expect(popup.width).toBeGreaterThan(field.width);
+      }
+
+      await choices.getByRole("option", { name: "Anyone" }).click();
+      await expect(turns).toHaveText("Anyone");
+
       if (!wall) {
         await control.selectOption({ label: "Screen edges" });
         const top = example.getByRole("combobox", { name: "Top start" });
