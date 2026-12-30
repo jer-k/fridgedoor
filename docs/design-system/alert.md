@@ -10,7 +10,7 @@ happened and offer **Try again**. Try **With action** below.
 
 ## When to avoid
 
-Put a date error beside the date field. Use a toast for a passing
+Put a date error beside the date field. Use [Toast](toast.md) for a passing
 confirmation and a [Badge](badge.md) for a short status on one item.
 
 ## Anatomy and spacing

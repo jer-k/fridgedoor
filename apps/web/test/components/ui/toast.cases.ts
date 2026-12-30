@@ -10,7 +10,6 @@ import {
   ToastPreview,
   ToastRegion,
   Toasts,
-  toastTones,
   type ToastOptions,
 } from "../../../src/components/ui/toast.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
@@ -182,9 +181,14 @@ const row = <M, R>(h: Html.H<M>, title: string, example: View.Input<M, R>) =>
  * The buttons of one kind inside a `ToastRegion`, or of every kind when no
  * `kind` is given. `rtl` draws the whole region right to left.
  */
+export const toastExampleProps = Schema.Struct({
+  kind: Schema.optional(Kind),
+  rtl: Schema.optional(Schema.Boolean),
+});
+
 export const ToastExample = Html.component({
   name: "ToastExample",
-  props: Schema.Struct({ kind: Schema.optional(Kind), rtl: Schema.optional(Schema.Boolean) }),
+  props: toastExampleProps,
   model: Schema.Struct({}),
   message: UiSchema.TaggedEnum({}),
 }).make({
@@ -195,8 +199,7 @@ export const ToastExample = Html.component({
     const kinds = kind === undefined ? toastKinds : [kind];
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
+      .class("fd-showcase p-4")
       .attr("dir", rtl === true ? "rtl" : undefined)
       .children(
         ToastRegion(h, {
@@ -216,12 +219,6 @@ export const toastExamples = {
 } as const;
 
 export const ToastCases = Case.make(ToastExample, toastExamples);
-
-const titles: Record<(typeof toastTones)[number], string> = {
-  success: "Dinner moved to Friday",
-  danger: "Couldn't save that chore",
-  loading: "Importing calendar…",
-};
 
 export const ToastShowcase = Html.component({
   name: "ToastShowcase",
@@ -245,10 +242,39 @@ export const ToastShowcase = Html.component({
         h,
         "The look, without announcing",
         h.div
-          .class("fd-showcase-narrow")
+          .class("grid w-full max-w-96 grid-cols-1 gap-3")
+          .attr("dir", "ltr")
           .children(
-            ...toastTones.map((tone) => ToastPreview(h, { title: titles[tone], tone })),
+            ToastPreview(h, { title: chores.plain.title }),
             ToastPreview(h, { title: "List shared", detail: "Sam and Kit can edit Groceries." }),
+            ToastPreview(h, {
+              title: chores.successDetail.title,
+              detail: chores.successDetail.detail,
+              tone: "success",
+            }),
+            ToastPreview(h, {
+              title: chores.dangerDetail.title,
+              detail: chores.dangerDetail.detail,
+              tone: "danger",
+            }),
+            ToastPreview(h, { title: chores.loading.title, tone: "loading" }),
+            ToastPreview(h, {
+              title: chores.long.title,
+              detail: chores.long.detail,
+              tone: "success",
+            }),
+            ToastPreview(h, {
+              title: chores.unbroken.title,
+              detail: chores.unbroken.detail,
+              tone: "danger",
+            }),
+            h.div.attr("dir", "rtl").children(
+              ToastPreview(h, {
+                title: chores.rtl.title,
+                detail: chores.rtl.detail,
+                tone: "success",
+              }),
+            ),
           ),
       ),
     ),

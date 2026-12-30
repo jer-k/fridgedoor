@@ -9,7 +9,6 @@ import { loaderCircle } from "./icons/loader-circle.ts";
 import { x } from "./icons/x.ts";
 import { buttonClasses } from "./internal/button-look.ts";
 import { overlaySurface, TrackOverlayKeyboard } from "./internal/dialog-panel.ts";
-import "./toast.css";
 
 const tones = {
   success: { icon: circleCheck, name: "Success", color: "text-accent" },
@@ -72,7 +71,38 @@ export const closeToast = (id: string) => ({ _tag: "RequestedClose" as const, id
 
 export const Toasts = ToastProvider;
 
-const card = `fd-toast ease-out duration-menu data-ending-style:duration-menu-exit rounded-card flex items-start gap-2 py-2 ps-4 pe-2 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
+const card = `rounded-card flex items-start gap-2 py-2 ps-4 pe-2 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
+
+const liveCard = [
+  "absolute [inset-inline:0] [inset-block-end:0] z-1 pointer-events-auto [--fd-toast-gap:8px]",
+  "[translate:var(--toast-swipe-movement-x,0px)_calc(var(--toast-swipe-movement-y,0px)-var(--toast-offset-y,0px)-var(--toast-index,0)*var(--fd-toast-gap))]",
+  "transition-[translate,opacity] ease-out duration-menu motion-reduce:transition-opacity",
+  "after:absolute after:[inset-inline:0] after:[inset-block-end:100%] after:[block-size:var(--fd-toast-gap)] after:content-['']",
+  "data-[limited]:hidden data-starting-style:opacity-0 data-ending-style:z-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-menu-exit",
+  "starting:opacity-0 group-data-[instant]/toast-viewport:duration-0",
+  "motion-safe:data-starting-style:[translate:0_calc(1rem-var(--toast-offset-y,0px))]",
+  "motion-safe:data-ending-style:[translate:0_calc(0.5rem-var(--toast-offset-y,0px)-var(--toast-index,0)*var(--fd-toast-gap))]",
+  "motion-safe:data-ending-style:data-[swipe-direction]:[--fd-toast-away-x:0px] motion-safe:data-ending-style:data-[swipe-direction]:[--fd-toast-away-y:0px]",
+  "motion-safe:data-ending-style:data-[swipe-direction]:[translate:calc(var(--toast-swipe-movement-x,0px)+var(--fd-toast-away-x))_calc(var(--toast-swipe-movement-y,0px)+var(--fd-toast-away-y)-var(--toast-offset-y,0px)-var(--toast-index,0)*var(--fd-toast-gap))]",
+  "motion-safe:data-ending-style:data-[swipe-direction=right]:[--fd-toast-away-x:calc(100%+1rem)]",
+  "motion-safe:data-ending-style:data-[swipe-direction=left]:[--fd-toast-away-x:calc(-100%-1rem)]",
+  "motion-safe:data-ending-style:data-[swipe-direction=down]:[--fd-toast-away-y:calc(100%+1rem)]",
+  card,
+].join(" ");
+
+const stillCard = "relative [inline-size:100%] [translate:none]";
+
+const viewport = [
+  "group/toast-viewport fixed m-0 [block-size:0] [max-inline-size:none] overflow-visible border-0 [background:none] p-0 text-inherit pointer-events-none outline-none",
+  "[inset-block-start:auto] [inset-inline-start:auto]",
+  "[inset-inline-end:max(1rem,env(safe-area-inset-right))]",
+  "[inset-block-end:calc(var(--fd-toast-clearance,0px)+var(--keyboard-inset,0px)+max(1rem,env(safe-area-inset-bottom)))]",
+  "[inline-size:min(calc(var(--fd-ui-spacing)*96),calc(100%_-_2rem))]",
+  "[&:focus-visible>[data-toast-root]]:outline-3 [&:focus-visible>[data-toast-root]]:outline-offset-2 [&:focus-visible>[data-toast-root]]:outline-focus",
+  "max-sm:[inset-inline:max(12px,env(safe-area-inset-left))_max(12px,env(safe-area-inset-right))]",
+  "max-sm:[inset-block-end:calc(var(--fd-toast-clearance,0px)+var(--keyboard-inset,0px)+max(12px,env(safe-area-inset-bottom)))]",
+  "max-sm:[inline-size:auto]",
+].join(" ");
 
 const dismissButton = `${buttonClasses({ variant: "quiet", disabled: false, pending: false })} min-w-target flex-none p-0`;
 
@@ -114,7 +144,7 @@ const detailText = "m-0 block text-muted";
  * dismissed. To show a toast, send `showToast` to `Toasts`.
  */
 export const ToastPreview = <M>(h: Html.H<M>, options: Omit<ToastOptions, "id">): View.Element<M> =>
-  View.build(h.div.class(`${card} fd-toast-still`), [
+  View.build(h.div.class(`${card} ${stillCard}`), [
     ToastText(h, {
       tone: options.tone,
       title: View.build(h.span.class(titleText).attr("dir", "auto"), [options.title]),
@@ -310,7 +340,7 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
           ];
 
           const draw = (toast: ToastItem) =>
-            provider.root({ element: h.div.class(card), toast }).children(
+            provider.root({ element: h.div.class(liveCard), toast }).children(
               h.div
                 .class("flex min-w-0 grow items-start gap-2")
                 .onMount(TrackToastKeys())
@@ -351,9 +381,7 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
               .onMount(TrackOverlayKeyboard())
               .children(
                 swipes.probe(h.span.class("hidden")),
-                provider
-                  .viewport(h.div.class("fd-toast-viewport"))
-                  .children(provider.toasts.map(draw)),
+                provider.viewport(h.div.class(viewport)).children(provider.toasts.map(draw)),
               ),
             ToastOverflow(h, { props: { ids: kept.slice(3).map((toast) => toast.id) } }),
           );
