@@ -6,7 +6,7 @@ import type { FieldGroupControl } from "./field.ts";
 import { Icon, type IconGlyph } from "./icon.ts";
 
 const card =
-  "m-0 grow box-border flex min-h-target min-w-0 appearance-none items-start gap-3 rounded-control border border-solid bg-surface p-3 text-start font-sans text-body touch-manipulation select-none tap-transparent transition-checkbox duration-press ease-out group-has-focus-visible/radios:duration-0 outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "m-0 grow box-border flex min-h-target min-w-0 appearance-none items-start gap-3 rounded-control border border-solid bg-surface p-3 @max-3xs/radios:flex-wrap @max-3xs/radios:gap-1.5 @max-3xs/radios:px-1.5 text-start font-sans text-body touch-manipulation select-none tap-transparent transition-checkbox duration-press ease-out group-has-focus-visible/radios:duration-0 outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const mark =
   "box-border grid size-6 place-items-center rounded-full border-checkbox border-solid transition-checkbox duration-press ease-out group-has-focus-visible/radios:duration-0";
@@ -82,7 +82,9 @@ export const RadioCards = <M, const Value extends string>(
           group
             .root(
               field.group(
-                h.div.class("group/radios m-0 box-border flex w-full min-w-0 flex-wrap gap-2"),
+                h.div.class(
+                  "@container/radios group/radios m-0 box-border flex w-full min-w-0 flex-wrap gap-2",
+                ),
               ),
             )
             .children(
@@ -137,7 +139,7 @@ export const RadioCards = <M, const Value extends string>(
                         .class(ink)
                         .children(Icon(h, { icon: item.icon })),
                     h.span
-                      .class("grid min-w-0 flex-1 grid-cols-1 gap-0.5")
+                      .class("grid min-w-0 flex-1 grid-cols-1 gap-0.5 @max-3xs/radios:basis-16")
                       .children(
                         h.span
                           .id(labelId)

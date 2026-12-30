@@ -19,9 +19,14 @@ people decide.
 
 ## Anatomy and spacing
 
-The whole card is a tap target. A 1px border encloses 12px of padding.
-The 24px radio mark, optional icon and text sit 12px apart. The detail
-starts 2px below the label and wraps with it.
+The whole card is a tap target. A 1px border encloses 12px of padding
+at the default text size. The 24px radio mark, optional icon and text
+sit 12px apart. The detail starts 2px below the label.
+
+When the group is narrower than 16rem, the side padding and inner gaps
+halve to leave more room for words. If less than 4rem remains for text,
+the label and detail move together below the mark. Try **Inside a card**
+with enlarged text.
 
 Cards have equal widths with 8px gaps. When the group has less than
 12.5rem per choice, all the cards stack. At the default text size, three

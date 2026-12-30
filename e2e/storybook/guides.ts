@@ -611,6 +611,38 @@ for (const [id, title, preset, result] of guides) {
 
     expect(audit.violations).toEqual([]);
 
+    if (title === "Radio Cards" && !wall) {
+      await control.selectOption({ label: "Inside a card" });
+      const group = example.getByRole("radiogroup", { name: "Who does the bins" });
+
+      await expect(group).toBeVisible();
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+
+        return document.fonts.ready;
+      });
+
+      for (const name of ["Anyone", "Everyone"]) {
+        const label = group.getByText(name, { exact: true });
+
+        const lines = await label.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+
+          return range.getClientRects().length;
+        });
+
+        expect(lines, name).toBe(1);
+      }
+
+      expect(
+        await group.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const everyone = group.getByRole("radio", { name: "Everyone" });
+      await everyone.click();
+      await expect(everyone).toBeChecked();
+    }
+
     if (title === "Card" && !wall) {
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
