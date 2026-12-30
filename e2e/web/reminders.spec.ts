@@ -1040,8 +1040,8 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
 
       await expect(page.getByRole("button", { name: "Save time zone" })).toBeVisible();
       await expect(page.getByRole("radio", { name: "System", exact: true })).toBeEnabled();
-      await expect(page.getByRole("switch", { name: "Enable dim clock" })).toBeEnabled();
-      await expect(page.getByRole("switch", { name: "Enable demo slideshow" })).toBeEnabled();
+      await expect(page.getByRole("checkbox", { name: "Enable dim clock" })).toBeEnabled();
+      await expect(page.getByRole("checkbox", { name: "Enable demo slideshow" })).toBeEnabled();
 
       await page.evaluate(async () => {
         await document.fonts.ready;

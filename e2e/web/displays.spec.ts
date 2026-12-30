@@ -242,7 +242,7 @@ test.describe("scheduled dim clock", () => {
     await page.goto("/settings");
 
     const panel = page.getByRole("region", { name: "Dim clock" });
-    const toggle = panel.getByRole("switch", { name: "Enable dim clock" });
+    const toggle = panel.getByRole("checkbox", { name: "Enable dim clock" });
     const start = panel.getByRole("button", { name: /^Start time/u });
     const end = panel.getByRole("button", { name: /^End time/u });
     const save = panel.getByRole("button", { name: "Save schedule" });

@@ -17,7 +17,7 @@ import { Stack } from "#components/ui/stack";
 import { Grid } from "#components/ui/grid";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Field } from "#components/ui/field";
-import { Switch } from "#components/ui/switch";
+import { Checkbox } from "#components/ui/checkbox";
 import { TimeInput } from "#components/ui/time-input";
 import { DisplayClient } from "./display-preferences.ts";
 import { wallIdleMinutes } from "./wall-idle-preference.ts";
@@ -153,9 +153,9 @@ export const NightScheduleSettingsNoDeps = Html.component({
       label: "Enable dim clock",
       hint: `Show a dim clock during these hours after ${wallIdleMinutes} minutes of inactivity in wall mode. Times follow this display’s local time zone.`,
       disabled,
-      kind: "switch",
+      kind: "checkbox",
       control: (field) =>
-        Switch(h, {
+        Checkbox(h, {
           field,
           checked: schedule.enabled,
           onToggle: (checked) => Message.EditedSchedule({ enabled: checked }),

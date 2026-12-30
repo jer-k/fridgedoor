@@ -18,6 +18,13 @@ for (const id of ["off", "labelHidden"]) {
       const slider = control.locator("span:has(> span)");
 
       await expect(label).toHaveCSS(tapHighlight, clear);
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await expect(control).toHaveCSS("width", "48px");
+      await expect(control).toHaveCSS("height", "28px");
+      await expect(slider).toHaveCSS("width", "22px");
       await page.emulateMedia({ reducedMotion: "reduce" });
       await expect(slider).toHaveCSS("transition-duration", "0s");
       await page.emulateMedia({ reducedMotion: "no-preference" });

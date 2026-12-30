@@ -10,7 +10,7 @@ export type SwitchOptions<M> = {
 };
 
 const track =
-  "group/switch relative m-0 box-border flex h-7 w-12 shrink-0 items-center rounded-pill border border-solid border-transparent bg-transparent p-0 appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "group/switch [--fd-ui-spacing:min(0.25rem,4px)] relative m-0 box-border flex h-7 w-12 shrink-0 items-center rounded-pill border border-solid border-transparent bg-transparent p-0 appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const rail =
   "pointer-events-none absolute -inset-px box-border rounded-pill border border-solid transition-[background-color,border-color] duration-press ease-out group-focus-visible/switch:duration-0";

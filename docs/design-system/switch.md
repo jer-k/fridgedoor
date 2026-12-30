@@ -25,7 +25,8 @@ happens when the setting is on.
 Hints and errors sit below the label. When the label wraps, the switch
 stays aligned with its first line.
 
-At the default text size, the track is 48 × 28px with a 1px border.
+The track grows to at most 48 × 28px with a 1px border. Enlarging the
+text beyond that point leaves room for the label.
 The 22px thumb sits 3px from the edge. The label and the area around
 the track accept a press. The target is 44px tall in standard layouts
 and 56px on the wall.

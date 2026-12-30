@@ -18,7 +18,7 @@ import { Stack } from "#components/ui/stack";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Field } from "#components/ui/field";
 import { NumberInput } from "#components/ui/number-input";
-import { Switch } from "#components/ui/switch";
+import { Checkbox } from "#components/ui/checkbox";
 import { DisplayClient } from "./display-preferences.ts";
 import { DisplayScreensaverClient } from "./display-screensaver.ts";
 import "./display-settings.css";
@@ -264,9 +264,9 @@ export const ScreensaverSettingsNoDeps = Html.component({
       label: "Enable demo slideshow",
       hint: "Show built-in demo images while this wall display is idle. The dim clock and idle return take priority.",
       disabled: !editable,
-      kind: "switch",
+      kind: "checkbox",
       control: (field) =>
-        Switch(h, {
+        Checkbox(h, {
           field,
           checked: values.enabled,
           onToggle: (checked) => Message.EditedScreensaver({ enabled: checked }),

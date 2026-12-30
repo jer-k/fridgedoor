@@ -9,7 +9,7 @@ function settings(page: Page) {
 
   return {
     panel,
-    toggle: panel.getByRole("switch", { name: "Enable demo slideshow" }),
+    toggle: panel.getByRole("checkbox", { name: "Enable demo slideshow" }),
     idle: panel.getByRole("textbox", { name: "Start after (seconds)" }),
     slide: panel.getByRole("textbox", { name: "Change every (seconds)" }),
     save: panel.getByRole("button", { name: "Save screensaver" }),
