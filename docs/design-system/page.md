@@ -11,19 +11,19 @@ Page puts a header and a series of sections in one column. Its width can follow 
 ## When to avoid
 
 - Use a [Card](card.md) for a group within a page, or a [Grid](grid.md) to arrange related items in columns.
-- Keep a screen’s existing layout when it needs its own scrolling area or a fixed-height canvas. Check the shell’s spacing before adopting Page.
+- Keep a screen’s existing layout when it needs its own scrolling area or a fixed-height canvas.
 
 ## Anatomy and spacing
 
-Page adds 1rem of top padding and no side padding, bottom padding or border. Its children share one vertical gap, including the space after the header.
+Page starts flush with its container. It adds no padding or border. Its children share one vertical gap, including the space after the header.
 
 | At the default text size | Standard and compact | Wall  |
 | ------------------------ | -------------------- | ----- |
-| Top padding              | 16px                 | 16px  |
+| Outer padding            | 0px                  | 0px   |
 | Gap between children     | 24px                 | 32px  |
 | Reading width limit      | 672px                | 672px |
 
-The app shell supplies the side gutters and safe areas. It also adds 16–24px above the content in standard layouts. Nesting Page directly there would add the two top insets together. The examples show Page’s own spacing in isolation.
+The app shell supplies the side gutters, safe areas and space above the header. In standard layouts the shell adds 16–24px at the default text size. On the wall, navigation leaves room above the page.
 
 ## Variants and states
 

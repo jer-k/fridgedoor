@@ -1,8 +1,7 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-const base =
-  "box-border mx-auto my-0 flex w-full min-w-0 flex-col gap-sections pt-4 wrap-break-word";
+const base = "box-border mx-auto my-0 flex w-full min-w-0 flex-col gap-sections wrap-break-word";
 
 const widths = {
   full: "",
@@ -23,7 +22,7 @@ export type PageOptions<Header, Children> = {
 /**
  * The frame every page's content sits in: its header, then its sections and
  * cards, evenly spaced in one column. The app shell already draws the `main`
- * landmark, side padding and safe areas, so use one `Page` directly inside it.
+ * landmark, outer padding and safe areas, so use one `Page` directly inside it.
  * A child wider than the page, such as a table, must scroll itself.
  */
 export const Page = <

@@ -337,6 +337,12 @@ for (const [id, title, preset, result] of guides) {
       const pageTitle = example.getByRole("heading", { level: 1 });
 
       await expect(pageTitle).toHaveText("Meals");
+      const header = example.locator("header");
+      const frame = example.getByRole("article");
+
+      expect(await header.evaluate((node) => node.getBoundingClientRect().top)).toBe(
+        await frame.evaluate((node) => node.getBoundingClientRect().top),
+      );
       await example.getByRole("button", { name: "Add dinner" }).click();
       await expect(example.getByRole("status")).toHaveText("Last action: Add dinner");
       await control.selectOption({ label: "Wide schedule" });
@@ -345,7 +351,10 @@ for (const [id, title, preset, result] of guides) {
       await expect(schedule).toBeVisible();
       const left = await pageTitle.evaluate((node) => node.getBoundingClientRect().left);
 
-      await schedule.press("ArrowRight");
+      await schedule.scrollIntoViewIfNeeded();
+      await schedule.focus();
+      await expect(schedule).toBeFocused();
+      await page.keyboard.press("ArrowRight");
       await expect.poll(() => schedule.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
       expect(await pageTitle.evaluate((node) => node.getBoundingClientRect().left)).toBe(left);
     } else if (title === "Page Header") {

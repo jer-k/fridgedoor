@@ -89,7 +89,7 @@ const page = (h: Html.H<typeof Message.Type>, content: Content) => {
 const frame = (h: Html.H<typeof Message.Type>, content: Content, narrow?: boolean) =>
   h.article
     .class(
-      `box-border w-full min-w-0 bg-canvas pb-4 text-body text-ink ${
+      `box-border w-full min-w-0 pb-4 text-body text-ink ${
         narrow === true ? "max-w-[320px] px-0" : "px-4"
       }`,
     )
