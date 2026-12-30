@@ -35,6 +35,7 @@ const guides = [
   ["app-components-ui-segmented-control", "Segmented Control"],
   ["app-components-ui-select", "Select"],
   ["app-components-ui-separator", "Separator"],
+  ["app-components-ui-skeleton", "Skeleton"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -726,6 +727,17 @@ for (const [id, title, preset, result] of guides) {
       await control.selectOption({ label: "With a label" });
       await expect(example.getByText("or", { exact: true })).toBeVisible();
       await expect(divider).toHaveCount(0);
+    } else if (title === "Skeleton") {
+      await expect(example.getByRole("heading", { name: "Shapes" })).toBeVisible();
+      await control.selectOption({ label: "Swap to loaded text" });
+      const status = example.getByRole("status");
+
+      await expect(status).toHaveText("Loading announcements");
+      await example.getByRole("button", { name: "Finish loading" }).click();
+      await expect(status).toHaveCount(0);
+      await expect(example.getByText("Bins go out tonight.")).toBeVisible();
+      await example.getByRole("button", { name: "Load again" }).click();
+      await expect(status).toHaveText("Loading announcements");
     }
 
     if (title !== "Foundations") {

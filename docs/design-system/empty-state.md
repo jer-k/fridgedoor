@@ -11,7 +11,7 @@ how to get results again. Try **Clear search** in the gallery.
 
 ## When to avoid
 
-While data is loading, keep the space for the results. If the request
+On first load, reserve space for results with a [Skeleton](skeleton.md). If the request
 fails, use an [Alert](alert.md) with a way to retry. A failed request
 can’t tell you whether the list is empty.
 

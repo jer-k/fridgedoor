@@ -167,10 +167,17 @@
 
   --animate-spin: fd-ui-spin 1s linear infinite;
   --animate-busy: fd-ui-busy 800ms ease-in-out infinite alternate;
+  --animate-skeleton: fd-ui-skeleton-pulse 1600ms ease-in-out 400ms infinite alternate;
 
   @keyframes fd-ui-spin {
     to {
       rotate: 360deg;
+    }
+  }
+
+  @keyframes fd-ui-skeleton-pulse {
+    to {
+      opacity: 0.45;
     }
   }
 

@@ -1,7 +1,6 @@
 import { Match } from "effect";
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import "./skeleton.css";
 
 export type SkeletonKind = "text" | "rows" | "block";
 
@@ -83,6 +82,6 @@ export const Skeleton = <M>(h: Html.H<M>, options: SkeletonOptions): View.Elemen
 
   return View.build(root, [
     h.span.class("sr-only").children(options.label),
-    h.div.class("fd-ui-skeleton-pulse").attr("aria-hidden", "true").children(standIns),
+    h.div.class("motion-safe:animate-skeleton").attr("aria-hidden", "true").children(standIns),
   ]);
 };

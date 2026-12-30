@@ -53,6 +53,7 @@ and open **Guide** beside the story.
 | [Segmented Control](design-system/segmented-control.md) | [Switch views with arrow keys](http://localhost:6006/?path=/docs/app-components-ui-segmented-control--guide).     |
 | [Select](design-system/select.md)                       | [Choose a reward or browse time zones](http://localhost:6006/?path=/docs/app-components-ui-select--guide).        |
 | [Separator](design-system/separator.md)                 | [Separate groups or label alternatives](http://localhost:6006/?path=/docs/app-components-ui-separator--guide).    |
+| [Skeleton](design-system/skeleton.md)                   | [Compare placeholders with loaded content](http://localhost:6006/?path=/docs/app-components-ui-skeleton--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 
