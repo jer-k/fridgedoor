@@ -10,7 +10,7 @@ the surrounding heading makes the action clear, such as a plus beside
 
 ## When to avoid
 
-Use a Switch for an immediate on/off setting, a [Checkbox](checkbox.md)
+Use a [Switch](switch.md) for an immediate on/off setting, a [Checkbox](checkbox.md)
 for a choice in a form and a [Segmented Control](segmented-control.md)
 for switching views. Use a plain link for navigation within a sentence.
 

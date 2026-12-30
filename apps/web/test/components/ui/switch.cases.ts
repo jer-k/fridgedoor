@@ -4,9 +4,10 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Card } from "../../../src/components/ui/card.ts";
 import { Field, type FieldText } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Separator } from "../../../src/components/ui/separator.ts";
 import { Switch } from "../../../src/components/ui/switch.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({
   ToggledSetting: { key: Schema.String, checked: Schema.Boolean },
@@ -16,7 +17,7 @@ type Message = typeof Message.Type;
 
 const Settings = Schema.Record(Schema.String, Schema.Boolean);
 
-const exampleProps = Schema.Struct({
+export const switchExampleProps = Schema.Struct({
   label: Schema.String,
   checked: Schema.Boolean,
   hint: Schema.optional(Schema.String),
@@ -42,7 +43,7 @@ const row = <M>(
 
 export const SwitchExample = Html.component({
   name: "SwitchExample",
-  props: exampleProps,
+  props: switchExampleProps,
   model: Schema.Struct({ picked: Schema.NullOr(Schema.Boolean), asked: Schema.Int }),
   message: Message,
 }).make({
@@ -59,15 +60,14 @@ export const SwitchExample = Html.component({
     const checked = picked ?? h.props.checked;
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
+      .class("grid min-w-0 grid-cols-1 gap-4 p-4 font-sans text-body font-normal text-ink")
       .attr("dir", rtl === true ? "rtl" : "ltr")
       .children(
         h.div
-          .class(narrow === true ? "fd-showcase-narrow" : "fd-showcase-row")
+          .class(narrow === true ? "w-full max-w-[320px] min-w-0" : "min-w-0")
           .children(
             h.div
-              .style({ inlineSize: "100%", maxInlineSize: "24rem" })
+              .class("w-full max-w-96 min-w-0")
               .children(
                 row(
                   h,
@@ -77,7 +77,9 @@ export const SwitchExample = Html.component({
                 ),
               ),
           ),
-        h.output(`${checked ? "On" : "Off"}. Presses: ${asked}`),
+        h.output
+          .class("min-w-0 text-caption text-muted wrap-anywhere")
+          .children(`${checked ? "On" : "Off"}. Presses: ${asked}`),
       );
   },
 });
@@ -111,14 +113,15 @@ export const switchExamples = {
 
 export const SwitchCases = Case.make(SwitchExample, switchExamples);
 
-const examples: ReadonlyArray<readonly [string, typeof exampleProps.Type]> = [
-  ["off", switchExamples.off.props],
-  ["hint", switchExamples.hint.props],
-  ["error", switchExamples.error.props],
-  ["disabled-on", switchExamples.disabledOn.props],
-  ["disabled-off", switchExamples.disabledOff.props],
-  ["refused", switchExamples.refused.props],
-  ["hidden", switchExamples.labelHidden.props],
+const examples: ReadonlyArray<readonly [string, string, typeof switchExampleProps.Type]> = [
+  ["on", "On", switchExamples.on.props],
+  ["off", "Off", switchExamples.off.props],
+  ["hint", "With hint", switchExamples.hint.props],
+  ["error", "Error", switchExamples.error.props],
+  ["disabled-on", "On and disabled", switchExamples.disabledOn.props],
+  ["disabled-off", "Off and disabled", switchExamples.disabledOff.props],
+  ["refused", "Refused update", switchExamples.refused.props],
+  ["hidden", "Accessible label only", switchExamples.labelHidden.props],
 ];
 
 const settings = [
@@ -140,41 +143,60 @@ export const SwitchShowcase = Html.component({
       }),
   },
   view: (h, model) => {
-    const show = (key: string, props: typeof exampleProps.Type, width = "20rem") =>
+    const show = (key: string, props: typeof switchExampleProps.Type, width = "max-w-80") =>
       h.div
         .key(key)
         .attr("dir", props.rtl === true ? "rtl" : "ltr")
-        .style({ inlineSize: width, maxInlineSize: "100%" })
+        .class("w-full min-w-0", width)
         .children(
           row(h, { ...props, key }, model.settings[key] ?? props.checked, (checked) =>
             Message.ToggledSetting({ key, checked }),
           ),
         );
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "States", ...examples.map(([key, props]) => show(key, props))),
-      ShowcaseRow(
-        h,
-        "In a card",
-        h.div.style({ inlineSize: "24rem", maxInlineSize: "100%" }).children(
-          Card(h, {
-            title: "Household reminders",
-            headingLevel: 3,
-            children: settings.flatMap(({ key, label, checked }, index) => [
-              index > 0 && Separator(h),
-              show(key, { label, checked }, "100%"),
-            ]),
-          }),
+    const example = (key: string, label: string, props: typeof switchExampleProps.Type) =>
+      h.div
+        .key(key)
+        .class("grid min-w-0 grid-cols-1 gap-2")
+        .children(h.p.class("m-0 text-caption text-muted").children(label), show(key, props));
+
+    return h.div
+      .class("@container mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-6")
+      .children(
+        h.section
+          .class("grid min-w-0 grid-cols-1 gap-3")
+          .children(
+            Heading(h, { level: 3, children: ["States"] }),
+            h.div
+              .class("grid min-w-0 grid-cols-1 items-start gap-5 @2xl:grid-cols-2")
+              .children(...examples.map(([key, label, props]) => example(key, label, props))),
+          ),
+        h.section.class("grid min-w-0 grid-cols-1 gap-3").children(
+          Heading(h, { level: 3, children: ["In a card"] }),
+          h.div.class("w-full max-w-96 min-w-0").children(
+            Card(h, {
+              title: "Household reminders",
+              headingLevel: 3,
+              children: settings.flatMap(({ key, label, checked }, index) => [
+                index > 0 && Separator(h),
+                show(key, { label, checked }, "max-w-none"),
+              ]),
+            }),
+          ),
         ),
-      ),
-      ShowcaseRow(
-        h,
-        "Long and right-to-left",
-        show("long", switchExamples.long.props),
-        show("unbroken", switchExamples.unbroken.props),
-        show("rtl", switchExamples.rtl.props),
-      ),
-    );
+        h.section
+          .class("grid min-w-0 grid-cols-1 gap-3")
+          .children(
+            Heading(h, { level: 3, children: ["Content and direction"] }),
+            h.div
+              .class("grid min-w-0 grid-cols-1 items-start gap-5 @2xl:grid-cols-2")
+              .children(
+                example("long", "Long label at 320px", switchExamples.long.props),
+                example("unbroken", "Unbroken label at 320px", switchExamples.unbroken.props),
+                example("rtl", "Right to left", switchExamples.rtl.props),
+              ),
+          ),
+      );
   },
 });
 

@@ -2,7 +2,6 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Switch as KitSwitch } from "effect/ui/kit";
 import type { FieldControl } from "./field.ts";
-import "./switch.css";
 
 export type SwitchOptions<M> = {
   readonly field: FieldControl;
@@ -11,15 +10,16 @@ export type SwitchOptions<M> = {
 };
 
 const track =
-  "fd-switch relative m-0 box-border flex h-7 w-12 shrink-0 items-center rounded-pill border border-solid border-transparent bg-transparent p-0 appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "group/switch relative m-0 box-border flex h-7 w-12 shrink-0 items-center rounded-pill border border-solid border-transparent bg-transparent p-0 appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const rail =
-  "fd-switch-track pointer-events-none absolute -inset-px box-border rounded-pill border border-solid";
+  "pointer-events-none absolute -inset-px box-border rounded-pill border border-solid transition-[background-color,border-color] duration-press ease-out group-focus-visible/switch:duration-0";
 
-const slider = "fd-switch-thumb pointer-events-none relative ms-0.5 block size-5.5";
+const slider =
+  "pointer-events-none relative ms-0.5 block size-5.5 motion-safe:transition-[translate] motion-safe:duration-press motion-safe:ease-out group-focus-visible/switch:duration-0";
 
 const knob =
-  "fd-switch-knob box-border block size-full rounded-pill border-2 border-solid border-transparent";
+  "box-border block size-full rounded-pill border-2 border-solid border-transparent transition-[background-color] duration-press ease-out group-focus-visible/switch:duration-0";
 
 /**
  * An on or off setting that applies at once, such as "Remind me". Something

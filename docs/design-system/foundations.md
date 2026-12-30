@@ -20,7 +20,6 @@ or mark a chore done. Each action needs a different cue.
 | Save a change or open an editor                   | [Button](button.md)                       |
 | Confirm a removal or discard unsaved changes      | [Confirm Dialog](confirm-dialog.md)       |
 | Enter a due date or pick a day on a calendar      | [Date Input](date-input.md)               |
-| Apply one change immediately                      | An inline control such as Switch          |
 | Rename a list and choose Save or Cancel           | [Dialog](dialog.md)                       |
 | Create or edit an item with several fields        | A [dedicated page](page.md)               |
 | Learn why a list has no items                     | [Empty State](empty-state.md)             |
@@ -41,7 +40,7 @@ or mark a chore done. Each action needs a different cue.
 | Offer secondary actions or switch views           | [Menu](menu.md)                           |
 | Read a detail or adjust a setting beside a button | [Popover](popover.md)                     |
 | See how much of a goal is complete                | [Progress](progress.md)                   |
-| Turn “Show chores” on or off immediately          | Switch                                    |
+| Turn “Show chores” on or off immediately          | [Switch](switch.md)                       |
 | Include an option when saving a form              | [Checkbox](checkbox.md)                   |
 | Choose several assignees                          | [Checkbox group](checkbox.md)             |
 | Mark a whole shopping list row done               | [Check Row](check-row.md)                 |

@@ -37,6 +37,7 @@ const guides = [
   ["app-components-ui-separator", "Separator"],
   ["app-components-ui-skeleton", "Skeleton"],
   ["app-components-ui-stack", "Stack"],
+  ["app-components-ui-switch", "Switch"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -756,6 +757,19 @@ for (const [id, title, preset, result] of guides) {
       await expect(form).toHaveCSS("row-gap", "12px");
       await form.getByRole("button", { name: "Save errands" }).click();
       await expect(example.getByRole("status")).toHaveText("Saved: 1");
+    } else if (title === "Switch") {
+      const bins = example.getByRole("switch", { name: "Bin night" });
+
+      await expect(bins).not.toBeChecked();
+      await example.getByText("Bin night", { exact: true }).click();
+      await expect(bins).toBeChecked();
+      await control.selectOption({ label: "Refused update" });
+      const setting = example.getByRole("switch", { name: "Remind me" });
+
+      await expect(setting).toHaveAccessibleDescription("Only a parent can change this");
+      await setting.press("Space");
+      await expect(example.getByRole("status")).toHaveText("Off. Presses: 1");
+      await expect(setting).not.toBeChecked();
     }
 
     if (title !== "Foundations") {

@@ -245,6 +245,13 @@ standalone box an accessible `label`. Use `CheckboxGroup` with
 `kind: "group"`. Groups return selected values in option order and accept
 `layout: "stacked"` (default) or `layout: "inline"`.
 
+## Switch
+
+Use [Switch](design-system/switch.md) inside a Field with `kind: "switch"`.
+The caller supplies `checked` and handles `onToggle`. Field owns the label,
+hint, error and disabled state. Use [Checkbox](design-system/checkbox.md)
+when a separate Save button applies the change.
+
 ## Radio Cards
 
 Use `RadioCards` in a Field with `kind: "group"`. Pass the current

@@ -14,10 +14,21 @@ for (const id of ["off", "labelHidden"]) {
     await expect(page.locator("label").filter({ has: control })).toHaveCSS(tapHighlight, clear);
 
     if (id !== "labelHidden") {
-      await expect(page.locator("label").filter({ hasText: "Remind me" })).toHaveCSS(
-        tapHighlight,
-        clear,
-      );
+      const label = page.getByText("Remind me", { exact: true });
+      const slider = control.locator("span:has(> span)");
+
+      await expect(label).toHaveCSS(tapHighlight, clear);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(slider).toHaveCSS("transition-duration", "0s");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(slider).toHaveCSS("transition-duration", "0.12s");
+      await label.tap();
+      await expect(control).toBeChecked();
+      await expect(slider).toHaveCSS("translate", "20px");
+      await control.press("Space");
+      await expect(control).not.toBeChecked();
+      await expect(slider).toHaveCSS("transition-duration", "0s");
+      await expect(slider).toHaveCSS("translate", "0px");
     }
   });
 }

@@ -20,7 +20,7 @@ Stack the label, control, hint and error with 6px between them. The
 control supplies its own border and padding. Field adds neither an outer
 border nor a margin.
 
-A [Checkbox](checkbox.md) sits before its label and a switch sits after it.
+A [Checkbox](checkbox.md) sits before its label and a [Switch](switch.md) sits after it.
 Leave 12px between the text and the control. The first line aligns with
 the center of the touch target. A hint or error stays under the words
 when the label wraps.
