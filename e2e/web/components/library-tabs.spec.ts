@@ -32,6 +32,24 @@ for (const { width, height, density } of [
 
     const other = page.getByRole("tab", { name: "My routine" });
 
+    await tab.press("ArrowRight");
+    await expect(other).toBeFocused();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tablist").locator("..")).toHaveCSS("mask-image", "none");
+
+    const ring = await other.evaluate((node) => {
+      const style = getComputedStyle(node, "::after");
+      const outside = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+
+      return {
+        width: parseFloat(style.outlineWidth),
+        clearance: Math.min(parseFloat(style.left), parseFloat(style.bottom)) - outside,
+      };
+    });
+
+    expect(ring.width).toBe(3);
+    expect(ring.clearance).toBeGreaterThan(0);
+
     await expect(tab).toHaveCSS("text-decoration-line", "none");
     await page.emulateMedia({ forcedColors: "active" });
 
@@ -63,3 +81,41 @@ test("reversing tabs without resizing the strip keeps the selection visible and 
     await expect(reverse).toBeFocused();
   }
 });
+
+for (const direction of ["ltr", "rtl"]) {
+  test(`keeps keyboard focus clear of the fading scroll edges in ${direction}`, async ({
+    page,
+  }) => {
+    const rtl = direction === "rtl";
+    await page.goto(`${workbenchURL}TabsExample/${rtl ? "rtl" : "eight"}?bare`);
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = "wall";
+    });
+    const strip = page.getByRole("tablist").locator("..");
+    const selected = page.getByRole("tab", { name: "Pets", selected: true });
+
+    const edges = () =>
+      strip.evaluate((node) => [
+        node.hasAttribute("data-overflow-left"),
+        node.hasAttribute("data-overflow-right"),
+      ]);
+
+    await expect(selected).toBeInViewport({ ratio: 0.99 });
+    await expect(strip).not.toHaveCSS("mask-image", "none");
+    await selected.press("Home");
+    await expect(page.getByRole("tab").first()).toBeFocused();
+    await expect.poll(edges).toEqual([rtl, !rtl]);
+    await page.keyboard.press("End");
+    await expect(page.getByRole("tab").last()).toBeFocused();
+    await expect.poll(edges).toEqual([!rtl, rtl]);
+
+    const previous = rtl ? "ArrowRight" : "ArrowLeft";
+    await page.keyboard.press(previous);
+    await page.keyboard.press(previous);
+    const garage = page.getByRole("tab", { name: "Garage" });
+    await expect(garage).toBeFocused();
+    await expect(garage).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(edges).toEqual([true, true]);
+    await expect(selected).toHaveCount(1);
+  });
+}

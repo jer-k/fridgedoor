@@ -36,9 +36,10 @@ in a [Card](card.md) below it. At default text size, side padding is
   space runs out. Try **Action in 320px**.
 - **Disabled.** Keep a temporarily unavailable panel visible. For
   example, Tasks keeps the other tabs in place while someone edits a task.
-- **Overflow.** Keep names short. The strip scrolls horizontally and
-  labels stay on one line. In **Eight scrolling tabs**, reverse the order
-  and watch the selected tab stay in view.
+- **Overflow.** Keep names short. Labels stay on one line. A faded
+  edge means there are more tabs in that direction. Swipe the strip
+  to see them. In **Eight scrolling tabs**, reverse the order and
+  watch the selected tab stay in view.
 
 ## Interaction and accessibility
 
@@ -48,8 +49,8 @@ or Right to move focus. Home and End reach the first and last tabs.
 Press Enter or Space to open the focused panel. A disabled tab can
 receive focus but cannot open.
 
-Focus and selection are separate. The outline follows the keyboard,
-and the underline stays with the open panel. Arrow direction reverses
-in right-to-left layouts.
+The focus ring sits inside the tab, clear of the underline that marks
+the open panel. Moving focus scrolls the tab into view without changing
+the panel. Arrow direction reverses in right-to-left layouts.
 
 [Implementation](../../apps/web/src/components/ui/tabs.ts) · [Cases](../../apps/web/test/components/ui/tabs.cases.ts) · [Foundations](foundations.md)
