@@ -25,6 +25,7 @@ or mark a chore done. Each action needs a different cue.
 | Compare related items in equal columns           | [Grid](grid.md)                           |
 | Find a section by name                           | [Heading](heading.md)                     |
 | Hear an update without moving focus              | [Hidden Text](hidden-text.md)             |
+| Recognize a familiar action or status            | [Icon](icon.md)                           |
 | Turn “Show chores” on or off immediately         | Switch                                    |
 | Include an option when saving a form             | [Checkbox](checkbox.md)                   |
 | Choose several assignees                         | [Checkbox group](checkbox.md)             |

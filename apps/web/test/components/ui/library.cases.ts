@@ -2,11 +2,10 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Icon } from "../../../src/components/ui/icon.ts";
 import { Row } from "../../../src/components/ui/row.ts";
 import { gaps, type Gap } from "../../../src/components/ui/stack.ts";
 import { colorGroups } from "./docs/colors.ts";
-import { iconGlyphs } from "./icons.ts";
+import { IconGlyphGallery } from "./icon.cases.ts";
 import { showcaseGroups, type Showcase } from "./showcase.ts";
 import "./library.cases.css";
 
@@ -182,13 +181,7 @@ export const specimen = <M>(
           ),
         );
     case "Icons":
-      return h.ul
-        .class("fd-library__tiles")
-        .children(
-          Array.from(iconGlyphs, ([name, icon]) =>
-            h.li.key(name).children(Icon(h, { icon, size: 1.75 }), name),
-          ),
-        );
+      return IconGlyphGallery(h, {});
   }
 };
 

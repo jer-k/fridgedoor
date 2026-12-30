@@ -465,6 +465,8 @@ that hover.
 
 ## Icons
 
+See the [Icon guide](design-system/icon.md) for sizing and accessible names.
+
 Each icon is one file in `components/ui/icons/` exporting an `IconGlyph`, so
 pages bundle only what they import:
 

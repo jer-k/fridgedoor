@@ -20,6 +20,7 @@ const guides = [
   ["app-components-ui-grid", "Grid"],
   ["app-components-ui-heading", "Heading"],
   ["app-components-ui-hidden-text", "Hidden Text"],
+  ["app-components-ui-icon", "Icon"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -286,6 +287,20 @@ for (const [id, title, preset, result] of guides) {
       await expect(heading).toHaveCSS("outline-style", "solid");
       await control.selectOption({ label: "Long wrapping" });
       await expect(example.getByRole("heading", { level: 2 })).toBeVisible();
+    } else if (title === "Icon") {
+      await expect(example.getByText("calendar", { exact: true })).toBeVisible();
+      await expect(example.getByText("shopping-cart", { exact: true })).toBeVisible();
+      await control.selectOption({ label: "Decorative with text" });
+      await expect(example.getByText("Family calendar")).toBeVisible();
+      await expect(example.getByRole("img")).toHaveCount(0);
+
+      await control.selectOption({ label: "Standalone labelled" });
+      await expect(example.getByRole("img", { name: "Warning" })).toBeVisible();
+
+      await control.selectOption({ label: "Control size" });
+      const glyph = example.getByRole("img");
+      await expect(glyph).toHaveCSS("width", wall ? "28px" : "20px");
+      await expect(glyph).toHaveCSS("height", wall ? "28px" : "20px");
     } else if (title === "Hidden Text") {
       const add = example.getByRole("button", { name: "Add milk" });
       const status = example.getByRole("status");
