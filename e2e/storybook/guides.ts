@@ -17,6 +17,7 @@ const guides = [
   ["app-components-ui-dialog", "Dialog"],
   ["app-components-ui-empty-state", "Empty State"],
   ["app-components-ui-field", "Field"],
+  ["app-components-ui-grid", "Grid"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -254,6 +255,16 @@ for (const [id, title, preset, result] of guides) {
       await expect(reminder).toBeChecked();
       await example.getByText("Remind me", { exact: true }).click();
       await expect(reminder).not.toBeChecked();
+    } else if (title === "Grid") {
+      await expect(example.getByRole("heading", { level: 2 })).toHaveText([
+        "Minimum column width",
+        "Gap scale",
+        "Content and direction",
+      ]);
+      await control.selectOption({ label: "One item" });
+      await expect(example.getByText("Tonight · Vegetable curry")).toBeVisible();
+      await control.selectOption({ label: "Long content" });
+      await expect(example.getByText("Pasta primavera")).toBeVisible();
     } else if (title === "Dialog") {
       await expect(example.getByRole("button", { name: "Rename list" })).toBeVisible();
       await control.selectOption({ label: "Nested dialog" });

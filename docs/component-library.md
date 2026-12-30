@@ -510,6 +510,7 @@ keep its own width.
 growing child that would be narrower than 7rem, first or last, goes on another
 line from what's beside it. Only a word wider than the growing child splits.
 
+See the [Grid guide](design-system/grid.md) for choosing a column width.
 `minColumn` is `narrow` 7rem, `medium` 11rem or `wide` 26rem,
 and never wider than the grid. Few items stretch across the row.
 

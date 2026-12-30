@@ -42,7 +42,9 @@ describe("Grid", () => {
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(GridExample, gridExamples.medium.props);
 
-      scene.expect(Locator.text("Fri · Pizza")).toExist();
+      for (const meal of gridExamples.medium.props.items) {
+        scene.expect(Locator.text(meal)).toExist();
+      }
     }),
   );
 });

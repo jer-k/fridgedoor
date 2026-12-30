@@ -138,14 +138,26 @@ test("a fitted grid draws as many columns as fit", async ({ page }) => {
           .filter((track) => track !== "0px").length,
     );
 
-  const expected = [
-    { width: 320, narrow: 2, medium: 1, wide: 1 },
-    { width: 1280, narrow: 5, medium: 5, wide: 2 },
-  ];
+  const grid = page.locator(".fd-piece");
 
-  for (const { width, ...counts } of expected) {
-    for (const [name, count] of Object.entries(counts)) {
-      await open(page, `GridExample/${name}`, { width });
+  for (const [name, minimum, phone, desktop] of [
+    ["narrow", 112, 2, 7],
+    ["medium", 176, 1, 6],
+    ["wide", 416, 1, 2],
+  ] as const) {
+    await open(page, `GridExample/${name}`, { width: 1280 });
+    await expect.poll(columns, `${name} at 1280px`).toBe(desktop);
+    await expect(grid).toHaveCSS("gap", "12px");
+
+    const frame = await grid.evaluate((element) => innerWidth - element.clientWidth);
+    const twoColumns = frame + 2 * minimum + 12;
+
+    for (const [width, count] of [
+      [twoColumns, 2],
+      [twoColumns - 1, 1],
+      [320, phone],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
       await expect.poll(columns, `${name} at ${width}px`).toBe(count);
     }
   }

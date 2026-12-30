@@ -22,6 +22,7 @@ or mark a chore done. Each action needs a different cue.
 | Edit a list without leaving the page             | [Dialog](dialog.md)                       |
 | Learn why a list has no items                    | [Empty State](empty-state.md)             |
 | Name a form control and explain what to enter    | [Field](field.md)                         |
+| Compare related items in equal columns           | [Grid](grid.md)                           |
 | Turn “Show chores” on or off immediately         | Switch                                    |
 | Include an option when saving a form             | [Checkbox](checkbox.md)                   |
 | Choose several assignees                         | [Checkbox group](checkbox.md)             |

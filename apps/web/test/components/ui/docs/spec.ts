@@ -14,6 +14,7 @@ const guides = new Map([
   ["dialog.md", "app-components-ui-dialog"],
   ["empty-state.md", "app-components-ui-empty-state"],
   ["field.md", "app-components-ui-field"],
+  ["grid.md", "app-components-ui-grid"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 
