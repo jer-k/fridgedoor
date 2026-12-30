@@ -291,9 +291,15 @@ for (const [id, title, preset, result] of guides) {
     } else if (title === "Input") {
       await control.selectOption({ label: "Search" });
       const search = example.getByRole("searchbox", { name: "Search recipes" });
+      const clear = example.getByRole("button", { name: "Clear search" });
 
+      await expect(clear).toHaveCount(0);
       await search.fill("tacos");
       await expect(search).toHaveValue("tacos");
+      await clear.click();
+      await expect(search).toBeFocused();
+      await expect(search).toHaveValue("");
+      await expect(clear).toHaveCount(0);
       await control.selectOption({ label: "Read only" });
       const link = example.getByRole("textbox", { name: "Recipe link" });
 

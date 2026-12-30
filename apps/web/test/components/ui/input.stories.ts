@@ -61,6 +61,7 @@ const meta: Meta = {
         "Read on submit": fromCase(InputCases.formOnly).args,
         Saving: fromCase(InputCases.saving).args,
         Search: fromCase(InputCases.search).args,
+        "Filled search": fromCase(InputCases.searchFilled).args,
         Email: fromCase(InputCases.email).args,
         URL: fromCase(InputCases.url).args,
         Password: fromCase(InputCases.password).args,

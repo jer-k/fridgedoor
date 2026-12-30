@@ -49,6 +49,23 @@ test("a read-only box can be reached by Tab and its text selected", async ({ pag
   expect(selected).toBe("https://example.com/tacos");
 });
 
+test("clearing a search by keyboard returns focus for the next query", async ({ page }) => {
+  await page.goto(`${workbenchURL}InputExample/search?bare`);
+
+  const search = page.getByRole("searchbox", { name: "Search recipes" });
+  const clear = page.getByRole("button", { name: "Clear search" });
+
+  await search.fill("Tacos");
+  await search.press("Tab");
+  await expect(clear).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(clear).toHaveCount(0);
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("Pasta");
+  await expect(search).toHaveValue("Pasta");
+});
+
 test("an amount stays left to right on a right-to-left page", async ({ page }) => {
   await page.goto(`${workbenchURL}InputExample/negative?bare`);
 

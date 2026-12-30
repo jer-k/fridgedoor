@@ -32,6 +32,9 @@ the rest of the value.
 
 - Use text for names and titles. Choose search, email, URL or password
   to tell the browser what the person is entering.
+- A populated, editable search field shows a Clear search button.
+  It clears the query and returns focus to the field so you can type
+  another search immediately.
 - Numeric and decimal request different keyboards. Both keep the string
   as typed. Parse and validate it in the form.
 - Use read-only when someone may still need to select and copy a value.

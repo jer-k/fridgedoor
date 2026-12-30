@@ -136,6 +136,14 @@ export const inputExamples = {
   optional: { props: { label: "Cook", placeholder: "Jules", optional: true } },
   labelHidden: { props: { ...dinner, labelHidden: true } },
   search: { props: { label: "Search recipes", kind: "search", placeholder: "Tacos" } },
+  searchFilled: {
+    props: {
+      label: "Search recipes",
+      kind: "search",
+      value: "Tacos",
+      placeholder: "Name or ingredient",
+    },
+  },
   email: { props: { label: "Email", kind: "email", placeholder: "sam@example.com" } },
   url: {
     props: { label: "Recipe link", kind: "url", placeholder: "https://example.com/tacos" },
@@ -227,7 +235,7 @@ export const InputShowcase = Html.component({
           "formOnly",
           "error",
         ),
-        section("Input kinds", "search", "email", "url", "password", "numeric", "decimal"),
+        section("Input kinds", "searchFilled", "email", "url", "password", "numeric", "decimal"),
         section("Availability", "disabledFilled", "readOnly", "saving"),
       );
   },

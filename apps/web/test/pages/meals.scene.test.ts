@@ -3,6 +3,7 @@ import { DinnerReadFailed } from "#queries/dinners";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { FocusSearch } from "../../src/components/ui/input.ts";
 import { KeepLibraryPosition } from "../../src/meals/recipe-library.ts";
 import { RecipeReturn } from "../../src/meals/recipe-page.ts";
 import { MealsPageNoDeps } from "../../src/pages/meals.ts";
@@ -29,6 +30,7 @@ it.effect("shows the saved recipe library alongside a failed dinner plan", () =>
       .loadFailed("meals", new DinnerReadFailed({ unreachable: true }))
       .loadFailed("days", new DinnerReadFailed())
       .expectMount(KeepPanelFocus({ controls: ["error"] }))
+      .expectMount(FocusSearch({}))
       .expectMount(KeepLibraryPosition({ plan: "error" }))
       .expect(recipe)
       .toExist()

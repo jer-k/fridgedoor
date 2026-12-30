@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import type { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import type { FieldControl } from "../../../src/components/ui/field.ts";
-import { Input, inputKinds } from "../../../src/components/ui/input.ts";
+import { FocusSearch, Input, inputKinds } from "../../../src/components/ui/input.ts";
 import { inputExamples, InputExample } from "./input.cases.ts";
 
 const textbox = (name: string) => HtmlLocator.role("textbox", { name });
@@ -223,6 +223,23 @@ describe("Input", () => {
     }),
   );
 
+  it.effect("omits the clear action for disabled and read-only searches", () =>
+    Effect.gen(function* () {
+      for (const state of [{ disabled: true }, { readOnly: true }]) {
+        const scene = yield* HtmlScene.make(InputExample, {
+          ...inputExamples.searchFilled.props,
+          ...state,
+        });
+
+        scene
+          .expectMount(FocusSearch({}))
+          .expect(HtmlLocator.role("searchbox"))
+          .toHaveValue("Tacos");
+        scene.expect(HtmlLocator.role("button", { name: "Clear search" })).toBeAbsent();
+      }
+    }),
+  );
+
   it.effect("passes on the optional native attributes", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(InputExample, {
@@ -242,6 +259,8 @@ describe("Input", () => {
     it.effect(`sets the ${kind} keyboard and browser help`, () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(InputExample, { label: "Dinner name", kind });
+
+        if (kind === "search") scene.expectMount(FocusSearch({}));
 
         scene.expect(element).toHaveAttributes(attributes[kind]);
       }),
