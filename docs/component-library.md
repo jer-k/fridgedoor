@@ -248,6 +248,12 @@ Use `accessibleLabel` to name emoji and expand abbreviated labels.
 An option can have one icon, avatar or color dot. For example, a person
 can use `{ value: member.id, label: member.name, dot: member.color }`.
 
+## Empty State
+
+Give `EmptyState` a title and, when helpful, a message, decorative icon or
+one action. The [Empty State guide](design-system/empty-state.md) covers
+empty lists, searches and placement inside a card.
+
 ## Field guidance
 
 Use `invalid: true` when the existing hint already explains what to enter.

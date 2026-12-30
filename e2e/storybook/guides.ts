@@ -15,6 +15,7 @@ const guides = [
   ["app-components-ui-confirm-dialog", "Confirm Dialog"],
   ["app-components-ui-date-input", "Date Input"],
   ["app-components-ui-dialog", "Dialog"],
+  ["app-components-ui-empty-state", "Empty State"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -229,6 +230,14 @@ for (const [id, title, preset, result] of guides) {
       await day.click();
       await expect(example.getByRole("textbox")).toHaveValue("09/08/2026");
       await expect(trigger).toBeFocused();
+    } else if (title === "Empty State") {
+      const clear = example.getByRole("button", { name: "Clear search" });
+
+      await clear.press("Enter");
+      await expect(example.getByRole("status")).toHaveText("Presses: 1");
+      await control.selectOption({ label: "Title only" });
+      await expect(example.getByText("No reminders due")).toBeVisible();
+      await expect(example.getByRole("button")).toHaveCount(0);
     } else if (title === "Dialog") {
       await expect(example.getByRole("button", { name: "Rename list" })).toBeVisible();
       await control.selectOption({ label: "Nested dialog" });

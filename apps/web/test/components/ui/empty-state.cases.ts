@@ -5,13 +5,9 @@ import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { EmptyState } from "../../../src/components/ui/empty-state.ts";
-import { calendar } from "../../../src/components/ui/icons/calendar.ts";
-import { circleCheck } from "../../../src/components/ui/icons/circle-check.ts";
-import { plus } from "../../../src/components/ui/icons/plus.ts";
-import { search } from "../../../src/components/ui/icons/search.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { iconGlyphs } from "./icons.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./empty-state.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ PressedAction: {} });
 
@@ -19,47 +15,14 @@ const model = Schema.Struct({ presses: Schema.Int });
 
 const init = () => ({ presses: 0 });
 
-export const EmptyStateExample = Html.component({
-  name: "EmptyStateExample",
-  props: Schema.Struct({
-    title: Schema.String,
-    message: Schema.optional(Schema.String),
-    icon: Schema.optional(Schema.String),
-    action: Schema.optional(Schema.String),
-    card: Schema.optional(Schema.Boolean),
-    narrow: Schema.optional(Schema.Boolean),
-  }),
-  model,
-  message: Message,
-}).make({
-  init,
-  update: {
-    PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }),
-  },
-  view: (h, { presses }) => {
-    const { title, message, action } = h.props;
-
-    const state = EmptyState(h, {
-      title,
-      message: message || undefined,
-      icon: iconGlyphs.get(h.props.icon ?? ""),
-      action: action ? Button(h, { label: action, onPress: Message.PressedAction() }) : undefined,
-    });
-
-    return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .children(
-        h.div
-          .class(h.props.narrow === true && "fd-showcase-narrow")
-          .children(
-            h.props.card === true
-              ? h.div.class("fd-empty-state-frame").children(Card(h, { children: [state] }))
-              : state,
-          ),
-        h.output(`Presses: ${presses}`),
-      );
-  },
+const props = Schema.Struct({
+  title: Schema.optional(Schema.String),
+  message: Schema.optional(Schema.String),
+  icon: Schema.optional(Schema.String),
+  action: Schema.optional(Schema.String),
+  actionIcon: Schema.optional(Schema.String),
+  card: Schema.optional(Schema.Boolean),
+  narrow: Schema.optional(Schema.Boolean),
 });
 
 const chores = {
@@ -67,6 +30,11 @@ const chores = {
   message: "Chores you add for the evening show up here.",
   icon: "circle-check",
   action: "Add chore",
+};
+
+const recipes = {
+  title: "No recipes match",
+  message: "Try a shorter word or clear the search.",
 };
 
 const long = {
@@ -86,21 +54,78 @@ const unbroken = {
 };
 
 export const emptyStateExamples = {
+  gallery: { props: {} },
   titleOnly: { props: { title: "No reminders due" } },
-  message: {
-    props: { title: chores.title, message: chores.message },
+  message: { props: recipes },
+  icon: {
+    props: {
+      title: "No events today",
+      message: "Events from shared calendars show up here.",
+      icon: "calendar",
+    },
   },
-  icon: { props: { title: chores.title, message: chores.message, icon: chores.icon } },
   everything: { props: chores },
-  card: { props: { ...chores, card: true } },
+  search: { props: { ...recipes, icon: "search", action: "Clear search" } },
+  card: { props: { ...chores, actionIcon: "plus", card: true } },
   long: { props: long },
   unbroken: { props: unbroken },
 } as const;
 
-export const EmptyStateCases = Case.make(EmptyStateExample, emptyStateExamples);
+const sample = (
+  h: Html.H<typeof Message.Type>,
+  { title, message, icon, action, actionIcon, card, narrow }: typeof props.Type,
+) => {
+  const state = EmptyState(h, {
+    title: title ?? "",
+    message: message || undefined,
+    icon: iconGlyphs.get(icon ?? ""),
+    action: action
+      ? Button(h, {
+          label: action,
+          icon: iconGlyphs.get(actionIcon ?? ""),
+          onPress: Message.PressedAction(),
+        })
+      : undefined,
+  });
 
-export const EmptyStateShowcase = Html.component({
-  name: "EmptyStateShowcase",
+  const content = card ? Card(h, { children: [state] }) : state;
+
+  if (narrow) return h.div.class("mx-auto w-full min-w-0 max-w-80").children(content);
+
+  if (card) return h.div.class("mx-auto w-full min-w-0 max-w-104").children(content);
+
+  return state;
+};
+
+const gallery = (h: Html.H<typeof Message.Type>) => {
+  const { titleOnly, message, icon, search, card, long, unbroken } = emptyStateExamples;
+
+  const group = (title: string, ...examples: ReadonlyArray<typeof props.Type>) =>
+    h.div
+      .class("grid min-w-0 gap-3")
+      .children(
+        Heading(h, { level: 3, children: [title] }),
+        h.div
+          .class(
+            examples.length === 3
+              ? "grid min-w-0 items-start gap-4 @3xl:grid-cols-3"
+              : "grid min-w-0 items-start gap-4 @2xl:grid-cols-2",
+          )
+          .children(...examples.map((example) => sample(h, example))),
+      );
+
+  return h.div
+    .class("@container mx-auto grid w-full max-w-304 grid-cols-1 gap-6")
+    .children(
+      group("Essential content", titleOnly.props, message.props, icon.props),
+      group("Actions and surfaces", search.props, card.props),
+      group("Long labels and unbroken words", long.props, unbroken.props),
+    );
+};
+
+export const EmptyStateExample = Html.component({
+  name: "EmptyStateExample",
+  props,
   model,
   message: Message,
 }).make({
@@ -109,63 +134,21 @@ export const EmptyStateShowcase = Html.component({
     PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }),
   },
   view: (h, { presses }) => {
-    const press = Message.PressedAction();
+    const all = h.props.title === undefined;
 
-    const inCard = EmptyState(h, {
-      title: chores.title,
-      message: chores.message,
-      icon: circleCheck,
-      action: Button(h, { label: chores.action, icon: plus, onPress: press }),
-    });
-
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "Title only", EmptyState(h, { title: "No reminders due" })),
-      ShowcaseRow(
-        h,
-        "With a message",
-        EmptyState(h, {
-          title: "No recipes match",
-          message: "Try a shorter word or clear the search.",
-        }),
-      ),
-      ShowcaseRow(
-        h,
-        "With an icon",
-        EmptyState(h, {
-          title: "No events today",
-          icon: calendar,
-        }),
-        EmptyState(h, {
-          title: "No recipes match",
-          message: "Try a shorter word.",
-          icon: search,
-        }),
-      ),
-      ShowcaseRow(
-        h,
-        "In a card",
-        h.div.class("fd-empty-state-frame").children(Card(h, { children: [inCard] })),
-      ),
-      ShowcaseRow(
-        h,
-        "Long and unbroken text in 320px",
-        h.div.class("fd-showcase-narrow").children(
-          EmptyState(h, {
-            title: long.title,
-            message: long.message,
-            icon: calendar,
-            action: Button(h, { label: long.action, onPress: press }),
-          }),
-          EmptyState(h, { title: unbroken.title, message: unbroken.message }),
-        ),
-      ),
-      h.output(`Presses: ${presses}`),
-    );
+    return h.div
+      .class("grid min-w-0 grid-cols-1 gap-5", !all && "p-4")
+      .children(
+        all ? gallery(h) : sample(h, h.props),
+        h.output.class("text-caption text-muted").children(`Presses: ${presses}`),
+      );
   },
 });
+
+export const EmptyStateCases = Case.make(EmptyStateExample, emptyStateExamples);
 
 export const showcase: Showcase = {
   group: "Feedback",
   name: "Empty state",
-  component: EmptyStateShowcase,
+  component: EmptyStateExample,
 };

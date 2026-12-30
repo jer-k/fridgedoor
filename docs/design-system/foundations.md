@@ -20,6 +20,7 @@ or mark a chore done. Each action needs a different cue.
 | Confirm a removal or discard unsaved changes     | [Confirm Dialog](confirm-dialog.md)       |
 | Enter a due date or pick a day on a calendar     | [Date Input](date-input.md)               |
 | Edit a list without leaving the page             | [Dialog](dialog.md)                       |
+| Learn why a list has no items                    | [Empty State](empty-state.md)             |
 | Turn “Show chores” on or off immediately         | Switch                                    |
 | Include an option when saving a form             | [Checkbox](checkbox.md)                   |
 | Choose several assignees                         | [Checkbox group](checkbox.md)             |
