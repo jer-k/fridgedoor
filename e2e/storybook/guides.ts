@@ -34,6 +34,7 @@ const guides = [
   ["app-components-ui-section", "Section"],
   ["app-components-ui-segmented-control", "Segmented Control"],
   ["app-components-ui-select", "Select"],
+  ["app-components-ui-separator", "Separator"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -715,6 +716,15 @@ for (const [id, title, preset, result] of guides) {
         if (!upper || !lower) throw new Error("Missing corner controls");
         expect(upper.y + upper.height).toBeLessThan(lower.y);
       }
+    } else if (title === "Separator") {
+      await expect(example.getByText("or", { exact: true })).toBeVisible();
+      await control.selectOption({ label: "Between buttons" });
+      const divider = example.getByRole("separator");
+
+      await expect(divider).toHaveAttribute("aria-orientation", "vertical");
+      await control.selectOption({ label: "With a label" });
+      await expect(example.getByText("or", { exact: true })).toBeVisible();
+      await expect(divider).toHaveCount(0);
     }
 
     if (title !== "Foundations") {

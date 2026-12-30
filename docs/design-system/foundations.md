@@ -16,6 +16,7 @@ or mark a chore done. Each action needs a different cue.
 | Recognize a household member                      | [Avatar](avatar.md)                       |
 | Set a member or calendar color                    | [Color Picker](color-picker.md)           |
 | Find a group of related items                     | [Card](card.md)                           |
+| Tell where one group ends and the next begins     | [Separator](separator.md)                 |
 | Save a change or open an editor                   | [Button](button.md)                       |
 | Confirm a removal or discard unsaved changes      | [Confirm Dialog](confirm-dialog.md)       |
 | Enter a due date or pick a day on a calendar      | [Date Input](date-input.md)               |

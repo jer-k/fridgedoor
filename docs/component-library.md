@@ -313,6 +313,13 @@ Pass a button `ref` when an editor needs to focus the trigger with
 `HtmlCommand.focus`. Try **Side by side** in the
 [Select guide](design-system/select.md) and press **Focus second select**.
 
+## Separator
+
+Use `Separator(h)` between stacked groups or pass `orientation: "vertical"`
+inside a single row. A horizontal separator can take a short `label`, such
+as “or”. Let the parent set the gap. See the
+[Separator guide](design-system/separator.md) for examples.
+
 ## Typed dates
 
 See the [Date Input guide](design-system/date-input.md) for date order,
