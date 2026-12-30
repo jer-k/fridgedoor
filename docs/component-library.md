@@ -230,6 +230,12 @@ action in `trailing`, supporting text in `detail` and a spoken status in
 `state`. Use `loading` for the item being saved and `disabled` when an
 item is unavailable.
 
+## List Row
+
+Use `ListRow` inside `List` when pressing the title opens the item or
+the row is for reading. The [List Row guide](design-system/list-row.md)
+covers leading and trailing controls and how wide actions wrap.
+
 ## Checkbox
 
 See the [Checkbox guide](design-system/checkbox.md) for single and multiple

@@ -22,6 +22,7 @@ const guides = [
   ["app-components-ui-hidden-text", "Hidden Text"],
   ["app-components-ui-icon", "Icon"],
   ["app-components-ui-input", "Input"],
+  ["app-components-ui-list-row", "List Row"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -306,6 +307,19 @@ for (const [id, title, preset, result] of guides) {
       await expect(link).toHaveValue("https://example.com/tacos");
       await expect(link).toBeEnabled();
       await expect(link).not.toBeEditable();
+    } else if (title === "List Row") {
+      await control.selectOption({ label: "Wide trailing content" });
+      const status = example.getByRole("status");
+      const badge = example.getByText("Waiting for a grown-up to check it");
+
+      await badge.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const bounds = await badge.boundingBox();
+
+      if (!bounds) throw new Error("The row badge is missing");
+      await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await expect(status).toHaveText("Sent: open bins");
+      await example.getByRole("button", { name: "Move to tomorrow evening" }).click();
+      await expect(status).toHaveText("Sent: open bins, move plants");
     } else if (title === "Icon") {
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();
       await expect(example.getByText("shopping-cart", { exact: true })).toBeVisible();

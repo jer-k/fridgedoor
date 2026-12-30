@@ -10,7 +10,7 @@ change the checkmark.
 
 ## When to avoid
 
-If pressing the title opens an editor, use a ListRow with a separate
+If pressing the title opens an editor, use a [List Row](list-row.md) with a separate
 [Checkbox](checkbox.md). For independent choices in a form, use a checkbox
 group. Use a Switch for an immediate setting.
 

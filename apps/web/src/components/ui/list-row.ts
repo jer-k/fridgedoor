@@ -1,7 +1,6 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton } from "effect/ui/kit";
-import "./list-row.css";
 
 const list = "m-0 box-border min-w-0 list-none p-0";
 
@@ -78,7 +77,7 @@ export const ListRow = <M, L = never, T = never>(
 
   return View.build(h.li.key(key).class(row), [
     leading !== undefined &&
-      h.div.class("flex shrink-0 items-center").attr("data-list-row-slot", "").children(leading),
+      h.div.class("list-row-slot flex shrink-0 items-center").children(leading),
     h.div
       .class("flex min-w-0 flex-1 flex-wrap items-center gap-related")
       .children(
@@ -93,10 +92,7 @@ export const ListRow = <M, L = never, T = never>(
                 .children(detail),
           ),
         trailing !== undefined &&
-          h.div
-            .class("flex max-w-full shrink-0 items-center")
-            .attr("data-list-row-slot", "")
-            .children(trailing),
+          h.div.class("list-row-slot flex max-w-full shrink-0 items-center").children(trailing),
       ),
   ]);
 };

@@ -182,6 +182,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+@utility list-row-slot {
+  :where(& :is(a[href], button, input, select, textarea, label, summary, [tabindex])) {
+    position: relative;
+    z-index: 1;
+  }
+}
+
 @utility search-decoration-none {
   &::-webkit-search-cancel-button,
   &::-webkit-search-decoration {
