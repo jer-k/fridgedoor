@@ -74,16 +74,17 @@ export const Toasts = ToastProvider;
 const card = `@container/toast rounded-card text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
 
 const liveCard = [
-  "absolute [inset-inline:0] [inset-block-end:0] z-1 pointer-events-auto [--fd-toast-gap:8px]",
-  "[translate:var(--toast-swipe-movement-x,0px)_calc(var(--toast-swipe-movement-y,0px)-var(--toast-offset-y,0px)-var(--toast-index,0)*var(--fd-toast-gap))]",
+  "[--fd-toast-offset:var(--toast-offset-y,0px)]",
+  "absolute [inset-inline:0] [inset-block-end:0] z-1 pointer-events-auto",
+  "[translate:var(--toast-swipe-movement-x,0px)_calc(var(--toast-swipe-movement-y,0px)-var(--fd-toast-offset)-var(--toast-index,0)*var(--fd-toast-gap))]",
   "transition-[translate,opacity] ease-out duration-menu motion-reduce:transition-opacity",
   "after:absolute after:[inset-inline:0] after:[inset-block-end:100%] after:[block-size:var(--fd-toast-gap)] after:content-['']",
-  "data-[limited]:hidden data-starting-style:opacity-0 data-ending-style:z-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-menu-exit",
+  "data-[limited]:invisible data-starting-style:opacity-0 data-ending-style:z-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-menu-exit",
   "starting:opacity-0 group-data-[instant]/toast-viewport:duration-0",
-  "motion-safe:data-starting-style:[translate:0_calc(1rem-var(--toast-offset-y,0px))]",
-  "motion-safe:data-ending-style:[translate:0_calc(0.5rem-var(--toast-offset-y,0px)-var(--toast-index,0)*var(--fd-toast-gap))]",
+  "motion-safe:data-starting-style:[translate:0_calc(1rem-var(--fd-toast-offset))]",
+  "motion-safe:data-ending-style:[translate:0_calc(0.5rem-var(--fd-toast-offset)-var(--toast-index,0)*var(--fd-toast-gap))]",
   "motion-safe:data-ending-style:data-[swipe-direction]:[--fd-toast-away-x:0px] motion-safe:data-ending-style:data-[swipe-direction]:[--fd-toast-away-y:0px]",
-  "motion-safe:data-ending-style:data-[swipe-direction]:[translate:calc(var(--toast-swipe-movement-x,0px)+var(--fd-toast-away-x))_calc(var(--toast-swipe-movement-y,0px)+var(--fd-toast-away-y)-var(--toast-offset-y,0px)-var(--toast-index,0)*var(--fd-toast-gap))]",
+  "motion-safe:data-ending-style:data-[swipe-direction]:[translate:calc(var(--toast-swipe-movement-x,0px)+var(--fd-toast-away-x))_calc(var(--toast-swipe-movement-y,0px)+var(--fd-toast-away-y)-var(--fd-toast-offset)-var(--toast-index,0)*var(--fd-toast-gap))]",
   "motion-safe:data-ending-style:data-[swipe-direction=right]:[--fd-toast-away-x:calc(100%+1rem)]",
   "motion-safe:data-ending-style:data-[swipe-direction=left]:[--fd-toast-away-x:calc(-100%-1rem)]",
   "motion-safe:data-ending-style:data-[swipe-direction=down]:[--fd-toast-away-y:calc(100%+1rem)]",
@@ -96,7 +97,7 @@ const viewport = [
   "group/toast-viewport fixed m-0 [block-size:0] [max-inline-size:none] overflow-visible border-0 [background:none] p-0 text-inherit pointer-events-none outline-none",
   "[inset-block-start:auto] [inset-inline-start:auto]",
   "[inset-inline-end:max(1rem,env(safe-area-inset-right))]",
-  "[--toast-edge:1rem] max-sm:[--toast-edge:12px]",
+  "[--fd-toast-gap:8px] [--toast-edge:1rem] max-sm:[--toast-edge:12px]",
   "[--toast-bottom:calc(var(--fd-toast-clearance,0px)+var(--keyboard-inset,0px)+max(var(--toast-edge),env(safe-area-inset-bottom)))]",
   "[inset-block-end:var(--toast-bottom)]",
   "[--toast-space:calc(100dvh-var(--toast-bottom)-max(var(--toast-edge),env(safe-area-inset-top))-2px)]",
@@ -296,24 +297,102 @@ const TrackToastKeys = Mount.makeStream("TrackToastKeys", { args: {} }, (node: H
   ),
 );
 
+const maxVisible = 3;
+
+const capacity = 6;
+
+const displayTime = 5000;
+
+/**
+ * Measure the newest cards even while inert. Otherwise a hidden card measures
+ * zero and repeatedly enters and leaves the stack at the fit boundary.
+ * The kit remeasures width and content changes. Track height-only changes
+ * here too, including text zoom and space taken by the keyboard.
+ */
+const TrackToastSpace = Mount.makeStream("TrackToastSpace", { args: {} }, (space: HTMLElement) =>
+  Stream.callback<number>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const viewport = space.parentElement!;
+        let previous = maxVisible;
+        let cards: HTMLElement[] = [];
+
+        const measure = () => {
+          const gap = Number.parseFloat(getComputedStyle(space).getPropertyValue("--fd-toast-gap"));
+          const room = space.getBoundingClientRect().height;
+          const heights = cards.map((card) => card.getBoundingClientRect().height);
+          let offset = 0;
+          let limit = maxVisible;
+
+          for (const [index, card] of cards.entries()) {
+            card.style.setProperty("--fd-toast-offset", `${offset}px`);
+            offset += heights[index]!;
+
+            if (index > 0 && offset + index * gap > room) {
+              limit = index;
+              break;
+            }
+          }
+
+          if (limit === previous) return;
+
+          previous = limit;
+          Queue.offerUnsafe(queue, limit);
+        };
+
+        const sizes = new ResizeObserver(measure);
+
+        const refresh = () => {
+          sizes.disconnect();
+          sizes.observe(space);
+          cards = Array.from(
+            viewport.querySelectorAll<HTMLElement>(
+              ":scope > [data-toast-root]:not([data-ending-style])",
+            ),
+          ).slice(0, maxVisible);
+
+          for (const card of cards) sizes.observe(card);
+          measure();
+        };
+
+        const changes = new MutationObserver(refresh);
+        changes.observe(viewport, {
+          childList: true,
+          subtree: true,
+          attributeFilter: ["data-ending-style"],
+        });
+        refresh();
+
+        return () => {
+          changes.disconnect();
+          sizes.disconnect();
+        };
+      }),
+      (stop) => Effect.sync(stop),
+    ),
+  ),
+);
+
 const Message = UiSchema.TaggedEnum({
+  ChangedLimit: { limit: Schema.Finite },
   ChangedDirection: { rtl: Schema.Boolean },
   ChangedWidth: { phone: Schema.Boolean },
 });
 
 /**
- * Which swipes dismiss a toast: towards the end side, and also down on a
- * phone. Draw `probe` on an element where the toasts are.
+ * Keep the provider in sync with the space available above the bottom edge
+ * and the swipe directions supported by the viewport.
  */
-const ToastSwipes = Html.component({
-  name: "ToastSwipes",
-  model: Schema.Struct({ rtl: Schema.Boolean, phone: Schema.Boolean }),
+const ToastLayout = Html.component({
+  name: "ToastLayout",
+  model: Schema.Struct({ rtl: Schema.Boolean, phone: Schema.Boolean, limit: Schema.Finite }),
   message: Message,
 }).make({
-  init: () => ({ rtl: false, phone: false }),
+  init: () => ({ rtl: false, phone: false, limit: maxVisible }),
   update: {
     ChangedDirection: ($, { rtl }) => $.evolve({ rtl }),
     ChangedWidth: ($, { phone }) => $.evolve({ phone }),
+    ChangedLimit: ($, { limit }) => $.evolve({ limit }),
   },
   subscriptions: () => [
     HtmlSubscription.onMediaQuery("(width < 40rem)", (phone) => Message.ChangedWidth({ phone })),
@@ -322,6 +401,12 @@ const ToastSwipes = Html.component({
     const end = model.rtl ? "left" : "right";
 
     return {
+      limit: model.limit,
+      space: p.part("span", (builder) =>
+        builder.onMount(
+          TrackToastSpace().pipe(Mount.map((limit) => Message.ChangedLimit({ limit }))),
+        ),
+      ),
       directions: model.phone ? ([end, "down"] as const) : ([end] as const),
       probe: p.part("span", (builder) =>
         builder.onMount(
@@ -333,25 +418,38 @@ const ToastSwipes = Html.component({
 });
 
 /**
- * Closes the toasts it is given, which there is no room for. It takes them one
- * at a time, last first, so a flood never sends all at once.
+ * The kit counts down limited toasts too. Give timed messages five seconds
+ * only while shown, and close excess messages one at a time, oldest first.
  */
-const ToastOverflow = Html.component({
-  name: "ToastOverflow",
-  props: Schema.Struct({ ids: Schema.Array(Schema.String) }),
+const ToastQueue = Html.component({
+  name: "ToastQueue",
+  props: Schema.Struct({
+    excess: Schema.Array(Schema.String),
+    timers: Schema.Array(Schema.Struct({ id: Schema.String, limited: Schema.Boolean })),
+  }),
   model: Schema.Null,
   message: ToastProvider.receives,
 }).make({
   init: () => null,
   update: ($, request) => $.send(ToastProvider, request),
-  subscriptions: ({ props }) =>
-    props.ids
+  subscriptions: ({ props }) => [
+    ...props.timers.map(({ id, limited }) =>
+      Subscription.make("ToastTimer", [id, limited], () =>
+        Stream.make({
+          _tag: "RequestedUpdate" as const,
+          id,
+          timeout: limited ? undefined : displayTime,
+        }),
+      ),
+    ),
+    ...props.excess
       .slice(-1)
       .map((id) =>
-        Subscription.make("ToastOverflow", id, () =>
+        Subscription.make("ToastQueue", id, () =>
           Stream.fromEffect(Effect.as(Effect.yieldNow, { _tag: "RequestedClose" as const, id })),
         ),
       ),
+  ],
   view: () => View.text(""),
 });
 
@@ -368,15 +466,15 @@ export type ToastRegionOptions<M, R> = {
  * confirm dialog for anything that needs an answer. A toast must never be the
  * only place that explains a failure someone has to fix.
  *
- * Three toasts show at once and three more wait their turn. Past that the
- * oldest close, errors last. Set `--fd-toast-clearance` on an element around
- * the region to keep the toasts above a bar at the bottom of the screen.
+ * Up to three toasts show when space permits. Keep six in total, closing
+ * the oldest waiting messages first and errors last. Set `--fd-toast-clearance`
+ * around the region to keep the toasts above a bar at the bottom of the screen.
  */
 export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOptions<M, R>) =>
-  ToastSwipes(h, {
-    view: (swipes) =>
+  ToastLayout(h, {
+    view: (layout) =>
       ToastProvider(h, {
-        props: { limit: 3, swipeDirections: swipes.directions },
+        props: { limit: layout.limit, timeout: 0, swipeDirections: layout.directions },
         view: (provider) => {
           const waiting = provider.toasts.filter(
             (toast) => toast.limited && toast.transitionStatus !== "ending",
@@ -386,6 +484,13 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
             ...waiting.filter((toast) => toast.type === "danger"),
             ...waiting.filter((toast) => toast.type !== "danger"),
           ];
+
+          const timers = provider.toasts.filter(
+            (toast) =>
+              toast.transitionStatus !== "ending" &&
+              toast.type !== "loading" &&
+              (toast.limited ? toast.timeout === displayTime : toast.timeout === undefined),
+          );
 
           const draw = (toast: ToastItem) =>
             provider.root({ element: h.div.class(liveCard), toast }).children(
@@ -428,10 +533,24 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
               .class("contents")
               .onMount(TrackOverlayKeyboard())
               .children(
-                swipes.probe(h.span.class("hidden")),
-                provider.viewport(h.div.class(viewport)).children(provider.toasts.map(draw)),
+                layout.probe(h.span.class("hidden")),
+                provider
+                  .viewport(h.div.class(viewport))
+                  .children(
+                    layout.space(
+                      h.span
+                        .class("invisible absolute bottom-0 h-[calc(var(--toast-space)+2px)] w-0")
+                        .attr("aria-hidden", "true"),
+                    ),
+                    provider.toasts.map(draw),
+                  ),
               ),
-            ToastOverflow(h, { props: { ids: kept.slice(3).map((toast) => toast.id) } }),
+            ToastQueue(h, {
+              props: {
+                excess: kept.slice(capacity - layout.limit).map((toast) => toast.id),
+                timers: timers.map(({ id, limited }) => ({ id, limited })),
+              },
+            }),
           );
         },
       }),

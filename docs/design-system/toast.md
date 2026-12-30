@@ -45,11 +45,13 @@ Dismiss stays in view and keeps its full touch target.
 - **Loading** reports work in progress and stays until replaced. Post the same
   stable id with Success or Danger when the work finishes.
 - **Detail** adds one concise line when the title cannot identify the result.
-- **Many at once** shows no more than three cards. Three more can wait.
-  When the queue fills, the oldest results close first, with errors kept longest.
+- **Many at once** shows the newest cards that fit, up to three. Older cards
+  wait until there is room. The stack keeps six messages in total and drops
+  the oldest waiting results first, keeping errors longest.
 
-Plain and Success leave after five seconds. Posting the same id replaces the
-existing card and restarts its timer. Timers pause while the stack is expanded,
+Plain and Success get five seconds when shown. Time spent waiting in the queue
+doesn’t count. Posting the same id replaces the existing card and restarts its
+timer. Timers pause while the stack is expanded,
 the page is hidden or its window is not focused.
 
 ## Interaction and accessibility

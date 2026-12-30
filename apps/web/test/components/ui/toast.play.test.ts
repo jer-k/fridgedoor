@@ -146,6 +146,26 @@ describe("Toast with the real kit", () => {
     }).pipe(run),
   );
 
+  it.effect("starts a waiting confirmation’s five seconds when it reaches the visible stack", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(ToastCases.tones);
+
+      yield* play.click(button("Plain toast"));
+      yield* play.click(button("Loading toast"));
+      yield* play.click(button("Danger toast"));
+      yield* play.click(button("Danger with detail"));
+      yield* play.expect(limited).toHaveCount(1);
+      yield* TestClock.adjust(60_000);
+      yield* play.expect(ending).toHaveCount(0);
+      yield* play.click(Locator.inside(toast("Importing calendar…"), button("Dismiss")));
+      yield* play.expect(limited).toHaveCount(0);
+      yield* TestClock.adjust(4999);
+      yield* play.expect(ending).toHaveCount(1);
+      yield* TestClock.adjust(1);
+      yield* play.expect(ending).toHaveCount(2);
+    }).pipe(run),
+  );
+
   it.effect("relays what a service posts with the kit's Toaster", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Relayed, {});
