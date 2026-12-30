@@ -32,6 +32,7 @@ or mark a chore done. Each action needs a different cue.
 | Keep a group of items in one column                | [Stack](stack.md)                         |
 | Arrange a page header and sections in one column   | [Page](page.md)                           |
 | Name a page and group its main actions             | [Page Header](page-header.md)             |
+| Scan upcoming events by day                        | [Agenda](agenda.md)                       |
 | Group related cards under one title                | [Section](section.md)                     |
 | Find a section by name                             | [Heading](heading.md)                     |
 | Read a sentence, detail, name or changing value    | [Text](text.md)                           |

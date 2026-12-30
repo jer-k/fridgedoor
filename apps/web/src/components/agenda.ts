@@ -51,6 +51,18 @@ export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> 
   readonly detailsPopup?: { readonly id: string; readonly triggerId?: string | undefined };
 };
 
+const list = "m-0 grid list-none p-0";
+
+const timetableRow = "col-span-full grid grid-cols-subgrid";
+
+const control = [
+  "box-border min-h-target min-w-target max-w-full cursor-pointer touch-manipulation content-center text-start wrap-anywhere text-inherit",
+  "data-selected:border-control data-selected:bg-tint focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
+].join(" ");
+
+const timetableControl =
+  "rounded-none hover:bg-tint forced-colors:data-selected:border-system-highlight forced-colors:focus-visible:outline-system-highlight";
+
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
 
 function agendaTimeContent<M>(
@@ -66,7 +78,7 @@ function agendaTimeContent<M>(
 ) {
   const continuation = (secondary: boolean) =>
     h.span
-      .class("fd-agenda-continuation", secondary && "fd-agenda-time-secondary")
+      .class("w-min min-w-full", secondary && "fd-agenda-time-secondary text-muted")
       .children(continues);
 
   if (allDay) {
@@ -79,7 +91,11 @@ function agendaTimeContent<M>(
 
   const clock = (value: string, secondary = false) =>
     h[timetable ? "bdi" : "span"]
-      .class("fd-agenda-clock", secondary && "fd-agenda-time-secondary")
+      .class(
+        "fd-agenda-clock inline-block max-w-full",
+        timetable && "whitespace-nowrap",
+        secondary && "fd-agenda-time-secondary text-muted",
+      )
       .children(value);
 
   const separator = " – ";
@@ -147,145 +163,201 @@ export function Agenda<M>(
     },
     onEmit,
     onFailure,
-    view: (agenda) =>
-      agenda.root(h.section.class("fd-agenda", timetable && "fd-agenda--timetable")).children(
-        agenda.days.length === 0
-          ? agenda.empty(h.p).children(labels?.empty ?? "No events scheduled.")
-          : agenda.list(h.ul).children(
-              agenda.days.map((day) => {
-                const isToday = nowPosition(now, day.day, display.zone) !== undefined;
-                const today = labels?.today ?? "Today";
+    view: (agenda) => {
+      const root = agenda.root(
+        h.section.class(
+          "fd-agenda box-border min-w-0 rounded-card text-ink",
+          timetable && "fd-agenda--timetable @container/fd-agenda",
+        ),
+      );
 
-                return day.group(h.li.key(day.day)).children(
-                  day
-                    .heading(h[`h${headingLevel}`])
-                    .children(
-                      detailButton(
-                        day
-                          .button(h.button)
-                          .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label),
-                        AgendaEvents.PressedDay({ day: day.day }),
-                      ).children(
-                        h.time
-                          .attrs({ datetime: day.day, dir: timetable ? "auto" : undefined })
-                          .children(day.label),
-                        isToday &&
-                          h.span
-                            .class("fd-agenda-today")
-                            .attr("aria-hidden", "true")
-                            .children(today),
-                      ),
-                    ),
-                  day.list(h.ul).children(
-                    day.items.map((item) => {
-                      const { occurrence } = item;
-                      const calendar = calendarsById.get(occurrence.event.calendarId);
+      if (agenda.days.length === 0) {
+        return root.children(
+          agenda
+            .empty(h.p.class("m-0 text-muted"))
+            .children(labels?.empty ?? "No events scheduled."),
+        );
+      }
 
-                      const owner = calendar?.ownerId
-                        ? membersById.get(calendar.ownerId)
-                        : undefined;
+      const days = agenda.days.map((day) => {
+        const isToday = nowPosition(now, day.day, display.zone) !== undefined;
+        const today = labels?.today ?? "Today";
 
-                      const ownerName = owner?.name.trim();
-                      const sourceName = ownerName || calendar?.value.name.trim();
+        const events = day.items.map((item) => {
+          const { occurrence } = item;
+          const calendar = calendarsById.get(occurrence.event.calendarId);
 
-                      const title = item.title.trim() || (labels?.untitled ?? "Untitled event");
-                      const location = occurrence.event.location?.trim();
+          const owner = calendar?.ownerId ? membersById.get(calendar.ownerId) : undefined;
 
-                      const time =
-                        item.allDay && (item.continuesBefore || item.continuesAfter)
-                          ? `${item.time} · ${continues}`
-                          : item.time;
+          const ownerName = owner?.name.trim();
+          const sourceName = ownerName || calendar?.value.name.trim();
 
-                      const nowLabel =
-                        isToday &&
-                        "startInstant" in occurrence &&
-                        Date.parse(occurrence.startInstant) <= now &&
-                        now < Date.parse(occurrence.endInstant)
-                          ? (labels?.now ?? "Now")
-                          : undefined;
+          const title = item.title.trim() || (labels?.untitled ?? "Untitled event");
+          const location = occurrence.event.location?.trim();
 
-                      const contentDirection = timetable ? "auto" : undefined;
+          const time =
+            item.allDay && (item.continuesBefore || item.continuesAfter)
+              ? `${item.time} · ${continues}`
+              : item.time;
 
-                      const titlePart = item
-                        .titlePart(h.span)
-                        .children(timetable ? h.bdi.children(title) : title);
+          const nowLabel =
+            isToday &&
+            "startInstant" in occurrence &&
+            Date.parse(occurrence.startInstant) <= now &&
+            now < Date.parse(occurrence.endInstant)
+              ? (labels?.now ?? "Now")
+              : undefined;
 
-                      const locationPart =
-                        location &&
+          const contentDirection = timetable ? "auto" : undefined;
+
+          const titlePart = item
+            .titlePart(h.span)
+            .children(timetable ? h.bdi.children(title) : title);
+
+          const locationPart =
+            location &&
+            h.span
+              .class("fd-agenda-location block min-w-0 text-muted")
+              .attr("dir", contentDirection)
+              .children(
+                timetable
+                  ? [
+                      sourceName &&
                         h.span
-                          .class("fd-agenda-location")
-                          .attr("dir", contentDirection)
-                          .children(
-                            timetable
-                              ? [
-                                  sourceName &&
-                                    h.span
-                                      .class("fd-agenda-location-separator")
-                                      .attr("aria-hidden", "true")
-                                      .children("·\u00a0"),
-                                  h.bdi.children(location),
-                                ]
-                              : location,
-                          );
+                          .class("fd-agenda-location-separator")
+                          .attr("aria-hidden", "true")
+                          .children("·\u00a0"),
+                      h.bdi.children(location),
+                    ]
+                  : location,
+              );
 
-                      const ownerPart =
-                        sourceName &&
-                        h.span
-                          .class("fd-agenda-owner")
-                          .attrs({ "aria-hidden": "true", dir: contentDirection })
-                          .children(
-                            owner && ownerName ? (renderOwner?.(owner) ?? ownerName) : sourceName,
-                          );
+          const ownerPart =
+            sourceName &&
+            h.span
+              .class("fd-agenda-owner min-w-0 text-muted")
+              .attrs({ "aria-hidden": "true", dir: contentDirection })
+              .children(owner && ownerName ? (renderOwner?.(owner) ?? ownerName) : sourceName);
 
-                      return item.row(h.li.key(item.key)).children(
-                        detailButton(
-                          item.button(h.button),
-                          AgendaEvents.PressedOccurrence({
-                            day: day.day,
-                            calendarId: occurrence.event.calendarId,
-                            occurrenceId: occurrence.id,
-                          }),
-                        )
-                          .attrs({
-                            "aria-label": [time, title, location, sourceName, nowLabel]
-                              .filter(Boolean)
-                              .join(", "),
-                            "data-now": nowLabel === undefined ? undefined : "",
-                          })
-                          .children(
-                            item
-                              .timePart(h.span)
-                              .children(
-                                agendaTimeContent(h, item.time, item, timetable, continues),
-                                nowLabel && h.span.class("fd-agenda-now").children(nowLabel),
-                              ),
-                            !timetable &&
-                              h.span.class("fd-agenda-marker").attr("aria-hidden", "true"),
-                            h.span
-                              .class("fd-agenda-details")
-                              .children(
-                                timetable
-                                  ? [
-                                      titlePart,
-                                      (ownerPart || locationPart) &&
-                                        h.span
-                                          .class("fd-agenda-event-meta")
-                                          .children(ownerPart, locationPart),
-                                    ]
-                                  : [
-                                      h.span
-                                        .class("fd-agenda-event-copy")
-                                        .children(titlePart, locationPart),
-                                      ownerPart,
-                                    ],
-                              ),
-                          ),
-                      );
-                    }),
+          return item
+            .row(
+              h.li
+                .key(item.key)
+                .class(timetable && timetableRow, timetable && "border-t border-line"),
+            )
+            .children(
+              detailButton(
+                item.button(
+                  h.button.class(
+                    control,
+                    "grid w-full data-now:bg-tint",
+                    timetable && timetableControl,
+                    timetable
+                      ? "col-span-full grid-cols-subgrid items-baseline"
+                      : "grid-cols-[min(30%,9em)_0.45em_minmax(0,1fr)] items-start rounded-control",
                   ),
-                );
-              }),
+                ),
+                AgendaEvents.PressedOccurrence({
+                  day: day.day,
+                  calendarId: occurrence.event.calendarId,
+                  occurrenceId: occurrence.id,
+                }),
+              )
+                .attrs({
+                  "aria-label": [time, title, location, sourceName, nowLabel]
+                    .filter(Boolean)
+                    .join(", "),
+                  "data-now": nowLabel === undefined ? undefined : "",
+                })
+                .children(
+                  item
+                    .timePart(
+                      h.span.class(
+                        "min-w-0 tabular-nums",
+                        timetable ? "grid font-semibold" : "text-muted",
+                      ),
+                    )
+                    .children(
+                      agendaTimeContent(h, item.time, item, timetable, continues),
+                      nowLabel &&
+                        h.span.class("fd-agenda-now block text-accent").children(nowLabel),
+                    ),
+                  !timetable &&
+                    h.span
+                      .class("fd-agenda-marker h-[0.45em] rounded-full")
+                      .attr("aria-hidden", "true"),
+                  h.span
+                    .class(
+                      "fd-agenda-details",
+                      timetable ? "min-w-0" : "flex flex-wrap items-baseline",
+                    )
+                    .children(
+                      timetable
+                        ? [
+                            titlePart,
+                            (ownerPart || locationPart) &&
+                              h.span
+                                .class("fd-agenda-event-meta items-baseline text-muted")
+                                .children(ownerPart, locationPart),
+                          ]
+                        : [h.span.class("min-w-0").children(titlePart, locationPart), ownerPart],
+                    ),
+                ),
+            );
+        });
+
+        return day
+          .group(
+            h.li
+              .key(day.day)
+              .class(
+                "border-b-0 pb-0 not-first:border-t not-first:border-line",
+                timetable && timetableRow,
+              ),
+          )
+          .children(
+            day.heading(h[`h${headingLevel}`].class(timetable && "col-span-full m-0")).children(
+              detailButton(
+                day
+                  .button(
+                    h.button.class(
+                      control,
+                      "inline-flex flex-wrap items-baseline",
+                      timetable
+                        ? `${timetableControl} bg-transparent`
+                        : "rounded-control data-today:bg-tint",
+                    ),
+                  )
+                  .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label),
+                AgendaEvents.PressedDay({ day: day.day }),
+              ).children(
+                h.time
+                  .class(timetable && "text-balance")
+                  .attrs({ datetime: day.day, dir: timetable ? "auto" : undefined })
+                  .children(day.label),
+                isToday &&
+                  h.span
+                    .class("fd-agenda-today text-accent")
+                    .attr("aria-hidden", "true")
+                    .children(today),
+              ),
             ),
-      ),
+            day.list(h.ul.class(list, timetable ? timetableRow : "grid-cols-1")).children(events),
+          );
+      });
+
+      return root.children(
+        agenda
+          .list(
+            h.ul.class(
+              list,
+              timetable
+                ? "grid-cols-[minmax(min(5.5em,35%),max-content)_minmax(0,1fr)]"
+                : "grid-cols-1",
+            ),
+          )
+          .children(days),
+      );
+    },
   });
 }

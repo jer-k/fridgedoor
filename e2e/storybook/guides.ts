@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const guides = [
   ["foundations", "Foundations"],
+  ["app-components-agenda", "Agenda"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -228,6 +229,22 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Agenda") {
+      const timetable = example.getByRole("region", { name: "Timetable" });
+      const standard = example.getByRole("region", { name: "Standard list" });
+      const event = { name: /Pottery workshop/ };
+
+      await timetable.getByRole("button", event).click();
+      await expect(timetable.getByRole("button", event)).toHaveAttribute("aria-pressed", "true");
+      await expect(standard.getByRole("button", event)).toHaveAttribute("aria-pressed", "false");
+      await control.selectOption({ label: "Two-day timetable" });
+      await expect(example.getByRole("button", event)).toHaveAttribute("aria-pressed", "false");
+      await expect(example.getByRole("button", { name: /Overnight train/ })).toHaveCount(2);
+      await control.selectOption({ label: "Empty" });
+      await expect(example.getByRole("region", { name: "Agenda" })).toHaveText(
+        "No events scheduled.",
+      );
+      await expect(example.getByRole("button")).toHaveCount(0);
     } else if (preset !== undefined) {
       await control.selectOption({ label: preset });
       await expect(example.getByText(result, { exact: true })).toBeVisible();

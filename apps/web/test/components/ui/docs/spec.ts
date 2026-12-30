@@ -1,5 +1,6 @@
 const guides = new Map([
   ["foundations.md", "foundations"],
+  ["agenda.md", "app-components-agenda"],
   ["alert.md", "app-components-ui-alert"],
   ["avatar.md", "app-components-ui-avatar"],
   ["badge.md", "app-components-ui-badge"],
