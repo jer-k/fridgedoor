@@ -131,22 +131,34 @@ test("keeps noon clear of the clock when wall text is enlarged", async ({ page }
   await expect(box).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 740 });
+  for (const { viewport, field, lines } of [
+    { viewport: 390, field: "100%", lines: 1 },
+    { viewport: 320, field: "100%", lines: 2 },
+    { viewport: 320, field: "202px", lines: 2 },
+  ]) {
+    await page.setViewportSize({ width: viewport, height: 740 });
+    await box.evaluate((node, width) => {
+      node.parentElement!.style.width = width;
+    }, field);
 
     const layout = await box.evaluate((node) => {
       const range = document.createRange();
       range.selectNodeContents(node.querySelector("[dir=auto]")!);
       const icon = node.querySelector("svg")!.getBoundingClientRect();
 
+      const digits = range.cloneRange();
+      digits.setEnd(digits.startContainer.firstChild!, 5);
+
       return {
         gap: icon.left - range.getBoundingClientRect().right,
+        digits: digits.getClientRects().length,
         lines: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
       };
     });
 
     expect(layout.gap).toBeGreaterThan(0);
-    expect(layout.lines).toBe(width === 320 ? 2 : 1);
+    expect(layout.digits).toBe(1);
+    expect(layout.lines).toBe(lines);
   }
 });
 

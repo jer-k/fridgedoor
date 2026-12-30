@@ -389,7 +389,7 @@ const picked =
 const unpicked =
   "border-transparent bg-transparent text-ink hover:bg-fill active:bg-fill-hover focus-visible:outline-offset-0";
 
-const trigger = `block pe-control-hit tabular-nums enabled:cursor-pointer ${controlClasses}`;
+const trigger = `block [--clock-slot:var(--fd-ui-control-hit)] @max-[8rem]/time:[--clock-slot:calc(var(--fd-ui-control-icon)+var(--fd-ui-spacing))] @max-[8rem]/time:ps-1 pe-(--clock-slot) tabular-nums enabled:cursor-pointer ${controlClasses}`;
 
 const timeColumns = [
   "flex flex-[0_1_auto] gap-1",
@@ -449,7 +449,7 @@ const view = <M>(
       .class(popupRoot)
       .onMount(TrackPickerRoot())
       .children(
-        h.div.class("relative grid w-full min-w-0 grid-cols-1").children(
+        h.div.class("@container/time relative grid w-full min-w-0 grid-cols-1").children(
           popover
             .trigger({
               element: parts.box(field.part(h.button.class(trigger))),
@@ -468,7 +468,7 @@ const view = <M>(
               h.span
                 .id(parts.anchorId)
                 .class(
-                  "absolute inset-y-0 end-0 flex w-control-hit items-center justify-center text-muted",
+                  "absolute inset-y-0 end-0 flex w-(--clock-slot) items-center justify-center text-muted",
                 )
                 .children(Icon(h, { icon: clockIcon, size: "control" })),
             ),
