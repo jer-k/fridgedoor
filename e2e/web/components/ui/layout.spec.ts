@@ -39,7 +39,7 @@ const overflow = (page: Page) =>
 
     return Math.max(
       0,
-      ...[...document.querySelectorAll(".fd-piece-example *")].flatMap((node) => {
+      ...[...document.querySelectorAll("#root *")].flatMap((node) => {
         const box = node.getBoundingClientRect();
 
         if (box.width <= 1) return [];

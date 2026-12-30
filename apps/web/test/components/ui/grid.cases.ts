@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { gaps, Grid, type Gap } from "../../../src/components/ui/grid.ts";
 import { Heading } from "../../../src/components/ui/heading.ts";
-import { frame, tile, unbroken } from "./piece-fixtures.ts";
+import { frame, gapPixels, tile, unbroken } from "./piece-fixtures.ts";
 import type { Showcase } from "./showcase.ts";
 
 export const gridExampleProps = Schema.Struct({
@@ -42,17 +42,6 @@ export const gapSample = (gap: Gap) =>
   ({
     props: { minColumn: "narrow", gap, items: ["Minutes", "Seconds"] },
   }) as const;
-
-const gapPixels: Record<Gap, number> = {
-  "2xsmall": 2,
-  xsmall: 4,
-  small: 8,
-  medium: 12,
-  large: 16,
-  xlarge: 24,
-  "2xlarge": 32,
-  "3xlarge": 48,
-};
 
 const long = [unbroken, "Tomato soup", "Pasta primavera", "Vegetable curry"];
 

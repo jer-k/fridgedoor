@@ -538,6 +538,7 @@ keep its own width.
 See [Hidden Text](design-system/hidden-text.md) for inline context and live
 status messages. Keep the status element mounted while its text changes.
 
+See the [Row guide](design-system/row.md) for alignment and wrapping.
 `grow` counts child elements, so a `HiddenText` at that end takes it. A
 growing child that would be narrower than 7rem, first or last, goes on another
 line from what's beside it. Only a word wider than the growing child splits.

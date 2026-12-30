@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { gaps, Stack } from "../../../src/components/ui/stack.ts";
-import { frame, tile, unbroken } from "./piece-fixtures.ts";
+import { frame, tile, tileClass, unbroken } from "./piece-fixtures.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ Submitted: {} });
@@ -37,7 +37,7 @@ export const StackExample = Html.component({
         Stack(h, {
           gap,
           element: h.ul.attr("aria-label", "Errands"),
-          children: items.map((item) => h.li.key(item).class("fd-piece-tile").children(item)),
+          children: items.map((item) => h.li.key(item).class(tileClass).children(item)),
         }),
       form: () =>
         Stack(h, {

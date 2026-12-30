@@ -30,6 +30,7 @@ const guides = [
   ["app-components-ui-popover", "Popover"],
   ["app-components-ui-progress", "Progress"],
   ["app-components-ui-radio-cards", "Radio Cards"],
+  ["app-components-ui-row", "Row"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -405,6 +406,27 @@ for (const [id, title, preset, result] of guides) {
         );
 
       expect(rows).toBe(wall ? 1 : 3);
+    } else if (title === "Row") {
+      const remove = example.getByRole("button", { name: "Remove from this week" });
+
+      await expect(remove).toBeVisible();
+
+      const wrapped = await remove.evaluate((button) => {
+        const label = button.previousElementSibling;
+
+        return (
+          label !== null &&
+          button.getBoundingClientRect().top >= label.getBoundingClientRect().bottom
+        );
+      });
+
+      expect(wrapped).toBe(true);
+      await control.selectOption({ label: "Playground" });
+      const edit = example.getByRole("button", { name: "Edit", exact: true });
+
+      await expect(example.getByText("Sheet-pan chicken and greens")).toBeVisible();
+      await edit.click();
+      await expect(example.getByRole("status")).toHaveText("Presses: 1");
     } else if (title === "Progress") {
       const goal = example.getByRole("progressbar", { name: "Stars toward the zoo trip" });
       await expect(goal).toHaveAttribute("aria-valuetext", "4 of 10");

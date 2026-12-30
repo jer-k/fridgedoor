@@ -23,6 +23,7 @@ or mark a chore done. Each action needs a different cue.
 | Learn why a list has no items                     | [Empty State](empty-state.md)             |
 | Name a form control and explain what to enter     | [Field](field.md)                         |
 | Compare related items in equal columns            | [Grid](grid.md)                           |
+| Keep a label beside its action when space allows  | [Row](row.md)                             |
 | Arrange a page header and sections in one column  | [Page](page.md)                           |
 | Name a page and group its main actions            | [Page Header](page-header.md)             |
 | Find a section by name                            | [Heading](heading.md)                     |

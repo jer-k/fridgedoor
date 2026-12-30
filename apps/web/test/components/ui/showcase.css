@@ -1,6 +1,7 @@
 @import "../../../src/components/ui/theme.css";
 
 @source "./**/*.{cases,stories}.ts";
+@source "./piece-fixtures.ts";
 @source "./showcase.ts";
 
 .fd-showcase {
