@@ -9,7 +9,7 @@ const checkboxSquare =
   "fd-checkbox box-border grid size-6 shrink-0 place-items-center rounded-inner border-checkbox border-solid bg-surface text-on-accent data-checked:bg-accent transition-checkbox duration-press ease-out";
 
 const checkboxMark =
-  "fd-checkbox-mark flex opacity-0 transition-checkmark duration-press ease-out motion-safe:scale-70 group-data-checked/checkbox:opacity-100 motion-safe:group-data-checked/checkbox:scale-100 group-focus-visible/checkbox:duration-0";
+  "fd-checkbox-mark flex opacity-0 transition-checkmark duration-press ease-out *:size-4 motion-safe:scale-70 group-data-checked/checkbox:opacity-100 motion-safe:group-data-checked/checkbox:scale-100 group-focus-visible/checkbox:duration-0";
 
 const box =
   "group/checkbox relative m-0 appearance-none p-0 font-sans text-body touch-manipulation select-none tap-transparent outline-0 focus-visible:duration-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";

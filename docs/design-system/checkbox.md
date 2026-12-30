@@ -16,10 +16,11 @@ or a Select. For a quick person filter, consider [Chips](chips.md).
 
 ## Anatomy and spacing
 
-The 24px square has a 1.5px border. Its tap area extends to 44px, or
-56px on a wall. Leave room around the square so pressing its edge never
-activates another control. A long label wraps beside the square, which
-stays aligned with the first line.
+The 24px square has a 1.5px border and a centered 16px checkmark. The
+mark scales with the square even when wall labels grow. The tap area
+extends to 44px, or 56px on a wall. Leave room around the square so
+pressing its edge never activates another control. A long label wraps
+beside the square, which stays aligned with the first line.
 
 ## Variants and states
 

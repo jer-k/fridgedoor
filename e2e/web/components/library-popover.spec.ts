@@ -3,7 +3,7 @@ import { workbenchURL } from "../../../playwright.config.ts";
 
 test.use({ viewport: { width: 320, height: 568 } });
 
-test("uses the available room for names on a wall display", async ({ page }) => {
+test("fits the full name and centers the checkmark on a wall display", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`${workbenchURL}PopoverExample/people?bare`);
   await page.evaluate(() => document.documentElement.setAttribute("data-density", "wall"));
@@ -22,8 +22,28 @@ test("uses the available room for names on a wall display", async ({ page }) => 
   });
 
   expect(lines).toBe(1);
+
+  const checkbox = panel.getByRole("checkbox", { name: /Ana Lucía/ });
+  await expect(checkbox).toBeChecked();
+
+  const insets = await checkbox.evaluate((node) => {
+    const square = node.getBoundingClientRect();
+    const mark = node.querySelector("svg")?.getBoundingClientRect();
+
+    if (!mark) throw new Error("Missing checkmark");
+
+    return [
+      mark.left - square.left,
+      square.right - mark.right,
+      mark.top - square.top,
+      square.bottom - mark.bottom,
+    ];
+  });
+
+  for (const inset of insets) expect(inset).toBeCloseTo(4, 0);
+
   await name.tap();
-  await expect(panel.getByRole("checkbox", { name: /Ana Lucía/ })).not.toBeChecked();
+  await expect(checkbox).not.toBeChecked();
 });
 
 const open = async (page: Page, kind: "dialog" | "sheet", host: string, trigger: string) => {
