@@ -260,6 +260,14 @@ a label. Update the value in response to `onSelect`. See the
 [Radio Cards guide](design-system/radio-cards.md) for when to show details
 and when to use Select.
 
+## Tabs
+
+Give [Tabs](design-system/tabs.md) a stable `key`, a group `label` and
+a unique value for each tab. Pass the selected `value`, update it in
+`onSelect` and render that tab’s content in `panel`. Keep drafts that
+must survive a panel change in the parent. Only the active panel draws
+its contents. An optional `action` wraps below the strip when necessary.
+
 ## Segmented Control
 
 Use `Tabs` when each option opens its own panel. In [Lists](../apps/web/src/pages/lists.ts),

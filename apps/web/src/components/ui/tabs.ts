@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import { Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Tabs as KitTabs } from "effect/ui/kit";
-import "./tabs.css";
 
 export interface TabItem<Value extends string> {
   readonly value: Value;
@@ -27,7 +26,7 @@ export interface TabsOptions<M, R, Value extends string, A = never> {
 
 /** The side padding is a `Card`'s padding and border, so a tab's text lines up with the card below. */
 const tabBase =
-  "fd-ui-tab box-border m-0 inline-flex min-h-target min-w-target shrink-0 items-center justify-center whitespace-nowrap border-0 border-b-3 border-solid bg-transparent py-2 font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "box-border m-0 inline-flex min-h-target min-w-target shrink-0 items-center justify-center whitespace-nowrap border-0 border-b-3 border-solid bg-transparent px-[calc(var(--fd-ui-card-padding)+1px)] py-2 font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /**
  * Scrolls only the tab list, never the page, so that the tab is in view with

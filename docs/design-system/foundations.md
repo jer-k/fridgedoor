@@ -49,7 +49,7 @@ or mark a chore done. Each action needs a different cue.
 | Compare a few choices and pick one                | [Radio Cards](radio-cards.md)             |
 | Pick a form value from a list                     | [Select](select.md)                       |
 | Change the order or view of the same items        | [Segmented Control](segmented-control.md) |
-| Open a different panel on the same page           | Tabs                                      |
+| Open a different panel on the same page           | [Tabs](tabs.md)                           |
 
 **Tabs or Segmented Control?** Use Tabs to choose **which list** is open
 (Groceries or Errands). Use [Segmented Control](segmented-control.md)

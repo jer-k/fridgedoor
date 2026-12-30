@@ -35,6 +35,7 @@ const guides = new Map([
   ["skeleton.md", "app-components-ui-skeleton"],
   ["stack.md", "app-components-ui-stack"],
   ["switch.md", "app-components-ui-switch"],
+  ["tabs.md", "app-components-ui-tabs"],
 ]);
 
 const base = "https://github.com/jer-k/fridgedoor/blob/main/docs/design-system/";

@@ -5,6 +5,18 @@
       ["button[aria-label=\"Previous month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"]
     ]
   },
+  "phone/app-components-ui-tabs--tabs": {
+    "color-contrast": [
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_eight_2l_-tab-bathrooms"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-long"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-unbroken"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-short"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_rtl_2l_-tab-kitchen"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_rtl_2l_-tab-laundry"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_rtl_2l_-tab-garden"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_rtl_2l_-tab-bathrooms"]
+    ]
+  },
   "phone/app-meals-recipes--recipe-library": {
     "aria-valid-attr-value": [
       ["#_1b_MealsPage-dinner_19_recipe_19_2026_19_12_19_02"],
@@ -172,7 +184,11 @@
       ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-bathrooms"],
       ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-long"],
       ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-unbroken"],
-      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-short"]
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-short"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_rtl_2l_-tab-kitchen"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_rtl_2l_-tab-laundry"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_rtl_2l_-tab-garden"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_rtl_2l_-tab-bathrooms"]
     ]
   },
   "phone/recipes-paged-month--month-pager": {
@@ -190,6 +206,13 @@
     "color-contrast": [
       ["button[aria-label=\"Next month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"],
       ["button[aria-label=\"Previous month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"]
+    ]
+  },
+  "wall/app-components-ui-tabs--tabs": {
+    "color-contrast": [
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_eight_2l_-tab-laundry"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-unbroken"],
+      ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_long_2l_-tab-short"]
     ]
   },
   "wall/app-meals-recipes--recipe-library": {
@@ -364,7 +387,8 @@
       ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-kitchen"],
       ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-laundry"],
       ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-garden"],
-      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-short"]
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-short"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-unbroken"]
     ]
   }
 }

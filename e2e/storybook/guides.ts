@@ -38,6 +38,7 @@ const guides = [
   ["app-components-ui-skeleton", "Skeleton"],
   ["app-components-ui-stack", "Stack"],
   ["app-components-ui-switch", "Switch"],
+  ["app-components-ui-tabs", "Tabs"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -770,6 +771,24 @@ for (const [id, title, preset, result] of guides) {
       await setting.press("Space");
       await expect(example.getByRole("status")).toHaveText("Off. Presses: 1");
       await expect(setting).not.toBeChecked();
+    } else if (title === "Tabs") {
+      await expect(example.getByRole("heading", { name: "Core states" })).toBeVisible();
+      await control.selectOption({ label: "Disabled tab" });
+      const board = example.getByRole("tab", { name: "Board" });
+      const routine = example.getByRole("tab", { name: "My routine" });
+
+      await board.press("ArrowRight");
+      await expect(routine).toBeFocused();
+      await expect(example.getByRole("tabpanel", { name: "Board" })).toBeVisible();
+      await routine.press("Enter");
+      await expect(example.getByRole("tabpanel", { name: "My routine" })).toBeVisible();
+      await routine.press("ArrowRight");
+      const streaks = example.getByRole("tab", { name: "Streaks" });
+
+      await expect(streaks).toBeFocused();
+      await expect(streaks).toBeDisabled();
+      await page.keyboard.press("Space");
+      await expect(routine).toHaveAttribute("aria-selected", "true");
     }
 
     if (title !== "Foundations") {
