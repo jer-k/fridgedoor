@@ -35,15 +35,30 @@ describe("Dialog with the real kit", () => {
     }).pipe(Effect.provide(TestHost.layer())),
   );
 
-  it.effect("stays open when the caller refuses, until it agrees", () =>
+  it.effect("protects an edited note and dismisses an unchanged one without asking", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(DialogCases.refuses);
+      const editor = dialog("Edit note");
+      const note = HtmlLocator.role("textbox", { name: "Note" });
+      const question = HtmlLocator.role("alertdialog", { name: "Discard your changes?" });
 
       yield* play.click(button("Edit note"));
+      yield* play.type(note, "Feed the cat before school");
       yield* play.click(button("Cancel"));
-      yield* play.expect(dialog("Edit note")).toExist();
+      yield* play.expect(question).toExist();
+      yield* play.click(button("Keep editing"));
+      yield* play.expect(question).toBeAbsent();
+      yield* play.expect(note).toHaveValue("Feed the cat before school");
+      yield* play.click(button("Cancel"));
       yield* play.click(button("Discard"));
+      yield* play.expect(question).toBeAbsent();
+      yield* play.expect(editor).toBeAbsent();
       yield* play.expect(button("Edit note")).toHaveAttribute("aria-expanded", "false");
+      yield* play.click(button("Edit note"));
+      yield* play.expect(question).toBeAbsent();
+      yield* play.expect(note).toHaveValue("Feed the cat");
+      yield* play.click(button("Cancel"));
+      yield* play.expect(editor).toBeAbsent();
     }).pipe(Effect.provide(TestHost.layer())),
   );
 

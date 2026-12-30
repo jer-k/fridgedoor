@@ -14,6 +14,7 @@ const guides = [
   ["app-components-ui-color-picker", "Color Picker"],
   ["app-components-ui-confirm-dialog", "Confirm Dialog"],
   ["app-components-ui-date-input", "Date Input"],
+  ["app-components-ui-dialog", "Dialog"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -228,6 +229,30 @@ for (const [id, title, preset, result] of guides) {
       await day.click();
       await expect(example.getByRole("textbox")).toHaveValue("09/08/2026");
       await expect(trigger).toBeFocused();
+    } else if (title === "Dialog") {
+      await expect(example.getByRole("button", { name: "Rename list" })).toBeVisible();
+      await control.selectOption({ label: "Nested dialog" });
+      await expect(example.getByRole("button")).toHaveCount(1);
+      const trigger = example.getByRole("button", { name: "Edit dinner" });
+      const editor = page.getByRole("dialog", { name: "Edit dinner" });
+      const dinner = editor.getByRole("textbox", { name: "Dinner name" });
+      const add = editor.getByRole("button", { name: "Add recipe" });
+
+      await trigger.press("Enter");
+      await expect(dinner).toBeFocused();
+      await dinner.fill("Vegetable tacos");
+      await add.press("Enter");
+      const recipe = page.getByRole("dialog", { name: "Add recipe" });
+
+      await expect(recipe.getByRole("textbox", { name: "Recipe name" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(recipe).toBeHidden();
+      await expect(add).toBeFocused();
+      await expect(dinner).toHaveValue("Vegetable tacos");
+      await page.mouse.click(4, 4);
+      await expect(editor).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(example.getByRole("status")).toHaveText("Saved: 0, recipes: 0");
     } else if (title === "Card") {
       await example
         .getByRole("region", { name: "Tonight", exact: true })

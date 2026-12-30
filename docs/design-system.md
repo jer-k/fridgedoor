@@ -32,6 +32,7 @@ and open **Guide** beside the story.
 | [Color Picker](design-system/color-picker.md)           | [Choose a calendar color](http://localhost:6006/?path=/docs/app-components-ui-color-picker--guide).               |
 | [Confirm Dialog](design-system/confirm-dialog.md)       | [Cancel a deletion](http://localhost:6006/?path=/docs/app-components-ui-confirm-dialog--guide).                   |
 | [Date Input](design-system/date-input.md)               | [Pick a date or type one](http://localhost:6006/?path=/docs/app-components-ui-date-input--guide).                 |
+| [Dialog](design-system/dialog.md)                       | [Edit a dinner and add a recipe](http://localhost:6006/?path=/docs/app-components-ui-dialog--guide).              |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.

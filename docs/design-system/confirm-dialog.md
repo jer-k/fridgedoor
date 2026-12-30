@@ -14,7 +14,7 @@ what stays on the meal plan.
 
 ## When to avoid
 
-Let people check off a chore or change a filter in one tap. Use a Dialog
+Let people check off a chore or change a filter in one tap. Use a [Dialog](dialog.md)
 when someone needs to fill out a form or choose among several options.
 Use an [Alert](alert.md) to explain a problem that needs no decision.
 

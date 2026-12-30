@@ -332,6 +332,9 @@ request runs. On failure, clear `pending`, supply `error` and keep `open` true.
 
 ## Dialog focus
 
+See the [Dialog guide](design-system/dialog.md) for form and read-only
+layouts, nested tasks and dismissal.
+
 Use `focusTitle: true` to start on the title when the panel opens for reading.
 To start on a safe action instead, including after a tap, use the second
 argument of `actions(close, initialFocus)`. For example, give Cancel
