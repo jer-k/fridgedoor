@@ -9,7 +9,6 @@ import { clock as clockIcon } from "./icons/clock.ts";
 import { controlClasses } from "./internal/control-look.ts";
 import { TrackPickerRoot } from "./internal/picker-box.ts";
 import { pickerSurface, popupPositioner, popupRoot, popupSpacing } from "./internal/popup-look.ts";
-import "./time-input.css";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -392,6 +391,27 @@ const unpicked =
 
 const trigger = `block pe-control-hit tabular-nums enabled:cursor-pointer ${controlClasses}`;
 
+const timeColumns = [
+  "flex flex-[0_1_auto] gap-1",
+  "[block-size:clamp(calc(var(--fd-orchard-target-size)*2),calc(var(--available-height)-var(--fd-orchard-target-size)-var(--fd-ui-spacing)*4),calc(var(--fd-orchard-target-size)*5.5))]",
+  "[min-block-size:calc(var(--fd-orchard-target-size)*2)]",
+].join(" ");
+
+const scrollShadows = [
+  "[--scroll-ink:color-mix(in_srgb,var(--fd-orchard-ink)_14%,transparent)]",
+  "[--cover-top:linear-gradient(var(--fd-orchard-surface)_40%,transparent)_top/100%_3rem_no-repeat_local]",
+  "[--cover-bottom:linear-gradient(transparent,var(--fd-orchard-surface)_60%)_bottom/100%_3rem_no-repeat_local]",
+  "[--shade-top:radial-gradient(farthest-side_at_50%_0,var(--scroll-ink),transparent)_top/100%_0.75rem_no-repeat_scroll]",
+  "[--shade-bottom:radial-gradient(farthest-side_at_50%_100%,var(--scroll-ink),transparent)_bottom/100%_0.75rem_no-repeat_scroll]",
+  "[background:var(--cover-top),var(--cover-bottom),var(--shade-top),var(--shade-bottom),var(--fd-orchard-surface)]",
+].join(" ");
+
+const timeColumn = [
+  "relative box-border flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1 scroll-py-1",
+  "[min-inline-size:calc(var(--fd-orchard-target-size)+var(--fd-ui-spacing)*2)]",
+  scrollShadows,
+].join(" ");
+
 const view = <M>(
   h: Html.H<M>,
   options: TimeInputOptions<M>,
@@ -402,7 +422,7 @@ const view = <M>(
 
   const draw = (name: string, column: Column, group: typeof parts.hour, focus: boolean) =>
     group
-      .root(h.div.class("fd-time-column"))
+      .root(h.div.class(timeColumn))
       .attr("aria-label", name)
       .onMount(TrackTimeColumn({ picked: column.picked }))
       .children(
@@ -466,7 +486,7 @@ const view = <M>(
               .attr("data-swipe-ignore", "")
               .children(
                 h.div
-                  .class("fd-time-columns")
+                  .class(timeColumns)
                   .attr("dir", "ltr")
                   .children(
                     draw("Hour", columns.hour, parts.hour, true),

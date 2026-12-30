@@ -343,6 +343,18 @@ describe("TimeInput behavior", () => {
     }),
   );
 
+  it.live("keeps the end of a time range empty after Clear", () =>
+    Effect.gen(function* () {
+      const box = yield* mount(timeInputExamples.pair.props);
+      const end = box.named("12:00 PM");
+
+      yield* box.click(end);
+      yield* box.click(box.named("Clear"));
+      expect(end.firstElementChild?.textContent).toBe("Choose time");
+      expect(box.shown()).toBe("10:00 AM");
+    }),
+  );
+
   it.live("gives a required box a hidden form value and no aria-required", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.requiredForm.props);

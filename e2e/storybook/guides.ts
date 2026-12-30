@@ -41,6 +41,7 @@ const guides = [
   ["app-components-ui-tabs", "Tabs"],
   ["app-components-ui-text", "Text"],
   ["app-components-ui-textarea", "Textarea"],
+  ["app-components-ui-time-input", "Time Input"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -212,6 +213,20 @@ for (const [id, title, preset, result] of guides) {
       await capped.focus();
       await capped.press("ControlOrMeta+End");
       await expect.poll(() => capped.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    } else if (title === "Time Input") {
+      await control.selectOption({ label: "Odd minute" });
+      const trigger = example.getByRole("button", { name: /School bus/ });
+      const popup = page.getByRole("dialog", { name: "School bus" });
+
+      await trigger.press("Enter");
+      const minute = popup.getByRole("radiogroup", { name: "Minute" });
+
+      await expect(minute.getByRole("radio", { name: "42", exact: true })).toBeChecked();
+      await minute.getByRole("radio", { name: "45", exact: true }).click();
+      await expect(trigger).toHaveAccessibleName(/7:45 AM/);
+      await page.keyboard.press("Escape");
+      await expect(popup).toBeHidden();
+      await expect(trigger).toBeFocused();
     } else if (preset !== undefined) {
       await control.selectOption({ label: preset });
       await expect(example.getByText(result, { exact: true })).toBeVisible();

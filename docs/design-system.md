@@ -59,6 +59,7 @@ and open **Guide** beside the story.
 | [Tabs](design-system/tabs.md)                           | [Open a panel and scroll the tab strip](http://localhost:6006/?path=/docs/app-components-ui-tabs--guide).         |
 | [Text](design-system/text.md)                           | [Compare sizes, tones and numeric alignment](http://localhost:6006/?path=/docs/app-components-ui-text--guide).    |
 | [Textarea](design-system/textarea.md)                   | [Try growing notes and long pasted lists](http://localhost:6006/?path=/docs/app-components-ui-textarea--guide).   |
+| [Time Input](design-system/time-input.md)               | [Pick a time in 12- and 24-hour clocks](http://localhost:6006/?path=/docs/app-components-ui-time-input--guide).   |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 

@@ -14,7 +14,7 @@ Try **British locale** to see the day first. In **Limits**, enter
 
 ## When to avoid
 
-Use Time Input for a time of day. For a repeating schedule such as every
+Use [Time Input](time-input.md) for a time of day. For a repeating schedule such as every
 Monday and Wednesday, use [MultiChips](chips.md) for the weekdays.
 Show a date as text when no one can change it.
 
