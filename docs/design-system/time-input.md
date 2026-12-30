@@ -19,8 +19,9 @@ Time Input does not collect seconds, a time zone or a range of allowed times.
 ## Anatomy and spacing
 
 Give the field a visible label such as “Dinner time”. A clock icon sits inside
-the trailing edge of the box. The popup opens 8px from its trigger when space
-permits.
+the trailing edge of the box. When space is tight, AM or PM wraps onto its own
+line so the time stays clear of the icon. The popup opens 8px from its trigger
+when space permits.
 
 The popup has one scrollable column each for hours and minutes. A third column
 shows AM and PM in a 12-hour locale. Each choice uses the shared 44px target at

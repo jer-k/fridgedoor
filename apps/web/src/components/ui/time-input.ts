@@ -459,8 +459,12 @@ const view = <M>(
               h.span
                 .id(parts.textId)
                 .class("block min-w-0")
-                .class(text === null ? "text-muted" : "whitespace-nowrap")
-                .children(h.span.attr("dir", "auto").children(text ?? "Choose time")),
+                .class(text === null ? "text-muted" : "whitespace-normal")
+                .children(
+                  h.span
+                    .attr("dir", "auto")
+                    .children(text?.replace(/[\u00a0\u202f]/g, " ") ?? "Choose time"),
+                ),
               h.span
                 .id(parts.anchorId)
                 .class(
