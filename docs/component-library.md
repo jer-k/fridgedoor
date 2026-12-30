@@ -443,6 +443,7 @@ type stays the same. Button text follows the control sizes above.
 | Standard | 12       | 14      | 14    | 16    | 20      | 24       | 36    | 56      |
 | Wall     | 16–20    | 18–23   | 18–23 | 22–28 | 28–36   | 34–43    | 48–61 | 76–97   |
 
+Use [Page Header](design-system/page-header.md) for the page’s title and main actions.
 Choose [Heading](design-system/heading.md) levels from the page outline.
 Use the default size for a group and `subtitle` for a larger section heading.
 
