@@ -5,10 +5,10 @@ import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { NumberInput } from "../../../src/components/ui/number-input.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./number-input.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Amount = Schema.NullOr(Schema.Finite);
 
@@ -19,7 +19,7 @@ const Message = UiSchema.TaggedEnum({
   Submitted: {},
 });
 
-const exampleProps = Schema.Struct({
+export const numberInputExampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.optional(Amount),
   min: Schema.optional(Schema.Int),
@@ -39,7 +39,7 @@ const exampleProps = Schema.Struct({
 
 export const NumberInputExample = Html.component({
   name: "NumberInputExample",
-  props: exampleProps,
+  props: numberInputExampleProps,
   model: Schema.Struct({
     changed: Schema.Boolean,
     amount: Amount,
@@ -91,7 +91,7 @@ export const NumberInputExample = Html.component({
         }),
     });
 
-    const width = narrow === true ? "fd-showcase-narrow fd-number-input-cases__narrow" : "";
+    const narrowWidth = "w-full min-w-0 max-w-[320px]";
 
     if (pair === true) {
       const second = Field(h, {
@@ -108,13 +108,15 @@ export const NumberInputExample = Html.component({
       });
 
       return h.div
-        .class("fd-showcase-narrow fd-number-input-cases__narrow")
-        .children(h.div.class("fd-number-input-cases__pair").children(first, second));
+        .class(
+          `${narrowWidth} grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--fd-orchard-target-size)*2+3.2em)),1fr))] gap-3`,
+        )
+        .children(first, second);
     }
 
     if (form === true) {
       return h.form
-        .class("fd-number-input-cases__form")
+        .class("grid gap-3")
         .on("submit", Message.Submitted(), { preventDefault: true })
         .children(
           first,
@@ -124,7 +126,7 @@ export const NumberInputExample = Html.component({
         );
     }
 
-    return h.div.class(width).children(first);
+    return h.div.class(narrow === true ? narrowWidth : "").children(first);
   },
 });
 
@@ -136,7 +138,13 @@ export const numberInputExamples = {
   filled: { props: { ...minutes, value: 25 } },
   empty: { props: minutes },
   hint: {
-    props: { label: "Days after completion", value: 3, min: 1, max: 365, hint: "Every 3 days" },
+    props: {
+      label: "Days after completion",
+      value: 3,
+      min: 1,
+      max: 365,
+      hint: "Enter 1 to 365 days",
+    },
   },
   error: { props: { ...stars, error: "Enter how many stars it costs" } },
   disabled: { props: { ...minutes, value: 25, disabled: true } },
@@ -164,21 +172,33 @@ export const NumberInputShowcase = Html.component({
     ChangedReward: ($, { value }) => $.evolve({ reward: value }),
   },
   view: (h, model) => {
-    const show = (key: keyof typeof numberInputExamples) =>
+    const show = (key: keyof typeof numberInputExamples, heading: string) =>
       h.div
         .key(key)
-        .class("fd-number-input-cases__cell")
-        .children(NumberInputExample(h, { key, props: numberInputExamples[key].props }));
+        .class("grid w-full min-w-0 grid-cols-1 self-start gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
+          NumberInputExample(h, { key, props: numberInputExamples[key].props }),
+        );
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "Empty and filled", show("filled"), show("empty"), show("hint")),
-      ShowcaseRow(h, "States", show("error"), show("disabled"), show("optional")),
-      ShowcaseRow(h, "Limits and steps", show("atMinimum"), show("atMaximum"), show("stepped")),
-      ShowcaseRow(h, "Large and side by side", show("large"), show("pair")),
-      ShowcaseRow(
-        h,
-        "In a card",
-        h.div.class("fd-number-input-cases__cell").children(
+    return h.div
+      .class(
+        "mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-5",
+      )
+      .children(
+        show("filled", "Filled"),
+        show("empty", "Empty"),
+        show("hint", "Hint"),
+        show("error", "Error"),
+        show("disabled", "Disabled"),
+        show("optional", "Optional"),
+        show("atMinimum", "At minimum"),
+        show("atMaximum", "At maximum"),
+        show("stepped", "Five-second steps"),
+        show("large", "Large value"),
+        show("pair", "Minutes and seconds"),
+        h.div.class("grid w-full min-w-0 grid-cols-1 self-start gap-2").children(
+          Heading(h, { level: 3, children: ["Reward card"] }),
           Card(h, {
             title: "Add a reward",
             headingLevel: 3,
@@ -195,7 +215,7 @@ export const NumberInputShowcase = Html.component({
               }),
               NumberInputExample(h, {
                 key: "cost",
-                props: { label: "Star cost", value: 20, min: 1 },
+                props: { ...stars, value: 20 },
               }),
               NumberInputExample(h, {
                 key: "stock",
@@ -204,8 +224,7 @@ export const NumberInputShowcase = Html.component({
             ],
           }),
         ),
-      ),
-    );
+      );
   },
 });
 

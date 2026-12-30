@@ -21,6 +21,7 @@ const guides = new Map([
   ["input.md", "app-components-ui-input"],
   ["list-row.md", "app-components-ui-list-row"],
   ["menu.md", "app-components-ui-menu"],
+  ["number-input.md", "app-components-ui-number-input"],
   ["segmented-control.md", "library-actions-segmented-control"],
 ]);
 

@@ -10,8 +10,8 @@ need to know once they start typing.
 
 ## When to avoid
 
-Use Textarea for notes or instructions, Number Input to step a quantity
-up or down, and [Date Input](date-input.md) for a calendar date. Show
+Use Textarea for notes or instructions, [Number Input](number-input.md) to
+step a quantity up or down, and [Date Input](date-input.md) for a calendar date. Show
 plain text when the value is only there to be read.
 
 ## Anatomy and spacing

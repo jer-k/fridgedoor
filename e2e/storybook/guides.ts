@@ -24,6 +24,7 @@ const guides = [
   ["app-components-ui-input", "Input"],
   ["app-components-ui-list-row", "List Row"],
   ["app-components-ui-menu", "Menu"],
+  ["app-components-ui-number-input", "Number Input"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -328,6 +329,19 @@ for (const [id, title, preset, result] of guides) {
       expect(actionBounds.x).toBeCloseTo(rowBounds.x);
       await move.click();
       await expect(status).toHaveText("Sent: open bins, move plants");
+    } else if (title === "Number Input") {
+      await expect(example.getByRole("heading", { name: "Five-second steps" })).toBeVisible();
+      await control.selectOption({ label: "Five-second steps" });
+      const seconds = example.getByRole("textbox", { name: "Screensaver seconds" });
+
+      await expect(seconds).toHaveValue("30");
+      await example.getByRole("button", { name: "Increase Screensaver seconds" }).click();
+      await expect(seconds).toHaveValue("35");
+      await seconds.press("End");
+      await expect(seconds).toHaveValue("600");
+      await expect(
+        example.getByRole("button", { name: "Increase Screensaver seconds" }),
+      ).toBeDisabled();
     } else if (title === "Menu") {
       await expect(example.getByRole("heading", { name: "In context" })).toBeVisible();
       await control.selectOption({ label: "Current choice" });
