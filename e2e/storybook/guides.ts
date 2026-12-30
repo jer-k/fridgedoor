@@ -39,6 +39,7 @@ const guides = [
   ["app-components-ui-stack", "Stack"],
   ["app-components-ui-switch", "Switch"],
   ["app-components-ui-tabs", "Tabs"],
+  ["app-components-ui-text", "Text"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -789,6 +790,38 @@ for (const [id, title, preset, result] of guides) {
       await expect(streaks).toBeDisabled();
       await page.keyboard.press("Space");
       await expect(routine).toHaveAttribute("aria-selected", "true");
+    } else if (title === "Text") {
+      await expect(example.getByText("metadata", { exact: true })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+
+      for (const name of ["metadata", "warning"]) {
+        const lines = await example.getByText(name, { exact: true }).evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+
+          return range.getClientRects().length;
+        });
+
+        expect(lines, name).toBe(1);
+      }
+
+      const widths = await example.getByText(/^\$(111\.11|488\.88)$/u).evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+
+          return range.getBoundingClientRect().width;
+        }),
+      );
+
+      expect(widths).toHaveLength(4);
+      expect(widths[0]).toBeLessThan(widths[1] ?? 0);
+      expect(widths[2]).toBe(widths[3]);
+      await control.selectOption({ label: "Time" });
+      await expect(example.getByText("5:30 PM", { exact: true })).toHaveJSProperty(
+        "tagName",
+        "TIME",
+      );
     }
 
     if (title !== "Foundations") {

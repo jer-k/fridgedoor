@@ -57,6 +57,7 @@ and open **Guide** beside the story.
 | [Stack](design-system/stack.md)                         | [Compare vertical gaps and container elements](http://localhost:6006/?path=/docs/app-components-ui-stack--guide). |
 | [Switch](design-system/switch.md)                       | [Toggle a setting by label or keyboard](http://localhost:6006/?path=/docs/app-components-ui-switch--guide).       |
 | [Tabs](design-system/tabs.md)                           | [Open a panel and scroll the tab strip](http://localhost:6006/?path=/docs/app-components-ui-tabs--guide).         |
+| [Text](design-system/text.md)                           | [Compare sizes, tones and numeric alignment](http://localhost:6006/?path=/docs/app-components-ui-text--guide).    |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 

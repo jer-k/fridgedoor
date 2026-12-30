@@ -32,6 +32,7 @@ or mark a chore done. Each action needs a different cue.
 | Name a page and group its main actions            | [Page Header](page-header.md)             |
 | Group related cards under one title               | [Section](section.md)                     |
 | Find a section by name                            | [Heading](heading.md)                     |
+| Read a sentence, detail, name or changing value   | [Text](text.md)                           |
 | Hear an update without moving focus               | [Hidden Text](hidden-text.md)             |
 | Recognize a familiar action or status             | [Icon](icon.md)                           |
 | Enter a name, search term or amount               | [Input](input.md)                         |
