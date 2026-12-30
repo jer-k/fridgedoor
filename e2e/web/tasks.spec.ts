@@ -369,8 +369,16 @@ test("creates, edits and deletes a recurring task", async ({ page, request, empt
   const task = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(task);
   await task.getByRole("button", { name: "Save task" }).tap();
-  await expect(task.getByRole("alert")).toHaveText("Enter a title.");
-  await task.getByRole("textbox", { name: "Title" }).fill(title);
+  const titleInput = task.getByRole("textbox", { name: "Title" });
+  const error = task.getByRole("alert").filter({ hasText: /\S/ });
+
+  await expect(titleInput).toBeFocused();
+  await expect(titleInput).toHaveAccessibleDescription("Enter a title.");
+  await expect(titleInput).toBeInViewport({ ratio: 1 });
+  await expect(error).toHaveText("Enter a title.");
+  await expect(error).toBeInViewport({ ratio: 1 });
+  await titleInput.fill(title);
+  await expect(error).toBeHidden();
   await task.getByRole("radio", { name: "Laundry" }).tap();
   await task.getByRole("checkbox", { name: member.name }).tap();
   const repeat = task.getByRole("combobox", { name: "Repeat" });
