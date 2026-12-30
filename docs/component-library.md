@@ -300,10 +300,18 @@ the inputs with `group.group(...)` and give each inner Field its own
 label and `memberOf: group`. Each input keeps its label and any local
 description, inherits the disabled state and references the shared hint.
 
-Pass a button `ref` to `Select` when an editor needs to focus its trigger
-with `HtmlCommand.focus`. The trigger keeps its own keyboard and popup
-behavior. In the Select story, choose the pair layout and focus the second
-select to try it.
+## Select
+
+Use `Select` inside a Field with `kind: "popup"`. Pass a unique string
+value for each option. Use `null` for an unanswered field. An empty
+string is a real choice, such as “Use device time zone” in
+[household settings](../apps/web/src/household/household-time-zone-settings.ts).
+Update the field’s value in `onSelect`. Choosing the current value again
+closes the list without sending another change.
+
+Pass a button `ref` when an editor needs to focus the trigger with
+`HtmlCommand.focus`. Try **Side by side** in the
+[Select guide](design-system/select.md) and press **Focus second select**.
 
 ## Typed dates
 

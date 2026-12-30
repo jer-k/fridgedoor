@@ -33,6 +33,7 @@ const guides = [
   ["app-components-ui-row", "Row"],
   ["app-components-ui-section", "Section"],
   ["app-components-ui-segmented-control", "Segmented Control"],
+  ["app-components-ui-select", "Select"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -661,6 +662,36 @@ for (const [id, title, preset, result] of guides) {
       await expect(byAisle).toBeHidden();
       await groceries.click();
       await expect(byAisle).toBeChecked();
+    } else if (title === "Select") {
+      await expect(example.getByRole("combobox", { name: "Repeat" }).first()).toBeVisible();
+      await control.selectOption({ label: "Reward details" });
+      const goal = example.getByRole("combobox", { name: "Goal" });
+      const list = page.getByRole("listbox", { name: "Goal" });
+      const film = list.getByRole("option", { name: "Film night" });
+
+      await expect(goal).toHaveText("Choose a reward");
+      await goal.click();
+      await expect(film).toHaveAccessibleDescription("12 stars");
+      await expect(list.getByRole("option", { name: "Bake a cake" })).toBeDisabled();
+      await film.click();
+      await expect(goal).toHaveText("Film night");
+      await goal.press("Enter");
+      await expect(film).toHaveAttribute("aria-selected", "true");
+      await page.keyboard.press("Escape");
+      await expect(goal).toBeFocused();
+
+      if (!wall) {
+        await control.selectOption({ label: "Screen edges" });
+        const top = example.getByRole("combobox", { name: "Top start" });
+        const bottom = example.getByRole("combobox", { name: "Bottom start" });
+
+        await expect(top).toBeVisible();
+        const upper = await top.boundingBox();
+        const lower = await bottom.boundingBox();
+
+        if (!upper || !lower) throw new Error("Missing corner controls");
+        expect(upper.y + upper.height).toBeLessThan(lower.y);
+      }
     }
 
     if (title !== "Foundations") {

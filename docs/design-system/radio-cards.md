@@ -11,7 +11,7 @@ people decide.
 
 ## When to avoid
 
-- Use Select for a long list or when space is tight. The [task editor](../../apps/web/src/tasks/task-editor.ts)
+- Use [Select](select.md) for a long list or when space is tight. The [task editor](../../apps/web/src/tasks/task-editor.ts)
   uses Select for two short answers to “Who completes it”.
 - Use a [Checkbox group](checkbox.md) to pick several assignees.
 - Use a [Segmented Control](segmented-control.md) to switch views of the same

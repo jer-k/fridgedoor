@@ -43,7 +43,7 @@ or mark a chore done. Each action needs a different cue.
 | Filter Today by one person                        | [Chips](chips.md)                         |
 | Pick repeat days from a familiar set              | [MultiChips](chips.md)                    |
 | Compare a few choices and pick one                | [Radio Cards](radio-cards.md)             |
-| Pick one value from a long list                   | Select                                    |
+| Pick a form value from a list                     | [Select](select.md)                       |
 | Change the order or view of the same items        | [Segmented Control](segmented-control.md) |
 | Open a different panel on the same page           | Tabs                                      |
 

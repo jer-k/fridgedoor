@@ -9,7 +9,7 @@ A Menu puts related actions behind a single button. A checkmark shows the curren
 
 ## When to avoid
 
-- Keep a frequent action visible as a [Button](button.md). Use Select for a form field.
+- Keep a frequent action visible as a [Button](button.md). Use [Select](select.md) for a form field.
 - Use a [Dialog](dialog.md) for a task that needs more input. A menu action can open it. Use a [Confirm Dialog](confirm-dialog.md) when a mistake would be costly.
 
 ## Anatomy and spacing
