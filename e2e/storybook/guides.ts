@@ -318,7 +318,14 @@ for (const [id, title, preset, result] of guides) {
       if (!bounds) throw new Error("The row badge is missing");
       await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       await expect(status).toHaveText("Sent: open bins");
-      await example.getByRole("button", { name: "Move to tomorrow evening" }).click();
+      const move = example.getByRole("button", { name: "Move to tomorrow evening" });
+      const row = example.getByRole("listitem").filter({ hasText: "Water the plants" });
+      const actionBounds = await move.boundingBox();
+      const rowBounds = await row.boundingBox();
+
+      if (!actionBounds || !rowBounds) throw new Error("The move action or its row is missing");
+      expect(actionBounds.x).toBeCloseTo(rowBounds.x);
+      await move.click();
       await expect(status).toHaveText("Sent: open bins, move plants");
     } else if (title === "Icon") {
       await expect(example.getByText("calendar", { exact: true })).toBeVisible();

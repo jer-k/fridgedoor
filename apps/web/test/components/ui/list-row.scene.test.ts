@@ -64,6 +64,19 @@ describe("ListRow", () => {
     }),
   );
 
+  it.effect("adds a decorative chevron only to an unadorned pressable row", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ListRowExample, listRowExamples.single.props);
+
+      scene.expect(Locator.tag("svg")).toHaveAttribute("aria-hidden", "true");
+      scene.expect(Locator.tag("button")).toHaveCount(1);
+
+      const plain = yield* HtmlScene.make(ListRowExample, listRowExamples.plain.props);
+
+      plain.expect(Locator.tag("svg")).toBeAbsent();
+    }),
+  );
+
   it.effect("names a pressable title by the title and describes it with the detail", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ListRowExample, listRowExamples.pressable.props);

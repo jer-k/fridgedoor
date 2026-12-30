@@ -32,9 +32,12 @@ A title can stand alone. Add a time or assignee as the detail. Place
 an [Avatar](avatar.md), [Icon](icon.md) or [Checkbox](checkbox.md)
 before the title. Use a [Badge](badge.md) for status or one
 [Button](button.md) for a separate action at the end. Wide actions
-wrap below the text.
+wrap below the leading item and text so they can use the full row width.
 
 ## Interaction and accessibility
+
+A pressable row with no trailing content shows a chevron. It is part
+of the same tap target as the title.
 
 In **Pressable**, try the title, checkbox and Move button in turn.
 Each activates independently. With a row action, tapping the detail,
