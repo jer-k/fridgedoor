@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { gaps, rowAligns, rowJustifies } from "../../../src/components/ui/row.ts";
 import {
+  GroupedControls,
   RowCases,
   RowExample,
   rowExampleProps,
@@ -22,7 +23,7 @@ const RowStory = Html.component({
     ...rowExampleProps.fields,
     text: Schema.optional(rowExampleProps.fields.text),
     control: Schema.optional(rowExampleProps.fields.control),
-    gallery: Schema.optional(Schema.Boolean),
+    collection: Schema.optional(Schema.Literals(["gallery", "groups"])),
   }),
   model: Schema.Void,
   message: Schema.Never,
@@ -30,18 +31,26 @@ const RowStory = Html.component({
   init: () => undefined,
   update: () => undefined,
   view: (h) => {
-    if (h.props.gallery === true) return RowShowcase(h, {});
+    if (h.props.collection === "gallery") return RowShowcase(h, {});
+
+    if (h.props.collection === "groups") {
+      const { narrow, rtl } = h.props;
+
+      return GroupedControls(h, { props: { narrow, rtl } });
+    }
 
     const defaults = rowExamples.first.props;
-    const { gallery: _, text = defaults.text, control = defaults.control, ...props } = h.props;
+    const { collection: _, text = defaults.text, control = defaults.control, ...props } = h.props;
 
     return RowExample(h, { props: { ...props, text, control } });
   },
 });
 
-const gallery = { gallery: true };
+const gallery = { collection: "gallery" };
 
-const example = { arg: "preset", neq: "Gallery" };
+const example = { arg: "collection", truthy: false };
+
+const layout = { arg: "preset", neq: "Gallery" };
 
 const meta: Meta = {
   title: "App/Components/UI/Row",
@@ -53,6 +62,7 @@ const meta: Meta = {
       presets: {
         Gallery: gallery,
         Playground: fromCase(RowCases.first).args,
+        "Grouped controls": { collection: "groups" },
         "Default row": fromCase(RowCases.plain).args,
         "Grow last": fromCase(RowCases.last).args,
         "Wrap to another line": fromCase(RowCases.narrow).args,
@@ -78,9 +88,9 @@ const meta: Meta = {
     align: { control: "radio", options: rowAligns, if: example },
     justify: { control: "radio", options: rowJustifies, if: example },
     grow: { control: "radio", options: ["first", "last"], if: example },
-    narrow: { control: "boolean", if: example },
-    rtl: { control: "boolean", if: example },
-    gallery: { table: { disable: true } },
+    narrow: { control: "boolean", if: layout },
+    rtl: { control: "boolean", if: layout },
+    collection: { table: { disable: true } },
   },
 };
 

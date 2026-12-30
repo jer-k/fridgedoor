@@ -43,7 +43,6 @@ const guides = [
   ["app-components-ui-textarea", "Textarea"],
   ["app-components-ui-time-input", "Time Input"],
   ["app-components-ui-toast", "Toast", "Tones", "Plain toast"],
-  ["app-components-ui-toolbar", "Toolbar", "Start and end", "Previous"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -496,6 +495,15 @@ for (const [id, title, preset, result] of guides) {
       await expect(example.getByText("Sheet-pan chicken and greens")).toBeVisible();
       await edit.click();
       await expect(example.getByRole("status")).toHaveText("Presses: 1");
+
+      await control.selectOption({ label: "Grouped controls" });
+      const calendar = example.getByRole("group", { name: "Calendar view" });
+
+      await calendar.getByRole("button", { name: "Today" }).click();
+      await calendar.getByRole("radio", { name: "Week" }).press("ArrowRight");
+      await expect(example.getByRole("status")).toHaveText("Pressed: Today. View: Month.");
+      await calendar.getByRole("button", { name: "Add event" }).click();
+      await expect(example.getByRole("status")).toHaveText("Pressed: Add event. View: Month.");
     } else if (title === "Progress") {
       const goal = example.getByRole("progressbar", { name: "Stars toward the zoo trip" });
       await expect(goal).toHaveAttribute("aria-valuetext", "4 of 10");

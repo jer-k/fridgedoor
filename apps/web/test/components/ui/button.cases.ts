@@ -16,7 +16,7 @@ import { Input } from "../../../src/components/ui/input.ts";
 import { Menu } from "../../../src/components/ui/menu.ts";
 import { Popover } from "../../../src/components/ui/popover.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
-import { Toolbar } from "../../../src/components/ui/toolbar.ts";
+import { Row } from "../../../src/components/ui/row.ts";
 import { iconGlyphs } from "./icons.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
@@ -476,9 +476,9 @@ const buttonGallery = (
         "Sizes (compact on desktop only)",
         Button(h, { label: "Standard", size: "standard", onPress: press }),
         h.div.class("min-w-0 max-w-full").children(
-          Toolbar(h, {
-            label: "Compact actions",
-            start: compactActions,
+          Row(h, {
+            element: h.div.attrs({ role: "group", "aria-label": "Compact actions" }),
+            children: compactActions,
           }),
         ),
       ),

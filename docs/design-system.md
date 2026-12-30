@@ -48,7 +48,7 @@ and open **Guide** beside the story.
 | [Popover](design-system/popover.md)                     | [Try inline settings and dismissal](http://localhost:6006/?path=/docs/app-components-ui-popover--guide).          |
 | [Progress](design-system/progress.md)                   | [Compare counts, captions and goal states](http://localhost:6006/?path=/docs/app-components-ui-progress--guide).  |
 | [Radio Cards](design-system/radio-cards.md)             | [Compare choices and try the arrow keys](http://localhost:6006/?path=/docs/app-components-ui-radio-cards--guide). |
-| [Row](design-system/row.md)                             | [Try wrapping, alignment and spacing](http://localhost:6006/?path=/docs/app-components-ui-row--guide).            |
+| [Row](design-system/row.md)                             | [Try wrapping, spacing and grouped controls](http://localhost:6006/?path=/docs/app-components-ui-row--guide).     |
 | [Section](design-system/section.md)                     | [Compare a title, detail and group action](http://localhost:6006/?path=/docs/app-components-ui-section--guide).   |
 | [Segmented Control](design-system/segmented-control.md) | [Switch views with arrow keys](http://localhost:6006/?path=/docs/app-components-ui-segmented-control--guide).     |
 | [Select](design-system/select.md)                       | [Choose a reward or browse time zones](http://localhost:6006/?path=/docs/app-components-ui-select--guide).        |
@@ -61,7 +61,6 @@ and open **Guide** beside the story.
 | [Textarea](design-system/textarea.md)                   | [Try growing notes and long pasted lists](http://localhost:6006/?path=/docs/app-components-ui-textarea--guide).   |
 | [Time Input](design-system/time-input.md)               | [Pick a time in 12- and 24-hour clocks](http://localhost:6006/?path=/docs/app-components-ui-time-input--guide).   |
 | [Toast](design-system/toast.md)                         | [Post a result and replace a saving state](http://localhost:6006/?path=/docs/app-components-ui-toast--guide).     |
-| [Toolbar](design-system/toolbar.md)                     | [Change the calendar view](http://localhost:6006/?path=/docs/app-components-ui-toolbar--guide).                   |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 
