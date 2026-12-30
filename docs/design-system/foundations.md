@@ -28,6 +28,7 @@ or mark a chore done. Each action needs a different cue.
 | Name a form control and explain what to enter     | [Field](field.md)                         |
 | Compare related items in equal columns            | [Grid](grid.md)                           |
 | Keep a label beside its action when space allows  | [Row](row.md)                             |
+| Keep a group of items in one column               | [Stack](stack.md)                         |
 | Arrange a page header and sections in one column  | [Page](page.md)                           |
 | Name a page and group its main actions            | [Page Header](page-header.md)             |
 | Group related cards under one title               | [Section](section.md)                     |

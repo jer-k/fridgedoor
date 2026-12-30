@@ -11,7 +11,7 @@ smallest column that still leaves room to read and use each item.
 
 ## When to avoid
 
-Use Stack when people need to follow one sequence from top to bottom.
+Use [Stack](stack.md) when people need to follow one sequence from top to bottom.
 Use [Row](row.md) for a label and a button that should keep its own width. Use a
 table when row and column headings give each value its meaning.
 

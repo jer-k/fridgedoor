@@ -36,6 +36,7 @@ const guides = [
   ["app-components-ui-select", "Select"],
   ["app-components-ui-separator", "Separator"],
   ["app-components-ui-skeleton", "Skeleton"],
+  ["app-components-ui-stack", "Stack"],
 ] as const;
 
 for (const [id, title, preset, result] of guides) {
@@ -746,6 +747,15 @@ for (const [id, title, preset, result] of guides) {
       await example.getByRole("button", { name: "Finish loading" }).click();
       await expect(rows.getByText("Pack school bag")).toBeVisible();
       await expect(rows).toHaveJSProperty("clientHeight", height);
+    } else if (title === "Stack") {
+      await expect(example.getByRole("heading", { name: "Gap scale" })).toBeVisible();
+      await expect(example.getByRole("list", { name: "Errands" })).toBeVisible();
+      await control.selectOption({ label: "Form" });
+      const form = example.getByRole("form", { name: "New errand" });
+
+      await expect(form).toHaveCSS("row-gap", "12px");
+      await form.getByRole("button", { name: "Save errands" }).click();
+      await expect(example.getByRole("status")).toHaveText("Saved: 1");
     }
 
     if (title !== "Foundations") {

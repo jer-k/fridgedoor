@@ -572,8 +572,8 @@ HiddenText(h, { element: h.p.attr("role", "status"), children: [model.announceme
 
 `gap` is `2xsmall` 2px, `xsmall` 4px, `small` 8px, `medium` 12px, `large` 16px, `xlarge` 24px, `2xlarge` 32px or `3xlarge` 48px.
 These gaps use the same scale on a wall. A `Row` defaults to 8px between
-related items. A `Stack` or `Grid` defaults to 12px. A `Stack`'s
-children are as wide as it is, buttons included. Put a button in a `Row` to
+related items. A [Stack](design-system/stack.md) or `Grid` defaults to 12px.
+Stack children stretch to fill the column by default. Put a button in a `Row` to
 keep its own width.
 
 See [Hidden Text](design-system/hidden-text.md) for inline context and live

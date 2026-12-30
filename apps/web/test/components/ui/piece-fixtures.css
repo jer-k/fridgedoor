@@ -11,11 +11,6 @@
   padding: 1rem;
 }
 
-.fd-piece-example output {
-  color: var(--fd-orchard-muted);
-  font-size: var(--fd-ui-text-caption);
-}
-
 .fd-piece-page-row {
   display: flex;
   gap: calc(var(--fd-ui-spacing) * 3);

@@ -20,7 +20,7 @@ a [Page Header](page-header.md).
 ## Anatomy and spacing
 
 Section adds no margin, padding, border or background. The surrounding
-[Page](page.md) or Stack sets the distance between sections.
+[Page](page.md) or [Stack](stack.md) sets the distance between sections.
 
 - The header reserves at least 44px in standard layouts and 56px on the
   wall. This keeps neighboring titles aligned when only one has a button.

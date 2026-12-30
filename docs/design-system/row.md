@@ -14,7 +14,7 @@ Try **Playground** with a longer meal name. The name can wrap while
 
 ## When to avoid
 
-Use [Grid](grid.md) for equal columns or Stack for a single vertical
+Use [Grid](grid.md) for equal columns or [Stack](stack.md) for a single vertical
 sequence. Use [List Row](list-row.md) when pressing the title opens an
 item, or [Check Row](check-row.md) when it marks a task done.
 
