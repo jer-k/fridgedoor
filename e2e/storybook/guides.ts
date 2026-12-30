@@ -19,6 +19,7 @@ const guides = [
   ["app-components-ui-field", "Field"],
   ["app-components-ui-grid", "Grid"],
   ["app-components-ui-heading", "Heading"],
+  ["app-components-ui-hidden-text", "Hidden Text"],
   ["library-actions-segmented-control", "Segmented control"],
 ] as const;
 
@@ -285,6 +286,23 @@ for (const [id, title, preset, result] of guides) {
       await expect(heading).toHaveCSS("outline-style", "solid");
       await control.selectOption({ label: "Long wrapping" });
       await expect(example.getByRole("heading", { level: 2 })).toBeVisible();
+    } else if (title === "Hidden Text") {
+      const add = example.getByRole("button", { name: "Add milk" });
+      const status = example.getByRole("status");
+
+      await expect(status).toHaveText("");
+      await add.press("Enter");
+      await expect(status).toHaveText("Added milk. 1 on the list.");
+      await add.press("Space");
+      await expect(add).toBeFocused();
+      await expect(status).toHaveText("Added milk. 2 on the list.");
+      const snapshot = await example.ariaSnapshot();
+      expect(snapshot.match(/Added milk\./gu)).toHaveLength(1);
+      expect(snapshot.match(/Tonight’s dinner/gu)).toHaveLength(1);
+      await control.selectOption({ label: "Inline context" });
+      await expect(example.getByRole("status")).toHaveCount(0);
+      await expect(example.getByText("Duration 30 min", { exact: true })).toBeVisible();
+      expect((await example.ariaSnapshot()).match(/Duration 30 min/gu)).toHaveLength(1);
     } else if (title === "Dialog") {
       await expect(example.getByRole("button", { name: "Rename list" })).toBeVisible();
       await control.selectOption({ label: "Nested dialog" });

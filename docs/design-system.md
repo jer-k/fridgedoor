@@ -37,6 +37,7 @@ and open **Guide** beside the story.
 | [Field](design-system/field.md)                         | [Try labels, hints and errors](http://localhost:6006/?path=/docs/app-components-ui-field--guide).                 |
 | [Grid](design-system/grid.md)                           | [Compare column widths and gaps](http://localhost:6006/?path=/docs/app-components-ui-grid--guide).                |
 | [Heading](design-system/heading.md)                     | [Compare sizes and heading levels](http://localhost:6006/?path=/docs/app-components-ui-heading--guide).           |
+| [Hidden Text](design-system/hidden-text.md)             | [Check screen reader labels and updates](http://localhost:6006/?path=/docs/app-components-ui-hidden-text--guide). |
 | [Segmented control](design-system/segmented-control.md) | [Choose a view with the arrow keys](http://localhost:6006/?path=/docs/library-actions-segmented-control--guide).  |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.

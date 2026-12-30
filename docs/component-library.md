@@ -509,6 +509,9 @@ related items. A `Stack` or `Grid` defaults to 12px. A `Stack`'s
 children are as wide as it is, buttons included. Put a button in a `Row` to
 keep its own width.
 
+See [Hidden Text](design-system/hidden-text.md) for inline context and live
+status messages. Keep the status element mounted while its text changes.
+
 `grow` counts child elements, so a `HiddenText` at that end takes it. A
 growing child that would be narrower than 7rem, first or last, goes on another
 line from what's beside it. Only a word wider than the growing child splits.

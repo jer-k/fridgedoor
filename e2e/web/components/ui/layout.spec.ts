@@ -174,8 +174,8 @@ test("a piece with the hidden attribute is not drawn", async ({ page }) => {
 test("HiddenText changes the words of one live region and takes no room", async ({ page }) => {
   await open(page, "HiddenTextExample/status", { width: 390 });
   const status = page.getByRole("status");
-  const frame = page.locator(".fd-piece-frame");
-  const before = await frame.boundingBox();
+  const row = status.locator("..");
+  const before = await row.boundingBox();
 
   await status.evaluate((node) => {
     new MutationObserver(() => node.setAttribute("data-changed", "")).observe(node, {
@@ -188,7 +188,7 @@ test("HiddenText changes the words of one live region and takes no room", async 
   await expect(status).toHaveText("Added milk. 1 on the list.");
   await expect(status).toHaveAttribute("data-changed", "");
   await expect.poll(async () => (await status.boundingBox())?.width).toBeLessThanOrEqual(1);
-  await expect.poll(async () => (await frame.boundingBox())?.height).toBe(before?.height);
+  await expect.poll(() => row.boundingBox()).toEqual(before);
   await expect(status).toMatchAriaSnapshot(`- status: Added milk. 1 on the list.`);
 });
 
