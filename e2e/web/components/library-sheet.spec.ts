@@ -110,6 +110,7 @@ test.describe("on a phone", () => {
     await name.press("Enter");
     await expect(sheet).toBeHidden();
     await expect(page.getByRole("status")).toHaveText("Closed: 0, refused: 0, saved: 1");
+    await expect(page.getByRole("button", { name: "Rename list" })).toBeFocused();
 
     await page.getByRole("button", { name: "Rename list" }).click();
     await sheet.getByRole("button", { name: "Save" }).click();

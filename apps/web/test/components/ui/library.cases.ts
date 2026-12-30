@@ -10,7 +10,7 @@ import { showcaseGroups, type Showcase } from "./showcase.ts";
 import "./library.cases.css";
 
 const modules = import.meta.glob<{ readonly showcase: Showcase }>(
-  ["./*.cases.ts", "!./library.cases.ts"],
+  ["./*.cases.ts", "!./library.cases.ts", "!./sheet.cases.ts"],
   { eager: true },
 );
 

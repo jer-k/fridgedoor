@@ -81,8 +81,10 @@ const SheetFrame = Html.component({
   }),
 });
 
+/** @deprecated For the legacy Task and Event editors only. */
 export type SheetPart<M> = (element: ButtonElement<M>) => ButtonElement<M>;
 
+/** @deprecated For the legacy Task and Event editors only. */
 export type SheetOptions<M, RC, RA, RT> = {
   /**
    * Pairs with a kit `DialogTrigger` drawn elsewhere, as its `popupId`. Two
@@ -118,13 +120,9 @@ export type SheetOptions<M, RC, RA, RT> = {
 );
 
 /**
- * A panel from the edge of the screen, for something to look at or work through
- * while keeping your place, such as an event's details, filters, timers or an
- * editor. It can be swiped away. With `onSubmit` it is a form. Its title and
- * actions stay in place while the content scrolls above an on-screen keyboard,
- * except on a very short screen, where the actions scroll with the content.
- * The keyboard can scroll content that has nothing to focus. For one short,
- * focused task, use `Dialog`.
+ * @deprecated Only the existing Task and Event editors still use this panel.
+ * Use inline controls for immediate changes, Dialog for simple edits and
+ * a dedicated Page for multi-field forms.
  */
 export const Sheet = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,

@@ -346,7 +346,7 @@ A `Menu`, `Select`, `Popover`, `DateInput` or `TimeInput` leaves one
 [small gap](../apps/web/src/components/ui/internal/spacing.ts) between the
 trigger and the popup. The positioner takes that gap in CSS pixels for
 both the offset and edge clearance. Use `shadow-popup` to distinguish the
-popup from a card of the same color. `Dialog`, `ConfirmDialog`, `Sheet` and
+popup from a card of the same color. `Dialog`, `ConfirmDialog` and
 `Toast` keep `shadow-panel`.
 
 `Menu` and `Popover` cap their width at 20em so the panel grows with its
@@ -413,12 +413,21 @@ content, so long names leave room for the controls. Pass a string or a list
 such as `["Move ", { strong: name }, " to Friday?"]`. Each name uses its own
 text direction. Keep links and controls in `children`.
 
-## Closing a Dialog or Sheet
+## Choosing an editor
 
-Use a [Dialog](design-system/dialog.md) for a focused task and a
-[Sheet](design-system/sheet.md) for a longer editor. Pass `onSubmit` to
-make a Sheet a form, and put its submit button in `actions`. Give each
-Sheet a unique `id` when a component draws more than one.
+Use an inline control when a change applies immediately. Use a
+[Dialog](design-system/dialog.md) for a simple edit such as renaming a list
+and a [Confirm Dialog](design-system/confirm-dialog.md) for a decision.
+Give multi-field create and edit forms their own route and
+[Page](design-system/page.md).
+
+`Sheet` is deprecated. Only the [Task editor](../apps/web/src/tasks/task-editor.ts)
+and [Event editor](../apps/web/src/calendar/event-editor.ts) still use it.
+Move each to a dedicated page during its screen audit and remove its lint
+exception. After both migrations, remove Sheet, its gesture implementation,
+its workbench fixtures and the temporary lint rule.
+
+## Closing a Dialog
 
 An outside click or tap requests the same close as Escape. Only the top
 dialog responds. In `ConfirmDialog` this means Cancel, or Keep editing when
@@ -428,11 +437,7 @@ Handle unsaved changes in `Dialog`’s `onClose` so every way out protects the
 draft. Reserve `keepOpenOnOutsidePress` for a decision the user must make
 before continuing.
 
-Pass `saving: true` to `Sheet` while a write is in flight. The header Close
-button dims and keeps focus without sending a close request. The editor
-still decides how to handle Escape, Back, a swipe and its own actions.
-
-A `Dialog` or `Sheet` closes with what it showed last: title, description,
+A `Dialog` closes with what it showed last: title, description,
 content, buttons and height. A page can clear its draft in the same step as it
 closes. Two things still need the page's help:
 
@@ -672,6 +677,9 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   `components/ui/internal/`, which holds what library components share. For
   `element`, it follows names, helpers and kit parts in the same file. It
   can't see into an imported helper, a method, a parameter or spread options.
+
+- `fridgedoor/no-sheet-imports` prevents new app consumers of the deprecated
+  Sheet. See [Choosing an editor](#choosing-an-editor).
 
 - `fridgedoor/dialog-footer-buttons`: a `Dialog` or `Sheet` ends with at most
   two buttons: one way out, such as "Cancel", "Close" or "Back", then one

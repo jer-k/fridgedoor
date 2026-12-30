@@ -53,7 +53,6 @@ and open **Guide** beside the story.
 | [Segmented Control](design-system/segmented-control.md) | [Switch views with arrow keys](http://localhost:6006/?path=/docs/app-components-ui-segmented-control--guide).     |
 | [Select](design-system/select.md)                       | [Choose a reward or browse time zones](http://localhost:6006/?path=/docs/app-components-ui-select--guide).        |
 | [Separator](design-system/separator.md)                 | [Separate groups or label alternatives](http://localhost:6006/?path=/docs/app-components-ui-separator--guide).    |
-| [Sheet](design-system/sheet.md)                         | [Work through an editor and keep a draft](http://localhost:6006/?path=/docs/app-components-ui-sheet--guide).      |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 
@@ -148,8 +147,8 @@ action, Save, Cancel, Discard and destructive actions in words. Use the
 existing [Lucide glyphs](component-library.md#icons) for arrows and
 checkmarks. Hide decorative glyphs from assistive technology.
 
-Use at most one green primary button per screen or dialog. A dialog or
-sheet footer has at most two actions, with the exit first. If more actions
+Use at most one green primary button per screen or dialog. A dialog
+footer has at most two actions, with the exit first. If more actions
 compete for attention, separate the decisions. Disabled buttons leave the
 tab order by default. Use `pending` for an action in progress.
 

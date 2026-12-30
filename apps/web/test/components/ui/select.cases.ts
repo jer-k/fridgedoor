@@ -403,15 +403,12 @@ export const SelectShowcase = Html.component({
           }),
         ),
         sample(
-          "Dialog and sheet",
+          "Inside a dialog",
           h.div
             .class("flex flex-wrap gap-3")
             .children(
               inDialog(h, open === "dialog", "dialog", "Edit bin night", [
                 set("dialog", { ...picked.props, label: "Bin repeat" }),
-              ]),
-              inSheet(h, open === "sheet", "sheet", "Bin night details", [
-                set("sheet", { ...picked.props, label: "Sheet repeat" }),
               ]),
               inDialog(h, open === "low", "low", "Kitchen reset", [
                 ...filler(h),

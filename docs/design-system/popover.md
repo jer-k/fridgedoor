@@ -10,7 +10,7 @@ Popover opens a small panel next to a button. People can read a detail or change
 ## When to avoid
 
 - Use a [Menu](menu.md) for a list of actions or Select for one choice.
-- Use a [Dialog](dialog.md) or Sheet when a form needs room, a Save button or a decision. Keep essential instructions visible on the page.
+- Use a [Dialog](dialog.md) for a simple edit that needs Save or Cancel. Use a dedicated [Page](page.md) for a multi-field form. Keep essential instructions visible on the page.
 
 ## Anatomy and spacing
 
@@ -26,7 +26,7 @@ Use a text or icon trigger. Keep the title short and let long names wrap. A tall
 
 - The visible title names the panel. Give each instance a stable, unique `id`, including each row in a list.
 - Open with a click, tap, Enter or Space. Tab moves through the controls. Escape closes the panel and returns focus to the trigger.
-- Press the trigger again, move focus out or press outside to dismiss. Changes already made stay in effect. Inside a dialog or sheet, Escape closes the popover first.
+- Press the trigger again, move focus out or press outside to dismiss. Changes already made stay in effect. Inside a dialog, Escape closes the popover first.
 - The caller owns `open`. Keep the title and content in place through the closing animation.
 
 [Implementation](../../apps/web/src/components/ui/popover.ts) · [Cases](../../apps/web/test/components/ui/popover.cases.ts) · [Foundations](foundations.md)

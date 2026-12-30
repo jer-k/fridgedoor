@@ -23,7 +23,7 @@ const meta: Meta = {
     required: { control: "boolean" },
     layout: {
       control: "select",
-      options: ["field", "narrow", "pair", "rtl", "form", "dialog", "sheet", "lowDialog"],
+      options: ["field", "narrow", "pair", "rtl", "form", "dialog", "lowDialog"],
     },
   },
 };

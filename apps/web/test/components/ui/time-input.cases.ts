@@ -223,7 +223,7 @@ export const TimeInputShowcase = Html.component({
       ShowcaseRow(h, "Midnight and noon", show("midnight"), show("noon")),
       ShowcaseRow(h, "Side by side and narrow", show("pair"), show("narrow")),
       ShowcaseRow(h, "Right to left", show("rightToLeft")),
-      ShowcaseRow(h, "Overlays", show("dialog"), show("sheet"), show("lowInDialog")),
+      ShowcaseRow(h, "Overlays", show("dialog"), show("lowInDialog")),
       ShowcaseRow(
         h,
         "In a card",

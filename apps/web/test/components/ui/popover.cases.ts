@@ -25,12 +25,11 @@ export const popoverKinds = [
   "edge",
   "icon",
   "dialog",
-  "sheet",
   "menu",
   "rows",
 ] as const;
 
-const Kind = Schema.Literals(popoverKinds);
+const Kind = Schema.Literals([...popoverKinds, "sheet"]);
 
 type Kind = typeof Kind.Type;
 
@@ -400,7 +399,7 @@ export const popoverExamples = {
   rows: { props: { kind: "rows" } },
 } as const;
 
-export const popoverLabels: Record<Kind, string> = {
+export const popoverLabels: Record<(typeof popoverKinds)[number], string> = {
   text: "Text",
   people: "Checkboxes",
   switch: "Switch",
@@ -409,7 +408,6 @@ export const popoverLabels: Record<Kind, string> = {
   edge: "End aligned",
   icon: "Icon trigger",
   dialog: "Inside a dialog",
-  sheet: "Inside a sheet",
   menu: "With a menu",
   rows: "Repeated in a list",
 };

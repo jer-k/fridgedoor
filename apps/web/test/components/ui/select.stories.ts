@@ -78,7 +78,6 @@ const meta: Meta = {
         "No options": fromCase(SelectCases.empty).args,
         "Side by side": fromCase(SelectCases.pair).args,
         "In dialog": fromCase(SelectCases.dialog).args,
-        "In sheet": fromCase(SelectCases.sheet).args,
         "Low in dialog": fromCase(SelectCases.low).args,
         "Screen edges": fromCase(SelectCases.edges).args,
         "Time zones": fromCase(SelectCases.timeZones).args,
@@ -98,7 +97,7 @@ const meta: Meta = {
     rtl: { control: "boolean", if: example },
     layout: {
       control: "select",
-      options: ["pair", "dialog", "sheet", "low", "edges"],
+      options: ["pair", "dialog", "low", "edges"],
       if: example,
     },
     gallery: { table: { disable: true } },

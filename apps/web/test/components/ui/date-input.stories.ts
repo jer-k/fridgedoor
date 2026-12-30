@@ -83,7 +83,6 @@ const meta: Meta = {
         "Long label": fromCase(DateInputCases.narrow).args,
         "Form validation": fromCase(DateInputCases.form).args,
         Dialog: fromCase(DateInputCases.dialog).args,
-        Sheet: fromCase(DateInputCases.sheet).args,
         "Low in dialog": fromCase(DateInputCases.lowInDialog).args,
       },
     },
@@ -107,7 +106,7 @@ const meta: Meta = {
     opener: { control: "text", if: example },
     layout: {
       control: "select",
-      options: ["field", "narrow", "pair", "rtl", "form", "dialog", "sheet", "lowDialog"],
+      options: ["field", "narrow", "pair", "rtl", "form", "dialog", "lowDialog"],
       if: example,
     },
     gallery: { table: { disable: true } },

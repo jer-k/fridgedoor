@@ -32,7 +32,6 @@ const guides = new Map([
   ["segmented-control.md", "app-components-ui-segmented-control"],
   ["select.md", "app-components-ui-select"],
   ["separator.md", "app-components-ui-separator"],
-  ["sheet.md", "app-components-ui-sheet"],
 ]);
 
 const base = "https://github.com/jer-k/fridgedoor/blob/main/docs/design-system/";

@@ -4,9 +4,9 @@ Let someone finish one task without losing their place on the page.
 
 ## When to use
 
-Use a Dialog to rename a list, [add a countdown](../../apps/web/src/countdowns/countdown-settings.ts)
-or read event details. Give it a title that names the task. Add a short
-description only when it supplies context the title leaves out.
+Use a Dialog for a simple edit such as renaming a list, or to read event
+details. Give it a title that names the task. Add a short description
+only when it supplies context the title leaves out.
 
 Try **Edit dinner**, change the dinner name, then open **Add recipe**.
 Press Escape once to return to the dinner with your edit intact.
@@ -14,9 +14,8 @@ Press Escape once to return to the dinner with your edit intact.
 ## When to avoid
 
 Use [Confirm Dialog](confirm-dialog.md) for a single question with two
-choices. Use a [Sheet](sheet.md) for a longer editor with several related
-fields. Keep a quick edit in the page when there's room for it. If a
-task needs several screens or a link of its own, give it a page.
+choices. Use an inline control for a change that takes effect immediately.
+Give create and edit forms with several fields a dedicated [Page](page.md).
 
 ## Anatomy and spacing
 

@@ -299,7 +299,6 @@ export const DateInputShowcase = Html.component({
         show("sixWeeks", "Six-week month"),
         show("leapDay", "Leap year"),
         show("dialog", "Dialog"),
-        show("sheet", "Sheet"),
         show("lowInDialog", "Low in dialog"),
         show("form", "Form validation"),
       );

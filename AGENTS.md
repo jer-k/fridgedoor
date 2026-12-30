@@ -219,6 +219,13 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   [write or update its guide](docs/component-library.md#storybook-guides)
   and check the examples in Storybook.
 
+- **Choosing an editor**. Apply immediate changes with inline controls.
+  Use `Dialog` for a simple edit such as renaming a list and `ConfirmDialog`
+  for a decision. Give multi-field create and edit forms a dedicated route
+  with a `Page`. Do not introduce new uses of `Sheet`. Migrate the existing
+  Task and Event editors during their screen audits, then remove Sheet and
+  its gesture support.
+
 - **Keep button labels short and clear**
   - Omit words the surrounding heading already supplies. Prefer one or two words.
   - Use `Button` with `iconOnly: true` when the action is clear in context. A plus on a Calendars

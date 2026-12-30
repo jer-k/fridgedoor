@@ -11,10 +11,8 @@ import { Input } from "../../../src/components/ui/input.ts";
 import { Select } from "../../../src/components/ui/select.ts";
 import { Sheet, type SheetPart } from "../../../src/components/ui/sheet.ts";
 import { Textarea } from "../../../src/components/ui/textarea.ts";
-import type { Showcase } from "./showcase.ts";
 
-/** Every sheet the showcase can open. */
-export const sheetKinds = [
+const sheetKinds = [
   "details",
   "content",
   "long",
@@ -430,13 +428,10 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
   }
 };
 
-/**
- * The sheet of one kind and the button that opens it, or every kind when no
- * `kind` is given.
- */
+/** Workbench coverage for the two remaining Sheet editors. */
 export const LibrarySheetExample = Html.component({
   name: "LibrarySheetExample",
-  props: Schema.Struct({ kind: Schema.optional(Kind) }),
+  props: Schema.Struct({ kind: Kind }),
   model,
   message: Message,
 }).make({
@@ -468,30 +463,13 @@ export const LibrarySheetExample = Html.component({
     const { kind } = h.props;
     const saved = state.saved > 0 ? `, saved: ${state.saved}` : "";
     const output = h.output(`Closed: ${state.closed}, refused: ${state.refused}${saved}`);
-    const draw = (each: Kind) => sheet(h, each, state);
 
-    const row = (title: string, ...kinds: ReadonlyArray<Kind>) =>
-      h.div
-        .class("grid min-w-0 gap-2")
-        .children(
-          h.p.class("m-0 text-label font-semibold text-muted").children(title),
-          h.div.class("flex min-w-0 flex-wrap items-center gap-3").children(...kinds.map(draw)),
-        );
-
-    return kind === undefined
-      ? h.div
-          .class("mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-6")
-          .children(
-            row("Details", "details", "content", "long"),
-            row("Forms", "form", "editor", "rename"),
-            row("Saving and dismissal", "saving", "refuses", "asking"),
-            row("Nested dialog and external trigger", "nested", "elsewhere"),
-            row("Long text and direction", "longTitle", "rtl"),
-            output,
-          )
-      : h.div
-          .class("grid min-w-0 grid-cols-1 gap-3 p-4")
-          .children(h.div.class("flex flex-wrap items-center gap-3").children(draw(kind)), output);
+    return h.div
+      .class("grid min-w-0 grid-cols-1 gap-3 p-4")
+      .children(
+        h.div.class("flex flex-wrap items-center gap-3").children(sheet(h, kind, state)),
+        output,
+      );
   },
 });
 
@@ -512,9 +490,3 @@ export const sheetExamples = {
 } as const;
 
 export const SheetCases = Case.make(LibrarySheetExample, sheetExamples);
-
-export const showcase: Showcase = {
-  group: "Overlays",
-  name: "Sheet",
-  component: LibrarySheetExample,
-};

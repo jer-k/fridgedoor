@@ -20,8 +20,9 @@ or mark a chore done. Each action needs a different cue.
 | Save a change or open an editor                   | [Button](button.md)                       |
 | Confirm a removal or discard unsaved changes      | [Confirm Dialog](confirm-dialog.md)       |
 | Enter a due date or pick a day on a calendar      | [Date Input](date-input.md)               |
-| Edit a list without leaving the page              | [Dialog](dialog.md)                       |
-| Work through a task’s details beside the list     | [Sheet](sheet.md)                         |
+| Apply one change immediately                      | An inline control such as Switch          |
+| Rename a list and choose Save or Cancel           | [Dialog](dialog.md)                       |
+| Create or edit an item with several fields        | A [dedicated page](page.md)               |
 | Learn why a list has no items                     | [Empty State](empty-state.md)             |
 | Name a form control and explain what to enter     | [Field](field.md)                         |
 | Compare related items in equal columns            | [Grid](grid.md)                           |
