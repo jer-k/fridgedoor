@@ -15,8 +15,8 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
   const progress = chores.getByRole("progressbar", { includeHidden: true });
   await expect(chores.getByRole("progressbar")).toHaveCount(0);
   const count = chores.getByRole("status");
-  await expect(count).toHaveText("1 of 6 done");
-  await expect(progress).toHaveAttribute("aria-valuetext", "1 of 6 done");
+  await expect(count).toHaveText("1 of 4 done");
+  await expect(progress).toHaveAttribute("aria-valuetext", "1 of 4 done");
   const labelId = await progress.getAttribute("aria-labelledby");
 
   if (!labelId) throw new Error("Missing chore progress label reference");
@@ -30,10 +30,17 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
   expect(target?.width).toBeGreaterThanOrEqual(44);
   expect(target?.height).toBeGreaterThanOrEqual(44);
   const tapped = await shared.elementHandle();
+  await expect(shared).toHaveCSS(
+    "width",
+    await chores
+      .getByRole("listitem")
+      .first()
+      .evaluate((row) => getComputedStyle(row).width),
+  );
   await shared.tap();
   await expect(shared).toBeChecked();
-  await expect(progress).toHaveAttribute("aria-valuetext", "2 of 6 done");
-  await expect(count).toHaveText("2 of 6 done");
+  await expect(progress).toHaveAttribute("aria-valuetext", "2 of 4 done");
+  await expect(count).toHaveText("2 of 4 done");
 
   await expect
     .poll(
@@ -50,7 +57,17 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
   await page.keyboard.press("Space");
   await expect(shared).toBeFocused();
   await expect(shared).not.toBeChecked();
-  await expect(progress).toHaveAttribute("aria-valuetext", "1 of 6 done");
+  await expect(progress).toHaveAttribute("aria-valuetext", "1 of 4 done");
+  await chores.getByText("Late", { exact: true }).tap();
+  const recycling = chores.getByRole("checkbox", { name: "Take out recycling" });
+  await expect(recycling).toBeChecked();
+  await shared.tap();
+  await chores.getByRole("checkbox", { name: "Pack swim bag, Max · Morning" }).tap();
+  await expect(count).toHaveText("4 done · 1 skipped · 1 missed");
+  await expect(progress).toHaveAttribute("aria-valuenow", "4");
+  await expect(progress).toHaveAttribute("aria-valuemax", "4");
+  await recycling.press("Space");
+  await expect(count).toHaveText("3 of 4 done");
   await expect(chores.getByRole("link", { name: "Open task board" })).toHaveAttribute(
     "href",
     "/tasks",
@@ -68,7 +85,8 @@ test("sizes wall targets and distinguishes completed, skipped and missed slots",
   await expect(rows.nth(0)).toHaveAccessibleName("Set the table, Ada, Max");
   await expect(rows.nth(1)).toHaveAccessibleName("Pack swim bag, Ada · Morning");
   await expect(rows.nth(2)).toHaveAccessibleName("Pack swim bag, Max · Morning");
-  await expect(rows.nth(5)).toHaveAccessibleName("Take out recycling, Late");
+  await expect(rows.nth(5)).toHaveAccessibleName("Take out recycling");
+  await expect(rows.nth(5)).toHaveAccessibleDescription("Late");
   await expect(done).toBeChecked();
   expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(56);
 

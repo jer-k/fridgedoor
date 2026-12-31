@@ -21,9 +21,9 @@ it.effect("counts shared and individual slots once across repeated occurrences",
 
     scene
       .expect(count)
-      .toHaveText("1 of 6 done")
+      .toHaveText("1 of 4 done")
       .expect(progress)
-      .toHaveAttributes({ "aria-valuenow": "1", "aria-valuemax": "6" })
+      .toHaveAttributes({ "aria-valuenow": "1", "aria-valuemax": "4" })
       .expect(shared)
       .toHaveCount(1)
       .expect(checkbox("Pack swim bag, Ada · Morning"))
@@ -38,7 +38,9 @@ it.effect("counts shared and individual slots once across repeated occurrences",
       .toHaveAttributes({ "aria-description": "Missed", "aria-checked": "false" })
       .expect(checkbox("Hang up the towels"))
       .toBeDisabled()
-      .expect(checkbox("Take out recycling, Late"))
+      .expect(checkbox("Take out recycling"))
+      .toHaveAttributes({ "aria-description": "Late" })
+      .expect(checkbox("Take out recycling"))
       .toBeDisabled(false);
   }),
 );
@@ -49,9 +51,9 @@ it.effect("passes the shared slot and the exact personal assignment back to the 
     const personal = checkbox("Pack swim bag, Ada · Morning");
 
     yield* play.click(shared);
-    yield* play.expect(count).toHaveText("2 of 6 done");
+    yield* play.expect(count).toHaveText("2 of 4 done");
     yield* play.click(personal);
-    yield* play.expect(count).toHaveText("1 of 6 done");
+    yield* play.expect(count).toHaveText("1 of 4 done");
 
     expect(play.root.emitted).toEqual([
       ChoreProgressCardExampleMessage.ToggledChore({
@@ -86,7 +88,9 @@ it.effect("holds only the pending action and keeps the empty card navigable", ()
 
     noChores
       .expect(count)
-      .toHaveText("0 of 0 done")
+      .toBeAbsent()
+      .expect(Locator.text("No chores to show."))
+      .toExist()
       .expect(progress)
       .toBeAbsent()
       .expect(HtmlLocator.role("link", { name: "Open task board" }))

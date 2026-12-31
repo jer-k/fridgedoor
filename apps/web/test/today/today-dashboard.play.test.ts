@@ -776,6 +776,8 @@ it.effect(
         yield* play.click(person("Max"));
         yield* play.expect(ada).toBeAbsent();
         yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
+        yield* play.expect(Locator.text("0 done · 1 skipped · 1 missed")).toExist();
+        yield* play.expect(Locator.attr("role", "progressbar")).toBeAbsent();
         yield* play.click(person("Everyone"));
         yield* play.expect(saving).toExist();
         yield* play.expect(ada).toBeDisabled();
@@ -795,12 +797,12 @@ it.effect(
         yield* play.expect(checked(true)).toExist();
         yield* play.expect(saving).toBeAbsent();
         yield* play.expect(ada).toBeDisabled(false);
-        yield* play.expect(Locator.text("1 of 3 done")).toExist();
+        yield* play.expect(Locator.text("1 done · 1 skipped · 1 missed")).toExist();
 
         yield* play.click(ada);
         yield* play.expect(checked(false)).toExist();
         yield* play.expect(ada).toBeDisabled(false);
-        yield* play.expect(Locator.text("0 of 3 done")).toExist();
+        yield* play.expect(Locator.text("0 of 1 done")).toExist();
         expect(writes).toBe(3);
       }).pipe(
         Effect.provide(
@@ -863,9 +865,10 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
-      const row = checkbox(/^Put out the bins(?:, Late)?$/u);
-      const late = checkbox("Put out the bins, Late");
-      yield* play.expect(checkbox("Put out the bins")).toExist();
+      const row = checkbox("Put out the bins");
+      const late = Locator.and(row, Locator.attr("aria-description", "Late"));
+      yield* play.expect(row).toExist();
+      yield* play.expect(late).toBeAbsent();
       yield* play.focus(row);
 
       yield* TestClock.adjust(1000);

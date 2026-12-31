@@ -21,21 +21,21 @@ Use [Card](card.md) padding of 16px, or 24px on the wall. Leave 4px between
 the heading, progress bar and list. On a wall display, the bar sits beside
 the count and the assignee beside the chore when space allows.
 
-Keep the rows in place while someone works down the list. Reserve room for
-“Saving…” so the next checkbox stays under their finger.
+Keep the rows in place while someone works down the list. Put the status inside the checkbox so tapping “Late” also checks off the chore.
 
 ## Variants and states
 
 - **Mixed chores** counts each shared chore once and each individual
-  assignment separately. Late chores can still be checked off. Skipped and
-  missed chores stay in the total and cannot be checked off.
+  assignment separately. Late chores can still be checked off. Leave skipped and missed chores out of the bar. When no work remains,
+  show the breakdown, such as “4 done · 1 skipped · 1 missed”. If every
+  chore was skipped or missed, omit the bar.
 - **Wall with long titles** shows how the assignee moves below a long
   chore name. Set the toolbar to Wall to try this layout across the gallery.
 - **Saving a chore** blocks only the row being saved. Other chores stay available.
 - **Read-only with feedback** keeps the last known list visible while a
   refresh is overdue. Try **Retry chores** to make the list editable again.
 - **All done** keeps completed rows available for undo. **Empty** omits
-  the progress bar and keeps the link to the task board.
+  the count and progress bar and keeps the link to the task board.
 
 ## Interaction and accessibility
 
