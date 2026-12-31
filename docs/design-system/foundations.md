@@ -42,6 +42,7 @@ or mark a chore done. Each action needs a different cue.
 | Compare events and chores across a month           | [Month Grid](month-grid.md)                   |
 | Swipe between adjacent calendar periods            | [Calendar Pager](calendar-pager.md)           |
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
+| Finish linked chores before leaving for an event   | [Preparation Items](preparation-items.md)     |
 | Arrange slim and wide widgets on Today             | [Dashboard Grid](dashboard-grid.md)           |
 | Group related cards under one title                | [Section](section.md)                         |
 | Find a section by name                             | [Heading](heading.md)                         |

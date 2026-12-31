@@ -15,6 +15,7 @@ const guides = [
   ["app-components-member-picker", "Member Picker"],
   ["app-components-mini-month", "Mini Month"],
   ["app-components-month-grid", "Month Grid"],
+  ["app-components-preparation-items", "Preparation Items"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -240,6 +241,19 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Preparation Items") {
+      await expect(example.getByRole("heading", { name: "Calendar inline" })).toBeVisible();
+      await control.selectOption({ label: "Today dialog" });
+      const trigger = example.getByRole("button", { name: /Prep: 1\/3 done/ });
+      const dialog = page.getByRole("dialog", { name: "Departure preparation" });
+
+      await trigger.press("Enter");
+      await expect(dialog.getByText("Swim lesson")).toBeVisible();
+      await dialog.getByRole("checkbox", { name: /Pack swim bag/ }).click();
+      await expect(dialog.getByRole("checkbox", { name: /Pack swim bag/ })).toBeChecked();
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(example.getByRole("button", { name: /Prep: 2\/3 done/ })).toBeFocused();
     } else if (title === "Month Grid") {
       await expect(example.getByRole("grid").nth(1)).toBeVisible();
       await control.selectOption({ label: "Busy overflow" });

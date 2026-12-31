@@ -18,6 +18,7 @@ import {
   SetPreparationCompletion,
 } from "../../src/components/preparation-items.ts";
 import { DeparturePreparationApi } from "../../src/services/api.ts";
+import { PreparationItemsCases } from "./preparation-items.cases.ts";
 
 const item = PreparationItem.make({
   title: "Pack swim bag",
@@ -254,6 +255,46 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
       yield* play.expect(HtmlLocator.role("listitem")).toHaveText(/Robin · Afternoon · Skipped/u);
       yield* play.expect(complete).toBeAbsent();
       yield* play.expect(undo).toBeAbsent();
+    }),
+  );
+
+  it.effect("shows the Calendar rows inline and forwards unlink requests", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(PreparationItemsCases["calendar-inline"]);
+
+      yield* play.expect(HtmlLocator.role("listitem")).toHaveCount(3);
+      yield* play
+        .expect(
+          HtmlLocator.role("checkbox", {
+            name: "Pack swim bag, Robin · Afternoon",
+            checked: false,
+          }),
+        )
+        .toExist();
+      yield* play.click(
+        HtmlLocator.role("button", {
+          name: "Unlink Pack swim bag · Robin · Afternoon",
+        }),
+      );
+      yield* play
+        .expect(Locator.text("Requested unlink for Pack swim bag.", { exact: true }))
+        .toExist();
+    }),
+  );
+
+  it.effect("opens the Today dialog and recovers after an unconfirmed completion", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(PreparationItemsCases["lost-reply"]);
+
+      yield* play.click(HtmlLocator.role("button", { name: "Prep: 0/1 done" }));
+      yield* play.expect(HtmlLocator.role("dialog", { name: "Departure preparation" })).toExist();
+      yield* play.click(complete);
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("The chore status change couldn’t be confirmed.");
+      yield* play.click(retry);
+      yield* play.expect(retry).toBeAbsent();
+      yield* play.expect(undo).toHaveAttribute("disabled", false);
     }),
   );
 });

@@ -154,4 +154,7 @@ The preparation chooser uses the reviewed slot and member versions. The editor
 replay distinguishes an option removed during refresh from an explicit clear.
 An uncertain retry still sends the same change against the same revisions.
 
-**Covered fingerprint:** `sha256:c3331a3834cb611263c0b09ca84aa32e00253b72b38be0a52572ccf7dd511859`
+Today embeds Agenda and shares its member renderer. Departure matching,
+checklist revisions and the completion command are unchanged.
+
+**Covered fingerprint:** `sha256:1f95c8adc3985ea626632cbcf84eed87951e7bda3ace968e471fa40e6b277467`
