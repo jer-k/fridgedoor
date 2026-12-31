@@ -163,8 +163,10 @@ existing [Lucide glyphs](component-library.md#icons) for arrows and
 checkmarks. Hide decorative glyphs from assistive technology.
 
 Use at most one green primary button per screen or dialog. A dialog
-footer has at most two actions, with the exit first. If more actions
-compete for attention, separate the decisions. Disabled buttons leave the
+footer has at most two actions. Put the secondary action on the left and
+the primary action on the right. For a destructive choice, put **Delete**
+or **Discard** on the left and the safe choice on the right. Give the safe
+choice initial focus. If more actions compete for attention, separate the decisions. Disabled buttons leave the
 tab order by default. Use `pending` for an action in progress.
 
 Use `canvas` for the page, `surface` for groups, `ink` for content and

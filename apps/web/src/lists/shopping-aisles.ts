@@ -397,9 +397,11 @@ function editorForm(
 
   const failure = problem && Alert(h, { tone: "danger", live: true, message: problem });
 
+  const deleting = Editor.is("Delete")(editor);
+
   const save = Button(h, {
     label: submit,
-    variant: Editor.is("Delete")(editor) ? "danger" : "primary",
+    variant: deleting ? "danger" : "primary",
     type: "submit",
     disabled: !fresh || missingSubject || destinationMissing === true,
     pending: busy,
@@ -422,7 +424,7 @@ function editorForm(
         element: h.p.attr("role", "status"),
         children: [busy ? "Saving…" : ""],
       }),
-      Row(h, { gap: "small", children: [save, cancel] }),
+      Row(h, { gap: "small", children: deleting ? [save, cancel] : [cancel, save] }),
     ],
   });
 

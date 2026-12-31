@@ -22,8 +22,9 @@ Give create and edit forms with several fields a dedicated [Page](page.md).
 
 The title, body and actions share 20px side padding. Leave 12px between
 items in the body and 8px between [buttons](button.md). Give the footer
-at most two actions. Put **Cancel** first and name the primary action,
-such as **Save** or **Add recipe**.
+at most two actions. Put **Cancel** on the left and **Save** or **Add
+recipe** on the right. For a destructive decision, put **Delete** on the
+left and **Cancel** on the right. Focus **Cancel** in that case.
 
 Below 40rem the panel spans the bottom of the screen. On wider screens
 it sits in the center, normally up to 36rem wide. Its maximum width grows

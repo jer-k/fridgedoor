@@ -726,7 +726,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
             disabled: !AsyncResult.isSuccess(h.queries.detail),
           });
 
-          return [cancel, confirm];
+          return [confirm, cancel];
         },
       });
     };

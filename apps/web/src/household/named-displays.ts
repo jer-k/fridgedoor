@@ -688,7 +688,11 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
               "This removes remote management. The display keeps its settings. To link it again, approve a new code.",
             ],
           }),
-      Row(h, { justify: "end", gap: "small", children: [cancel, editing ? save : confirm] }),
+      Row(h, {
+        justify: "end",
+        gap: "small",
+        children: editing ? [cancel, save] : [confirm, cancel],
+      }),
     ],
   });
 }

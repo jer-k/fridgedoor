@@ -21,6 +21,10 @@ between a glyph and its label. Line up repeated actions at the trailing
 edge. Compact buttons use 32px on wide desktops with a fine pointer and
 no touch input. Wall buttons use at least 56px.
 
+For a pair of actions, put the secondary action on the left and the
+primary action on the right. If one action deletes or discards work,
+put it on the left and the safe choice on the right.
+
 ## Variants and states
 
 - **Secondary** is the default for everyday actions.

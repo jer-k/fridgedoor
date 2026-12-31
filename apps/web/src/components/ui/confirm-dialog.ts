@@ -160,8 +160,23 @@ export const ConfirmDialog = <M, RT = never>(
       RequestedClose: () => (pending ? undefined : onCancel),
       Settled: () => undefined,
     },
-    view: (parts) =>
-      h.div.class("contents").children(
+    view: (parts) => {
+      const cancel = Button(h, {
+        key: "cancel",
+        label: options.cancelLabel ?? "Cancel",
+        disabled: pending,
+        part: (element) => parts.initialFocus(parts.close(element)),
+      });
+
+      const action = Button(h, {
+        key: "confirm",
+        label: confirm.label,
+        variant: confirm.tone ?? "danger",
+        onPress: confirm.onPress,
+        pending,
+      });
+
+      return h.div.class("contents").children(
         trigger?.(parts.trigger),
         DialogPanel(
           h,
@@ -181,23 +196,10 @@ export const ConfirmDialog = <M, RT = never>(
                 .children(message),
               Alert(h, { tone: "danger", live: true, message: pending ? undefined : error }),
             ],
-            actions: [
-              Button(h, {
-                key: "cancel",
-                label: options.cancelLabel ?? "Cancel",
-                disabled: pending,
-                part: (element) => parts.initialFocus(parts.close(element)),
-              }),
-              Button(h, {
-                key: "confirm",
-                label: confirm.label,
-                variant: confirm.tone ?? "danger",
-                onPress: confirm.onPress,
-                pending,
-              }),
-            ],
+            actions: confirm.tone === "primary" ? [cancel, action] : [action, cancel],
           },
         ),
-      ),
+      );
+    },
   });
 };

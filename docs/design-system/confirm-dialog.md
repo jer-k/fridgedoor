@@ -21,9 +21,11 @@ Use an [Alert](alert.md) to explain a problem that needs no decision.
 ## Anatomy and spacing
 
 Write the title as a question. Use the message to explain the consequence.
-Give exactly two [buttons](button.md) 8px of space between them. Put the
-safe choice first and name the action on the second button, such as
-**Delete recipe**. Avoid **Yes** and **OK**.
+Give the two [buttons](button.md) an 8px gap. Put **Delete recipe** on
+the left and **Cancel** on the right. For an ordinary confirmation, put
+**Cancel** on the left and the primary action on the right. Keep that
+order when the buttons stack. Name the action so people know what
+they’re agreeing to.
 
 The panel has 20px side padding. It sits at the bottom on phones and
 centers on wider screens. Its usual maximum width is 28rem and grows with

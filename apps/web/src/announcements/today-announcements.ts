@@ -771,7 +771,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
         disabled: locked,
       });
 
-      const submit = Button(h, {
+      const submit = {
         key: "submit",
         label: removing ? "Remove" : selected === undefined ? "Post" : "Save",
         accessibleLabel: removing
@@ -779,13 +779,14 @@ export const TodayAnnouncementsNoDeps = Html.component({
           : selected === undefined
             ? undefined
             : "Save changes",
-        variant: removing ? "danger" : "primary",
         type: "submit",
         disabled: !canSubmit,
         pending: saving && retry === null,
-      });
+      } as const;
 
-      return [cancel, submit];
+      return removing
+        ? [Button(h, { ...submit, variant: "danger" }), cancel]
+        : [cancel, Button(h, { ...submit, variant: "primary" })];
     };
 
     const dialog = Dialog(h, {

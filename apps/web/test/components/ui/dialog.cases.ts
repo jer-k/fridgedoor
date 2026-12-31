@@ -376,12 +376,12 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model, custom?: Playgroun
           state.emptied
             ? []
             : [
+                Button(h, { key: "delete", label: "Delete", variant: "danger", type: "submit" }),
                 Button(h, {
                   key: "cancel",
                   label: "Cancel",
                   part: (button) => initialFocus(close(button)),
                 }),
-                Button(h, { key: "delete", label: "Delete", variant: "danger", type: "submit" }),
               ],
       });
     case "required":

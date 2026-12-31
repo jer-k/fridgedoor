@@ -697,9 +697,10 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   Sheet. See [Choosing an editor](#choosing-an-editor).
 
 - `fridgedoor/dialog-footer-buttons`: a `Dialog` or `Sheet` ends with at most
-  two buttons: one way out, such as "Cancel", "Close" or "Back", then one
-  `primary` or `danger` action. The way out comes first and the main action
-  last, on the right. Any other button, such as "Restore defaults" or
+  two buttons. Pair an exit such as "Cancel" with one `primary` or `danger`
+  action. Put a destructive action on the left and the safe choice on the
+  right. Otherwise put the secondary action on the left and the primary
+  action on the right. Any other button, such as "Restore defaults" or
   "Refresh", goes in the content. The rule also reads dialogs built straight
   on the kit, and says nothing about order when it can't read which button is
   the main one. Older files are listed in `dialogFooterFiles`, which works
