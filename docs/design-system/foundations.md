@@ -26,6 +26,7 @@ or mark a chore done. Each action needs a different cue.
 | Rename a list and choose Save or Cancel            | [Dialog](dialog.md)                           |
 | Create or edit an item with several fields         | A [dedicated page](page.md)                   |
 | Learn why a list has no items                      | [Empty State](empty-state.md)                 |
+| Add the first household member from Tasks          | [First Run](first-run.md)                     |
 | See where content will appear as it loads          | [Skeleton](skeleton.md)                       |
 | Name a form control and explain what to enter      | [Field](field.md)                             |
 | Compare related items in equal columns             | [Grid](grid.md)                               |

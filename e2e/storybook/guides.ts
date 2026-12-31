@@ -11,6 +11,7 @@ const guides = [
   ["app-components-date-navigator", "Date Navigator"],
   ["app-components-discard-question", "Discard Question"],
   ["app-components-event-card", "Event Card"],
+  ["app-components-first-run", "First Run"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -236,6 +237,16 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "First Run") {
+      const card = example.getByRole("region", { name: "Who lives here?" });
+      const link = card.getByRole("link", { name: "Add household members" });
+      await expect(link).toHaveAttribute("href", "/settings");
+      const primary = await link.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await control.selectOption({ label: "Alongside tasks" });
+      await expect(link).not.toHaveCSS("background-color", primary);
+      await expect(link).toHaveAttribute("href", "/settings");
+      await control.selectOption({ label: "Empty household" });
+      await expect(link).toHaveCSS("background-color", primary);
     } else if (title === "Event Card") {
       const events = example.getByRole("article");
 

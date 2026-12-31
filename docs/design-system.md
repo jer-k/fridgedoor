@@ -29,6 +29,7 @@ and open **Guide** beside the story.
 | [Date Navigator](design-system/date-navigator.md)           | [Step through days, weeks and months](http://localhost:6006/?path=/docs/app-components-date-navigator--guide).    |
 | [Discard Question](design-system/discard-question.md)       | [Return to an unsaved draft](http://localhost:6006/?path=/docs/app-components-discard-question--guide).           |
 | [Event Card](design-system/event-card.md)                   | [Compare times across a clock change](http://localhost:6006/?path=/docs/app-components-event-card--guide).        |
+| [First Run](design-system/first-run.md)                     | [Compare member setup on two task boards](http://localhost:6006/?path=/docs/app-components-first-run--guide).     |
 | [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |

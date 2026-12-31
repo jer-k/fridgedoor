@@ -8,6 +8,7 @@ const guides = new Map([
   ["date-navigator.md", "app-components-date-navigator"],
   ["discard-question.md", "app-components-discard-question"],
   ["event-card.md", "app-components-event-card"],
+  ["first-run.md", "app-components-first-run"],
   ["alert.md", "app-components-ui-alert"],
   ["avatar.md", "app-components-ui-avatar"],
   ["badge.md", "app-components-ui-badge"],
