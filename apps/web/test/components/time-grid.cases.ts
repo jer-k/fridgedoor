@@ -144,7 +144,6 @@ const clock = Layer.succeed(Clock.Clock, {
 export const timeGridExampleProps = Schema.Struct({
   ...TimeGridProps.fields,
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
-  pagedSchedule: Schema.optionalKey(Schema.Boolean),
   showToolbar: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -152,7 +151,6 @@ const resizeWeek = {
   ...householdWeek,
   startDay: "2026-10-13",
   dayCount: 3,
-  pagedSchedule: true,
   occurrences: [{ occurrence: schoolCall }],
   editableOccurrenceIds: [calendarOccurrenceId(schoolCall)],
 } satisfies typeof timeGridExampleProps.Type;
@@ -204,17 +202,13 @@ export const TimeGridExample = Html.component({
       Match.orElse((event) => $.evolve({ press: event }).emit(event)),
     ),
   view: (h, { press }) => {
-    const { density, pagedSchedule, showToolbar, ...props } = h.props;
+    const { density, showToolbar, ...props } = h.props;
 
     return h.div
       .attr("data-density", density)
-      .class(
-        "mx-auto box-border max-inline-[105rem] p-(--fd-orchard-gap)",
-        pagedSchedule && "block-[min(85dvh,54rem)]",
-      )
+      .class("mx-auto box-border block-[min(85dvh,54rem)] max-inline-[105rem] p-(--fd-orchard-gap)")
       .children(
         TimeGrid(h, {
-          ...(pagedSchedule && { pagedSchedule }),
           toolbarAction: showToolbar
             ? Button(h, { label: "Chores", onPress: ClickedChores.make({}) })
             : undefined,
@@ -243,7 +237,6 @@ export const TimeGridExample = Html.component({
 
 const compactWeek = {
   ...householdWeek,
-  pagedSchedule: true,
   occurrences: compactSchedule,
 } satisfies typeof timeGridExampleProps.Type;
 
@@ -266,7 +259,6 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     props: {
       ...householdWeek,
       density: "wall",
-      pagedSchedule: true,
       startDay: "2026-10-13",
       dayCount: 3,
       occurrences: [

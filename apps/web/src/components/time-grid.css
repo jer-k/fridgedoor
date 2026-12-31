@@ -1,9 +1,10 @@
 .fd-time-grid[data-calendar-root][data-view] {
   --fd-calendar-min-target-size: var(--fd-orchard-target-size);
   --fd-calendar-slot-height: calc(var(--fd-orchard-target-size) + 0.25rem);
-  --fd-time-grid-event-lane: max(var(--fd-calendar-target), 3.5em + 14px);
+  --fd-calendar-hour-gutter: 3em;
+  --fd-calendar-column-unit: 0px;
+  --fd-calendar-min-event-lane: max(var(--fd-calendar-target), 3.5em + 14px);
 
-  block-size: var(--fd-time-grid-height, min(75dvh, 48rem));
   color-scheme: inherit;
   font: var(--fd-orchard-text-size) / 1.25 var(--fd-orchard-font);
 }
@@ -31,7 +32,7 @@
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="day-header"] {
-  padding-inline: 0.25em;
+  padding-inline: 0.15em;
   font-weight: 610;
   letter-spacing: var(--fd-orchard-heading-spacing);
   border-inline-start-color: var(--fd-orchard-line);
@@ -58,7 +59,7 @@
 
 .fd-time-grid[data-calendar-root][data-view]
   :is([data-part="hour-label"], [data-part="all-day-label"]) {
-  padding: 0.35em 0.45em;
+  padding: 0.35em 0.15em;
   font-size: 0.8em;
 }
 
@@ -72,8 +73,7 @@
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="time-slot"]::before {
-  content: "+" / "";
-  color: var(--fd-orchard-muted);
+  content: none;
 }
 
 .fd-time-grid[data-calendar-root][data-view]
@@ -380,30 +380,14 @@
   padding: 0;
 }
 
-.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] {
-  --fd-calendar-hour-gutter: 3em;
-  --fd-calendar-column-unit: 0px;
-  --fd-calendar-min-event-lane: var(--fd-time-grid-event-lane);
-}
-
 @media (max-width: 24rem) {
-  [data-density="wall"] .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view="week"] {
+  [data-density="wall"] .fd-time-grid[data-calendar-root][data-view="week"] {
     --fd-calendar-hour-gutter: 2.6em;
   }
 }
 
-.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
-  :is([data-part="day-band"], [data-part="scroller"]) {
+.fd-time-grid[data-calendar-root][data-view] :is([data-part="day-band"], [data-part="scroller"]) {
   touch-action: pan-y pinch-zoom;
-}
-
-.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
-  :is([data-part="hour-label"], [data-part="all-day-label"], [data-part="day-header"]) {
-  padding-inline: 0.15em;
-}
-
-.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="time-slot"]::before {
-  content: none;
 }
 
 @media (forced-colors: active) {
@@ -426,7 +410,7 @@
   }
 }
 
-.fd-time-grid.fd-time-grid--paged [data-with-points] {
+.fd-time-grid [data-with-points] {
   --fd-calendar-column-unit: clamp(0px, 100% - var(--fd-calendar-target), 10px);
   container: fd-annotated-day / inline-size;
 }

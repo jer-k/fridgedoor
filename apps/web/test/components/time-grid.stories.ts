@@ -21,7 +21,6 @@ const galleryExamples = {
 
 const presets = {
   ...galleryExamples,
-  "Scrollable week": week.args,
   "Three days": fromCase(OrchardTimeGridCases.narrow).args,
   "Busy day": fromCase(OrchardTimeGridCases.day).args,
   "Editable events": fromCase(OrchardTimeGridCases["resize-week"]).args,
@@ -56,7 +55,7 @@ const TimeGridStory = Html.component({
     const { gallery, ...props } = h.props;
 
     const schedule = (example: typeof timeGridExampleProps.Type) =>
-      compact && example.pagedSchedule && example.view === "week" && example.dayCount === undefined
+      compact && example.view === "week" && example.dayCount === undefined
         ? { ...example, dayCount: 3, startDay: "2026-10-13" }
         : example;
 
@@ -101,7 +100,7 @@ const meta: Meta = {
           Object.entries(presets).map(([title, props]) => [
             title,
             {
-              ...(title !== "Calendar week" && { dayCount: props.view === "week" ? 7 : 1 }),
+              ...(props.view === "day" && { dayCount: 1 }),
               slotMinutes: 30,
               maxAllDayLanes: 2,
               ...props,

@@ -22,7 +22,6 @@ export type TimeGridOptions<M> = View.Child.Options<
   typeof TimeGridEvents.Type,
   M
 > & {
-  readonly pagedSchedule?: boolean;
   readonly toolbarAction?: View.Content<M> | undefined;
   readonly points?: ReadonlyMap<string, ReadonlyMap<number, string>> | undefined;
   readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
@@ -44,7 +43,7 @@ function renderedEventBox(event: GridEvent) {
 }
 
 function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions<M>) {
-  const { pagedSchedule, focusRef, detailTriggerId, detailsFinalFocus } = options;
+  const { focusRef, detailTriggerId, detailsFinalFocus } = options;
   const { days } = grid;
 
   const finalFocusDay = days.find(({ day }) => day === detailsFinalFocus?.day);
@@ -137,11 +136,6 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
         );
   };
 
-  const tracks = days.map(
-    ({ eventColumnCount }) =>
-      `minmax(calc(var(--fd-calendar-column-unit) + ${Math.max(1, eventColumnCount)} * var(--fd-time-grid-event-lane)), 1fr)`,
-  );
-
   const showAllDay =
     grid.allDayEvents.length > 0 || days.some(({ overflow }) => overflow !== undefined);
 
@@ -151,13 +145,12 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
 
   const timeBand = "overscroll-x-auto scroll-auto";
   const dateBand = "border-be border-line bg-canvas";
-  const pagedLabel = pagedSchedule && "text-center whitespace-normal";
+  const axisLabel = "text-center whitespace-normal";
 
   return grid
     .root(
       h.section.class(
-        "fd-time-grid max-inline-full border-line rounded-card bg-surface p-0 text-ink",
-        pagedSchedule ? "fd-time-grid--paged block-full border-0" : "border",
+        "fd-time-grid block-full max-inline-full rounded-card border-0 bg-surface p-0 text-ink",
       ),
     )
     .children(
@@ -178,127 +171,99 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
           ),
         )
         .children(grid.previewLabel),
-      grid
-        .frame(
-          h.div.class(
-            "scroll-auto",
-            pagedSchedule ? "overflow-clip" : "overflow-x-auto overflow-y-hidden",
-          ),
-        )
-        .children(
-          grid
-            .schedule(h.div.class("min-inline-full", pagedSchedule ? "inline-full" : "inline-min"))
-            .style(pagedSchedule ? {} : { "--fd-calendar-columns": tracks.join(" ") })
-            .children(
-              grid.dayBand(h.div.class(timeBand, !pagedSchedule && "touch-auto")).children(
-                grid
-                  .dayHeaders(h.div.class(dateBand))
-                  .children(
-                    days.map(({ day, header, label }) =>
-                      header(dateButton(day, day).class("font-serif", pagedLabel)).children(label),
-                    ),
-                  ),
-                showAllDay &&
-                  grid.allDayStrip(h.div.class(dateBand)).children(
-                    grid
-                      .allDayLabelPart(
-                        h.span.class(
-                          "self-center font-semibold text-muted wrap-anywhere",
-                          pagedLabel,
-                        ),
-                      )
-                      .children(grid.allDayLabel),
-                    grid.changeEnabled &&
-                      days.map(({ day, allDayCell }) => allDayCell(h.div.key(day))),
-                    grid.allDayEvents.map((event) => eventButton(event)),
-                    days.map(({ day, overflow }) =>
-                      overflow
-                        ?.button(
-                          opener(day, JSON.stringify([day, "overflow"])).class(
-                            "overflow-hidden whitespace-normal text-accent",
-                          ),
-                        )
-                        .children(overflow.label),
-                    ),
-                    grid.allDayPreview?.(h.div.class("border-2 border-accent")),
-                  ),
-              ),
-              grid.scroller(h.div.class(timeBand, !pagedSchedule && "touch-auto")).children(
-                grid.timeline(h.div).children(
-                  grid
-                    .timeAxis(h.div)
-                    .children(
-                      grid.hours.map(({ hour, label, labelPart }) =>
-                        labelPart(
-                          h.span
-                            .key(String(hour))
-                            .class(
-                              "overflow-hidden bg-surface font-semibold text-muted text-ellipsis tabular-nums",
-                              pagedLabel,
-                            ),
-                        ).children(label),
-                      ),
-                    ),
-                  days.map(
-                    ({
-                      day,
-                      column,
-                      slots,
-                      events,
-                      eventGroups,
-                      laneMeasure,
-                      nowLine,
-                      changeMarker,
-                    }) =>
-                      column(
-                        h.div
-                          .key(day)
-                          .class("box-border border-s border-line shadow-none")
-                          .attr("data-with-points", options.points?.has(day) ? "" : undefined),
-                      ).children(
-                        laneMeasure?.(h.span),
-                        slots.map(({ key, minutes, button }) =>
-                          button(
-                            dateButton(key, day, minutes).class(
-                              "p-0",
-                              pagedSchedule && "inline-full border-e-0",
-                            ),
-                          ),
-                        ),
-                        events.map((event) => eventButton(event)),
-                        eventGroups.flatMap(({ key, label, button, intervals }) => [
-                          ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
-                          button(opener(key, key).class("place-items-center text-accent")).children(
-                            h.span
-                              .class(
-                                "inline-block box-border max-inline-full border border-control whitespace-normal",
-                              )
-                              .children(label),
-                          ),
-                        ]),
-                        Array.from(options.points?.get(day) ?? [], ([minute, label]) =>
-                          h.span
-                            .key("point-" + minute)
-                            .class(
-                              "fd-time-grid-point pointer-events-none absolute start-0 aspect-square rounded-full",
-                            )
-                            .attrs({
-                              role: "img",
-                              tabindex: "-1",
-                              "aria-label": label,
-                              "data-point-day": day,
-                              "data-point-minute": String(minute),
-                            })
-                            .style({ "--fd-point-minute": String(minute) }),
-                        ),
-                        nowLine?.(h.div.class("bg-warning")),
-                        changeMarker?.(h.div.class("border-bs-2 border-accent")),
-                      ),
-                  ),
+      grid.frame(h.div.class("overflow-clip scroll-auto")).children(
+        grid.schedule(h.div.class("inline-full")).children(
+          grid.dayBand(h.div.class(timeBand)).children(
+            grid
+              .dayHeaders(h.div.class(dateBand))
+              .children(
+                days.map(({ day, header, label }) =>
+                  header(dateButton(day, day).class("font-serif", axisLabel)).children(label),
                 ),
               ),
+            showAllDay &&
+              grid.allDayStrip(h.div.class(dateBand)).children(
+                grid
+                  .allDayLabelPart(
+                    h.span.class("self-center font-semibold text-muted wrap-anywhere", axisLabel),
+                  )
+                  .children(grid.allDayLabel),
+                grid.changeEnabled && days.map(({ day, allDayCell }) => allDayCell(h.div.key(day))),
+                grid.allDayEvents.map((event) => eventButton(event)),
+                days.map(({ day, overflow }) =>
+                  overflow
+                    ?.button(
+                      opener(day, JSON.stringify([day, "overflow"])).class(
+                        "overflow-hidden whitespace-normal text-accent",
+                      ),
+                    )
+                    .children(overflow.label),
+                ),
+                grid.allDayPreview?.(h.div.class("border-2 border-accent")),
+              ),
+          ),
+          grid.scroller(h.div.class(timeBand)).children(
+            grid.timeline(h.div).children(
+              grid
+                .timeAxis(h.div)
+                .children(
+                  grid.hours.map(({ hour, label, labelPart }) =>
+                    labelPart(
+                      h.span
+                        .key(String(hour))
+                        .class(
+                          "overflow-hidden bg-surface font-semibold text-muted text-ellipsis tabular-nums",
+                          axisLabel,
+                        ),
+                    ).children(label),
+                  ),
+                ),
+              days.map(
+                ({ day, column, slots, events, eventGroups, laneMeasure, nowLine, changeMarker }) =>
+                  column(
+                    h.div
+                      .key(day)
+                      .class("box-border border-s border-line shadow-none")
+                      .attr("data-with-points", options.points?.has(day) ? "" : undefined),
+                  ).children(
+                    laneMeasure?.(h.span),
+                    slots.map(({ key, minutes, button }) =>
+                      button(dateButton(key, day, minutes).class("inline-full border-e-0 p-0")),
+                    ),
+                    events.map((event) => eventButton(event)),
+                    eventGroups.flatMap(({ key, label, button, intervals }) => [
+                      ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
+                      button(opener(key, key).class("place-items-center text-accent")).children(
+                        h.span
+                          .class(
+                            "inline-block box-border max-inline-full border border-control whitespace-normal",
+                          )
+                          .children(label),
+                      ),
+                    ]),
+                    Array.from(options.points?.get(day) ?? [], ([minute, label]) =>
+                      h.span
+                        .key("point-" + minute)
+                        .class(
+                          "fd-time-grid-point pointer-events-none absolute start-0 aspect-square rounded-full",
+                        )
+                        .attrs({
+                          role: "img",
+                          tabindex: "-1",
+                          "aria-label": label,
+                          "data-point-day": day,
+                          "data-point-minute": String(minute),
+                        })
+                        .style({ "--fd-point-minute": String(minute) }),
+                    ),
+                    nowLine?.(h.div.class("bg-warning")),
+                    changeMarker?.(h.div.class("border-bs-2 border-accent")),
+                  ),
+              ),
             ),
+          ),
         ),
+      ),
     );
 }
 
@@ -309,17 +274,16 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
  * Slots report UTC instants. Occurrence presses identify the displayed day,
  * calendar and occurrence. See `TimeGridEvents` for the event payloads.
  *
- * Inherits the Orchard colour scheme and density. Set `--fd-time-grid-height`
- * on a containing element to size the panel. Narrow panels scroll horizontally
- * when the date columns need more space for their controls. The grid reveals
- * today's column on mount and when scrolling to now by default.
+ * Fills its container inside Calendar Pager. The hours scroll vertically.
+ * Overlapping events share a button when individual targets cannot fit.
  */
 export function TimeGrid<M>(h: Html.H<M>, options: TimeGridOptions<M>) {
   return CalendarTimeGrid(h, {
     ...options,
     props: {
       scrollToCurrentDay: true,
-      ...(options.pagedSchedule && { fitTimedEvents: true, editableOccurrenceIds: [] }),
+      fitTimedEvents: true,
+      editableOccurrenceIds: [],
       ...options.props,
     },
     view: (grid) => timeGridView(h, grid, options),

@@ -757,7 +757,6 @@ export const CalendarTimeViewsNoDeps = Html.component({
               : { occurrence };
           }),
         },
-        pagedSchedule: true,
         points: active ? points : undefined,
         toolbarAction: active ? choreButton : undefined,
         ...(active && { focusRef: targetRef }),

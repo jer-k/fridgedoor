@@ -24,8 +24,11 @@ Place the date headings and all-day events above the scrolling hours.
 The left column labels the hours. Each horizontal rule marks an hour.
 The underline identifies today and a line marks the current time.
 
-In Calendar, [Calendar Pager](calendar-pager.md) provides the outer border.
-Give the grid the available height so the hours can scroll independently.
+Place Time Grid inside [Calendar Pager](calendar-pager.md). The pager
+draws the border and handles swipes between periods. Give the grid the
+available height. The dates stay at the top as the hours scroll vertically.
+The hour labels and date columns fit the available width.
+
 A half-hour slot is 48px tall at standard density and 60px on the wall
 at the default text size. A ten-minute event still occupies ten minutes
 on the schedule. Its button extends beyond the colored strip to keep
@@ -36,9 +39,10 @@ the event easy to tap.
 - **Calendar week** follows Calendar’s phone layout. Use **Three-day wall
   week** to see larger controls in a narrow space. Try **Editable events**
   to select the school call and see its resize handle when space allows.
-- When appointments overlap, show them side by side if space allows.
-  In a crowded column, a count opens the day’s schedule. The colored
-  strips still show when each appointment starts and ends.
+- Try **Busy day** to see overlapping appointments side by side.
+  Switch to **Three days** on a phone to see the same appointments grouped
+  under **4 events**. Press the count to open the day’s schedule. Colored
+  strips show when each appointment starts and ends.
 - A short appointment may show only its start time. A taller or wider
   one has room for the title and full time range. The button’s accessible
   name includes both the time range and title.
