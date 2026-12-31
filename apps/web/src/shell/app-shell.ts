@@ -17,9 +17,9 @@ import { ListDepartures } from "#queries/travel";
 import { ListKitchenTimers } from "#queries/kitchen-timers";
 import { DisplayColorScheme, DisplayId, DisplayPalette } from "@fridgedoor/domain/displays";
 import { Effect, Predicate, Schema, Stream } from "effect";
-import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import type { ButtonElement } from "effect/ui/kit";
+import { WallNightClock } from "../components/wall-night-clock.ts";
 import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
@@ -35,40 +35,7 @@ import { AppRoute } from "../routes.ts";
 import { WallHold, wallHoldKey } from "./wall-hold.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import { DocumentAppearance } from "./document-appearance.ts";
-import {
-  isWallIdleView,
-  wallIdleReturnLayer,
-  WallIdleReturnNoDeps,
-  WallNightClock,
-} from "./wall-idle-return.ts";
-
-export function NightClock<M, R = never>(
-  h: Html.H<M>,
-  {
-    timers,
-    wake,
-  }: {
-    readonly timers: View.Input<M, R>;
-    readonly wake: (button: ButtonElement<M>) => ButtonElement<M>;
-  },
-) {
-  return h.div
-    .class(
-      "wall-night-clock fixed inset-0 z-10 grid content-center justify-items-center font-sans text-center scheme-dark",
-    )
-    .children(
-      h.div
-        .class("pointer-events-none z-10 grid min-w-0 justify-items-center gap-4 p-4")
-        .children(WallNightClock(h), timers),
-      wake(
-        h.button
-          .class(
-            "wall-night-wake absolute inset-0 grid cursor-pointer content-end justify-items-center border-0 bg-transparent text-inherit",
-          )
-          .attr("type", "button"),
-      ).children(h.span("Wake display")),
-    );
-}
+import { isWallIdleView, wallIdleReturnLayer, WallIdleReturnNoDeps } from "./wall-idle-return.ts";
 
 const Message = UiSchema.TaggedEnum({
   WokeWallDisplay: {},
@@ -330,9 +297,9 @@ export const AppShellNoDeps = Html.component({
               },
             }),
           idle.dimmed &&
-            NightClock(h, {
+            WallNightClock(h, {
               timers: FinishedTimers(h, { props: { refreshOnHouseholdChange: !today } }),
-              wake: idle.wakeButton,
+              wake: idle.wakeButton(h.button),
             }),
         );
       },

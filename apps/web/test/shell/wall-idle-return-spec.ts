@@ -26,6 +26,7 @@ export const coveredFiles = [
   "apps/web/src/display/demo-screensaver.ts",
   "apps/web/src/display/wall-idle-preference.ts",
   "apps/web/src/display/display-preferences.ts",
+  "apps/web/src/components/wall-night-clock.ts",
   "apps/web/src/kitchen-timers/finished-timers.ts",
   "packages/components/src/idle-detector.ts",
 ] as const;

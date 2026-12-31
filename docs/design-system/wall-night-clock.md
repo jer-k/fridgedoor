@@ -37,4 +37,4 @@ timers unacknowledged. The clock stays quiet as the minutes change.
 In Storybook, each example has its own wake button. Use Enter or Space
 to wake just the focused example.
 
-[Implementation](../../apps/web/src/shell/app-shell.ts) · [Cases](../../apps/web/test/shell/wall-night-clock.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/components/wall-night-clock.ts) · [Cases](../../apps/web/test/components/wall-night-clock.cases.ts) · [Foundations](foundations.md)

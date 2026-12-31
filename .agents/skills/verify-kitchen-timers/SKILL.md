@@ -183,4 +183,4 @@ The coverage files are listed in `apps/server/test/kitchen-timers/kitchen-timers
 The fingerprint hashes paths and contents with LF line endings. It survives
 squash merges and rebases. Review the code and suite before updating it.
 
-**Covered fingerprint:** `sha256:ae6c954679a300f77ceaa99c9894478547c165acff424486587326ddb60bcdc4`
+**Covered fingerprint:** `sha256:55b638c09fc4f8302e95d9e29e494c29e40537ff506248dc28d4b12c0ff0e52b`

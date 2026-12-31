@@ -28,7 +28,6 @@ const config: StorybookConfig = {
     "../../../packages/components/test/**/*.stories.ts",
     "../test/**/*.stories.ts",
     "../test/components/*.mdx",
-    "../test/shell/*.mdx",
     "../test/components/ui/*.mdx",
   ],
 };

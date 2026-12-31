@@ -301,6 +301,8 @@ test.describe("scheduled dim clock", () => {
       expect(page.locator("html")).toHaveAttribute("data-e2e-idle-deadlines", String(count));
 
     await expect(heading).toBeVisible();
+    const body = page.locator("body");
+    const initialOverflow = await body.evaluate((node) => getComputedStyle(node).overflow);
     await waitForIdleDeadline(1);
     await page.clock.runFor(119_000);
     await expect(wake).toBeHidden();
@@ -309,6 +311,7 @@ test.describe("scheduled dim clock", () => {
     await expect(page.getByRole("timer", { name: /Local time, 10:12/u })).toBeVisible();
     await expect(page).toHaveURL(today);
 
+    await expect(body).toHaveCSS("overflow", "hidden");
     const clock = page.locator(".wall-night-clock");
     const light = await contrast(clock);
     expect(light.lightInk).toBe(true);
@@ -326,6 +329,7 @@ test.describe("scheduled dim clock", () => {
     expect((await timersAfterWake).ok()).toBe(true);
     await expect(wake).toBeHidden();
     await expect(heading).toBeVisible();
+    await expect(body).toHaveCSS("overflow", initialOverflow);
     await waitForIdleDeadline(2);
     await page.clock.runFor(151_000);
     await expect(wake).toBeVisible();
