@@ -4,6 +4,7 @@ import { workbenchURL } from "../../../playwright.config.ts";
 const exampleURL = `${workbenchURL}DateNavigatorExample/`;
 
 test("keeps focus on boundary arrows and skips the disabled Today button", async ({ page }) => {
+  await page.setViewportSize({ width: 460, height: 780 });
   await page.goto(`${exampleURL}week?bare`);
   const heading = page.getByRole("heading", { name: "December 7–13, 2026" });
   const previous = page.getByRole("button", { name: "Previous week" });
@@ -11,11 +12,15 @@ test("keeps focus on boundary arrows and skips the disabled Today button", async
   const today = page.getByRole("button", { name: "Today" });
 
   await expect(heading).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const position = await previous.boundingBox();
+
   await previous.focus();
   await page.keyboard.press("Enter");
   const first = page.getByRole("heading", { name: "November 30–December 6, 2026" });
   await expect(first).toBeVisible();
   await expect(previous).toBeFocused();
+  expect(await previous.boundingBox()).toEqual(position);
   await expect(previous).toBeDisabled();
   await page.keyboard.press("Enter");
   await expect(first).toBeVisible();
@@ -72,12 +77,20 @@ test("keeps the full date and touch targets in view at phone and wall densities"
         .toBeGreaterThanOrEqual(target);
     }
 
-    if (isDay) {
-      await page.getByRole("button", { name: "Previous day" }).tap();
-      await expect(
-        page.getByRole("heading", { name: "Thursday, December 10, 2026" }),
-      ).toBeVisible();
-    }
+    if (!isDay) await page.setViewportSize({ width: 680, height });
+
+    const previous = page.getByRole("button", { name: `Previous ${period}` });
+
+    await page.evaluate(() => document.fonts.ready);
+    const position = await previous.boundingBox();
+
+    await previous.tap();
+    await expect(
+      page.getByRole("heading", {
+        name: isDay ? "Thursday, December 10, 2026" : "November 30–December 6, 2026",
+      }),
+    ).toBeInViewport({ ratio: 1 });
+    expect(await previous.boundingBox()).toEqual(position);
   }
 });
 
@@ -95,6 +108,20 @@ test("orders inherited RTL controls while keeping their localized names and mean
   expect(previousX).toBeGreaterThan(nextX);
   expect(nextX).toBeGreaterThan(todayX);
 
+  const tipOffset = (button: typeof next) =>
+    button.locator("svg path").evaluate((path: SVGPathElement) => {
+      const matrix = path.getScreenCTM();
+
+      if (!matrix) throw new Error("Chevron is not on screen");
+
+      const start = path.getPointAtLength(0).matrixTransform(matrix);
+      const tip = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(matrix);
+
+      return tip.x - start.x;
+    });
+
+  expect(await tipOffset(previous)).toBeGreaterThan(0);
+  expect(await tipOffset(next)).toBeLessThan(0);
   await next.click();
   await expect(page.getByRole("heading", { name: "١٤–٢٠ ديسمبر ٢٠٢٦" })).toBeVisible();
   await today.click();

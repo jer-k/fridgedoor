@@ -21,9 +21,13 @@ the moving content and give both controls the same date limits.
 
 A [Card](card.md) surrounds the period heading and a group of buttons.
 Its 1px border and 16px padding leave room for the date to wrap. Wall
-padding is 24px. The [Row](row.md) moves the controls below the heading
-when they no longer fit beside it. Allow 8px between buttons and a 44px
-tap target for each, increasing to 56px on the wall.
+padding is 24px. With at least 32rem of room inside the card, the buttons
+sit at least 16px from the heading. In less space, the buttons
+come first and the date wraps below them. A longer date never moves the
+arrows away from the next tap.
+
+The [Row](row.md) leaves 8px between buttons. Each target is at least
+44px on touch screens and 56px on the wall.
 
 ## Variants and states
 
@@ -34,7 +38,7 @@ tap target for each, increasing to 56px on the wall.
 - **Start boundary** and **End boundary** show the first and last weeks
   with the unavailable arrow disabled.
 - **Waiting for date** disables navigation until Calendar knows the date.
-- **Right to left** shows localized dates and labels in reading order.
+- **Right to left** mirrors the arrows. Previous points right and Next points left.
 
 ## Interaction and accessibility
 

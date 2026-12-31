@@ -41,29 +41,37 @@ export function DateNavigator<M, S, const Action extends View.Input<M, S> = neve
     children: [h.bdi.attr("dir", "auto").children(options.label)],
   });
 
-  const label = options.loading
-    ? h.div.key("waiting").children(heading)
-    : h.div.key("date").attrs({ "aria-live": "polite", "aria-atomic": "true" }).children(heading);
+  const label = h.div
+    .key(options.loading ? "waiting" : "date")
+    .class(
+      "min-w-0 @lg/navigator:min-h-button-hit @lg/navigator:basis-44 @lg/navigator:grow @lg/navigator:content-center",
+    )
+    .attrs(options.loading ? {} : { "aria-live": "polite", "aria-atomic": "true" })
+    .children(heading);
 
   const controls = Row(h, {
     gap: "small",
     children: [
-      Button(h, {
-        iconOnly: true,
-        icon: chevronLeft,
-        label: options.previousLabel,
-        disabled: options.previousDisabled,
-        keepFocusWhenDisabled: true,
-        onPress: options.onPrevious,
-      }),
-      Button(h, {
-        iconOnly: true,
-        icon: chevronRight,
-        label: options.nextLabel,
-        disabled: options.nextDisabled,
-        keepFocusWhenDisabled: true,
-        onPress: options.onNext,
-      }),
+      h.span.class("flex rtl:-scale-x-100").children(
+        Button(h, {
+          iconOnly: true,
+          icon: chevronLeft,
+          label: options.previousLabel,
+          disabled: options.previousDisabled,
+          keepFocusWhenDisabled: true,
+          onPress: options.onPrevious,
+        }),
+      ),
+      h.span.class("flex rtl:-scale-x-100").children(
+        Button(h, {
+          iconOnly: true,
+          icon: chevronRight,
+          label: options.nextLabel,
+          disabled: options.nextDisabled,
+          keepFocusWhenDisabled: true,
+          onPress: options.onNext,
+        }),
+      ),
       Button(h, {
         label: options.todayLabel ?? "Today",
         disabled: options.todayDisabled,
@@ -74,6 +82,16 @@ export function DateNavigator<M, S, const Action extends View.Input<M, S> = neve
   });
 
   return Card(h, {
-    children: [Row(h, { justify: "between", children: [label, controls] })],
+    children: [
+      h.div
+        .class("@container/navigator")
+        .children(
+          h.div
+            .class(
+              "flex flex-col-reverse gap-related @lg/navigator:flex-row @lg/navigator:items-start @lg/navigator:gap-4",
+            )
+            .children(label, controls),
+        ),
+    ],
   });
 }
