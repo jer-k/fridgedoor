@@ -208,18 +208,27 @@ for (const [id, title, preset, result] of guides) {
         );
       }
     } else if (title === "Textarea") {
-      await control.selectOption({ label: "One row" });
+      const selectPreset = async (label: string) => {
+        await control.selectOption({ label });
+        await page.waitForFunction(
+          (name) =>
+            window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyArgsUpdated")?.[0].args.preset === name,
+          label,
+        );
+      };
+
+      await selectPreset("One row");
       const oneRow = example.getByRole("textbox", { name: "Cooking step" });
       await expect(oneRow).toBeVisible();
       const oneRowHeight = await oneRow.evaluate((node) => node.clientHeight);
 
-      await control.selectOption({ label: "Grown" });
+      await selectPreset("Grown");
       const grown = example.getByRole("textbox", { name: "Add items" });
       await expect
         .poll(() => grown.evaluate((node) => node.clientHeight))
         .toBeGreaterThan(oneRowHeight);
 
-      await control.selectOption({ label: "Pasted list" });
+      await selectPreset("Pasted list");
       const capped = example.getByRole("textbox", { name: "Pasted items" });
 
       await expect(capped).toBeVisible();
@@ -227,8 +236,10 @@ for (const [id, title, preset, result] of guides) {
         .poll(() => capped.evaluate((node) => node.scrollHeight - node.clientHeight))
         .toBeGreaterThan(0);
 
-      await capped.focus();
-      await capped.press("ControlOrMeta+End");
+      await capped.click();
+      await expect(capped).toBeFocused();
+      await capped.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+      await expect(capped).toHaveJSProperty("selectionEnd", (await capped.inputValue()).length);
       await expect.poll(() => capped.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     } else if (title === "Time Input") {
       await control.selectOption({ label: "Odd minute" });

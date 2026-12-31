@@ -28,6 +28,7 @@ interface StoryFinished {
 declare global {
   interface Window {
     __STORYBOOK_ADDONS_CHANNEL__?: {
+      last(event: "storyArgsUpdated"): [{ args: { preset?: string } }] | undefined;
       last(event: "storyFinished"): [StoryFinished] | undefined;
       last(event: "storyErrored"): [{ title: string; description: string }] | undefined;
       last(event: "storyThrewException"): [{ message: string }] | undefined;
@@ -119,12 +120,13 @@ for (const { type, id } of entries) {
     }
 
     if (id === "app-components-time-grid--time-grid" && !wall) {
-      const day = story.getByRole("region", { name: "Calendar day", exact: true });
+      const day = story.locator('[data-calendar-root][data-view="day"]');
+      const event = day.getByRole("button", { name: /, Garden club$/u });
+      const title = event.locator('[data-part="event-title"]');
 
-      const { ratio } = await contrast(
-        day.getByText("Garden club", { exact: true }),
-        '[data-part="event-interval"]',
-      );
+      await expect(title).toBeVisible();
+      await expect(title).toHaveText("Garden club");
+      const { ratio } = await contrast(title, '[data-part="event-interval"]');
 
       expect(ratio, "Garden club against the event background").toBeGreaterThanOrEqual(4.5);
     }
