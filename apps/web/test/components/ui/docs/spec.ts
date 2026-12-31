@@ -16,6 +16,7 @@ const guides = new Map([
   ["read-outage-notice.md", "app-components-read-outage-notice"],
   ["time-grid.md", "app-components-time-grid"],
   ["up-next-card.md", "app-components-up-next-card"],
+  ["wall-night-clock.md", "app-components-wall-night-clock"],
   ["alert.md", "app-components-ui-alert"],
   ["avatar.md", "app-components-ui-avatar"],
   ["badge.md", "app-components-ui-badge"],

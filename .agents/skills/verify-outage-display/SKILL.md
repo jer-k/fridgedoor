@@ -70,4 +70,4 @@ skipped preparation rows leave retained reads and retry handling unchanged.
 Read Outage Notice keeps its status region mounted through recovery.
 The replay locates the notice by its class alongside the new utilities.
 
-**Covered fingerprint:** `sha256:04ae1916b6f3df74cd36980677efe695bebf84412a1ba5b15469917aec3baeae`
+**Covered fingerprint:** `sha256:1ddbc18c24a48b9cfcd02062c3b2df68863e09e211117ee5ca779ff42af2cf1e`

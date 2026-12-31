@@ -17,8 +17,9 @@ import { ListDepartures } from "#queries/travel";
 import { ListKitchenTimers } from "#queries/kitchen-timers";
 import { DisplayColorScheme, DisplayId, DisplayPalette } from "@fridgedoor/domain/displays";
 import { Effect, Predicate, Schema, Stream } from "effect";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
+import type { ButtonElement } from "effect/ui/kit";
 import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
@@ -40,6 +41,34 @@ import {
   WallIdleReturnNoDeps,
   WallNightClock,
 } from "./wall-idle-return.ts";
+
+export function NightClock<M, R = never>(
+  h: Html.H<M>,
+  {
+    timers,
+    wake,
+  }: {
+    readonly timers: View.Input<M, R>;
+    readonly wake: (button: ButtonElement<M>) => ButtonElement<M>;
+  },
+) {
+  return h.div
+    .class(
+      "wall-night-clock fixed inset-0 z-10 grid content-center justify-items-center font-sans text-center scheme-dark",
+    )
+    .children(
+      h.div
+        .class("pointer-events-none z-10 grid min-w-0 justify-items-center gap-4 p-4")
+        .children(WallNightClock(h), timers),
+      wake(
+        h.button
+          .class(
+            "wall-night-wake absolute inset-0 grid cursor-pointer content-end justify-items-center border-0 bg-transparent text-inherit",
+          )
+          .attr("type", "button"),
+      ).children(h.span("Wake display")),
+    );
+}
 
 const Message = UiSchema.TaggedEnum({
   WokeWallDisplay: {},
@@ -301,15 +330,10 @@ export const AppShellNoDeps = Html.component({
               },
             }),
           idle.dimmed &&
-            h.div
-              .class("wall-night-clock")
-              .children(
-                WallNightClock(h),
-                FinishedTimers(h, { props: { refreshOnHouseholdChange: !today } }),
-                idle
-                  .wakeButton(h.button.class("wall-night-wake").attr("type", "button"))
-                  .children(h.span("Wake display")),
-              ),
+            NightClock(h, {
+              timers: FinishedTimers(h, { props: { refreshOnHouseholdChange: !today } }),
+              wake: idle.wakeButton,
+            }),
         );
       },
     });

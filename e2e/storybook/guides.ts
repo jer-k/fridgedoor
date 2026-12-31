@@ -19,6 +19,7 @@ const guides = [
   ["app-components-read-outage-notice", "Read Outage Notice"],
   ["app-components-time-grid", "Time Grid"],
   ["app-components-up-next-card", "Up Next Card"],
+  ["app-components-wall-night-clock", "Wall Night Clock"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -244,6 +245,16 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Wall Night Clock") {
+      await control.selectOption({ label: "Several finished timers" });
+      const wake = example.getByRole("button", { name: "Wake display" });
+      const clock = example.getByRole("timer", { name: /Local time/ });
+      await expect(clock).toBeVisible();
+      await expect(example.getByText(/timers finished/)).toBeVisible();
+      await wake.press("Enter");
+      await expect(clock).toHaveCount(0);
+      await example.getByRole("button", { name: "Show clock" }).click();
+      await expect(wake).toBeVisible();
     } else if (title === "Up Next Card") {
       const details = example.getByRole("button", { name: "View event details" });
       await details.press("Enter");

@@ -37,6 +37,7 @@ and open **Guide** beside the story.
 | [Read Outage Notice](design-system/read-outage-notice.md)   | [Retry a failed refresh](http://localhost:6006/?path=/docs/app-components-read-outage-notice--guide).             |
 | [Time Grid](design-system/time-grid.md)                     | [Compare overlapping appointments by time](http://localhost:6006/?path=/docs/app-components-time-grid--guide).    |
 | [Up Next Card](design-system/up-next-card.md)               | [Follow an event countdown](http://localhost:6006/?path=/docs/app-components-up-next-card--guide).                |
+| [Wall Night Clock](design-system/wall-night-clock.md)       | [Wake a dimmed display](http://localhost:6006/?path=/docs/app-components-wall-night-clock--guide).                |
 | [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |

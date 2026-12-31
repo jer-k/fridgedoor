@@ -47,6 +47,7 @@ or mark a chore done. Each action needs a different cue.
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
 | Finish linked chores before leaving for an event   | [Preparation Items](preparation-items.md)     |
 | Arrange slim and wide widgets on Today             | [Dashboard Grid](dashboard-grid.md)           |
+| Check the time on a dimmed wall display            | [Wall Night Clock](wall-night-clock.md)       |
 | Group related cards under one title                | [Section](section.md)                         |
 | Find a section by name                             | [Heading](heading.md)                         |
 | Read a sentence, detail, name or changing value    | [Text](text.md)                               |

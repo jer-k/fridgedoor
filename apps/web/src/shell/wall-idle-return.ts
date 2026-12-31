@@ -677,6 +677,7 @@ export const wallIdleReturnLayer = CheckWallIdle.layer;
 export function WallNightClock<M>(h: Html.H<M>) {
   return FlipClock(h, {
     props: { label: "Local time" },
-    view: (clock) => clock.root(h.span.class("wall-night-time")).children(clock.text),
+    view: (clock) =>
+      clock.root(h.span.class("wall-night-time font-serif tabular-nums")).children(clock.text),
   });
 }

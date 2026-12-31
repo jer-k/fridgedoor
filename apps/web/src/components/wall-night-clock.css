@@ -1,47 +1,26 @@
-body:has(.wall-night-clock) {
+body:has(.app[inert] ~ .wall-night-clock) {
   overflow: hidden;
 }
 
 .wall-night-clock {
-  position: fixed;
-  z-index: 10;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  color-scheme: dark;
+  container-type: size;
   background: #141311;
   color: #a39c8e;
-  font-family: var(--fd-orchard-font);
-  text-align: center;
 }
 
 .wall-night-time {
-  font-family: var(--fd-orchard-heading-font);
-  font-size: clamp(3rem, min(16vw, 35dvh), 17rem);
-  font-variant-numeric: tabular-nums;
+  font-size: clamp(3rem, min(16cqw, 35cqh), 17rem);
   line-height: 1.05;
 }
 
 .wall-night-finished-timers {
   color: var(--fd-orchard-accent-dark);
-  font-size: clamp(1rem, 2vw, 1.5rem);
+  font-size: clamp(1rem, 2cqw, 1.5rem);
 }
 
 .wall-night-wake {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: end;
-  justify-items: center;
-  padding: clamp(1.5rem, 7dvh, 5rem);
-  border: 0;
-  background: transparent;
-  color: inherit;
+  padding: clamp(1.5rem, 7cqh, 5rem);
   font: inherit;
-  cursor: pointer;
 }
 
 .wall-night-wake:focus-visible > span {
