@@ -162,3 +162,13 @@
 .today-hero .today-orchard:dir(rtl) {
   object-position: left bottom;
 }
+
+@container today (max-width: 21rem) {
+  .today-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today-hero .today-orchard {
+    display: none;
+  }
+}

@@ -36,6 +36,7 @@ or mark a chore done. Each action needs a different cue.
 | Arrange a page header and sections in one column   | [Page](page.md)                               |
 | Name a page and group its main actions             | [Page Header](page-header.md)                 |
 | Scan upcoming events by day                        | [Agenda](agenda.md)                           |
+| See how soon the next event starts                 | [Up Next Card](up-next-card.md)               |
 | Inspect one event or a selected day’s schedule     | [Calendar Details](calendar-details.md)       |
 | Read details beneath an event title                | [Event Card](event-card.md)                   |
 | Move to the next or previous day, week or month    | [Date Navigator](date-navigator.md)           |

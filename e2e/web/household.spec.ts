@@ -1513,6 +1513,25 @@ test.describe("Today dashboard", () => {
       "/tasks?view=by-person&density=wall",
     );
     await expectNoPageOverflow(page);
+
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+
+      return document.fonts.ready;
+    });
+    await expect(hero.locator("img")).toBeHidden();
+
+    const titleLines = await heroHeading.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+
+      return range.getClientRects().length;
+    });
+
+    expect(titleLines).toBeLessThanOrEqual(2);
+    await details.tap();
+    await expect(pickupTitle).toBeFocused();
   });
 
   test("checks and undoes chores on Today and follows shared household updates", async ({

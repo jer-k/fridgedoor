@@ -18,6 +18,7 @@ const guides = [
   ["app-components-preparation-items", "Preparation Items"],
   ["app-components-read-outage-notice", "Read Outage Notice"],
   ["app-components-time-grid", "Time Grid"],
+  ["app-components-up-next-card", "Up Next Card"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -243,6 +244,16 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Up Next Card") {
+      const details = example.getByRole("button", { name: "View event details" });
+      await details.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Morning at the garden" });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(details).toBeFocused();
+      await control.selectOption({ label: "Under a minute" });
+      await expect(example.getByText("In under a minute")).toBeVisible();
+      await expect(example.getByRole("article")).toHaveCount(1);
     } else if (title === "Time Grid") {
       const week = example.getByRole("region", { name: "Calendar week", exact: true });
       await expect(week.locator('[data-part="day-header"]')).toHaveCount(wall ? 7 : 3);
