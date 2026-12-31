@@ -6,12 +6,12 @@ import { LibraryCases, librarySections } from "./library.cases.ts";
 import { showcaseGroups, type Showcase } from "./showcase.ts";
 
 const modules = import.meta.glob<{ readonly showcase?: Showcase }>(
-  ["./*.cases.ts", "!./library.cases.ts"],
+  ["./*.cases.ts", "!./library.cases.ts", "!./sheet.cases.ts"],
   { eager: true },
 );
 
 describe("Library overview", () => {
-  it("finds a showcase in every component's cases file", () => {
+  it("finds a showcase in every active component's cases file", () => {
     expect(Object.keys(modules).length).toBeGreaterThan(0);
 
     for (const [path, { showcase }] of Object.entries(modules)) {
@@ -25,6 +25,9 @@ describe("Library overview", () => {
   it("orders groups, then names, and leaves out empty groups", () => {
     const groups = librarySections.map((section) => section.group);
 
+    expect(
+      librarySections.flatMap(({ showcases }) => showcases.map(({ name }) => name)),
+    ).not.toContain("Sheet");
     expect(groups).toEqual(showcaseGroups.filter((group) => groups.includes(group)));
 
     for (const { showcases } of librarySections) {

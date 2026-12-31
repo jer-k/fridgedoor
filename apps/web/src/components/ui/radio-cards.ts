@@ -4,15 +4,15 @@ import { Html } from "effect/ui/html";
 import { RadioGroup } from "effect/ui/kit";
 import type { FieldGroupControl } from "./field.ts";
 import { Icon, type IconGlyph } from "./icon.ts";
-import "./radio-cards.css";
 
 const card =
-  "fd-radio-card m-0 box-border flex min-h-target min-w-0 appearance-none items-start gap-3 rounded-control border border-solid bg-surface p-3 text-start font-sans text-body touch-manipulation select-none tap-transparent outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "m-0 grow box-border flex min-h-target min-w-0 appearance-none items-start gap-3 rounded-control border border-solid bg-surface p-3 @max-3xs/radios:flex-wrap @max-3xs/radios:gap-1.5 @max-3xs/radios:px-1.5 text-start font-sans text-body touch-manipulation select-none tap-transparent transition-checkbox duration-press ease-out group-has-focus-visible/radios:duration-0 outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const mark =
-  "fd-radio-card-mark box-border grid size-6 place-items-center rounded-full border-solid";
+  "box-border grid size-6 place-items-center rounded-full border-checkbox border-solid transition-checkbox duration-press ease-out group-has-focus-visible/radios:duration-0";
 
-const dot = "fd-radio-card-dot box-border block size-0 rounded-full border-solid border-on-accent";
+const dot =
+  "block size-2.5 rounded-full bg-on-accent transition-checkmark duration-press ease-out group-has-focus-visible/radios:duration-0 motion-reduce:transition-opacity forced-colors:bg-current forced-colors:forced-color-adjust-none";
 
 const slot = "flex h-lh shrink-0 items-center";
 
@@ -39,8 +39,8 @@ export type RadioCardsOption<Value extends string> = {
 
 /**
  * What a set of radio cards shows and does. There is no way to add classes or
- * styles: the cards share one row when each gets at least 12rem, and stack
- * otherwise.
+ * styles: the cards share a row when the group has at least 12.5rem per option,
+ * including gaps. Otherwise they stack.
  */
 export type RadioCardsOptions<M, Value extends string> = {
   readonly field: FieldGroupControl;
@@ -50,13 +50,13 @@ export type RadioCardsOptions<M, Value extends string> = {
 };
 
 /**
- * A small set of choices, shown all at once, where one is always picked and
- * each may need a line of explanation, such as who completes a chore. To
- * switch how the same content is viewed, use `SegmentedControl`. For short
- * words that you can pick several of, use chips. For more than about six
- * choices, use a select. It is a radio group built on the kit's `RadioGroup`:
- * one Tab stop, and arrow keys move and pick. Draw it inside a `Field` with
- * `kind: "group"`, which gives it its name, hint and error.
+ * A single choice from a short list of visible options. Each may need a
+ * line of explanation, such as who completes a chore. Pass null to start
+ * with no selection. Use CheckboxGroup for several independent choices,
+ * SegmentedControl for views of the same content and Select for a long list.
+ *
+ * The kit's RadioGroup has one Tab stop. Arrow keys move and select.
+ * Draw it inside a Field with `kind: "group"` for its name, hint and error.
  */
 export const RadioCards = <M, const Value extends string>(
   h: Html.H<M>,
@@ -64,6 +64,7 @@ export const RadioCards = <M, const Value extends string>(
 ): View.Child<M> => {
   const { field, value } = options;
   const items = options.options;
+  const flexBasis = `calc((${items.length} * var(--fd-ui-spacing) * 50 - 100%) * 999)`;
   const invalid = field.invalid && !field.disabled;
 
   return RadioCardsIds(h, {
@@ -79,8 +80,13 @@ export const RadioCards = <M, const Value extends string>(
         },
         view: (group) =>
           group
-            .root(field.group(h.div.class("m-0 box-border flex w-full min-w-0 flex-wrap gap-2")))
-            .style({ "--fd-radio-cards": `${items.length}` })
+            .root(
+              field.group(
+                h.div.class(
+                  "@container/radios group/radios m-0 box-border flex w-full min-w-0 flex-wrap gap-2",
+                ),
+              ),
+            )
             .children(
               items.map((item) => {
                 const checked = item.value === value;
@@ -91,6 +97,7 @@ export const RadioCards = <M, const Value extends string>(
 
                 let element = h.button
                   .class(card)
+                  .style({ flexBasis })
                   .class(
                     invalid ? "border-danger" : checked ? "border-accent" : "border-control",
                     disabled ? "cursor-default" : "cursor-pointer active:bg-fill",
@@ -132,7 +139,7 @@ export const RadioCards = <M, const Value extends string>(
                         .class(ink)
                         .children(Icon(h, { icon: item.icon })),
                     h.span
-                      .class("grid min-w-0 flex-1 grid-cols-1 gap-0.5")
+                      .class("grid min-w-0 flex-1 grid-cols-1 gap-0.5 @max-3xs/radios:basis-16")
                       .children(
                         h.span
                           .id(labelId)

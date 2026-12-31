@@ -49,11 +49,13 @@ it("blocks a release retargeted to the confirmation before delegated capture", (
     pointer(action, "pointerup");
     expect(click(action, 1)).toBe(false);
 
-    pointer(action, "pointerdown");
-    action.setAttribute("aria-disabled", "true");
-    action.removeAttribute("aria-disabled");
-    pointer(action, "pointerup");
-    expect(click(action, 1)).toBe(false);
+    for (const attribute of ["disabled", "aria-disabled"]) {
+      pointer(action, "pointerdown");
+      action.setAttribute(attribute, "true");
+      action.removeAttribute(attribute);
+      pointer(action, "pointerup");
+      expect(click(action, 1)).toBe(false);
+    }
 
     pointer(action, "pointerdown");
     pointer(action, "pointerup");
@@ -63,7 +65,7 @@ it("blocks a release retargeted to the confirmation before delegated capture", (
     pointer(action, "pointerdown");
     pointer(action, "pointerup");
     expect(click(action, 1)).toBe(true);
-    expect(events).toEqual(["ignored", "ignored", "activated", "activated"]);
+    expect(events).toEqual(["ignored", "ignored", "ignored", "activated", "activated"]);
   } finally {
     dispose();
   }

@@ -8,8 +8,7 @@ import { Icon } from "./icon.ts";
 import { clock as clockIcon } from "./icons/clock.ts";
 import { controlClasses } from "./internal/control-look.ts";
 import { TrackPickerRoot } from "./internal/picker-box.ts";
-import { popupPositioner, popupRoot, popupSpacing, popupSurface } from "./internal/popup-look.ts";
-import "./time-input.css";
+import { pickerSurface, popupPositioner, popupRoot, popupSpacing } from "./internal/popup-look.ts";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -390,7 +389,28 @@ const picked =
 const unpicked =
   "border-transparent bg-transparent text-ink hover:bg-fill active:bg-fill-hover focus-visible:outline-offset-0";
 
-const trigger = `block pe-target tabular-nums enabled:cursor-pointer ${controlClasses}`;
+const trigger = `block [--clock-slot:var(--fd-ui-control-hit)] @max-[8rem]/time:[--clock-slot:calc(var(--fd-ui-control-icon)+var(--fd-ui-spacing))] @max-[8rem]/time:ps-1 pe-(--clock-slot) tabular-nums enabled:cursor-pointer ${controlClasses}`;
+
+const timeColumns = [
+  "flex flex-[0_1_auto] gap-1",
+  "[block-size:clamp(calc(var(--fd-orchard-target-size)*2),calc(var(--available-height)-var(--fd-orchard-target-size)-var(--fd-ui-spacing)*4),calc(var(--fd-orchard-target-size)*5.5))]",
+  "[min-block-size:calc(var(--fd-orchard-target-size)*2)]",
+].join(" ");
+
+const scrollShadows = [
+  "[--scroll-ink:color-mix(in_srgb,var(--fd-orchard-ink)_14%,transparent)]",
+  "[--cover-top:linear-gradient(var(--fd-orchard-surface)_40%,transparent)_top/100%_3rem_no-repeat_local]",
+  "[--cover-bottom:linear-gradient(transparent,var(--fd-orchard-surface)_60%)_bottom/100%_3rem_no-repeat_local]",
+  "[--shade-top:radial-gradient(farthest-side_at_50%_0,var(--scroll-ink),transparent)_top/100%_0.75rem_no-repeat_scroll]",
+  "[--shade-bottom:radial-gradient(farthest-side_at_50%_100%,var(--scroll-ink),transparent)_bottom/100%_0.75rem_no-repeat_scroll]",
+  "[background:var(--cover-top),var(--cover-bottom),var(--shade-top),var(--shade-bottom),var(--fd-orchard-surface)]",
+].join(" ");
+
+const timeColumn = [
+  "relative box-border flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1 scroll-py-1",
+  "[min-inline-size:calc(var(--fd-orchard-target-size)+var(--fd-ui-spacing)*2)]",
+  scrollShadows,
+].join(" ");
 
 const view = <M>(
   h: Html.H<M>,
@@ -402,7 +422,7 @@ const view = <M>(
 
   const draw = (name: string, column: Column, group: typeof parts.hour, focus: boolean) =>
     group
-      .root(h.div.class("fd-time-column"))
+      .root(h.div.class(timeColumn))
       .attr("aria-label", name)
       .onMount(TrackTimeColumn({ picked: column.picked }))
       .children(
@@ -429,7 +449,7 @@ const view = <M>(
       .class(popupRoot)
       .onMount(TrackPickerRoot())
       .children(
-        h.div.class("relative grid w-full min-w-0 grid-cols-1").children(
+        h.div.class("@container/time relative grid w-full min-w-0 grid-cols-1").children(
           popover
             .trigger({
               element: parts.box(field.part(h.button.class(trigger))),
@@ -439,14 +459,18 @@ const view = <M>(
               h.span
                 .id(parts.textId)
                 .class("block min-w-0")
-                .class(text === null ? "text-muted" : "whitespace-nowrap")
-                .children(h.span.attr("dir", "auto").children(text ?? "Choose time")),
+                .class(text === null ? "text-muted" : "whitespace-normal")
+                .children(
+                  h.span
+                    .attr("dir", "auto")
+                    .children(text?.replace(/[\u00a0\u202f]/g, " ") ?? "Choose time"),
+                ),
               h.span
                 .id(parts.anchorId)
                 .class(
-                  "absolute inset-y-0 end-0 flex w-target items-center justify-center text-muted",
+                  "absolute inset-y-0 end-0 flex w-(--clock-slot) items-center justify-center text-muted",
                 )
-                .children(Icon(h, { icon: clockIcon, size: 1.25 })),
+                .children(Icon(h, { icon: clockIcon, size: "control" })),
             ),
           required === true &&
             parts
@@ -461,12 +485,12 @@ const view = <M>(
         popover.portal(h.div)?.children(
           popover.positioner(h.div.class(popupPositioner)).children(
             popover
-              .popup(h.div.class(`${popupSurface} fd-time-popup w-max rounded-control p-1`))
+              .popup(h.div.class(`${pickerSurface} flex flex-col`))
               .attr("aria-label", field.label)
               .attr("data-swipe-ignore", "")
               .children(
                 h.div
-                  .class("fd-time-columns")
+                  .class(timeColumns)
                   .attr("dir", "ltr")
                   .children(
                     draw("Hour", columns.hour, parts.hour, true),
@@ -477,7 +501,7 @@ const view = <M>(
                   parts.clearable &&
                     h.div
                       .key("clear")
-                      .class("grid flex-1")
+                      .class("grid flex-auto")
                       .children(
                         Button(h, {
                           label: "Clear",
@@ -487,7 +511,7 @@ const view = <M>(
                       ),
                   h.div
                     .key("done")
-                    .class("grid flex-1")
+                    .class("grid flex-auto")
                     .children(
                       Button(h, {
                         label: "Done",

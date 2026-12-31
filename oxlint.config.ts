@@ -31,6 +31,12 @@ export const kitControlFiles: Array<string> = [];
  */
 export const dialogFooterFiles: Array<string> = [];
 
+/** Remove each exception as its editor moves to a dedicated page. */
+export const sheetEditorFiles = [
+  "apps/web/src/tasks/task-editor.ts",
+  "apps/web/src/calendar/event-editor.ts",
+];
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -65,6 +71,12 @@ export default defineConfig({
     },
   ],
   overrides: [
+    {
+      files: sheetEditorFiles,
+      rules: {
+        "fridgedoor/no-sheet-imports": "off",
+      },
+    },
     {
       files: dialogFooterFiles,
       rules: {
@@ -235,6 +247,7 @@ export default defineConfig({
     "fridgedoor/no-package-color-literals": "error",
     "fridgedoor/no-package-ui-imports": "error",
     "fridgedoor/no-raw-controls": "error",
+    "fridgedoor/no-sheet-imports": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",

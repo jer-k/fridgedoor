@@ -149,17 +149,15 @@ describe("Button", () => {
     }),
   );
 
-  it.effect("stays focusable while disabled, looks disabled and sends no press", () =>
+  it.effect("uses native disabled state and the disabled appearance by default", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ButtonExample, buttonExamples.disabled.props);
 
       scene
         .expect(button("Save"))
-        .toHaveAttributes({ "aria-disabled": "true", disabled: false, "aria-busy": false })
+        .toHaveAttributes({ "aria-disabled": false, disabled: "", "aria-busy": false })
         .expect(button("Save"))
         .toHaveAttribute("class", /opacity-50/)
-        .click(button("Save"))
-        .expectIgnored()
         .expect(status)
         .toHaveText("Presses: 0");
     }),
@@ -185,13 +183,15 @@ describe("Button", () => {
 
   it.effect("start-aligns a label only beside an icon", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ButtonShowcase, {});
+      const plain = yield* HtmlScene.make(ButtonExample, buttonExamples.secondary.props);
+      const withIcons = yield* HtmlScene.make(ButtonExample, buttonExamples.icons.props);
+      const iconLink = yield* HtmlScene.make(ButtonExample, buttonExamples.linkNewTab.props);
 
-      scene
-        .expect(HtmlLocator.role("button", { name: "Add dinner" }))
-        .toExist()
-        .expect(Locator.className("text-start"))
-        .toHaveCount(4);
+      const startAligned = Locator.className("text-start");
+
+      plain.expect(startAligned).toHaveCount(0);
+      withIcons.expect(startAligned).toHaveText("Add dinner");
+      iconLink.expect(startAligned).toHaveText("Weather data");
     }),
   );
 
@@ -201,7 +201,7 @@ describe("Button", () => {
 
       scene
         .expect(button("Save"))
-        .toHaveAttribute("class", /rounded-control/)
+        .toHaveAttribute("class", /\bfd-ui-button\b/)
         .expect(button("Save"))
         .toHaveAttribute("class", /^(?!.*sneak)/);
     }),

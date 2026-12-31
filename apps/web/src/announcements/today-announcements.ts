@@ -25,7 +25,6 @@ import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { pencil } from "#components/ui/icons/pencil";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
@@ -574,7 +573,8 @@ export const TodayAnnouncementsNoDeps = Html.component({
           const pinLabel = note.pinned ? "Unpin" : "Pin";
           const pinBadge = note.pinned && Badge(h, { label: "Pinned", tone: "accent" });
 
-          const edit = IconButton(h, {
+          const edit = Button(h, {
+            iconOnly: true,
             icon: pencil,
             label: `Edit ${name}`,
             variant: "quiet",
@@ -798,7 +798,6 @@ export const TodayAnnouncementsNoDeps = Html.component({
           ? viewId
           : postId,
       openMethod: model.openMethod,
-      keepOpenOnOutsidePress: true,
       onClose: Message.RequestedClose(),
       onSubmit: Message.SubmittedAnnouncement(),
       children: [

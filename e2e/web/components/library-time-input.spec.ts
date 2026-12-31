@@ -120,6 +120,48 @@ test("a required empty box stops its form and takes focus", async ({ page }) => 
   await expect(page.getByRole("status")).toHaveText("Saved 05:00");
 });
 
+test("keeps noon clear of the clock when wall text is enlarged", async ({ page }) => {
+  await page.goto(`${workbenchURL}TimeInputExample/noon?bare`);
+  await page.locator("html").evaluate((node) => {
+    node.dataset.density = "wall";
+    node.style.fontSize = "200%";
+  });
+  const box = page.getByRole("button", { name: "Lunch time 12:00 PM" });
+
+  await expect(box).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const { viewport, field, lines } of [
+    { viewport: 390, field: "100%", lines: 1 },
+    { viewport: 320, field: "100%", lines: 2 },
+    { viewport: 320, field: "202px", lines: 2 },
+  ]) {
+    await page.setViewportSize({ width: viewport, height: 740 });
+    await box.evaluate((node, width) => {
+      node.parentElement!.style.width = width;
+    }, field);
+
+    const layout = await box.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node.querySelector("[dir=auto]")!);
+      const icon = node.querySelector("svg")!.getBoundingClientRect();
+
+      const digits = range.cloneRange();
+      digits.setEnd(digits.startContainer.firstChild!, 5);
+
+      return {
+        gap: icon.left - range.getBoundingClientRect().right,
+        digits: digits.getClientRects().length,
+        lines: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
+      };
+    });
+
+    expect(layout.gap).toBeGreaterThan(0);
+    expect(layout.digits).toBe(1);
+    expect(layout.lines).toBe(lines);
+  }
+});
+
 test("keeps Clear and Done whole at 200% text on the wall", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${workbenchURL}TimeInputExample/dialog?bare`);

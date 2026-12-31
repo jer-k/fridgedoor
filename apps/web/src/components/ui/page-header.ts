@@ -34,7 +34,7 @@ export const PageHeader = <M, const Actions extends ReadonlyArray<PageHeaderActi
     ),
     [
       h.div
-        .class("flex min-w-0 max-w-full flex-col gap-1")
+        .class("flex min-w-0 max-w-full flex-col gap-label-detail")
         .children(
           heading.children(title),
           subtitle !== undefined &&
@@ -43,7 +43,7 @@ export const PageHeader = <M, const Actions extends ReadonlyArray<PageHeaderActi
               .children(subtitle),
         ),
       actions?.some(Boolean) === true &&
-        h.div.class("flex min-w-0 max-w-full flex-wrap items-center gap-2").children(actions),
+        h.div.class("flex min-w-0 max-w-full flex-wrap items-center gap-related").children(actions),
     ],
   );
 };

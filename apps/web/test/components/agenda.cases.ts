@@ -72,6 +72,19 @@ const occurrences = [
   }),
 ];
 
+const longOccurrences = occurrences.map((occurrence) =>
+  occurrence.uid === "pottery"
+    ? {
+        ...occurrence,
+        event: Event.make({
+          ...occurrence.event,
+          title: "Make hand-painted serving bowls for the neighborhood harvest supper",
+          location: "Community arts center, second-floor ceramics studio by the courtyard",
+        }),
+      }
+    : occurrence,
+);
+
 export const agendaProps: AgendaProps = {
   range,
   zone,
@@ -86,14 +99,19 @@ export const agendaProps: AgendaProps = {
   members: [{ id: "avery", name: "Avery Lane", colour: "#5e8061" }],
 };
 
+export const appAgendaExampleProps = Schema.Struct({
+  schedule: Schema.Literals(["today", "two-days", "empty"]),
+  density: Schema.optionalKey(Schema.Literal("wall")),
+  renderOwner: Schema.optionalKey(Schema.Boolean),
+  galleryTitle: Schema.optionalKey(Schema.String),
+  timetable: Schema.optionalKey(Schema.Boolean),
+  longContent: Schema.optionalKey(Schema.Boolean),
+});
+
 /** Consumer example. Keep selection in the parent and feed it back after either Agenda press. */
 export const AppAgendaExample = Html.component({
   name: "AppAgendaExample",
-  props: Schema.Struct({
-    schedule: Schema.Literals(["today", "two-days", "empty"]),
-    density: Schema.optionalKey(Schema.Literal("wall")),
-    renderOwner: Schema.optionalKey(Schema.Boolean),
-  }),
+  props: appAgendaExampleProps,
   model: Schema.Struct({ selection: Schema.NullOr(AgendaEvents) }),
   message: AgendaEvents,
   events: AgendaEvents,
@@ -104,33 +122,49 @@ export const AppAgendaExample = Html.component({
     PressedOccurrence: ($, selection) => $.evolve({ selection }).emit(selection),
   },
   view: (h, { selection }) => {
-    const { schedule, density, renderOwner } = h.props;
+    const { schedule, density, renderOwner, galleryTitle, timetable = true, longContent } = h.props;
 
     const props = {
       ...agendaProps,
+      labels: { agenda: galleryTitle ?? "Agenda" },
       range: schedule === "today" ? { from: range.from, to: "2026-10-19" } : range,
-      occurrences: schedule === "empty" ? [] : agendaProps.occurrences,
+      occurrences:
+        schedule === "empty"
+          ? []
+          : longContent === true
+            ? longOccurrences
+            : agendaProps.occurrences,
       ...(selection?._tag === "PressedDay" && { selectedDay: selection.day }),
       ...(selection?._tag === "PressedOccurrence" && { selectedOccurrence: selection }),
     };
 
-    return h.main.attr("data-density", density).children(
-      renderOwner && h.h2("Household plans"),
+    return h.div.attr("data-density", density).children(
+      renderOwner &&
+        galleryTitle === undefined &&
+        h.h2
+          .class("m-0 mb-3 font-serif text-subtitle font-heading text-ink")
+          .children("Household plans"),
       Agenda(h, {
-        timetable: true,
-        headingLevel: renderOwner ? 3 : 2,
+        timetable,
+        headingLevel: galleryTitle !== undefined || renderOwner === true ? 3 : 2,
         props,
         onEmit: (event) => event,
-        ...(renderOwner && { renderOwner: (owner) => h.strong.children(owner.name) }),
+        ...(renderOwner === true && {
+          renderOwner: (owner) => h.strong.children(owner.name),
+        }),
       }),
     );
   },
 });
 
-export const AppAgendaCases = Case.make(AppAgendaExample, {
+export const agendaExamples = {
   today: { props: { schedule: "today" } },
   "two-days": { props: { schedule: "two-days" } },
   wall: { props: { schedule: "two-days", density: "wall" } },
   "custom-owner": { props: { schedule: "today", renderOwner: true } },
+  standard: { props: { schedule: "two-days", timetable: false } },
+  long: { props: { schedule: "today", longContent: true, renderOwner: true } },
   empty: { props: { schedule: "empty" } },
-} as const);
+} as const;
+
+export const AppAgendaCases = Case.make(AppAgendaExample, agendaExamples);

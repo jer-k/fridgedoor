@@ -198,7 +198,7 @@ test("refetches tasks created while the SSE connection was down", async ({ page,
   try {
     await addHouseholdMember(request);
     await page.goto("/tasks");
-    await expect(page.getByRole("button", { name: "Add task", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Add (first )?task$/ })).toBeEnabled();
 
     const id = randomUUID();
     const title = `Offline chore ${id.slice(0, 8)}`;
@@ -364,13 +364,21 @@ test("creates, edits and deletes a recurring task", async ({ page, request, empt
   const updated = "Fold towels";
   const member = await addHouseholdMember(request, emptyHousehold);
   await page.goto(`${emptyHousehold}/tasks?view=by-person`);
-  await page.getByRole("button", { name: "Add task", exact: true }).tap();
+  await page.getByRole("button", { name: "Add first task", exact: true }).tap();
 
   const task = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(task);
   await task.getByRole("button", { name: "Save task" }).tap();
-  await expect(task.getByRole("alert")).toHaveText("Enter a title.");
-  await task.getByRole("textbox", { name: "Title" }).fill(title);
+  const titleInput = task.getByRole("textbox", { name: "Title" });
+  const error = task.getByRole("alert").filter({ hasText: /\S/ });
+
+  await expect(titleInput).toBeFocused();
+  await expect(titleInput).toHaveAccessibleDescription("Enter a title.");
+  await expect(titleInput).toBeInViewport({ ratio: 1 });
+  await expect(error).toHaveText("Enter a title.");
+  await expect(error).toBeInViewport({ ratio: 1 });
+  await titleInput.fill(title);
+  await expect(error).toBeHidden();
   await task.getByRole("radio", { name: "Laundry" }).tap();
   await task.getByRole("checkbox", { name: member.name }).tap();
   const repeat = task.getByRole("combobox", { name: "Repeat" });
@@ -1870,7 +1878,9 @@ test.describe("timed routine steps", () => {
       await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
       await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
       await expect(mark).toBeDisabled();
-      await mark.press("Enter");
+      await mark.scrollIntoViewIfNeeded();
+      const box = (await mark.boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
       expect(completions).toHaveLength(0);
     } finally {
       release.resolve();
@@ -1941,7 +1951,7 @@ test("returns focus near the edited task and leaves it where the person moved on
 
   for (const [task, next] of [
     [first, second],
-    [second, page.getByRole("button", { name: "Add task", exact: true })],
+    [second, page.getByRole("button", { name: "Add first task", exact: true })],
   ] as const) {
     await task.press("Enter");
     await editor.getByRole("button", { name: "Delete task" }).press("Enter");

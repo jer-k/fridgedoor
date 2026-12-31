@@ -10,7 +10,7 @@ const cases = [
   { density: "wall", screen: 1920, dialog: 733 },
 ] as const;
 
-test("widens with its text on a wide wall screen", async ({ page }) => {
+test("widens with wall text and keeps equal space above and below the field", async ({ page }) => {
   await page.goto(`${workbenchURL}DialogExample/short?bare`);
   await page.getByRole("button").first().click();
   const dialog = page.getByRole("dialog");
@@ -26,4 +26,18 @@ test("widens with its text on a wide wall screen", async ({ page }) => {
       .poll(() => dialog.evaluate((node) => Number.parseFloat(getComputedStyle(node).width)))
       .toBeCloseTo(width, 0);
   }
+
+  const gaps = await dialog.evaluate((panel) => {
+    const body = panel.querySelector(".fd-dialog-body")!;
+    const field = body.firstElementChild!.getBoundingClientRect();
+    const title = panel.querySelector("h2")!.getBoundingClientRect();
+    const action = panel.querySelector("button")!.getBoundingClientRect();
+
+    return {
+      above: field.top - title.bottom,
+      below: action.top - field.bottom,
+    };
+  });
+
+  expect(gaps.below, "a hidden scroll divider must not add a gap").toBeCloseTo(gaps.above, 0);
 });

@@ -26,7 +26,6 @@ import { Html } from "effect/ui/html";
 import { Button } from "../components/ui/button.ts";
 import { Field } from "../components/ui/field.ts";
 import { Heading } from "../components/ui/heading.ts";
-import { IconButton } from "../components/ui/icon-button.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
 import { Row } from "../components/ui/row.ts";
 import { Select } from "../components/ui/select.ts";
@@ -443,7 +442,8 @@ export const EventPreparationEditorNoDeps = Html.component({
                     tone: "danger",
                     children: ["Couldn’t load departure preparation."],
                   }),
-                  IconButton(h, {
+                  Button(h, {
+                    iconOnly: true,
                     label: "Retry preparation",
                     icon: refreshCw,
                     disabled: saving,
@@ -571,7 +571,8 @@ export const EventPreparationEditorNoDeps = Html.component({
                     onPress: Message.ClickedReviewLatest(),
                   }),
                   retryable &&
-                    IconButton(h, {
+                    Button(h, {
+                      iconOnly: true,
                       label: "Retry preparation change",
                       icon: refreshCw,
                       onPress: Message.ClickedRetryChange(),

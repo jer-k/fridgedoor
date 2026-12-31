@@ -62,6 +62,30 @@ it.effect("retries the same confirmed redemption after the price and balance cha
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });
 
+it.effect("requires an explicit new price to edit an older reward above the limit", () => {
+  const { state, layer } = rewardsFixture();
+  state.catalog = [{ ...stargazing, starCost: 1000 }];
+  state.history = state.history.map((receipt) => ({ ...receipt, starCost: 1000 }));
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(RewardsSettings, rewardsProps);
+    yield* play.click(manage);
+    yield* play.click(button("Edit reward"));
+    const cost = HtmlLocator.role("textbox", { name: "Star cost" });
+    const save = button("Save reward");
+
+    yield* play.expect(Locator.text("Current cost is 1000 stars")).toExist();
+    yield* play.expect(cost).toHaveValue("");
+    yield* play.type(HtmlLocator.role("textbox", { name: "Reward name" }), "Family movie");
+    yield* play.expect(save).toBeDisabled();
+    yield* play.type(cost, "999");
+    yield* play.click(save);
+    yield* play.expect(save).toBeAbsent();
+    expect(state.catalog[0]?.starCost).toBe(999);
+    expect(state.history[0]?.starCost).toBe(1000);
+  }).pipe(Effect.provide([layer, TestHost.layer()]));
+});
+
 it.effect("keeps a changed review from spending again without a new confirmation", () => {
   const { state, redemptions, layer } = rewardsFixture();
   state.rejectRedemption = true;
@@ -93,7 +117,7 @@ it.effect("keeps a changed review from spending again without a new confirmation
     yield* play.click(button("Refresh rewards"));
     yield* play.expect(button("Use latest version")).toExist();
     yield* play.expect(name).toHaveValue("My edited reward");
-    yield* play.expect(button("Save reward")).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(button("Save reward")).toBeDisabled();
     yield* play.click(button("Use latest version"));
     yield* play.expect(name).toHaveValue("My edited reward");
     yield* play.click(button("Cancel"));
@@ -151,7 +175,7 @@ it.effect(
         yield* play.click(spend);
         yield* play.click(button("Retry later"));
         yield* play.expect(dialog).toBeAbsent();
-        yield* play.expect(review).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(review).toBeDisabled();
         yield* play.expect(resume).toExist();
         yield* play.click(button("Manage rewards"));
         yield* play.expect(resume).toExist();
@@ -207,9 +231,9 @@ it.effect(
       yield* play.click(select);
       yield* play.click(stargazingOption);
       yield* play.expect(select).toHaveText(`${stargazing.name} · 3 stars`);
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* Deferred.succeed(catalogReady, undefined);
-      yield* play.expect(save).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(save).toBeDisabled(false);
 
       state.catalog = state.catalog.map((reward) =>
         reward.id === stargazing.id
@@ -218,7 +242,7 @@ it.effect(
       );
       yield* play.click(save);
       yield* play.expect(goalField).toBeFocused();
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Discard goal change/);
       yield* play.expect(HtmlLocator.role("heading", { name: "Stargazing at the park" })).toExist();
       expect(goalWrites).toEqual([
@@ -244,7 +268,7 @@ it.effect("keeps the reviewed amount through refetch and distinguishes a read fa
     state.beforeCatalogRead = Deferred.await(catalogReady);
     play.root.send(RewardsSettingsMessage.Refreshed());
     yield* play.expect(amount).toExist();
-    yield* play.expect(spend).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(spend).toBeDisabled();
     yield* play.expect(Locator.text("Checking the latest balance and reward…")).toExist();
 
     state.catalogReadFailed = true;
@@ -258,7 +282,7 @@ it.effect("keeps the reviewed amount through refetch and distinguishes a read fa
     );
     play.root.send(RewardsSettingsMessage.Refreshed());
     yield* play.expect(Locator.text("The balance or reward changed")).toExist();
-    yield* play.expect(spend).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(spend).toBeDisabled();
     expect(redemptions).toHaveLength(0);
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });

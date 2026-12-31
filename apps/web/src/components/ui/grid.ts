@@ -1,7 +1,6 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { dress, gapClasses, type Gap } from "./internal/piece.ts";
-import "./grid.css";
 
 export { gaps, type Gap } from "./internal/piece.ts";
 
@@ -10,9 +9,9 @@ export type GridMinColumn = "narrow" | "medium" | "wide";
 export const gridMinColumns: ReadonlyArray<GridMinColumn> = ["narrow", "medium", "wide"];
 
 const fitted: Record<GridMinColumn, string> = {
-  narrow: "fd-grid-narrow",
-  medium: "fd-grid-medium",
-  wide: "fd-grid-wide",
+  narrow: "grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(28)),1fr))]",
+  medium: "grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(44)),1fr))]",
+  wide: "grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(104)),1fr))]",
 };
 
 export interface GridOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {

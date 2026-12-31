@@ -34,6 +34,7 @@ test("keeps phone navigation links separate and clears the end of the page @phon
     [320, 568, 3, 16],
     [390, 844, 6, 16],
     [390, 844, 3, 24],
+    [320, 760, 2, 32],
     [320, 500, 2, 24, true],
     [390, 844, 3, 16, true],
     [433, 844, 6, 16, true],
@@ -81,7 +82,7 @@ test("keeps phone navigation links separate and clears the end of the page @phon
 
     if (columns === 2) {
       const clock = page.getByRole("region", { name: "Dim clock" });
-      const toggle = clock.getByRole("switch", { name: "Enable dim clock" });
+      const toggle = clock.getByRole("checkbox", { name: "Enable dim clock" });
       await expect(toggle).toBeEnabled();
       await expect(toggle).not.toBeChecked();
       await toggle.press("Space");

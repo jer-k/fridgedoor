@@ -1,6 +1,5 @@
 import { plus } from "#components/ui/icons/plus";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
-import { IconButton } from "#components/ui/icon-button";
 import { Heading } from "#components/ui/heading";
 import { Grid } from "#components/ui/grid";
 import { Row } from "#components/ui/row";
@@ -272,7 +271,8 @@ export const IcsFeedSetupNoDeps = Html.component({
           tone: "danger",
           live: true,
           message: "Couldn’t check for available ICS feeds.",
-          action: IconButton(h, {
+          action: Button(h, {
+            iconOnly: true,
             icon: refreshCw,
             label: "Retry feed choices",
             disabled: readWaiting(aliasesResult),
@@ -339,7 +339,8 @@ export const IcsFeedSetupNoDeps = Html.component({
             ? "Choose No owner or refresh the household member choices."
             : null);
 
-    const refreshChoices = IconButton(h, {
+    const refreshChoices = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       key: "refresh",
       label: "Refresh choices",

@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import { Schema } from "effect";
+import { setTimeout as delay } from "node:timers/promises";
 import { DateValue, Occurrence, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import {
   ReadOnlyCalendar,
@@ -524,12 +525,12 @@ test.describe("Google writes", () => {
     page,
   }) => {
     const { calendar } = await studio(calendarHarness, request, true);
-    await page.clock.install();
     await page.goto(calendarHarness.origin + "/calendar?calendarView=day&date=" + movedDay);
 
     const edit = async (time: string) => {
       await page.getByRole("button", { name: /, Open studio$/u }).press("Enter");
       await page.getByRole("button", { name: "Move or resize", exact: true }).press("Enter");
+      await settledSheet(page.getByRole("dialog", { name: "Move event" }));
       await pickOption(page.getByRole("combobox", { name: "Change" }), "Resize from end");
       const review = page.getByRole("dialog", { name: "Resize event" });
       await pickTime(timeBox(review, "New end time"), time);
@@ -555,7 +556,8 @@ test.describe("Google writes", () => {
     try {
       await save.press("Enter");
       await held.promise;
-      await page.clock.fastForward(11000);
+      const beyondLocalSaveTimeout = 11_000;
+      await delay(beyondLocalSaveTimeout);
       const saving = page.getByRole("button", { name: "Save change" });
       await expect(saving).toHaveAttribute("aria-busy", "true");
       await expect(saving).toBeDisabled();

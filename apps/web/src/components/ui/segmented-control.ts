@@ -3,15 +3,15 @@ import type { Html } from "effect/ui/html";
 import { RadioGroup } from "effect/ui/kit";
 
 const track =
-  "m-0 box-border flex w-fit min-w-0 max-w-full flex-wrap rounded-control border-0 bg-tint px-1 py-0 font-sans text-body font-semibold";
+  "m-0 box-border flex w-fit min-w-0 max-w-full flex-wrap rounded-control border-0 bg-tint px-1 py-0 font-sans text-action font-semibold";
 
-const row = "grid min-w-0 max-w-full flex-auto grid-flow-col auto-cols-fr";
+const row = "flex min-w-0 max-w-full flex-auto flex-wrap";
 
 const radio =
-  "group relative m-0 box-border flex min-h-target min-w-target appearance-none border-0 bg-transparent px-0 py-1 font-sans text-body font-semibold touch-manipulation select-none tap-transparent outline-0 focus-visible:z-10";
+  "group relative m-0 box-border flex min-h-control-hit min-w-control-hit max-w-full flex-auto appearance-none border-0 bg-transparent px-0 py-1 font-sans text-action font-semibold touch-manipulation select-none tap-transparent outline-0 focus-visible:z-10";
 
 const face =
-  "box-border flex min-w-0 flex-1 items-center justify-center rounded-inner px-1 py-1 text-center hyphens-auto wrap-break-word before:w-2.5 after:w-2.5 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus";
+  "box-border flex min-w-0 flex-1 items-center justify-center rounded-inner px-1 py-1 text-center wrap-break-word before:w-2 after:w-2 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus";
 
 const unchecked =
   "bg-transparent text-muted group-enabled:group-hover:text-ink group-enabled:group-active:bg-fill group-enabled:group-active:text-ink group-enabled:group-active:transition-press group-enabled:group-active:duration-press group-enabled:group-active:ease-out";
@@ -44,7 +44,7 @@ const rowsOf = <Item>(items: ReadonlyArray<Item>): ReadonlyArray<ReadonlyArray<I
  * Switches how the same content is viewed, such as Day, Week or Month. It is a
  * radio group built on the kit's `RadioGroup`: one Tab stop, and arrow keys
  * move and select. To switch between sections of a page, use Tabs instead.
- * Keep labels to a word or two, since options share the width equally.
+ * Options wrap as units. A label wraps when it needs more than a full row.
  */
 export const SegmentedControl = <M, const Value extends string>(
   h: Html.H<M>,

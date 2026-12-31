@@ -250,7 +250,7 @@ describe.each([
         const http = yield* HttpClient.HttpClient;
         yield* members.create({ payload: member });
 
-        for (const starCost of [0, -1, 1.5, 2147483648]) {
+        for (const starCost of [0, -1, 1.5, 1000]) {
           const invalid = HttpClientRequest.post("/api/rewards").pipe(
             HttpClientRequest.bodyJsonUnsafe({ ...rewardDraft, starCost }),
           );
@@ -258,7 +258,24 @@ describe.each([
           assert.equal((yield* http.execute(invalid)).status, 400);
         }
 
-        const reward = yield* rewards.create({ payload: rewardDraft });
+        const initial = yield* rewards.create({ payload: { ...rewardDraft, starCost: 999 } });
+        assert.equal(initial.starCost, 999);
+
+        const invalidEdit = HttpClientRequest.put(`/api/rewards/${initial.id}`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            version: initial.version,
+            name: initial.name,
+            starCost: 1000,
+          }),
+        );
+
+        assert.equal((yield* http.execute(invalidEdit)).status, 400);
+
+        const reward = yield* rewards.update({
+          params: { rewardId: initial.id },
+          payload: { version: initial.version, name: initial.name, starCost: 1 },
+        });
+
         const { star } = yield* earnStar("first");
         const account = () => rewards.getMember({ params });
         const reviewed = yield* account();

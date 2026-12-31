@@ -252,7 +252,7 @@ describe("Field", () => {
       for (const example of [fieldExamples.switch, fieldExamples.rows, fieldExamples.longRow]) {
         const row = yield* HtmlScene.make(FieldExample, { ...example.props, stacked: false });
         row
-          .expect(Locator.attr("class", /fd-field-row-label/))
+          .expect(Locator.attr("class", /p[ty]-target-label/))
           .toHaveAttribute("class", /^(?!.*\bp-0\b)/);
 
         const hidden = yield* HtmlScene.make(FieldExample, {
@@ -264,7 +264,7 @@ describe("Field", () => {
         hidden
           .expect(Locator.attr("class", /sr-only/))
           .toHaveAttribute("class", /\bp-0\b/)
-          .expect(Locator.attr("class", /fd-field-row-label/))
+          .expect(Locator.attr("class", /p[ty]-target-label/))
           .toBeAbsent();
       }
     }),

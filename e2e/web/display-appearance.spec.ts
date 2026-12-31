@@ -167,7 +167,8 @@ test("preserves a pending draft through a stale write and a failed retry", async
   await expect(settings.save).toBeEnabled();
   await page.keyboard.press("Enter");
   await expect(settings.alert).toContainText("Saved choices are Light and Cider.");
-  await expect(settings.save).toBeFocused();
+  await expect(settings.save).toHaveJSProperty("disabled", true);
+  await expect(settings.save).not.toBeFocused();
   await expect(settings.root).toHaveAttribute("data-palette", "cider");
   await expect(settings.choice("Plum")).toBeChecked();
   await expect(settings.save).toBeDisabled();
@@ -203,14 +204,16 @@ test("keeps each palette preview legible in both schemes and fits narrow Setting
   const palettes = settings.panel.getByRole("radiogroup", { name: "Palette" });
   await expect(palettes.getByRole("radio")).toHaveCount(4);
   const previews = palettes.locator("[data-palette]");
-  const markers = previews.locator(".appearance-preview-accent");
-  await expect(markers).toHaveText(["✓", "", "", ""]);
+  const marker = ".appearance-preview-accent svg";
+  await expect(previews.locator(marker)).toHaveCount(1);
+  await expect(palettes.locator(`[data-palette="orchard"] ${marker}`)).toBeVisible();
   await settings.choice("Orchard").press("ArrowRight");
   await expect(settings.choice("Cider")).toBeFocused();
   await expect(settings.choice("Cider")).toBeChecked();
   await settings.choice("Slate").click();
   await expect(settings.choice("Slate")).toBeChecked();
-  await expect(markers).toHaveText(["", "", "", "✓"]);
+  await expect(previews.locator(marker)).toHaveCount(1);
+  await expect(palettes.locator(`[data-palette="slate"] ${marker}`)).toBeVisible();
 
   for (const scheme of ["Light", "Dark"]) {
     await settings.choice(scheme).click();
@@ -295,13 +298,15 @@ test("keeps Save focused and usable during a background appearance refresh", asy
     await expect(settings.save).toBeEnabled();
     await page.keyboard.press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
-    await expect(settings.save).toBeFocused();
+    await expect(settings.save).toHaveJSProperty("disabled", true);
+    await expect(settings.save).not.toBeFocused();
     await expect(settings.choice("Plum")).toBeEnabled();
     await settings.choice("Plum").press("ArrowRight");
     await expect(settings.choice("Slate")).toBeFocused();
     await settings.choice("Slate").press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "slate");
-    await expect(settings.save).toBeFocused();
+    await expect(settings.save).toHaveJSProperty("disabled", true);
+    await expect(settings.save).not.toBeFocused();
   } finally {
     release.resolve();
     await page.unroute(match);
@@ -352,7 +357,8 @@ test("takes keys on the choices once the saved appearance shows, before the save
     await expect(settings.choice("Slate")).toBeChecked();
     await settings.choice("Slate").press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "slate");
-    await expect(settings.save).toBeFocused();
+    await expect(settings.save).toHaveJSProperty("disabled", true);
+    await expect(settings.save).not.toBeFocused();
     await expect
       .poll(async () => (await request.get(endpoint)).json())
       .toMatchObject({ version: 2, palette: "slate" });

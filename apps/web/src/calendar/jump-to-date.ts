@@ -1,7 +1,6 @@
 import { MiniMonth, MiniMonthEvents } from "#components/mini-month";
 import { Button } from "#components/ui/button";
 import { Dialog } from "#components/ui/dialog";
-import { IconButton } from "#components/ui/icon-button";
 import { calendar as calendarIcon } from "#components/ui/icons/calendar";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
@@ -75,7 +74,8 @@ export const JumpToDate = Html.component({
       open: month !== null,
       title: "Jump to date",
       trigger: (part) =>
-        IconButton(h, {
+        Button(h, {
+          iconOnly: true,
           icon: calendarIcon,
           label: "Jump to date",
           disabled: !ready,

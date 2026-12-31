@@ -38,6 +38,7 @@ export type DialogOptions<M, RC, RA, RT> = {
   readonly triggerId?: string | null | undefined;
   /** How a trigger drawn elsewhere was pressed, so touch opens no keyboard. */
   readonly openMethod?: DialogInteraction | null | undefined;
+  /** Reserve for decisions that cannot be deferred. Guard unsaved changes in onClose. */
   readonly keepOpenOnOutsidePress?: boolean | undefined;
   /** For read-only views: initial focus goes to the title, not the first control. */
   readonly focusTitle?: boolean | undefined;

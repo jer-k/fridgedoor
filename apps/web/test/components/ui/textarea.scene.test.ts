@@ -72,9 +72,9 @@ describe("Textarea", () => {
       });
 
       scene
-        .expect(textbox("Notes"))
+        .expect(textbox("Wall note"))
         .toHaveAttribute("aria-describedby", /^\S*description\S* \S*error\S*$/)
-        .expect(textbox("Notes"))
+        .expect(textbox("Wall note"))
         .toHaveAttribute("aria-invalid", "true");
     }),
   );
@@ -83,9 +83,11 @@ describe("Textarea", () => {
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(TextareaExample, textareaExamples.disabled.props);
 
-      scene.expect(textbox("Notes")).toBeDisabled();
+      scene.expect(textbox("Unavailable note")).toBeDisabled();
 
-      expect(() => scene.type(textbox("Notes"), "Tacos")).toThrow(/nothing handles "input"/);
+      expect(() => scene.type(textbox("Unavailable note"), "Tacos")).toThrow(
+        /nothing handles "input"/,
+      );
     }),
   );
 

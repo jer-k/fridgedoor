@@ -4,7 +4,18 @@ import type { FieldControl } from "./field.ts";
 import { controlClasses } from "./internal/control-look.ts";
 import "./textarea.css";
 
-const classes = `fd-textarea block resize-none wrap-anywhere placeholder:text-muted placeholder:opacity-100 ${controlClasses}`;
+const classes = [
+  "block resize-none wrap-anywhere overflow-y-auto overscroll-contain placeholder:text-muted placeholder:opacity-100 [&[readonly]]:bg-tint",
+  "[--fd-textarea-frame:calc(var(--fd-ui-control-pad-y)*2+2px)]",
+  "max-h-[min(calc(12lh+var(--fd-textarea-frame)),calc((100dvh-var(--keyboard-inset,0px))/2))]",
+  "supports-[field-sizing:content]:[field-sizing:content]",
+  "supports-[field-sizing:content]:min-h-[min(max(var(--fd-ui-control-hit),calc(var(--fd-textarea-rows)*1lh+var(--fd-textarea-frame))),calc((100dvh-var(--keyboard-inset,0px))/2))]",
+  "supports-[animation-timeline:scroll()]:supports-[not_(font:-apple-system-body)]:overflow-y-hidden",
+  "supports-[animation-timeline:scroll()]:supports-[not_(font:-apple-system-body)]:overscroll-auto",
+  "supports-[animation-timeline:scroll()]:supports-[not_(font:-apple-system-body)]:[animation:fd-textarea-overflow_linear_both]",
+  "supports-[animation-timeline:scroll()]:supports-[not_(font:-apple-system-body)]:[animation-timeline:scroll(self)]",
+  controlClasses,
+].join(" ");
 
 export interface TextareaOptions<M> {
   readonly field: FieldControl;

@@ -4,21 +4,39 @@ import { Checkbox as KitCheckbox, CheckboxGroup as KitCheckboxGroup } from "effe
 import type { FieldControl, FieldGroupControl } from "./field.ts";
 import { Icon } from "./icon.ts";
 import { check } from "./icons/check.ts";
-import "./checkbox.css";
+
+const checkboxSquare =
+  "fd-checkbox box-border grid size-6 shrink-0 place-items-center rounded-inner border-checkbox border-solid bg-surface text-on-accent data-checked:bg-accent transition-checkbox duration-press ease-out";
+
+const checkboxMark =
+  "fd-checkbox-mark flex opacity-0 transition-checkmark duration-press ease-out *:size-4 motion-safe:scale-70 group-data-checked/checkbox:opacity-100 motion-safe:group-data-checked/checkbox:scale-100 group-focus-visible/checkbox:duration-0";
 
 const box =
-  "fd-checkbox relative m-0 box-border grid size-6 shrink-0 appearance-none place-items-center rounded-inner border-solid bg-surface p-0 font-sans text-body text-on-accent touch-manipulation select-none tap-transparent outline-0 data-checked:bg-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";
+  "group/checkbox relative m-0 appearance-none p-0 font-sans text-body touch-manipulation select-none tap-transparent outline-0 focus-visible:duration-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";
 
 const boxClass = (disabled: boolean, invalid: boolean) =>
   [
+    checkboxSquare,
     box,
     invalid ? "border-danger" : "border-control data-checked:border-accent",
     disabled ? "cursor-default opacity-50" : "cursor-pointer",
   ].join(" ");
 
-const markClass = "fd-checkbox-mark flex";
-
 const tick = <M>(h: Html.H<M>) => Icon(h, { icon: check, size: 1 });
+
+/** Check Row owns the button, so its square is the kit indicator. */
+export const CheckboxRowIndicator = <M>(
+  h: Html.H<M>,
+  indicator: View.Part<"span", []>,
+  disabled: boolean,
+) =>
+  indicator(
+    h.span
+      .class(
+        `${checkboxSquare} border-control data-checked:border-accent group-focus-visible/checkbox:duration-0`,
+      )
+      .class(disabled && "opacity-50"),
+  ).children(h.span.class(checkboxMark).children(tick(h)));
 
 export type CheckboxOptions<M> = {
   readonly checked: boolean;
@@ -60,12 +78,12 @@ export const Checkbox = <M>(h: Html.H<M>, options: CheckboxOptions<M>): View.Nod
       const bare = h.button.class(boxClass(disabled, field?.invalid === true));
       const root = field === undefined ? bare.attr("aria-label", label) : field.part(bare);
 
-      return parts.root(root).children(parts.indicator(h.span.class(markClass)).children(tick(h)));
+      return parts
+        .root(root)
+        .children(parts.indicator(h.span.class(checkboxMark)).children(tick(h)));
     },
   });
 };
-
-const shortLabel = 12;
 
 const choice = "m-0 box-border flex min-w-0 items-start gap-3 font-sans text-body font-semibold";
 
@@ -77,6 +95,8 @@ export type CheckboxGroupOption = {
 
 export type CheckboxGroupOptions<M> = {
   readonly field: FieldGroupControl;
+  /** Stacks choices by default. Inline choices wrap onto new lines as needed. */
+  readonly layout?: "stacked" | "inline" | undefined;
   readonly value: ReadonlyArray<string>;
   readonly options: ReadonlyArray<CheckboxGroupOption>;
   /** Maps a press to a message carrying the ticked values, in the order of `options`. */
@@ -86,7 +106,6 @@ export type CheckboxGroupOptions<M> = {
 export const CheckboxGroup = <M>(h: Html.H<M>, options: CheckboxGroupOptions<M>): View.Node<M> => {
   const { field, onChange, value } = options;
   const items = options.options;
-  const inline = items.every((item) => item.label.length <= shortLabel);
 
   return KitCheckboxGroup(h, {
     props: { value, disabled: field.disabled },
@@ -100,7 +119,11 @@ export const CheckboxGroup = <M>(h: Html.H<M>, options: CheckboxGroupOptions<M>)
       group
         .root(
           field.group(
-            h.div.class(inline ? "flex min-w-0 flex-wrap gap-x-5" : "grid min-w-0 grid-cols-1"),
+            h.div.class(
+              options.layout === "inline"
+                ? "flex min-w-0 flex-wrap gap-x-5"
+                : "grid min-w-0 grid-cols-1",
+            ),
           ),
         )
         .children(
@@ -120,11 +143,11 @@ export const CheckboxGroup = <M>(h: Html.H<M>, options: CheckboxGroupOptions<M>)
                     view: (parts) =>
                       parts
                         .root(field.part(h.button.class(boxClass(disabled, field.invalid))))
-                        .children(parts.indicator(h.span.class(markClass)).children(tick(h))),
+                        .children(parts.indicator(h.span.class(checkboxMark)).children(tick(h))),
                   }),
                 ),
                 h.span
-                  .class("fd-checkbox-choice-label min-w-0 wrap-anywhere")
+                  .class("min-w-0 py-target-label wrap-anywhere")
                   .attr("dir", "auto")
                   .children(item.label),
               );

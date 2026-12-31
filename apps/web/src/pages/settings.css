@@ -4,7 +4,7 @@
 }
 
 .settings-header {
-  margin-block: 1.25rem;
+  margin-block-end: var(--fd-orchard-gap);
 }
 
 .settings-card-heading {
@@ -15,8 +15,9 @@
   color: var(--fd-orchard-ink);
   font-family: var(--fd-orchard-heading-font);
   font-size: var(--fd-ui-text-heading);
-  font-weight: 610;
-  letter-spacing: var(--fd-orchard-heading-spacing);
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
@@ -45,7 +46,7 @@
 }
 
 .setup-instructions summary {
-  min-block-size: var(--fd-orchard-target-size, 44px);
+  min-block-size: var(--fd-orchard-target-size);
   align-content: center;
   font-size: var(--fd-ui-text-body);
   font-weight: 650;

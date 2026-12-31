@@ -615,7 +615,7 @@ for (const removal of ["completion", "opt-out"] as const) {
     const box = await action.boundingBox();
 
     if (box === null) throw new Error("Expected dismiss target");
-    const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+    const point = { x: box.x + box.width - 16, y: box.y + 8 };
     const log: string[] = [];
     page.on("request", (r) => {
       if (r.method() === "POST" && actionRoute.test(r.url())) log.push(r.url());
@@ -756,7 +756,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   const box = await action.boundingBox();
 
   if (box === null) throw new Error("Expected dismiss target");
-  const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+  const point = { x: box.x + box.width - 16, y: box.y + 8 };
   const input = await page.context().newCDPSession(page);
 
   try {
@@ -1040,8 +1040,8 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
 
       await expect(page.getByRole("button", { name: "Save time zone" })).toBeVisible();
       await expect(page.getByRole("radio", { name: "System", exact: true })).toBeEnabled();
-      await expect(page.getByRole("switch", { name: "Enable dim clock" })).toBeEnabled();
-      await expect(page.getByRole("switch", { name: "Enable demo slideshow" })).toBeEnabled();
+      await expect(page.getByRole("checkbox", { name: "Enable dim clock" })).toBeEnabled();
+      await expect(page.getByRole("checkbox", { name: "Enable demo slideshow" })).toBeEnabled();
 
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -1146,7 +1146,7 @@ test("an interrupted context press cannot hide a new reminder on Tasks", async (
   await enableReminders(page, origin);
   const inbox = page.waitForResponse((response) => response.url().includes("/reminders?"));
   await page.goto(origin + "/tasks");
-  const add = page.getByRole("button", { name: "Add task", exact: true });
+  const add = page.getByRole("button", { name: /^Add (first )?task$/ });
   expect((await inbox).ok()).toBe(true);
   await expect(add).toBeEnabled();
 

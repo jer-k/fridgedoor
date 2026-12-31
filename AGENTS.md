@@ -212,12 +212,27 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   suggest. Adding an icon file to `icons/` needs no approval. See
   [Component library](docs/component-library.md).
 
-- **Buttons: icons first, few words**
-  - Don't repeat what's beside the button. A "Calendars" card gets "+", not "Add calendar".
-  - Use `IconButton` for familiar actions: add, close, edit, back, next, refresh and "…". Use a chevron for a card
-    that only opens something. Its `label` still gives the full name for screen readers, such as "Add dinner for Monday".
-  - Keep words when an icon alone would be a guess: Save, Cancel, Discard, anything that deletes, and a page's
-    main action. Use one or two words, with an icon where it helps, such as a cart and "Groceries".
+- **Choosing components**. Before building or changing a screen, read
+  [Choosing a component](docs/design-system/foundations.md#choosing-a-component)
+  and the relevant [component guides](docs/design-system.md#how-to-use-this-spec).
+  Choose by what the person is trying to do. When reviewing a component,
+  [write or update its guide](docs/component-library.md#storybook-guides)
+  and check the examples in Storybook.
+
+- **Choosing an editor**. Apply immediate changes with inline controls.
+  Use `Dialog` for a simple edit such as renaming a list and `ConfirmDialog`
+  for a decision. Give multi-field create and edit forms a dedicated route
+  with a `Page`. Do not introduce new uses of `Sheet`. Migrate the existing
+  Task and Event editors during their screen audits, then remove Sheet and
+  its gesture support.
+
+- **Keep button labels short and clear**
+  - Omit words the surrounding heading already supplies. Prefer one or two words.
+  - Use `Button` with `iconOnly: true` when the action is clear in context. A plus on a Calendars
+    card can mean “Add calendar”. Give it that full `label`. Use a chevron when a card only opens something.
+  - Pass `href` to `Button` for navigation so it renders a native link.
+  - Keep visible words for Save, Cancel, Discard, destructive actions, the main action and anything
+    a symbol alone leaves open to interpretation.
   - Buttons repeated down a list or a column of cards are the same size and line up on the right.
   - One green button per screen or dialog. The rest are quiet.
 
@@ -338,6 +353,11 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   stylesheet. Base + default also adds the neutral theme and fixture CSS.
   Photo Wall and Family Album show consumer-rendered photo frames, captions
   and filmstrip thumbnails.
+  During Jeremy's one-component-at-a-time Storybook reviews, remove the
+  reviewed app UI component's dedicated stylesheets and example CSS using
+  Orchard Tailwind utilities. Preserve its appearance and behavior. Report
+  any rule that still needs CSS and why. Follow the
+  [component review steps](docs/component-library.md#reviewing-a-component).
 - **Devices**: design for touch first and large targets, readable from across
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks

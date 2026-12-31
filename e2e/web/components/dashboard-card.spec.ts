@@ -14,8 +14,8 @@ test("keeps the heading and action within the card on a small phone", async ({ p
 
   await expect(heading).toBeInViewport({ ratio: 1 });
   await expect(action).toBeInViewport({ ratio: 1 });
-  await expect(action).toHaveCSS("min-height", "44px");
-  await expect(action).toHaveCSS("min-width", "44px");
+  await expect(action).toHaveCSS("height", "44px");
+  await expect(action).toHaveCSS("width", "44px");
   expect(
     await card.evaluate(
       (element) =>
@@ -37,8 +37,8 @@ test("supports wall density and native keyboard activation", async ({ page }) =>
   await expect(card).toHaveCSS("font-size", "22px");
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect(card).toHaveCSS("font-size", "28px");
-  await expect(action).toHaveCSS("min-height", "56px");
-  await expect(action).toHaveCSS("min-width", "56px");
+  await expect(action).toHaveCSS("height", "56px");
+  await expect(action).toHaveCSS("width", "56px");
 
   await page.keyboard.press("Tab");
   await expect(action).toBeFocused();

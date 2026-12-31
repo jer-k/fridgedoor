@@ -11,7 +11,7 @@ export function listItems<M, Item extends ListItem, R = never>(
   listId: string,
   name: string,
   items: readonly Item[],
-  blocked: (id: string) => boolean,
+  availability: { readonly checkable: boolean; readonly pendingItems: readonly string[] },
   checked: (item: Item) => M,
   controls?: (item: Item) => View.Element<M, R>,
 ) {
@@ -23,7 +23,8 @@ export function listItems<M, Item extends ListItem, R = never>(
         title: item.text,
         checked: item.checked,
         onToggle: () => checked(item),
-        locked: blocked(item.id),
+        loading: availability.pendingItems.includes(item.id),
+        disabled: !availability.checkable,
         separated: item.checked && items[index - 1]?.checked === false,
         ref: itemControl(item.id),
         trailing: controls?.(item),

@@ -4,7 +4,7 @@ import type { MemberDetails } from "@fridgedoor/domain/members";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { EventCard } from "./event-card.ts";
-import { Button, type ButtonOptions } from "./ui/button.ts";
+import { Button } from "./ui/button.ts";
 import { Dialog } from "./ui/dialog.ts";
 import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
@@ -58,12 +58,11 @@ export function calendarDetailsId<M>(h: Html.H<M>) {
 
 export interface CalendarDetailsOptions<M, Content, RE = never> {
   readonly triggerId?: string | undefined;
-  readonly closeRef?: ButtonOptions<M, never, "Close">["ref"];
+  readonly closeRef?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
   readonly content?: Content | undefined;
   readonly edit?: View.Content<M, RE> | false | undefined;
   /** A nested question so Keep editing returns to the same details. */
   readonly discard?: Parameters<typeof DiscardQuestion<M>>[1];
-  readonly keepOpenOnOutsidePress?: boolean | undefined;
 }
 
 export function CalendarDetails<
@@ -87,7 +86,6 @@ export function CalendarDetails<
     onClose,
     focusTitle: true,
     ...(options.triggerId !== undefined && { triggerId: options.triggerId }),
-    ...(options.keepOpenOnOutsidePress && { keepOpenOnOutsidePress: true }),
     children: [content, question],
     actions: (close) => [
       Button(h, { label: "Close", part: close, ref: options.closeRef }),

@@ -1,28 +1,37 @@
 import { Effect, Stream } from "effect";
 import { Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { AlertDialog, type DialogInteraction } from "effect/ui/kit";
+import { Dialog as KitDialog, type DialogInteraction } from "effect/ui/kit";
 import { Alert } from "./alert.ts";
 import { Button } from "./button.ts";
 import type { DialogPart } from "./dialog.ts";
 import { DialogPanel, dialogPopup } from "./internal/dialog-panel.ts";
-import "./confirm-dialog.css";
+
+const focusReturnClasses = [
+  "focus-visible:outline-3",
+  "focus-visible:outline-offset-2",
+  "focus-visible:outline-focus",
+] as const;
+
+/** Keep 448px at a 22px wall font, then widen with the panel’s body text. */
+const confirmDialogPopup = `${dialogPopup} fd-confirm-dialog sm:max-w-[max(28rem,448em/22)]`;
 
 const focusFirstOf = (elements: ReadonlyArray<HTMLElement>) => {
   for (const element of elements) {
     if (!element.isConnected) continue;
 
     const borrowed = !element.hasAttribute("tabindex");
+    const borrowedClasses = focusReturnClasses.filter((name) => !element.classList.contains(name));
 
     const giveBack = () => {
-      element.removeAttribute("data-confirm-dialog-return");
+      element.classList.remove(...borrowedClasses);
 
       if (borrowed) element.removeAttribute("tabindex");
     };
 
     if (borrowed) element.setAttribute("tabindex", "-1");
 
-    element.setAttribute("data-confirm-dialog-return", "");
+    element.classList.add(...borrowedClasses);
 
     element.focus();
 
@@ -88,7 +97,7 @@ export type ConfirmDialogOptions<M, RT> = {
     readonly tone?: "danger" | "primary" | undefined;
   };
   readonly cancelLabel?: string | undefined;
-  /** Sent for Cancel, Escape and Android back. An outside press sends nothing. */
+  /** Sent for Cancel, an outside press, Escape or Android Back. */
   readonly onCancel: NoInfer<M>;
   /**
    * Set while the work runs. The confirm button shows a spinner and sends no
@@ -116,7 +125,9 @@ export type ConfirmDialogOptions<M, RT> = {
  * recipe. Use `Dialog` for anything with a form or something to read.
  *
  * Focus starts on Cancel, so a stray Enter destroys nothing. It can open on
- * top of a `Dialog`, and Escape then closes only the question.
+ * top of a `Dialog`. Escape and outside presses cancel only the question.
+ * Use the kit’s modal Dialog with the alertdialog role because its AlertDialog
+ * always blocks outside presses.
  *
  * Keep `title`, `message` and `confirm` unchanged in the update that closes
  * it, or the closing panel shows the change.
@@ -133,13 +144,15 @@ export const ConfirmDialog = <M, RT = never>(
   const pending = options.pending === true;
   const key = id ?? "confirm-dialog";
 
-  return AlertDialog(h, {
+  return KitDialog(h, {
     key,
     props: {
       id,
       open: options.open,
       triggerId: options.triggerId,
       openMethod: options.openMethod,
+      modal: true,
+      disablePointerDismissal: pending,
       forceRenderBackdrop: true,
     },
     onEmit: {
@@ -156,7 +169,7 @@ export const ConfirmDialog = <M, RT = never>(
             ...parts,
             title: (element) => parts.title(element.attr("dir", "auto")),
             popup: (element) =>
-              parts.popup(element.attr("class", `${dialogPopup} fd-confirm-dialog`)),
+              parts.popup(element.attr("class", confirmDialogPopup)).attr("role", "alertdialog"),
           },
           {
             key,

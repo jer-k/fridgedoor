@@ -52,7 +52,7 @@ const event = {
 type Box = ReturnType<typeof HtmlLocator.role>;
 
 const off = (play: Pick<HtmlPlay.HtmlPlay<unknown, unknown, never>, "expect">, target: Box) =>
-  play.expect(target).toHaveAttribute("aria-disabled", "true");
+  play.expect(target).toBeDisabled();
 
 const pick = (
   play: Pick<HtmlPlay.HtmlPlay<unknown, unknown, never>, "click">,
@@ -102,7 +102,7 @@ it.effect(
         yield* play.click(open);
         yield* play.click(proceed);
         yield* off(play, back);
-        yield* off(play, proceed);
+        yield* play.expect(proceed).toHaveAttribute("aria-disabled", "true");
         yield* play.expect(proceed).toHaveAttribute("aria-busy", "true");
         expect(calls).toEqual([
           {

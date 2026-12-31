@@ -43,10 +43,12 @@ export const Section = <M, const C extends View.Children<M>, R = never>(
               .class("m-0 font-serif text-subtitle font-heading")
               .children(title),
             detail !== undefined &&
-              h.p.class("m-0 mt-1 text-caption text-muted tabular-nums").children(detail),
+              h.p
+                .class("m-0 mt-label-detail text-caption text-muted tabular-nums")
+                .children(detail),
           ),
         action !== undefined && h.div.class("max-w-full min-w-0").children(action),
       ),
-    children.length > 0 && h.div.class("flex min-w-0 flex-col gap-4").children(children),
+    children.length > 0 && h.div.class("flex min-w-0 flex-col gap-cards").children(children),
   ]);
 };

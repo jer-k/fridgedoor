@@ -1,7 +1,6 @@
 import { Match } from "effect";
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import "./skeleton.css";
 
 export type SkeletonKind = "text" | "rows" | "block";
 
@@ -51,12 +50,12 @@ const rows = <M>(h: Html.H<M>, count: number) =>
 
     return h.div
       .class(
-        "box-border flex min-h-target items-center gap-3 border-0 border-t border-line py-3 first:border-t-0 first:pt-0 last:pb-0",
+        "box-border flex min-h-target items-center gap-related border-0 border-t border-line py-row-inset first:border-t-0 first:pt-0 last:pb-0",
       )
       .children(
         h.span.class("size-6 shrink-0 rounded-pill bg-fill"),
         h.span
-          .class("flex min-w-0 flex-1 flex-col")
+          .class("flex min-w-0 flex-1 flex-col gap-label-detail")
           .children(
             bar(h, "text-body", widths?.title ?? "w-1/2"),
             bar(h, "text-caption", widths?.detail ?? "w-1/3"),
@@ -83,6 +82,6 @@ export const Skeleton = <M>(h: Html.H<M>, options: SkeletonOptions): View.Elemen
 
   return View.build(root, [
     h.span.class("sr-only").children(options.label),
-    h.div.class("fd-ui-skeleton-pulse").attr("aria-hidden", "true").children(standIns),
+    h.div.class("motion-safe:animate-skeleton").attr("aria-hidden", "true").children(standIns),
   ]);
 };

@@ -3,7 +3,6 @@ import type { Html } from "effect/ui/html";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronLeft } from "#components/ui/icons/chevron-left";
 import { chevronRight } from "#components/ui/icons/chevron-right";
 import { Row } from "#components/ui/row";
@@ -30,7 +29,7 @@ export interface DateNavigatorOptions<M, Action> {
 
 /**
  * Render a controlled date navigation header. The parent handles each press and
- * supplies the new label and boundaries. Disabled buttons retain keyboard focus.
+ * supplies the new label and boundaries. The previous and next arrows retain focus at a range boundary.
  * The control order follows the surrounding direction.
  */
 export function DateNavigator<M, S, const Action extends View.Input<M, S> = never>(
@@ -49,14 +48,16 @@ export function DateNavigator<M, S, const Action extends View.Input<M, S> = neve
   const controls = Row(h, {
     gap: "small",
     children: [
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         icon: chevronLeft,
         label: options.previousLabel,
         disabled: options.previousDisabled,
         keepFocusWhenDisabled: true,
         onPress: options.onPrevious,
       }),
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         icon: chevronRight,
         label: options.nextLabel,
         disabled: options.nextDisabled,

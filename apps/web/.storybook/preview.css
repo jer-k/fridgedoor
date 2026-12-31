@@ -22,3 +22,68 @@
 .effect-story:has(.orchard-mini-month-example) {
   padding-inline: clamp(4px, (100% - (7 * 44px + 2px)) / 2, clamp(12px, 2vw, 32px));
 }
+
+.orchard-example .effect-story {
+  min-block-size: 0;
+}
+
+#storybook-docs .sbdocs-wrapper:has(.orchard-guide) {
+  padding-block: clamp(1rem, 4vw, 3rem) !important;
+  padding-inline: clamp(min(1rem, 5vw), 4vw, 3rem) !important;
+}
+
+.orchard-guide {
+  max-inline-size: 50rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.orchard-prose :is(p, li) {
+  font: 400 1rem/1.5 var(--fd-orchard-font) !important;
+}
+
+.orchard-prose :is(h1, h2) {
+  font-family: var(--fd-orchard-heading-font) !important;
+  font-weight: 560 !important;
+  letter-spacing: -0.02em !important;
+}
+
+.orchard-example .docblock-argstable :is(thead, td:nth-child(2), td:nth-child(3)) {
+  display: none;
+}
+
+.orchard-example .docblock-argstable {
+  table-layout: fixed;
+  margin: 0 !important;
+}
+
+.orchard-example .docblock-argstable td:first-child {
+  width: 22% !important;
+  text-transform: capitalize;
+}
+
+.orchard-example .docblock-argstable select {
+  min-height: 44px;
+  font: 400 1rem var(--fd-orchard-font) !important;
+}
+
+.orchard-example .sbdocs-preview {
+  margin-top: 0.5rem !important;
+}
+
+.orchard-example .docblock-argstable td {
+  vertical-align: middle !important;
+  padding: 0.5rem 0.75rem !important;
+}
+
+.orchard-example .docblock-argstable td:first-child span {
+  font: 600 1rem var(--fd-orchard-font) !important;
+}
+
+.orchard-example .docblock-argstable td:last-child {
+  width: auto !important;
+}
+
+.orchard-prose a[href]:not([href^="#"]) {
+  color: var(--fd-orchard-accent) !important;
+}

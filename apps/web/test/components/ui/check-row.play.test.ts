@@ -9,12 +9,12 @@ const box = (name: string) => HtmlLocator.role("checkbox", { name });
 const status = HtmlLocator.role("status");
 
 describe("CheckRow", () => {
-  it.effect("sends the toggle from a row, and nothing from a locked one", () =>
+  it.effect("disables loading rows and sends toggles from available rows", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(CheckRowCases.chores);
 
-      yield* play.click(box("Set the table, Ada, Max"));
-      yield* play.click(box("Walk the dog, Ada · Shared"));
+      yield* play.expect(box("Set the table, Ada, Max")).toBeDisabled();
+      yield* play.expect(box("Walk the dog, Ada · Shared")).toBeDisabled();
       yield* play.expect(status).toHaveText("Sent:");
       yield* play.click(box("Pack swim bag, Max · Morning"));
       yield* play.expect(status).toHaveText("Sent: bag-max true");

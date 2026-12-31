@@ -731,7 +731,7 @@ it.effect("keeps a delayed chore time-zone rejection visible across midnight and
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
       const date = Locator.className("today-overview-date");
-      const toggle = HtmlLocator.role("checkbox", { name: /^Chore for everyone(?:, Saving…)?$/u });
+      const toggle = HtmlLocator.role("checkbox", { name: "Chore for everyone" });
       const alert = HtmlLocator.role("alert");
 
       yield* play.expect(date).toHaveAttribute("datetime", "2026-12-01");
@@ -740,14 +740,13 @@ it.effect("keeps a delayed chore time-zone rejection visible across midnight and
 
       yield* TestClock.adjust("1 second");
       yield* play.expect(date).toHaveAttribute("datetime", "2026-12-02");
-      yield* play.click(toggle);
+      yield* play.expect(toggle).toBeDisabled();
       expect(writes).toEqual([timeZone]);
 
       changed = true;
       yield* Deferred.succeed(complete, undefined);
       yield* play.expect(alert).toHaveText(/household time zone changed/);
-      yield* play.expect(toggle).toHaveAttribute("aria-disabled", "true");
-      yield* play.click(toggle);
+      yield* play.expect(toggle).toBeDisabled();
       expect(writes).toEqual([timeZone]);
       yield* TestHost.setVisible(false);
       yield* play.expect(date).toBeAbsent();

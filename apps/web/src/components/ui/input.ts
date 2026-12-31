@@ -1,11 +1,36 @@
-import { View } from "effect/ui";
+import { Effect } from "effect";
+import { Mount, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { Input as KitInput, type InputElement } from "effect/ui/kit";
+import { Button as KitButton, Input as KitInput, type InputElement } from "effect/ui/kit";
 import type { FieldControl } from "./field.ts";
+import { Icon } from "./icon.ts";
+import { x } from "./icons/x.ts";
+import { controlButtonClasses } from "./internal/control-button.ts";
 import { controlClasses } from "./internal/control-look.ts";
-import "./input.css";
 
-const classes = `fd-input block text-ellipsis placeholder:text-muted placeholder:opacity-100 ${controlClasses}`;
+const classes = `block text-ellipsis placeholder:text-muted placeholder:opacity-100 autofill-surface ${controlClasses}`;
+
+/** The wrapper stays mounted when clearing removes the button. Keep focus in the field on a tap and restore it on keyboard activation. */
+export const FocusSearch = Mount.make("FocusSearch", {}, (root: HTMLElement) =>
+  Effect.callback<never>((_, signal) => {
+    root.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.target instanceof Element && event.target.closest("button"))
+          event.preventDefault();
+      },
+      { signal },
+    );
+    root.addEventListener(
+      "click",
+      (event) => {
+        if (event.target instanceof Element && event.target.closest("button"))
+          root.querySelector("input")?.focus();
+      },
+      { capture: true, signal },
+    );
+  }),
+);
 
 const identifier = {
   autocapitalize: "none",
@@ -131,9 +156,10 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
   const { field, maxLength, placeholder, ref } = options;
   const kind = options.formOnly === undefined ? kinds[options.kind ?? "text"] : code;
   const enterKey = options.enterKey ?? kind.enterKey;
+  const search = kind.type === "search";
 
   let bare: InputElement<M> = field
-    .part(h.input.class(classes))
+    .part(h.input.class(classes, search && "search-decoration-none"))
     .attr("type", kind.type)
     .attr("autocomplete", options.autoComplete ?? "off")
     .attr("autocapitalize", kind.autocapitalize)
@@ -156,7 +182,7 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
 
   const readOnly = options.readOnly === true;
 
-  if (readOnly) bare = bare.attr("readonly", "");
+  if (readOnly) bare = bare.attr("readonly", "").class("read-only:bg-tint");
 
   if (options.formOnly !== undefined) {
     const { name, resetKey } = options.formOnly;
@@ -165,6 +191,10 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
   }
 
   const { value, onInput } = options;
+  const canClear = search && value !== "" && !field.disabled && !readOnly;
+
+  if (canClear)
+    bare = bare.class("group-ltr/search:pr-control-hit group-rtl/search:pl-control-hit");
 
   const input = KitInput(h, {
     element: bare,
@@ -172,5 +202,21 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
     onUpdate: readOnly ? undefined : (event) => onInput(event.value),
   });
 
-  return View.build(input, []);
+  const box = View.build(input, []);
+
+  if (!search) return box;
+
+  return View.build(
+    h.div
+      .class("group/search relative isolate grid w-full min-w-0 grid-cols-1")
+      .onMount(FocusSearch()),
+    [
+      box,
+      canClear &&
+        KitButton(h, { element: h.button.class(controlButtonClasses.end) })
+          .attr("aria-label", "Clear search")
+          .on("click", () => onInput(""))
+          .children(Icon(h, { icon: x, size: "control" })),
+    ],
+  );
 };

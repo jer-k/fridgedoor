@@ -2,7 +2,7 @@ import { Card } from "#components/ui/card";
 import { CheckRow } from "#components/ui/check-row";
 import { Heading } from "#components/ui/heading";
 import { chevronRight } from "#components/ui/icons/chevron-right";
-import { LinkButton } from "#components/ui/link-button";
+import { Button } from "#components/ui/button";
 import { List } from "#components/ui/list-row";
 import { Progress } from "#components/ui/progress";
 import { Row } from "#components/ui/row";
@@ -104,7 +104,6 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     const shared = memberId === null && assignees.length === 1 ? "Shared" : undefined;
     const metadata = [assigned, shared, part].filter(Boolean).join(" · ");
     const pending = isPending?.(target) ?? false;
-    const locked = pending || (readOnly?.(target) ?? false);
     const disabled = status === "skipped" || status === "missed";
     const description = pending ? savingLabel : slotLabels[status];
 
@@ -112,15 +111,15 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
       key,
       title,
       accessibleLabel:
-        disabled || !description
+        disabled || pending || !description
           ? undefined
           : [title, metadata, description].filter(Boolean).join(", "),
       detail: metadata || undefined,
       detailBeside: wall,
       checked: status === "done",
-      locked,
-      disabled,
-      state: disabled ? description : undefined,
+      loading: pending,
+      disabled: disabled || readOnly?.(target),
+      state: disabled && !pending ? description : undefined,
       stateTone: status === "missed" ? "warning" : "muted",
       trailing: disabled
         ? undefined
@@ -188,7 +187,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
         taskBoardHref !== undefined &&
           Row(h, {
             children: [
-              LinkButton(h, {
+              Button(h, {
                 label: "Open task board",
                 href: taskBoardHref,
                 trailingIcon: chevronRight,

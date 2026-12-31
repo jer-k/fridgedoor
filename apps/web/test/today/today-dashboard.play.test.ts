@@ -724,7 +724,7 @@ it.effect("shows the load failure and retries to an empty day", () =>
 );
 
 it.effect(
-  "keeps the focused slot pending until the write refetches and lets a failed toggle retry",
+  "keeps the selected slot pending until the write refetches and lets a failed toggle retry",
   () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(midnight);
@@ -758,28 +758,27 @@ it.effect(
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(ControlledToday, {});
-        const ada = checkbox(/^Pack lunches, Ada · Morning(?:, Saving…)?$/u);
+        const ada = checkbox("Pack lunches, Ada · Morning");
 
         const checked = (value: boolean) =>
           Locator.and(ada, Locator.attr("aria-checked", String(value)));
 
-        const saving = Locator.and(ada, Locator.attr("aria-label", /, Saving…$/u));
+        const saving = Locator.and(ada, Locator.attr("aria-busy", "true"));
 
         yield* play.expect(checked(false)).toExist();
-        yield* play.expect(checkbox(/^Pack lunches, Max · Morning(?:, Saving…)?$/u)).toBeDisabled();
+        yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
         yield* play.expect(checkbox("Make the bed")).toBeDisabled();
         yield* play.click(ada);
         yield* play.expect(saving).toExist();
-        yield* play.click(ada);
+        yield* play.expect(ada).toBeDisabled();
         expect(writes).toBe(1);
-        yield* play.expect(ada).toBeFocused();
 
         yield* play.click(person("Max"));
         yield* play.expect(ada).toBeAbsent();
-        yield* play.expect(checkbox(/^Pack lunches, Max · Morning(?:, Saving…)?$/u)).toBeDisabled();
+        yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
         yield* play.click(person("Everyone"));
         yield* play.expect(saving).toExist();
-        yield* play.click(ada);
+        yield* play.expect(ada).toBeDisabled();
         expect(writes).toBe(1);
 
         yield* Deferred.fail(failedWrite, "unavailable");
@@ -787,7 +786,7 @@ it.effect(
           .expect(HtmlLocator.role("alert"))
           .toHaveText("Couldn’t confirm the chore change. Check its status before trying again.");
         yield* play.expect(checked(false)).toExist();
-        yield* play.expect(ada).toBeFocused();
+        yield* play.expect(ada).toBeDisabled(false);
 
         yield* play.click(ada);
         yield* play.expect(saving).toExist();
@@ -795,12 +794,12 @@ it.effect(
         yield* Deferred.succeed(savedRead, [saved, other]);
         yield* play.expect(checked(true)).toExist();
         yield* play.expect(saving).toBeAbsent();
-        yield* play.expect(ada).toBeFocused();
+        yield* play.expect(ada).toBeDisabled(false);
         yield* play.expect(Locator.text("1 of 3 done")).toExist();
 
         yield* play.click(ada);
         yield* play.expect(checked(false)).toExist();
-        yield* play.expect(ada).toBeFocused();
+        yield* play.expect(ada).toBeDisabled(false);
         yield* play.expect(Locator.text("0 of 3 done")).toExist();
         expect(writes).toBe(3);
       }).pipe(
@@ -878,11 +877,8 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
       yield* TestClock.adjust(60_000);
       expect(reads).toBe(3);
       yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
-      yield* play.expect(Locator.and(late, Locator.attr("aria-readonly", "true"))).toExist();
-      yield* play.expect(row).toBeFocused();
+      yield* play.expect(late).toBeDisabled();
       yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
-      yield* play.click(row);
-
       unavailable = false;
       yield* TestClock.adjust("5 seconds");
       yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
@@ -939,22 +935,19 @@ for (const change of ["member", "day"]) {
 
         yield* play.click(first);
         yield* TestClock.adjust("9 seconds");
-        yield* play
-          .expect(first)
-          .toHaveAttributes({ "aria-disabled": "true", "aria-readonly": "true" });
-        yield* play.click(first);
+        yield* play.expect(first).toBeDisabled();
         yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Chore saved/);
         expect(writes).toEqual(["Pack lunch"]);
 
         if (change === "member") yield* play.click(person("Ada"));
         else yield* TestClock.adjust("1 second");
 
-        yield* play.expect(Locator.and(second, Locator.attr("aria-disabled", "true"))).toBeAbsent();
+        yield* play.expect(second).toBeDisabled(false);
         yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
         stalled = true;
         yield* Queue.offer(changes, "changed");
         yield* TestHost.settle;
-        yield* play.expect(Locator.and(second, Locator.attr("aria-disabled", "true"))).toBeAbsent();
+        yield* play.expect(second).toBeDisabled(false);
         yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
         yield* play.click(second);
         expect(writes).toEqual(["Pack lunch", "Wash fruit"]);
@@ -1009,15 +1002,12 @@ it.effect("keeps personal chores read-only until the member retry restores their
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
-      const locked = checkbox("Pack lunches, Assignee 1");
+      const unavailable = checkbox("Pack lunches, Assignee 1");
 
-      yield* play
-        .expect(locked)
-        .toHaveAttributes({ "aria-disabled": "true", "aria-readonly": "true" });
-      yield* play.click(locked);
+      yield* play.expect(unavailable).toBeDisabled();
       expect(writes).toEqual([]);
 
-      yield* play.click(checkbox(/^Water the plants(?:, Saving…)?$/u));
+      yield* play.click(checkbox("Water the plants"));
       expect(writes).toEqual([null]);
 
       available = true;
@@ -1079,22 +1069,21 @@ it.effect("accepts a second slot while the first write's refresh is still pendin
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
-      const first = checkbox(/^Pack lunches, Ada · Morning(?:, Saving…)?$/u);
-      const second = checkbox(/^Pack lunches, Max · Morning(?:, Saving…)?$/u);
-      const saving = Locator.attr("aria-label", /, Saving…$/u);
+      const first = checkbox("Pack lunches, Ada · Morning");
+      const second = checkbox("Pack lunches, Max · Morning");
+      const saving = Locator.attr("aria-busy", "true");
 
       yield* play.click(first);
       expect(reads).toBe(2);
       expect(writes).toEqual(["ada"]);
       yield* play.expect(first).toHaveAttributes({
-        "aria-label": "Pack lunches, Ada · Morning, Saving…",
-        "aria-disabled": "true",
-        "aria-readonly": "true",
+        "aria-description": "Saving…",
+        "aria-busy": "true",
       });
-      yield* play.expect(first).toBeFocused();
+      yield* play.expect(first).toBeDisabled();
       yield* TestClock.adjust("6 seconds");
       yield* play.expect(Locator.and(first, saving)).toExist();
-      yield* play.click(first);
+      yield* play.expect(first).toBeDisabled();
       expect(writes).toEqual(["ada"]);
 
       yield* play.expect(second).toBeDisabled(false);
@@ -1102,13 +1091,13 @@ it.effect("accepts a second slot while the first write's refresh is still pendin
       expect(writes).toEqual(["ada", "max"]);
       yield* play.expect(Locator.and(first, saving)).toExist();
       yield* play.expect(Locator.and(second, saving)).toExist();
-      yield* play.expect(second).toBeFocused();
+      yield* play.expect(second).toBeDisabled();
 
       yield* Deferred.succeed(refetched, undefined);
       yield* play.expect(first).toBeChecked();
       yield* play.expect(second).toBeChecked();
       yield* play.expect(saving).toBeAbsent();
-      yield* play.expect(second).toBeFocused();
+      yield* play.expect(second).toBeDisabled(false);
       yield* play.expect(Locator.text("2 of 3 done")).toExist();
     }).pipe(
       Effect.provide(
@@ -1163,8 +1152,8 @@ it.effect(
       const carry = exampleOccurrence("Water the plants");
       const old = exampleOccurrence("Pack lunches");
       const error = HtmlLocator.role("alert");
-      const carryToggle = checkbox(/^Water the plants(?:, Saving…)?$/u);
-      const saving = Locator.and(carryToggle, Locator.attr("aria-label", /, Saving…$/u));
+      const carryToggle = checkbox("Water the plants");
+      const saving = Locator.and(carryToggle, Locator.attr("aria-busy", "true"));
       const failure = "Couldn’t confirm the chore change. Check its status before trying again.";
 
       yield* Effect.gen(function* () {
@@ -1178,12 +1167,12 @@ it.effect(
         yield* play.expect(checkbox("Pack lunches")).toBeAbsent();
         yield* play.expect(error).toBeAbsent();
         yield* play.expect(saving).toExist();
-        yield* play.focus(carryToggle);
+        yield* play.expect(carryToggle).toBeDisabled();
 
         yield* Deferred.fail(lastNight, "conflict");
         yield* play.expect(saving).toBeAbsent();
         yield* play.expect(error).toBeAbsent();
-        yield* play.expect(carryToggle).toBeFocused();
+        yield* play.expect(carryToggle).toBeDisabled(false);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

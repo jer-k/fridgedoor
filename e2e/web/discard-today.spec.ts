@@ -70,9 +70,8 @@ test("a new announcement asks before losing its text, and its buttons never ask 
 
   await post.tap();
   await draft.fill(note);
+  await settledSheet(composer);
   await tapOutside(page, composer);
-  await expect(question).toHaveCount(0);
-  await page.keyboard.press("Escape");
   await expect(keep).toBeFocused();
   await expect(question).toContainText("You’ll lose what you changed.");
   await expect(card).toHaveAttribute("data-prevent-idle", "");
@@ -167,7 +166,6 @@ test("an announcement waits for its save, then asks about text the server refuse
 
 test("Customize Today keeps your place when you keep editing @phone @tablet @landscape", async ({
   page,
-  browserName,
   emptyHousehold,
 }, testInfo) => {
   const { editor, open, agenda, save, close, cancel } = layout(page);
@@ -176,7 +174,8 @@ test("Customize Today keeps your place when you keep editing @phone @tablet @lan
 
   await open.tap();
   await expect(save).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await settledSheet(editor);
+  await tapOutside(page, editor);
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);
 
@@ -203,18 +202,17 @@ test("Customize Today keeps your place when you keep editing @phone @tablet @lan
     });
   }
 
+  await settledSheet(editor);
   await tapOutside(page, editor);
-  await expect(question).toHaveCount(0);
-  await page.keyboard.press("Escape");
   await expect(question).toContainText("You’ll lose what you changed.");
   await settledSheet(question);
   await axe(page, "question");
 
-  if (browserName === "chromium") {
-    await tapOutside(page, question);
-    await expect(question).toBeVisible();
-  }
-
+  await tapOutside(page, question);
+  await expect(question).toHaveCount(0);
+  await expect(agenda).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(keep).toBeFocused();
   await discard.tap();
   await expect(editor).toHaveCount(0);
   await expect(question).toHaveCount(0);

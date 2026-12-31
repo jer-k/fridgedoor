@@ -4,10 +4,10 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
 import { Skeleton, type SkeletonKind } from "../../../src/components/ui/skeleton.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./skeleton.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ PressedSwap: {} });
 
@@ -27,59 +27,79 @@ const skeleton = <M>(h: Html.H<M>, kind: SkeletonKind, label: string, count?: nu
   kind === "block" ? Skeleton(h, { label, kind }) : Skeleton(h, { label, kind, count });
 
 const content = <M>(h: Html.H<M>, kind: SkeletonKind) => {
-  if (kind === "block") return h.div.class("fd-skeleton-picture").children("Sheet-pan chicken");
+  if (kind === "block") {
+    return h.div
+      .class("grid box-border h-32 place-items-center rounded-card bg-tint")
+      .children("Sheet-pan chicken");
+  }
 
   if (kind === "text") {
     return h.div.children(
-      sentences.map((sentence) => h.p.key(sentence).class("fd-skeleton-line").children(sentence)),
+      sentences.map((sentence) =>
+        h.p.key(sentence).class("m-0 text-body wrap-anywhere").children(sentence),
+      ),
     );
   }
 
   return List(h, {
     children: chores.map(({ title, detail }) =>
-      ListRow(h, { key: title, title, detail, leading: h.span.class("fd-skeleton-mark") }),
+      ListRow(h, {
+        key: title,
+        title,
+        detail,
+        leading: h.span.class("block box-border size-6 rounded-pill border border-control"),
+      }),
     ),
   });
 };
 
-const swapExample = <M>(h: Html.H<M>, kind: SkeletonKind, loaded: boolean, onPress: M) => [
-  Button(h, { key: "swap", label: loaded ? "Load again" : "Finish loading", onPress }),
-  h.div
-    .key(`content-${kind}`)
-    .class("fd-skeleton-swap")
-    .attr("data-testid", `swap-${kind}`)
-    .children(loaded ? content(h, kind) : skeleton(h, kind, "Loading chores")),
-];
+export const skeletonExampleProps = Schema.Struct({
+  label: Schema.String,
+  kind: Schema.Literals(["text", "rows", "block"]),
+  count: Schema.optional(Schema.Int),
+  card: Schema.optional(Schema.Boolean),
+  narrow: Schema.optional(Schema.Boolean),
+  swaps: Schema.optional(Schema.Boolean),
+  embedded: Schema.optional(Schema.Boolean),
+});
 
 export const SkeletonExample = Html.component({
   name: "SkeletonExample",
-  props: Schema.Struct({
-    label: Schema.String,
-    kind: Schema.Literals(["text", "rows", "block"]),
-    count: Schema.optional(Schema.Int),
-    card: Schema.optional(Schema.Boolean),
-    narrow: Schema.optional(Schema.Boolean),
-    swaps: Schema.optional(Schema.Boolean),
-  }),
+  props: skeletonExampleProps,
   model,
   message: Message,
 }).make({
   init,
   update: { PressedSwap: ($) => $.evolve({ loaded: !$.model.loaded }) },
   view: (h, { loaded }) => {
-    const { label, kind, count } = h.props;
+    const { label, kind, count, swaps, narrow, card, embedded } = h.props;
+    const placeholder = skeleton(h, kind, label, count);
 
     const shown =
-      h.props.swaps === true
-        ? swapExample(h, kind, loaded, Message.PressedSwap())
-        : [skeleton(h, kind, label, count)];
+      swaps === true
+        ? [
+            Button(h, {
+              key: "swap",
+              label: loaded ? "Load again" : "Finish loading",
+              onPress: Message.PressedSwap(),
+            }),
+            h.div
+              .key(`content-${kind}`)
+              .class("mt-3")
+              .attr("data-testid", `swap-${kind}`)
+              .children(loaded ? content(h, kind) : placeholder),
+          ]
+        : [placeholder];
 
     return h.div
-      .class("fd-skeleton-case")
+      .class(
+        "box-border grid min-w-0 grid-cols-1 gap-3 font-sans text-body font-normal text-ink",
+        embedded !== true && "p-4",
+      )
       .children(
         h.div
-          .class(h.props.narrow === true && "fd-skeleton-narrow")
-          .children(h.props.card === true ? [Card(h, { children: shown })] : shown),
+          .class(narrow === true && "box-border w-[320px] max-w-full")
+          .children(...(card === true ? [Card(h, { children: shown })] : shown)),
       );
   },
 });
@@ -104,48 +124,59 @@ export const SkeletonCases = Case.make(SkeletonExample, skeletonExamples);
 
 export const SkeletonShowcase = Html.component({
   name: "SkeletonShowcase",
-  model,
-  message: Message,
+  model: Schema.Void,
+  message: Schema.Never,
 }).make({
-  init,
-  update: { PressedSwap: ($) => $.evolve({ loaded: !$.model.loaded }) },
-  view: (h, { loaded }) =>
-    h.div
-      .class("fd-showcase")
+  init: () => undefined,
+  update: () => undefined,
+  view: (h) => {
+    const example = (label: string, name: keyof typeof skeletonExamples) =>
+      h.div
+        .key(label)
+        .class("grid min-w-0 grid-cols-1 gap-2")
+        .children(
+          h.p.class("m-0 text-caption font-semibold text-muted").children(label),
+          SkeletonExample(h, {
+            key: name,
+            props: { ...skeletonExamples[name].props, embedded: true },
+          }),
+        );
+
+    const group = (title: string, ...examples: ReadonlyArray<ReturnType<typeof example>>) =>
+      h.section
+        .class("grid min-w-0 grid-cols-1 gap-3")
+        .children(
+          Heading(h, { level: 3, children: [title] }),
+          h.div
+            .class("grid min-w-0 grid-cols-1 items-start gap-4 @2xl:grid-cols-2")
+            .children(...examples),
+        );
+
+    return h.div
+      .class("@container mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-6")
       .children(
-        ShowcaseRow(
-          h,
-          "Lines of text, three and one",
-          h.div.class("fd-skeleton-wide").children(skeleton(h, "text", "Loading announcements")),
-          h.div.class("fd-skeleton-wide").children(skeleton(h, "text", "Loading travel time", 1)),
+        group(
+          "Shapes",
+          example("Text lines", "text"),
+          example("One text line", "oneLine"),
+          example("List rows", "rows"),
+          example("One list row", "oneRow"),
+          example("Block", "block"),
         ),
-        ShowcaseRow(
-          h,
-          "List rows in a card",
-          h.div
-            .class("fd-skeleton-wide")
-            .children(Card(h, { children: [skeleton(h, "rows", "Loading chores")] })),
+        group(
+          "Containers and length",
+          example("List rows in a card", "card"),
+          example("List rows in a 320px card", "narrow"),
+          example("Twelve list rows", "manyRows"),
         ),
-        ShowcaseRow(
-          h,
-          "Block",
-          h.div.class("fd-skeleton-wide").children(skeleton(h, "block", "Loading recipe picture")),
+        group(
+          "Loaded content",
+          example("Rows", "swapRows"),
+          example("Text", "swapText"),
+          example("Block", "swapBlock"),
         ),
-        ShowcaseRow(
-          h,
-          "Rows in 320px",
-          h.div
-            .class("fd-skeleton-narrow")
-            .children(Card(h, { children: [skeleton(h, "rows", "Loading lists", 2)] })),
-        ),
-        ShowcaseRow(
-          h,
-          "Swaps to loaded rows",
-          h.div
-            .class("fd-skeleton-wide")
-            .children(swapExample(h, "rows", loaded, Message.PressedSwap())),
-        ),
-      ),
+      );
+  },
 });
 
 export const showcase: Showcase = {

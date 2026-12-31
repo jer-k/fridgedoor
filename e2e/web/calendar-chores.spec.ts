@@ -516,10 +516,12 @@ test("prevents a held Agenda appointment from completing a chore after a refresh
   await expect(agenda.getByText("No events scheduled.")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
-  const center = await first.evaluate((el) => {
+  await first.scrollIntoViewIfNeeded();
+
+  const point = await first.evaluate((el) => {
     const box = el.getBoundingClientRect();
 
-    return { x: box.x + box.width / 2, top: box.y + box.height / 2 + scrollY };
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   });
 
   const gate = Promise.withResolvers<void>();
@@ -540,12 +542,6 @@ test("prevents a held Agenda appointment from completing a chore after a refresh
     await appointment.waitFor();
     await first.waitFor();
     await page.evaluate(() => document.fonts.ready);
-
-    const point = await page.evaluate(({ x, top }) => {
-      window.scrollTo(0, top - 460);
-
-      return { x, y: top - scrollY };
-    }, center);
 
     expect(
       await agenda.evaluate(

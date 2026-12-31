@@ -59,10 +59,11 @@
     .fd-dialog-body::after {
       content: "";
       position: sticky;
+      pointer-events: none;
       inset-block-end: calc(-1 * var(--fd-dialog-body-padding));
       flex: none;
       block-size: 1px;
-      margin-block-start: -1px;
+      margin-block-start: calc(-1px - 3 * var(--fd-ui-spacing));
       background: var(--fd-orchard-line);
       opacity: 0;
       animation: fd-dialog-divider linear both;

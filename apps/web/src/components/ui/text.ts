@@ -2,17 +2,19 @@ import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { dress } from "./internal/piece.ts";
 
-export type TextSize = "body" | "caption";
+export type TextSize = "body" | "caption" | "label" | "metadata";
 
 export type TextTone = "ink" | "muted" | "accent" | "warning" | "danger";
 
-export const textSizes: ReadonlyArray<TextSize> = ["body", "caption"];
+export const textSizes: ReadonlyArray<TextSize> = ["body", "caption", "label", "metadata"];
 
 export const textTones: ReadonlyArray<TextTone> = ["ink", "muted", "accent", "warning", "danger"];
 
 const sizes: Record<TextSize, string> = {
   body: "text-body",
   caption: "text-caption",
+  label: "text-label",
+  metadata: "text-metadata",
 };
 
 const tones: Record<TextTone, string> = {
@@ -25,11 +27,11 @@ const tones: Record<TextTone, string> = {
 
 export interface TextOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
   readonly children: C;
-  /** Use `caption` for second lines and hints. Defaults to `body`. */
+  /** Use `caption` for hints, `label` for short labels, and `metadata` for nonessential details. Defaults to `body`. */
   readonly size?: TextSize | undefined;
-  /** Never let color alone say what the words don't. Defaults to `ink`. */
+  /** Defaults to `muted` for metadata and `ink` for other text. */
   readonly tone?: TextTone | undefined;
-  /** Semibold, for a name or a total among other text. */
+  /** Semibold, for a name or a total among other text. Labels are always semibold. */
   readonly strong?: boolean | undefined;
   /** Figures of equal width, for amounts and times that change or line up. */
   readonly numbers?: boolean | undefined;
@@ -52,11 +54,13 @@ export const Text = <
   h: Html.H<M>,
   options: TextOptions<M, R, E, N, Tag, C>,
 ): View.Element<M, NoInfer<R | View.Requirements<C[number]>>> => {
+  const { size = "body", tone = size === "metadata" ? "muted" : "ink" } = options;
+
   const classes = [
     "list-none text-start font-sans wrap-anywhere",
-    sizes[options.size ?? "body"],
-    tones[options.tone ?? "ink"],
-    options.strong === true ? "font-semibold" : "font-normal",
+    sizes[size],
+    tones[tone],
+    options.strong === true || size === "label" ? "font-semibold" : "font-normal",
     options.numbers === true && "tabular-nums",
   ]
     .filter(Boolean)

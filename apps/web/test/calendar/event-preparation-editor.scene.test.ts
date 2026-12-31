@@ -136,7 +136,7 @@ it.effect("keeps an eligible selection ready to link after a confirmed unlink", 
 
     scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toBeAbsent();
-    scene.expect(link).toHaveAttribute("aria-disabled", false);
+    scene.expect(link).toBeDisabled(false);
     scene
       .submit(link)
       .emitted(departure("saving"))
@@ -156,7 +156,7 @@ it.effect("requires review when the refetch sees a later checklist revision", ()
 
     scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toHaveText(/eligible chores changed/);
-    scene.expect(link).toHaveAttribute("aria-disabled", "true");
+    scene.expect(link).toBeDisabled();
     scene
       .click(review)
       .emitted(departure("changed"))
@@ -182,7 +182,7 @@ it.effect("keeps the review requirement when the selection was stale before unli
 
     scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toHaveText(/eligible chores changed/);
-    scene.expect(link).toHaveAttribute("aria-disabled", "true");
+    scene.expect(link).toBeDisabled();
   }),
 );
 
@@ -193,7 +193,7 @@ it.effect("requires review when the selected chore changes during an unlink", ()
 
     scene.expect(choice).toHaveText("Pack bag · Robin");
     scene.expect(alert).toHaveText(/eligible chores changed/);
-    scene.expect(link).toHaveAttribute("aria-disabled", "true");
+    scene.expect(link).toBeDisabled();
     scene
       .click(review)
       .emitted(departure("clean"))
@@ -215,15 +215,15 @@ it.effect(
       scene.expect(summary).toHaveText("Pack bag · Robin");
       scene.loaded("choices", eligible, { waiting: true }).expectMount(TrackSelectInput({}));
       scene.expect(summary).toHaveText("Pack bag · Robin");
-      scene.expect(link).toHaveAttribute("aria-disabled", "true");
+      scene.expect(link).toBeDisabled();
       scene.expect(link).toHaveAttribute("aria-describedby", false);
       scene.loaded("choices", eligible).expectMount(TrackSelectInput({}));
-      scene.expect(link).toHaveAttribute("aria-disabled", false);
+      scene.expect(link).toBeDisabled(false);
       scene.expect(summary).toHaveText("Pack bag · Robin");
 
       scene.loaded("choices", choices(confirmed, [])).expectMount(TrackSelectInput({}));
       scene.expect(summary).toBeAbsent();
-      scene.expect(link).toHaveAttribute("aria-disabled", "true");
+      scene.expect(link).toBeDisabled();
       scene.expect(link).toHaveAttribute("aria-describedby", false);
     }),
 );
@@ -255,11 +255,11 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
       yield* play.expect(choice).toExist();
       yield* play.click(choice);
       yield* play.click(HtmlLocator.role("option", { name: "Pack bag · Robin" }));
-      yield* play.expect(link).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(link).toBeDisabled(false);
 
       failing = true;
       play.root.send(Message.ClickedRetryLoad());
-      yield* play.expect(link).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(link).toBeDisabled();
       yield* Queue.take(starts);
       yield* TestClock.adjust("1 second");
       yield* play.expect(alert).toHaveText("Couldn’t load departure preparation.");
@@ -272,7 +272,7 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
         yield* play.expect(retry).toHaveAttribute("disabled", false);
         yield* play.expect(retry).toBeFocused();
         yield* play.expect(choice).toHaveText("Pack bag · Robin");
-        yield* play.expect(link).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(link).toBeDisabled();
         yield* TestClock.adjust("1 second");
         failing = next;
       }
@@ -280,7 +280,7 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
       yield* TestClock.adjust("5 seconds");
       yield* play.expect(alert).toBeAbsent();
       yield* play.expect(choice).toHaveText("Pack bag · Robin");
-      yield* play.expect(link).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(link).toBeDisabled(false);
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(TestHost.layer())),
 );

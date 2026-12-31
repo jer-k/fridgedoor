@@ -17,7 +17,6 @@ import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { pencil } from "#components/ui/icons/pencil";
 import type { MenuAction } from "#components/ui/menu";
@@ -459,7 +458,8 @@ function manageAisles(
           });
         };
 
-        const rename = IconButton(h, {
+        const rename = Button(h, {
+          iconOnly: true,
           icon: pencil,
           label: `Rename ${label}`,
           ref: renameButton(id),
@@ -536,7 +536,7 @@ function groupedItems(
               list.id,
               name,
               items,
-              (id) => !checkable || pendingItems.includes(id),
+              { checkable, pendingItems },
               (item) => Message.ClickedItem({ listId: list.id, item }),
               list.aisles.length > 0
                 ? (item) =>
@@ -868,7 +868,8 @@ export const ShoppingAislesNoDeps = Html.component({
       return Row(h, { gap: "small", justify: "between", children: [visible && grouping, actions] });
     };
 
-    const retryAisles = IconButton(h, {
+    const retryAisles = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       label: "Try again to load aisles",
       onPress: Message.ClickedRetry(),

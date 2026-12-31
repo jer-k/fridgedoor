@@ -189,6 +189,13 @@ remove a star for a completed personal chore. Members can set goals and redeem
 stars for [rewards](docs/rewards-ui.md). See the [task recognition API guide](docs/task-recognition.md)
 for the endpoints and retry behavior.
 
+## Interface design
+
+Use the [Orchard design system](docs/design-system.md) to plan and review a
+screen. The [component library](docs/component-library.md) covers implementation.
+Run `pnpm storybook` and open **Foundations** to try the
+spacing and type scales. **Library / Overview** shows the full collection.
+
 ## Code quality
 
 Run `pnpm check` from the repo root before submitting changes. It runs

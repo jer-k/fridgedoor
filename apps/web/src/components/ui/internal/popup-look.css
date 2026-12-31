@@ -1,15 +1,16 @@
 @layer utilities {
   .fd-popup {
     box-sizing: border-box;
-    min-inline-size: min(
-      max(var(--anchor-width), calc(var(--fd-ui-spacing) * 40)),
-      calc(var(--fd-ui-spacing) * 80),
-      var(--available-width)
-    );
-    max-inline-size: min(calc(var(--fd-ui-spacing) * 80), var(--available-width));
+    min-inline-size: min(max(var(--anchor-width), 10em), 20em, var(--available-width));
+    max-inline-size: min(20em, var(--available-width));
     max-block-size: var(--available-height);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .fd-popup.fd-picker-popup {
+    min-inline-size: min(calc(var(--fd-ui-spacing) * 40), var(--available-width));
+    max-inline-size: var(--available-width);
   }
 
   .fd-popup-root[data-keyboard] .fd-popup {

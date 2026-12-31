@@ -89,8 +89,11 @@ const swipe = async (page: Page, from: Locator, dx: number, dy: number) => {
     });
   }
 
+  const dragged = await box(from);
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();
+
+  return { x: dragged.x - start.x, y: dragged.y - start.y };
 };
 
 test.describe("on a phone", () => {
@@ -107,6 +110,7 @@ test.describe("on a phone", () => {
     await name.press("Enter");
     await expect(sheet).toBeHidden();
     await expect(page.getByRole("status")).toHaveText("Closed: 0, refused: 0, saved: 1");
+    await expect(page.getByRole("button", { name: "Rename list" })).toBeFocused();
 
     await page.getByRole("button", { name: "Rename list" }).click();
     await sheet.getByRole("button", { name: "Save" }).click();
@@ -203,7 +207,10 @@ test.describe("on a phone", () => {
     const sheet = await open(page, "refuses", "See running timers");
     const rest = await box(sheet);
 
-    await swipe(page, sheet.getByRole("heading"), 0, rest.height);
+    const drag = await swipe(page, sheet.getByRole("heading"), 0, rest.height);
+
+    expect(drag.x).toBeCloseTo(0, 0);
+    expect(drag.y).toBeGreaterThan(rest.height / 2);
     await expect(sheet.getByRole("status")).toHaveText("Still running. Close requests: 1");
     await expect
       .poll(async () => {

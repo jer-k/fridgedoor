@@ -7,11 +7,12 @@ import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { ConfirmDialog } from "../../../src/components/ui/confirm-dialog.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 /** Every question the showcase can ask. */
-export const confirmKinds = [
+const confirmKinds = [
   "delete",
   "primary",
   "pending",
@@ -144,8 +145,17 @@ const copy: Record<Exclude<Kind, "vanishing">, Copy> = {
   },
 };
 
-const question = (kind: Exclude<Kind, "vanishing">, state: Model) => {
-  const { cancel, confirm, message, title, tone } = copy[kind];
+export const playground = {
+  kind: "delete",
+  title: copy.delete.title,
+  message: copy.delete.message,
+  confirm: copy.delete.confirm,
+  cancel: "Cancel",
+  tone: "danger",
+} as const;
+
+const question = (kind: Exclude<Kind, "vanishing">, state: Model, details = copy[kind]) => {
+  const { cancel, confirm, message, title, tone } = details;
 
   return {
     id: `confirm-${kind}`,
@@ -167,11 +177,12 @@ const asked = (
   h: Html.H<Message>,
   kind: Exclude<Kind, "vanishing">,
   state: Model,
+  details = copy[kind],
 ): View.Node<Message> =>
   ConfirmDialog(h, {
-    ...question(kind, state),
+    ...question(kind, state, details),
     onOpen: Message.Asked({ kind }),
-    trigger: (part) => Button(h, { label: copy[kind].opener, part }),
+    trigger: (part) => Button(h, { label: details.opener, part }),
   });
 
 const removal = (h: Html.H<Message>, recipe: string, state: Model): View.Node<Message> =>
@@ -200,7 +211,7 @@ const example = (h: Html.H<Message>, kind: Kind, state: Model): View.Input<Messa
         onPress: Message.RestoredRecipes(),
       });
 
-      return h.div.class("fd-showcase-row__examples").children(
+      return h.div.class("min-w-0").children(
         Card(h, {
           title: "Recipes to remove",
           headingLevel: 3,
@@ -222,12 +233,17 @@ const example = (h: Html.H<Message>, kind: Kind, state: Model): View.Input<Messa
         actions: (close) => [Button(h, { label: "Close", part: close })],
       });
     case "elsewhere":
-      return h.div.class("fd-showcase-row__examples").children(
-        DialogTrigger(h, {
-          element: h.button.id("clear-trigger"),
-          props: { open: state.open === kind, popupId: "confirm-elsewhere" },
-          onPress: ({ method }) => Message.PressedElsewhere({ method }),
-        }).children(copy.elsewhere.opener),
+      return h.div.class("min-w-0").children(
+        Button(h, {
+          id: "clear-trigger",
+          label: copy.elsewhere.opener,
+          part: (element) =>
+            DialogTrigger(h, {
+              element,
+              props: { open: state.open === kind, popupId: "confirm-elsewhere" },
+              onPress: ({ method }) => Message.PressedElsewhere({ method }),
+            }),
+        }),
         ConfirmDialog(h, {
           ...question("elsewhere", state),
           triggerId: "clear-trigger",
@@ -241,7 +257,14 @@ const example = (h: Html.H<Message>, kind: Kind, state: Model): View.Input<Messa
 
 const ConfirmDialogExampleNoDeps = Html.component({
   name: "ConfirmDialogExample",
-  props: Schema.Struct({ kind: Schema.optional(Kind) }),
+  props: Schema.Struct({
+    kind: Schema.optional(Kind),
+    title: Schema.optional(Schema.String),
+    message: Schema.optional(Schema.String),
+    confirm: Schema.optional(Schema.String),
+    cancel: Schema.optional(Schema.String),
+    tone: Schema.optional(Schema.Literals(["danger", "primary"])),
+  }),
   model,
   message: Message,
 }).make({
@@ -280,25 +303,57 @@ const ConfirmDialogExampleNoDeps = Html.component({
   },
   view: (h, state) => {
     const { kind } = h.props;
-    const output = h.output(`Confirmed: ${state.confirmed}, cancelled: ${state.cancelled}`);
-    const draw = (each: Kind) => example(h, each, state);
+
+    const output = h.output
+      .class("min-w-0 text-caption text-muted wrap-anywhere")
+      .children(`Confirmed: ${state.confirmed}, cancelled: ${state.cancelled}`);
+
+    const draw = (each: Kind) => {
+      if (each !== "delete") return example(h, each, state);
+
+      const confirm = h.props.confirm ?? playground.confirm;
+
+      return asked(h, each, state, {
+        opener: confirm,
+        confirm,
+        title: h.props.title ?? playground.title,
+        message: h.props.message ?? playground.message,
+        cancel: h.props.cancel ?? playground.cancel,
+        tone: h.props.tone ?? playground.tone,
+      });
+    };
+
+    const show = (each: Kind, heading: string) =>
+      h.div
+        .key(each)
+        .class("grid min-w-0 gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
+          h.div.class("min-w-0").children(draw(each)),
+        );
 
     return kind === undefined
       ? h.div
-          .class("fd-showcase")
+          .class("@container mx-auto grid w-full min-w-0 max-w-5xl gap-6")
           .children(
-            ShowcaseRow(h, "Tones", draw("delete"), draw("primary")),
-            ShowcaseRow(h, "While and after the work", draw("pending"), draw("failing")),
-            ShowcaseRow(h, "Long text", draw("long"), draw("longLabels")),
-            ShowcaseRow(h, "Over a dialog", draw("nested")),
-            ShowcaseRow(h, "Trigger that goes away", draw("vanishing")),
-            ShowcaseRow(h, "Trigger drawn elsewhere", draw("elsewhere")),
+            h.div
+              .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+              .children(
+                show("delete", "Danger action"),
+                show("primary", "Primary action"),
+                show("pending", "Pending work"),
+                show("failing", "Failed work and retry"),
+                show("long", "Long text"),
+                show("longLabels", "Long action labels"),
+                show("nested", "Over another dialog"),
+                show("elsewhere", "Separate trigger"),
+              ),
+            show("vanishing", "Trigger removed by the action"),
             output,
           )
       : h.div
-          .class("fd-showcase")
-          .style({ padding: "1rem" })
-          .children(h.div.class("fd-showcase-row__examples").children(draw(kind)), output);
+          .class("grid min-w-0 gap-5 p-4")
+          .children(h.div.class("min-w-0").children(draw(kind)), output);
   },
 });
 

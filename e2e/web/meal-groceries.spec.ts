@@ -121,7 +121,7 @@ test("lines up the week, keeps the menu beside the recipe and retires stale acti
   await expect(open).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
-  for (const width of [1280, 390, 320]) {
+  for (const width of [1280, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
 
     const rows = await plan.getByRole("listitem").evaluateAll((items) =>
@@ -132,7 +132,9 @@ test("lines up the week, keeps the menu beside the recipe and retires stale acti
 
         return {
           x: rect.x,
-          gap: rect.left - heading.right,
+          horizontalGap: rect.left - heading.right,
+          verticalGap: rect.top - heading.bottom,
+          indent: rect.left - heading.left,
           overflow: item.scrollWidth - item.clientWidth,
         };
       }),
@@ -142,7 +144,14 @@ test("lines up the week, keeps the menu beside the recipe and retires stale acti
 
     for (const row of rows) {
       expect(row.x).toBeCloseTo(rows[0]!.x);
-      expect(row.gap).toBeGreaterThanOrEqual(8);
+
+      if (width >= 820) {
+        expect(row.horizontalGap).toBeGreaterThanOrEqual(8);
+      } else {
+        expect(row.indent).toBeCloseTo(0);
+        expect(row.verticalGap).toBeGreaterThanOrEqual(8);
+      }
+
       expect(row.overflow).toBe(0);
     }
 
@@ -185,12 +194,13 @@ test("lines up the week, keeps the menu beside the recipe and retires stale acti
       actions.map((action) => {
         const rect = action.getBoundingClientRect();
 
-        return { center: rect.y + rect.height / 2, left: rect.left, right: rect.right };
+        return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
       }),
     );
 
-  expect(targets[0]!.center).toBeCloseTo(targets[1]!.center);
-  expect(targets[0]!.right).toBeLessThan(targets[1]!.left);
+  expect(targets[0]!.bottom + 8).toBeLessThanOrEqual(targets[1]!.top);
+  expect(targets[0]!.right).toBeCloseTo(targets[1]!.right);
+  expect(targets[0]!.left).toBeGreaterThanOrEqual(0);
   expect(targets[1]!.right).toBeLessThanOrEqual(320);
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
   await open.tap();
@@ -373,7 +383,7 @@ test("replays a committed wall-display send while another device changes the lis
     const dialog = reviewDialog(page);
     const otherDialog = reviewDialog(other);
 
-    await expect(open).toHaveCSS("min-height", "56px");
+    await expect(open).toHaveCSS("height", "56px");
     await open.tap();
     await page.getByRole("menuitem", { name: "Add ingredients" }).tap();
     await launcher(other).click();
@@ -393,7 +403,7 @@ test("replays a committed wall-display send while another device changes the lis
         data: { id: "other-quantity", text: "4 limes" },
       }),
     ).toBeOK();
-    await expect(firstAdd).toHaveAttribute("aria-disabled", "true");
+    await expect(firstAdd).toHaveJSProperty("disabled", true);
     await expect(dialog.getByRole("alert")).toHaveText(/The meal or list changed/);
     await dialog.getByRole("button", { name: "Back to ingredients", exact: true }).tap();
     await expect(ingredient(dialog, "4 limes")).toBeDisabled();

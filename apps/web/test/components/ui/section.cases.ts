@@ -6,14 +6,13 @@ import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
 import { Section } from "../../../src/components/ui/section.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./section.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ PressedAction: {} });
 
 const model = Schema.Struct({ presses: Schema.Int });
 
-const props = Schema.Struct({
+export const sectionExampleProps = Schema.Struct({
   title: Schema.String,
   detail: Schema.optional(Schema.String),
   headingLevel: Schema.optional(Schema.Literals([2, 3, 4, 5, 6])),
@@ -22,38 +21,36 @@ const props = Schema.Struct({
   narrow: Schema.optional(Schema.Boolean),
 });
 
-const card = <M>(h: Html.H<M>, text: string) => Card(h, { children: [text] });
+const sample = (
+  h: Html.H<typeof Message.Type>,
+  { actionLabel, detail, headingLevel, items, narrow, title }: typeof sectionExampleProps.Type,
+) =>
+  h.div.class("min-w-0", narrow === true && "w-full max-w-[320px]").children(
+    Section(h, {
+      title,
+      detail,
+      headingLevel,
+      action:
+        actionLabel === undefined
+          ? undefined
+          : Button(h, { label: actionLabel, icon: plus, onPress: Message.PressedAction() }),
+      children: items.map((item) => Card(h, { children: [item] })),
+    }),
+  );
+
+const status = (h: Html.H<typeof Message.Type>, presses: number) =>
+  h.output.class("text-caption text-muted").children(`Presses: ${presses}`);
 
 export const SectionExample = Html.component({
   name: "SectionExample",
-  props,
+  props: sectionExampleProps,
   model,
   message: Message,
 }).make({
   init: () => ({ presses: 0 }),
   update: { PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }) },
-  view: (h, { presses }) => {
-    const { actionLabel, detail, headingLevel, items, narrow, title } = h.props;
-
-    return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .children(
-        h.div.class(narrow === true && "fd-section-narrow").children(
-          Section(h, {
-            title,
-            detail,
-            headingLevel,
-            action:
-              actionLabel === undefined
-                ? undefined
-                : Button(h, { label: actionLabel, icon: plus, onPress: Message.PressedAction() }),
-            children: items.map((item) => card(h, item)),
-          }),
-        ),
-        h.output(`Presses: ${presses}`),
-      );
-  },
+  view: (h, { presses }) =>
+    h.div.class("grid min-w-0 grid-cols-1 gap-3").children(sample(h, h.props), status(h, presses)),
 });
 
 const items = ["Sheet-pan chicken and greens", "Tacos"];
@@ -93,59 +90,34 @@ export const SectionShowcase = Html.component({
   init: () => ({ presses: 0 }),
   update: { PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }) },
   view: (h, { presses }) => {
-    const add = (label: string) =>
-      Button(h, { label, icon: plus, onPress: Message.PressedAction() });
+    const example = (label: string, props: typeof sectionExampleProps.Type) =>
+      h.div
+        .class("grid min-w-0 grid-cols-1 gap-2")
+        .children(
+          h.p.class("m-0 text-caption text-muted wrap-anywhere").children(label),
+          sample(h, { ...props, headingLevel: 3 }),
+        );
 
-    const cards = (...texts: ReadonlyArray<string>) => texts.map((text) => card(h, text));
-
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(
-        h,
-        "Title, detail and action",
-        h.div.class("fd-section-stack").children(
-          Section(h, { title: "Leftovers", headingLevel: 3, children: cards("Tacos") }),
-          Section(h, {
+    return h.div
+      .class("@container mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-6")
+      .children(
+        h.div.class("grid min-w-0 grid-cols-1 items-start gap-6 @2xl:grid-cols-2").children(
+          example("Heading only", { title: "Leftovers", items: ["Tacos"] }),
+          example("With action", { title: "Lists", actionLabel: "Add list", items: ["Groceries"] }),
+          example("With detail", {
             title: "Next week",
-            headingLevel: 3,
             detail: "5 dinners planned",
-            children: cards("Sheet-pan chicken and greens", "Lentil soup"),
+            items: ["Sheet-pan chicken and greens", "Lentil soup"],
           }),
-          Section(h, {
-            title: "Lists",
-            headingLevel: 3,
-            action: add("Add list"),
-            children: cards("Groceries", "Hardware store"),
+          example("With detail and action", {
+            ...sectionExamples.both.props,
+            items: ["Pancakes", "Minestrone"],
           }),
-          Section(h, {
-            title: "Recipes",
-            headingLevel: 3,
-            detail: "24 saved",
-            action: add("Add recipe"),
-            children: cards("Pancakes", "Minestrone"),
-          }),
+          example("Long title", sectionExamples.long.props),
+          example("Unbroken text", sectionExamples.unbroken.props),
         ),
-      ),
-      ShowcaseRow(
-        h,
-        "Long and unbroken text in 320px",
-        h.div.class("fd-section-stack fd-section-narrow").children(
-          Section(h, {
-            title: "Chores for the long holiday weekend at Grandma's",
-            headingLevel: 3,
-            action: add("Add chore"),
-            children: cards("Water the herbs"),
-          }),
-          Section(h, {
-            title: "Supercalifragilisticexpialidocioushousehold",
-            headingLevel: 3,
-            detail: "Supercalifragilisticexpialidocioushouseholddetailsandmore",
-            action: add("Add"),
-            children: cards("Supercalifragilisticexpialidocioushouseholddetailsandmore"),
-          }),
-        ),
-      ),
-      h.output(`Presses: ${presses}`),
-    );
+        status(h, presses),
+      );
   },
 });
 

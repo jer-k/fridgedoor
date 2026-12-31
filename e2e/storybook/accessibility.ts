@@ -118,6 +118,21 @@ for (const { type, id } of entries) {
       ).toEqual([]);
     }
 
+    if (id === "app-components-ui-tabs--tabs") {
+      const strip = story.getByRole("tablist", { name: "Plans" });
+
+      for (const tab of await strip.getByRole("tab").all()) {
+        const { ratio } = await contrast(tab, ".effect-story");
+        expect(ratio, "Scrolling tab label against the story canvas").toBeGreaterThanOrEqual(4.5);
+      }
+    }
+
+    if (id === "app-components-ui-textarea--textarea" || id === "library-overview--overview") {
+      const list = story.getByRole("textbox", { name: "Pasted items", exact: true });
+      const { ratio } = await contrast(list);
+      expect(ratio, "Pasted text against the field background").toBeGreaterThanOrEqual(4.5);
+    }
+
     if (id === "components-carousel--photos") {
       const numbers = story.getByRole("tablist", { name: "Choose photo" }).getByRole("tab");
       await expect(numbers).toHaveText(["1", "2", "3", "4", "5", "6"]);

@@ -35,7 +35,7 @@ it.effect("offers rewards progress as a hidden widget that can be opted into", (
     scene.expect(showRewards).toBeChecked(false);
     scene.childEmit(Checkbox, "rewards-progress", CheckboxEvents.Toggled({ checked: true }));
     scene.expect(showRewards).toBeChecked();
-    scene.expect(button("Save layout")).toHaveAttribute("aria-disabled", false);
+    scene.expect(button("Save layout")).toBeDisabled(false);
   }),
 );
 
@@ -52,11 +52,11 @@ it.effect("keeps a draft on live updates and requires an explicit choice before 
     openEditor(scene).childEmit(Checkbox, "agenda", CheckboxEvents.Toggled({ checked: false }));
     scene.props({ layout: AsyncResult.success(latest) });
     scene.expect(showAgenda).toBeChecked(false);
-    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+    scene.expect(save).toBeDisabled();
 
     scene.click(button("Keep my edits")).click(save).fail(SaveTodayLayout, "conflict");
     scene.expect(showAgenda).toBeChecked(false);
-    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+    scene.expect(save).toBeDisabled();
 
     scene.props({ layout: AsyncResult.success({ ...latest, version: 2 }) });
     scene.click(button("Keep my edits")).click(save);
@@ -87,6 +87,6 @@ it.effect("stages defaults and lets the user discard the reset", () =>
     scene.click(button("Cancel"));
     openEditor(scene);
     scene.expect(showAgenda).toBeChecked(false);
-    scene.expect(button("Save layout")).toHaveAttribute("aria-disabled", "true");
+    scene.expect(button("Save layout")).toBeDisabled();
   }),
 );

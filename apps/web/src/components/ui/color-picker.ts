@@ -3,7 +3,7 @@ import { Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { RadioGroup } from "effect/ui/kit";
 import { Field } from "./field.ts";
-import { IconButton } from "./icon-button.ts";
+import { Button } from "./button.ts";
 import { Icon } from "./icon.ts";
 import { check } from "./icons/check.ts";
 import { plus } from "./icons/plus.ts";
@@ -109,9 +109,9 @@ export const ColorPicker = <M>(h: Html.H<M>, options: ColorPickerOptions<M>): Vi
                         checked &&
                           h.span
                             .class(
-                              "grid size-2/3 grid-cols-1 grid-rows-1 place-items-center rounded-full bg-surface text-caption text-ink",
+                              "grid size-2/3 grid-cols-1 grid-rows-1 place-items-center rounded-full bg-surface text-ink *:size-3/5",
                             )
-                            .children(Icon(h, { icon: check, size: 0.9 })),
+                            .children(Icon(h, { icon: check })),
                       ),
                   );
               }),
@@ -121,7 +121,12 @@ export const ColorPicker = <M>(h: Html.H<M>, options: ColorPickerOptions<M>): Vi
           .class("inline-flex", selected !== undefined && chooserWithRoom)
           .onMount(OpenColorChooser())
           .children(
-            IconButton(h, { icon: plus, label: "Choose another color", disabled: field.disabled }),
+            Button(h, {
+              iconOnly: true,
+              icon: plus,
+              label: "Choose another color",
+              disabled: field.disabled,
+            }),
             field
               .part(h.input)
               .attrs({ type: "color", hidden: "" })

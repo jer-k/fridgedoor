@@ -53,17 +53,44 @@ test("swatches share a Tab stop and arrows wrap even with a saved custom color",
   await expect(custom).toHaveCount(0);
 });
 
-test("all color targets fit on a narrow wall", async ({ page }) => {
+test("swatches contain the checkmark and fit on narrow screens with enlarged text", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${workbenchURL}ColorPickerExample/custom?bare`);
   const swatches = page.getByRole("radio");
   await expect(swatches).toHaveCount(12);
+  const selected = page.getByRole("radio", { checked: true });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute("data-density", "standard");
+    document.documentElement.style.fontSize = "200%";
+  });
+
+  const checkmark = selected.locator("svg");
+  await expect(checkmark).toBeVisible();
+
+  const inset = await checkmark.evaluate((icon) => {
+    const circle = icon.parentElement?.getBoundingClientRect();
+
+    if (!circle) throw new Error("Missing checkmark background");
+    const mark = icon.getBoundingClientRect();
+
+    return Math.min(
+      mark.left - circle.left,
+      circle.right - mark.right,
+      mark.top - circle.top,
+      circle.bottom - mark.bottom,
+    );
+  });
+
+  expect(inset).toBeGreaterThan(0);
+
   await page.evaluate(() => {
     document.documentElement.setAttribute("data-density", "wall");
     document.documentElement.style.fontSize = "24px";
   });
 
-  const visibleColor = await page.getByRole("radio", { checked: true }).evaluate((button) => {
+  const visibleColor = await selected.evaluate((button) => {
     const swatch = button.firstElementChild;
     const check = swatch?.firstElementChild;
 

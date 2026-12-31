@@ -138,15 +138,15 @@ it.effect(
       const play = yield* HtmlPlay.make(AdminPage, props);
       yield* play.expect(Locator.text("Open public demo")).toExist();
       yield* play.type(name, " ");
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* play.type(name, "X".repeat(101));
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* play.type(name, "X".repeat(100));
-      yield* play.expect(save).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(save).toBeDisabled(false);
       yield* play.type(name, "  Home ");
       yield* play.click(save);
       yield* play.expect(Locator.text("changed on another device")).toExist();
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* play.click(refresh);
       yield* TestClock.adjust("5 seconds");
       yield* play.expect(Locator.text("Couldn’t load household administration")).toExist();
@@ -154,7 +154,7 @@ it.effect(
       yield* play.click(refresh);
       yield* play.expect(Locator.text("Current name: Other")).toExist();
       yield* play.expect(name).toHaveValue("  Home ");
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
       yield* play.click(button("Keep my draft"));
       yield* play.click(save);
       yield* play.expect(name).toHaveValue("Home");
@@ -191,7 +191,7 @@ it.effect(
       yield* play.click(refresh);
       yield* play.click(button("Discard draft"));
       yield* play.expect(name).toHaveValue("New");
-      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(save).toBeDisabled();
     }).pipe(Effect.provide([api.layer, TestHost.layer()]));
   },
 );
@@ -304,7 +304,10 @@ it.effect("conforms through a canceled prompt, timed-out save, retry and peer re
         action,
         state: {
           viewName: field === undefined ? "" : HtmlLocator.value(field),
-          canSave: submit?._tag === "Element" && submit.attrs["aria-disabled"] !== "true",
+          canSave:
+            submit?._tag === "Element" &&
+            submit.attrs["disabled"] === undefined &&
+            submit.attrs["aria-disabled"] !== "true",
           read: protectedReads > reads,
           sent: submitted[0]?.version ?? 4,
         },
@@ -401,7 +404,7 @@ it.effect("clears an unconfirmed draft when refresh observes the saved name", ()
     yield* play.click(refresh);
     yield* play.expect(name).toHaveValue("B");
     yield* play.expect(button("Discard draft")).toBeAbsent();
-    yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(save).toBeDisabled();
     expect(api.writes).toEqual([{ name: "B", version: 0 }]);
   }).pipe(Effect.provide([api.layer, TestHost.layer()]));
 });

@@ -12,8 +12,9 @@ import {
 import { Field } from "../../../src/components/ui/field.ts";
 import { calendar } from "../../../src/components/ui/icons/calendar.ts";
 import { clock } from "../../../src/components/ui/icons/clock.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const plain = (labels: ReadonlyArray<string>): ReadonlyArray<ChipOption<string>> =>
   labels.map((label) => ({ value: label, label }));
@@ -106,7 +107,7 @@ const Message = UiSchema.TaggedEnum({
   PickedChips: { values: Schema.Array(Schema.String) },
 });
 
-const exampleProps = Schema.Struct({
+export const chipsExampleProps = Schema.Struct({
   set: Schema.Literals(setNames),
   label: Schema.String,
   values: Schema.Array(Schema.String),
@@ -118,12 +119,14 @@ const exampleProps = Schema.Struct({
   refuses: Schema.optional(Schema.Boolean),
   narrow: Schema.optional(Schema.Boolean),
   rtl: Schema.optional(Schema.Boolean),
+  /** Leaves out the example padding and its live output in a gallery. */
+  embedded: Schema.optional(Schema.Boolean),
   quiet: Schema.optional(Schema.Boolean),
 });
 
 export const ChipsExample = Html.component({
   name: "ChipsExample",
-  props: exampleProps,
+  props: chipsExampleProps,
   model: Schema.Struct({
     picked: Schema.NullOr(Schema.Array(Schema.String)),
     asked: Schema.Int,
@@ -190,13 +193,15 @@ export const ChipsExample = Html.component({
           });
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "0.25rem" })
+      .class(h.props.embedded === true ? "min-w-0" : "grid min-w-0 gap-5 p-4")
       .attr("dir", rtl === true ? "rtl" : "ltr")
       .children(
-        h.div.class(narrow === true ? "fd-showcase-narrow" : "").children(control),
-        quiet !== true &&
-          h.output(`Picked: ${values.join(", ") || "nothing"}. Picks: ${model.asked}`),
+        h.div.class(narrow === true ? "w-full max-w-[320px] min-w-0" : "min-w-0").children(control),
+        h.props.embedded !== true &&
+          quiet !== true &&
+          h.output
+            .class("min-w-0 text-caption text-muted wrap-anywhere")
+            .children(`Picked: ${values.join(", ") || "nothing"}. Picks: ${model.asked}`),
       );
   },
 });
@@ -249,31 +254,50 @@ export const ChipsShowcase = Html.component({
   init: () => ({}),
   update: {},
   view: (h) => {
-    const show = (key: keyof typeof chipsExamples) =>
+    const show = (key: keyof typeof chipsExamples, heading: string, label: string) =>
       h.div
         .key(key)
-        .class("fd-showcase-row")
-        .children(ChipsExample(h, { key, props: { ...chipsExamples[key].props, quiet: true } }));
+        .class("grid min-w-0 gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
+          ChipsExample(h, {
+            key,
+            props: { ...chipsExamples[key].props, label, embedded: true, narrow: key === "names" },
+          }),
+        );
 
     return h.div
-      .class("fd-showcase")
+      .class("@container mx-auto grid w-full min-w-0 max-w-5xl gap-6")
       .children(
-        ShowcaseRow(h, "Pick several, in 320px", show("weekdays")),
-        ShowcaseRow(h, "Pick one", show("parts"), show("icons"), show("emoji")),
-        ShowcaseRow(h, "People", show("person"), show("persons"), show("twelve")),
-        ShowcaseRow(h, "People as color dots", show("dots"), show("dotsDisabled")),
-        ShowcaseRow(h, "A filter above a list", show("filter")),
-        ShowcaseRow(
-          h,
-          "Empty, disabled and invalid",
-          show("nothing"),
-          show("oneDisabled"),
-          show("allDisabled"),
-          show("invalid"),
-        ),
-        ShowcaseRow(h, "Long, unbroken and short names in 320px", show("names")),
-        ShowcaseRow(h, "Refuses every pick", show("refused")),
-        ShowcaseRow(h, "Right to left", show("rtl")),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("parts", "Single choice", "Part of the day"),
+            show("icons", "With icons", "Schedule type"),
+            show("emoji", "Accessible emoji", "Chore symbol"),
+            show("person", "With avatars", "Primary assignee"),
+            show("oneDisabled", "One choice disabled", "Available assignee"),
+            show("rtl", "Right to left", "لمن هذه المهمة"),
+          ),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("weekdays", "Multiple choices", "Repeat days"),
+            show("nothing", "Nothing selected", "Optional repeat days"),
+            show("invalid", "Invalid", "Required repeat days"),
+            show("refused", "Refused update", "Saved repeat days"),
+            show("persons", "Multiple avatars", "Shared assignees"),
+            show("allDisabled", "All choices disabled", "Unavailable assignees"),
+          ),
+        h.div
+          .class("grid min-w-0 items-start gap-5 @3xl:grid-cols-2")
+          .children(
+            show("dots", "Color dots", "People to include"),
+            show("dotsDisabled", "Disabled color dots", "People already included"),
+            show("twelve", "Many choices", "Large household"),
+            show("names", "Long and unbroken names", "Long member names"),
+          ),
+        show("filter", "Filtering a list", "Chore owner filter"),
       );
   },
 });

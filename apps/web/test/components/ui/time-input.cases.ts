@@ -6,11 +6,11 @@ import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
 import { TimeInput } from "../../../src/components/ui/time-input.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./time-input.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Time = Schema.NullOr(Schema.String);
 
@@ -26,7 +26,7 @@ const Message = UiSchema.TaggedEnum({
 
 type Message = typeof Message.Type;
 
-const exampleProps = Schema.Struct({
+export const timeInputExampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.optional(Time),
   hint: Schema.optional(Schema.String),
@@ -45,7 +45,7 @@ const fillers = ["Who is cooking", "What is for dinner", "Who sets the table", "
 
 export const TimeInputExample = Html.component({
   name: "TimeInputExample",
-  props: exampleProps,
+  props: timeInputExampleProps,
   model: Schema.Struct({
     changed: Schema.Boolean,
     time: Time,
@@ -59,7 +59,7 @@ export const TimeInputExample = Html.component({
   init: () => ({
     changed: false,
     time: null,
-    end: null,
+    end: "12:00",
     sent: [],
     saved: null,
     open: false,
@@ -104,18 +104,23 @@ export const TimeInputExample = Html.component({
     const log = h.p.class("sr-only").attr("role", "log").children(JSON.stringify(model.sent));
 
     if (layout === "pair") {
-      return h.div.class("fd-showcase-narrow fd-time-input-cases__narrow").children(
-        h.div.class("fd-time-input-cases__pair").children(
-          first,
-          box("end", "End time", model.end ?? "12:00", (value) => Message.ChangedEnd({ value })),
-        ),
+      return h.div.class("w-full max-w-80 min-w-0").children(
+        h.div
+          .class(
+            "grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--fd-orchard-target-size)+6.6em)),1fr))] gap-2",
+          )
+          .children(
+            first,
+            box("end", "End time", model.end, (value) => Message.ChangedEnd({ value })),
+          ),
         log,
       );
     }
 
     if (layout === "form") {
       return h.form
-        .class("fd-time-input-cases__form")
+        .attr("aria-label", label)
+        .class("grid gap-3")
         .on("submit", Message.Submitted(), { preventDefault: true })
         .children(
           first,
@@ -160,7 +165,7 @@ export const TimeInputExample = Html.component({
     }
 
     return h.div
-      .class(layout === "narrow" ? "fd-showcase-narrow fd-time-input-cases__narrow" : "")
+      .class(layout === "narrow" ? "w-full max-w-80 min-w-0" : "min-w-0")
       .attr("dir", layout === "rtl" ? "rtl" : "ltr")
       .children(first, log);
   },
@@ -209,33 +214,62 @@ export const TimeInputShowcase = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const show = (key: keyof typeof timeInputExamples) =>
+    const show = (key: keyof typeof timeInputExamples, heading: string) =>
       h.div
         .key(key)
-        .class("fd-time-input-cases__cell")
-        .children(TimeInputExample(h, { key, props: timeInputExamples[key].props }));
+        .class("grid w-full min-w-0 grid-cols-1 self-start gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
+          TimeInputExample(h, { key, props: timeInputExamples[key].props }),
+        );
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "Empty and filled", show("filled"), show("empty"), show("hint")),
-      ShowcaseRow(h, "States", show("error"), show("disabled"), show("optional")),
-      ShowcaseRow(h, "Required, so no Clear", show("required")),
-      ShowcaseRow(h, "Clocks", show("british"), show("oddMinute"), show("seconds")),
-      ShowcaseRow(h, "Midnight and noon", show("midnight"), show("noon")),
-      ShowcaseRow(h, "Side by side and narrow", show("pair"), show("narrow")),
-      ShowcaseRow(h, "Right to left", show("rightToLeft")),
-      ShowcaseRow(h, "Overlays", show("dialog"), show("sheet"), show("lowInDialog")),
-      ShowcaseRow(
-        h,
-        "In a card",
-        h.div.class("fd-time-input-cases__cell").children(
-          Card(h, {
-            title: "Set the evening alarms",
-            headingLevel: 3,
-            children: [show("britishEmpty"), show("unreadable")],
-          }),
-        ),
-      ),
-    );
+    return h.div
+      .class(
+        "mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-5",
+      )
+      .children(
+        show("filled", "Filled"),
+        show("empty", "Empty"),
+        show("hint", "Hint"),
+        show("error", "Error"),
+        show("disabled", "Disabled"),
+        show("optional", "Optional"),
+        show("required", "Required"),
+        show("british", "24-hour clock"),
+        show("britishEmpty", "Empty 24-hour clock"),
+        show("oddMinute", "Odd minute"),
+        show("midnight", "Midnight"),
+        show("noon", "Noon"),
+        show("seconds", "Imported seconds"),
+        show("unreadable", "Invalid stored value"),
+        show("pair", "Time range"),
+        show("narrow", "Long label"),
+        show("rightToLeft", "Right to left"),
+        show("dialog", "Dialog"),
+        show("lowInDialog", "Low in dialog"),
+        show("form", "Form"),
+        show("requiredForm", "Required form"),
+        h.div
+          .key("card")
+          .class("grid w-full min-w-0 grid-cols-1 self-start gap-2")
+          .children(
+            Heading(h, { level: 3, children: ["In a card"] }),
+            Card(h, {
+              title: "Set the evening alarms",
+              headingLevel: 3,
+              children: [
+                TimeInputExample(h, {
+                  key: "card-british",
+                  props: timeInputExamples.britishEmpty.props,
+                }),
+                TimeInputExample(h, {
+                  key: "card-invalid",
+                  props: timeInputExamples.unreadable.props,
+                }),
+              ],
+            }),
+          ),
+      );
   },
 });
 

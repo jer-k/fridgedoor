@@ -1,12 +1,13 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton } from "effect/ui/kit";
-import "./list-row.css";
+import { Icon } from "./icon.ts";
+import { chevronRight } from "./icons/chevron-right.ts";
 
 const list = "m-0 box-border min-w-0 list-none p-0";
 
 const row =
-  "group relative isolate m-0 box-border flex min-h-target min-w-0 items-center gap-3 border-0 border-t border-line py-3 font-sans text-body text-ink first:border-t-0 first:pt-0 last:pb-0";
+  "group relative isolate m-0 box-border flex min-h-target min-w-0 flex-wrap items-center gap-related border-0 border-t border-line py-row-inset font-sans text-body text-ink first:border-t-0 first:pt-0 last:pb-0";
 
 const titleText = "m-0 block font-sans text-body font-semibold text-ink wrap-anywhere";
 
@@ -45,11 +46,12 @@ export type ListRowOptions<M, L, T> = {
   readonly detail?: string | undefined;
   /** A checkbox, avatar or icon before the text. */
   readonly leading?: View.Content<M, L> | undefined;
-  /** A badge or one button after the text. It moves under the text when too wide. */
+  /** A badge or one button after the text. It can use the whole row when it wraps. */
   readonly trailing?: View.Content<M, T> | undefined;
   /**
    * Makes the title a button whose press area is the whole row. Controls in
-   * `leading` and `trailing` still work on their own.
+   * `leading` and `trailing` still work on their own. With no trailing
+   * content, a chevron marks the row as pressable.
    */
   readonly onPress?: NoInfer<M> | undefined;
   /** The title button's `id`. Pass it as a dialog's `triggerId` so focus returns to this row. */
@@ -77,13 +79,13 @@ export const ListRow = <M, L = never, T = never>(
           .children(title);
 
   return View.build(h.li.key(key).class(row), [
-    leading !== undefined &&
-      h.div.class("flex shrink-0 items-center").attr("data-list-row-slot", "").children(leading),
     h.div
-      .class("flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2")
+      .class("flex min-w-0 grow basis-1/2 items-center gap-related")
       .children(
+        leading !== undefined &&
+          h.div.class("list-row-slot flex shrink-0 items-center").children(leading),
         h.div
-          .class("min-w-0 grow basis-2/5")
+          .class("flex min-w-0 flex-1 flex-col gap-label-detail")
           .children(
             heading,
             detail !== undefined &&
@@ -92,11 +94,13 @@ export const ListRow = <M, L = never, T = never>(
                 .attr("dir", "auto")
                 .children(detail),
           ),
-        trailing !== undefined &&
-          h.div
-            .class("flex max-w-full shrink-0 items-center")
-            .attr("data-list-row-slot", "")
-            .children(trailing),
+        onPress !== undefined &&
+          trailing === undefined &&
+          h.span
+            .class("pointer-events-none flex shrink-0 text-muted rtl:-scale-x-100")
+            .children(Icon(h, { icon: chevronRight, size: "control" })),
       ),
+    trailing !== undefined &&
+      h.div.class("list-row-slot flex max-w-full shrink-0 items-center").children(trailing),
   ]);
 };

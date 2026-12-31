@@ -91,7 +91,7 @@ test("grows page text with the library's only on walls 1280px wide and up @fixed
     page,
     [reminders.getByText("School play", { exact: true }), 28, 36],
     [page.getByText("Milk", { exact: true }), 22, 28],
-    [page.getByRole("heading", { name: "Groceries" }), 40, 43],
+    [page.getByRole("heading", { name: "Groceries" }), 34, 43],
   );
 
   await page.goto(`${emptyHousehold}/meals?density=wall`);

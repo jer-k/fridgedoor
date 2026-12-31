@@ -18,7 +18,7 @@ import { Stack } from "#components/ui/stack";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Field } from "#components/ui/field";
 import { NumberInput } from "#components/ui/number-input";
-import { Switch } from "#components/ui/switch";
+import { Checkbox } from "#components/ui/checkbox";
 import { DisplayClient } from "./display-preferences.ts";
 import { DisplayScreensaverClient } from "./display-screensaver.ts";
 import "./display-settings.css";
@@ -208,18 +208,16 @@ export const ScreensaverSettingsNoDeps = Html.component({
 
       return validWrite(payload)
         ? $.evolve({ saving: true, issue: null }).run(
-            focusSave,
             SaveScreensaver.make({ id: saved.id, payload }),
           )
         : $.model;
     },
-    ClickedDiscardDraft: ($) =>
-      $.model.saving ? $.model : $.evolve({ draft: null, issue: null }).run(focusSave),
+    ClickedDiscardDraft: ($) => ($.model.saving ? $.model : $.evolve({ draft: null, issue: null })),
     ClickedUseSaved: ($, { version }) => {
       const saved = AsyncResult.getOrElse($.queries.screensaver, () => null);
 
       return !$.model.saving && saved?.id === $.props.id && saved.version === version
-        ? $.evolve({ draft: null, issue: null }).run(focusSave)
+        ? $.evolve({ draft: null, issue: null })
         : $.model;
     },
     ClickedKeepDraft: ($, { version }) => {
@@ -266,9 +264,9 @@ export const ScreensaverSettingsNoDeps = Html.component({
       label: "Enable demo slideshow",
       hint: "Show built-in demo images while this wall display is idle. The dim clock and idle return take priority.",
       disabled: !editable,
-      kind: "switch",
+      kind: "checkbox",
       control: (field) =>
-        Switch(h, {
+        Checkbox(h, {
           field,
           checked: values.enabled,
           onToggle: (checked) => Message.EditedScreensaver({ enabled: checked }),

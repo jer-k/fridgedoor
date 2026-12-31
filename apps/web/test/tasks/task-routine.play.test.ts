@@ -192,14 +192,13 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
       const play = yield* HtmlPlay.make(TaskRoutineNoDeps, props);
       yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
       yield* play.click(mark);
-      yield* play.expect(changePerson).toHaveAttribute("aria-disabled", false);
+      yield* play.expect(changePerson).toBeDisabled(false);
 
       play.root.setProps({ ...props, now: midnight });
       yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
       yield* Deferred.fail(write, "time-zone-changed");
       yield* play.expect(alert).toHaveText(/household time zone changed/);
-      yield* play.click(mark);
-      yield* play.expectIgnored();
+      yield* play.expect(mark).toBeDisabled();
       expect(writes).toBe(1);
 
       play.root.setProps({ ...props, now: null, timeZone: "America/New_York" });
@@ -294,8 +293,8 @@ const openRoutine = Effect.gen(function* () {
   const mark = HtmlLocator.role("button", { name: "Mark done: Brush teeth" });
   const undo = HtmlLocator.role("button", { name: "Undo Get dressed (Anytime)" });
 
-  yield* play.expect(mark).toHaveAttribute("aria-disabled", false);
-  yield* play.expect(undo).toHaveAttribute("aria-disabled", false);
+  yield* play.expect(mark).toBeDisabled(false);
+  yield* play.expect(undo).toBeDisabled(false);
 
   return { play, mark, undo };
 });
@@ -311,16 +310,16 @@ it.effect("disables the steps left on screen by a failed read, also while it ret
     const { play, mark, undo } = yield* openRoutine;
 
     play.root.send(TaskRoutineMessage.RequestedRefresh());
-    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
-    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(mark).toBeDisabled();
+    yield* play.expect(undo).toBeDisabled();
 
     const failedReads = routine.reads();
 
     retrying = true;
     yield* TestClock.adjust("5 seconds");
     expect(routine.reads()).toBe(failedReads + 1);
-    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
-    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(mark).toBeDisabled();
+    yield* play.expect(undo).toBeDisabled();
   }).pipe(Effect.provide(routine.layers));
 });
 
@@ -333,8 +332,8 @@ it.effect("disables the steps during a plain refresh, which ignores presses", ()
     play.root.send(TaskRoutineMessage.RequestedRefresh());
     yield* TestHost.settle;
     expect(routine.reads()).toBe(2);
-    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
-    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(mark).toBeDisabled();
+    yield* play.expect(undo).toBeDisabled();
   }).pipe(Effect.provide(routine.layers));
 });
 

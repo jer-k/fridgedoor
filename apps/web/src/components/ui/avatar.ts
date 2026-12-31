@@ -1,13 +1,13 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import "./avatar.css";
+import { Avatar as KitAvatar } from "effect/ui/kit";
 
 const base =
-  "box-border m-0 inline-grid shrink-0 place-items-center rounded-pill border border-line p-0 align-middle font-sans font-semibold leading-none whitespace-nowrap text-ink not-italic";
+  "fd-ui-avatar box-border m-0 inline-grid shrink-0 place-items-center rounded-pill border border-line bg-member-tint p-0 align-middle font-sans font-semibold leading-none tracking-normal whitespace-nowrap text-ink not-italic";
 
 const sizes = {
-  small: { circle: "fd-ui-avatar-small", initials: "text-caption" },
-  medium: { circle: "fd-ui-avatar-medium", initials: "text-body" },
+  small: { circle: "size-avatar-small", initials: "text-caption" },
+  medium: { circle: "size-avatar-medium", initials: "text-body" },
 };
 
 /**
@@ -19,6 +19,10 @@ export type AvatarSize = keyof typeof sizes;
 
 export interface AvatarOptions {
   readonly name: string;
+  /** Show this image when loaded. Blank or unavailable sources use initials. */
+  readonly src?: string | undefined;
+  /** Distinguishes repeated photos with the same name and size under one parent. */
+  readonly key?: string | undefined;
   /** The person's three or six digit hex color. Anything else uses the accent color. */
   readonly color?: string | undefined;
   readonly size?: AvatarSize | undefined;
@@ -58,25 +62,38 @@ const initialsFor = (name: string) => {
 };
 
 /**
- * A round marker for a household member: their initials on a soft tint of
- * their color. Use it where a person owns or is assigned something. It is not
- * pressable; wrap it in a control to make a choice of it.
+ * A household member's photo or their initials on a soft tint of their color.
+ * Wrap the avatar in a control to make it pressable.
  */
 export const Avatar = <M>(h: Html.H<M>, options: AvatarOptions): View.Element<M> => {
   const name = options.name.trim();
+  const src = options.src?.trim();
   const color = options.color?.trim() ?? "";
   const size = sizes[options.size ?? "medium"];
   const decorative = options.decorative === true;
+  const initials = h.span.class(size.initials).attr("dir", "auto").children(initialsFor(name));
+
+  const content = src
+    ? KitAvatar(h, {
+        key: options.key ?? `${options.size ?? "medium"}:${name}`,
+        props: { src },
+        view: (parts) =>
+          parts.image(
+            h.img.class("absolute inset-0 size-full rounded-pill object-cover").attr("alt", ""),
+          ) ?? initials,
+      })
+    : initials;
 
   return View.build(
     h.span
-      .class(`fd-ui-avatar ${base} ${size.circle}`)
+      .class(`${base} ${size.circle}`)
+      .class(src ? "relative" : "")
       .attrs({
         role: decorative ? undefined : "img",
         "aria-label": decorative ? undefined : name || "Household member",
         "aria-hidden": decorative ? "true" : undefined,
       })
       .style({ "--fd-ui-avatar-color": hexColor.test(color) ? color : undefined }),
-    [h.span.class(size.initials).attr("dir", "auto").children(initialsFor(name))],
+    [content],
   );
 };

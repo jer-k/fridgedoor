@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import { Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Tabs as KitTabs } from "effect/ui/kit";
-import "./tabs.css";
 
 export interface TabItem<Value extends string> {
   readonly value: Value;
@@ -26,12 +25,19 @@ export interface TabsOptions<M, R, Value extends string, A = never> {
 }
 
 /** The side padding is a `Card`'s padding and border, so a tab's text lines up with the card below. */
-const tabBase =
-  "fd-ui-tab box-border m-0 inline-flex min-h-target min-w-target shrink-0 items-center justify-center whitespace-nowrap border-0 border-b-3 border-solid bg-transparent py-2 font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const tabBase = [
+  "relative box-border m-0 inline-flex min-h-target min-w-target shrink-0 items-center justify-center whitespace-nowrap border-0 border-b-3 border-solid bg-transparent px-[calc(var(--fd-ui-card-padding)+1px)] py-2 font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent",
+  "focus-visible:outline-0 after:pointer-events-none after:absolute after:inset-0.5 after:rounded-inner focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus",
+].join(" ");
+
+const strip = [
+  "relative box-border overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none scroll-px-4",
+  "data-overflow-left:mask-l-from-[calc(100%-var(--spacing)*4)] data-overflow-right:mask-r-from-[calc(100%-var(--spacing)*4)] forced-colors:mask-none",
+].join(" ");
 
 /**
  * Scrolls only the tab list, never the page, so that the tab is in view with
- * room for its focus ring. A tab wider than the list shows its start.
+ * room for the edge fades. A tab wider than the list shows its start.
  */
 const reveal = (tab: HTMLElement) => {
   const scroller = tab.parentElement?.parentElement;
@@ -40,14 +46,19 @@ const reveal = (tab: HTMLElement) => {
   if (scroller === null || scroller === undefined || view === null) return;
 
   const style = view.getComputedStyle(scroller);
-  const room = Number.parseFloat(style.paddingLeft) || 0;
   const outer = scroller.getBoundingClientRect();
   const inner = tab.getBoundingClientRect();
+
+  const room = Math.min(
+    Number.parseFloat(style.scrollPaddingLeft) || 0,
+    Math.max(0, (outer.width - inner.width) / 2),
+  );
+
   const before = inner.left - (outer.left + room);
   const after = inner.right - (outer.right - room);
 
   const offset =
-    inner.width > outer.width - room * 2
+    inner.width > outer.width
       ? style.direction === "rtl"
         ? after
         : before
@@ -73,20 +84,41 @@ export const RevealTab = Mount.make("RevealTab", {}, (tab: HTMLButtonElement) =>
     let width: number | undefined;
     let available: number | undefined;
 
-    const update = () => {
-      if (
-        left === tab.offsetLeft &&
-        width === tab.offsetWidth &&
-        available === scroller.clientWidth
-      )
-        return;
-
-      left = tab.offsetLeft;
-      width = tab.offsetWidth;
-      available = scroller.clientWidth;
-      reveal(tab);
+    const updateEdges = () => {
+      const outer = scroller.getBoundingClientRect();
+      const inner = list.getBoundingClientRect();
+      scroller.toggleAttribute("data-overflow-left", inner.left < outer.left - 1);
+      scroller.toggleAttribute("data-overflow-right", inner.right > outer.right + 1);
     };
 
+    const update = () => {
+      if (
+        left !== tab.offsetLeft ||
+        width !== tab.offsetWidth ||
+        available !== scroller.clientWidth
+      ) {
+        left = tab.offsetLeft;
+        width = tab.offsetWidth;
+        available = scroller.clientWidth;
+        reveal(list.querySelector<HTMLElement>(":focus-visible") ?? tab);
+      }
+
+      updateEdges();
+    };
+
+    scroller.addEventListener("scroll", updateEdges, { signal, passive: true });
+    list.addEventListener(
+      "focusin",
+      (event) => {
+        if (
+          event.target instanceof view.HTMLButtonElement &&
+          event.target.matches(":focus-visible")
+        ) {
+          reveal(event.target);
+        }
+      },
+      { signal },
+    );
     const sizes = new view.ResizeObserver(update);
     sizes.observe(scroller);
     sizes.observe(list);
@@ -132,37 +164,33 @@ export const Tabs = <M, const Value extends string, R = never, A = never>(
     view: (tabs) =>
       tabs.root(h.div.class("box-border flex w-full min-w-0 flex-col gap-4")).children(
         h.div.class("flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3").children(
-          h.div.class("relative -my-1.25 w-fit min-w-0 max-w-full").children(
-            h.span.class("absolute inset-x-0 bottom-1.25 h-px bg-line").attr("aria-hidden", "true"),
-            h.div
-              .class(
-                "relative -mx-1.25 box-border overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none p-1.25",
-              )
-              .children(
-                tabs.list(h.div.class("flex w-max").attr("aria-label", options.label)).children(
-                  options.tabs.map(({ value, label, disabled }) => {
-                    const selected = value === options.value;
+          h.div.class("relative w-fit min-w-0 max-w-full").children(
+            h.span.class("absolute inset-x-0 bottom-0 h-px bg-line").attr("aria-hidden", "true"),
+            h.div.class(strip).children(
+              tabs.list(h.div.class("flex w-max").attr("aria-label", options.label)).children(
+                options.tabs.map(({ value, label, disabled }) => {
+                  const selected = value === options.value;
 
-                    const tab = tabs.tab({
-                      element: h.button.class(
-                        [
-                          tabBase,
-                          selected
-                            ? "border-accent text-accent forced-colors:underline"
-                            : "border-transparent text-muted",
-                          disabled === true ? "cursor-default opacity-50" : "cursor-pointer",
-                          !selected && disabled !== true && "hover:text-ink",
-                        ]
-                          .filter(Boolean)
-                          .join(" "),
-                      ),
-                      value,
-                    });
+                  const tab = tabs.tab({
+                    element: h.button.class(
+                      [
+                        tabBase,
+                        selected
+                          ? "border-accent text-accent forced-colors:underline"
+                          : "border-transparent text-muted",
+                        disabled === true ? "cursor-default opacity-50" : "cursor-pointer",
+                        !selected && disabled !== true && "hover:text-ink",
+                      ]
+                        .filter(Boolean)
+                        .join(" "),
+                    ),
+                    value,
+                  });
 
-                    return (selected ? tab.onMount(RevealTab()) : tab).children(label);
-                  }),
-                ),
+                  return (selected ? tab.onMount(RevealTab()) : tab).children(label);
+                }),
               ),
+            ),
           ),
           options.action !== undefined &&
             options.action !== null &&

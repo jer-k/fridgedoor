@@ -372,7 +372,6 @@ export const DayAgenda = Html.component({
             props: { occurrence, calendar, timeZone, triggerId },
             onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
           }),
-        keepOpenOnOutsidePress: travel !== undefined,
       }),
     );
   },

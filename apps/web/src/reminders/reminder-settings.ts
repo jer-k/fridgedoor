@@ -8,7 +8,7 @@ import {
 import { Effect, Layer, Option, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
-import { Html, HtmlCommand } from "effect/ui/html";
+import { Html } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { Alert } from "#components/ui/alert";
@@ -63,10 +63,6 @@ const Message = ReminderSettingsMessage;
 const decode = Schema.decodeUnknownOption(ReminderSettingsWrite);
 
 const equivalent = Schema.toEquivalence(ReminderSettingsWrite);
-
-const saveButton = Html.ref("SaveReminderSettings", "button");
-
-const focusSave = HtmlCommand.focus(saveButton, () => Component.noop);
 
 function draftFrom(saved: Omit<typeof SavedSettings.Type, "id">): Draft {
   return {
@@ -248,7 +244,7 @@ export const ReminderSettingsNoDeps = Html.component({
           )
         : $.model;
     },
-    ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }).run(focusSave),
+    ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }),
     ClickedRetry: ($) =>
       $.props.id === null || $.queries.settings.waiting
         ? $.model
@@ -393,7 +389,6 @@ export const ReminderSettingsNoDeps = Html.component({
       label: "Save",
       accessibleLabel: "Save reminders",
       type: "submit",
-      ref: saveButton,
       pending: saving,
       disabled: !current || !dirty || conflict || invalid,
     });

@@ -284,7 +284,8 @@ export const renderToCanvas: RenderToCanvas<EffectRenderer> = (context, canvas) 
 /**
  * Applies a preset when the `preset` control changes, or when the story
  * opens on a preset other than its initial one (from the URL): this render
- * uses its args, and Controls are updated to match.
+ * uses its args, and Controls are updated to match. Only sync the values,
+ * since echoing the preset name can undo a newer selection in Docs.
  */
 export const presetDecorator: DecoratorFunction<EffectRenderer> = (storyFn, context) => {
   const [, updateArgs] = useArgs();
@@ -303,7 +304,11 @@ export const presetDecorator: DecoratorFunction<EffectRenderer> = (storyFn, cont
   shown.current = name;
 
   useEffect(() => {
-    if (update !== undefined) updateArgs(update);
+    if (update === undefined) return;
+
+    const { [presetArg]: _, ...values } = update;
+
+    updateArgs(values);
   }, [update]);
 
   return update === undefined ? storyFn() : storyFn({ args: { ...context.args, ...update } });

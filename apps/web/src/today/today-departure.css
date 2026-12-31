@@ -1,7 +1,7 @@
 .today-departure {
   border-inline-start: 3px solid var(--fd-orchard-accent);
   padding-block: 0.25rem;
-  padding-inline-start: calc(4 * var(--fd-ui-spacing) - 2px);
+  padding-inline-start: calc(var(--today-card-padding) - 2px);
 }
 
 .today-departure-clock {

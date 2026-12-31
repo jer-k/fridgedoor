@@ -12,7 +12,7 @@
 }
 
 .recognition-row + .recognition-row {
-  padding-block-start: 0.75rem;
+  padding-block-start: var(--fd-orchard-gap);
   border-block-start: 1px solid var(--fd-orchard-line);
 }
 

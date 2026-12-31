@@ -5,27 +5,38 @@ import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { Separator } from "../../../src/components/ui/separator.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./separator.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ PressedButton: {} });
 
 const model = Schema.Struct({});
 
 const stack = <M>(h: Html.H<M>, ...children: ReadonlyArray<View.Input<M, never>>) =>
-  h.div.class("fd-showcase-separator-stack").children(...children);
+  h.div
+    .class(
+      "flex w-full min-w-0 flex-col gap-3 font-sans text-body font-normal text-ink wrap-anywhere [&>p]:m-0",
+    )
+    .children(...children);
 
 const inline = <M>(h: Html.H<M>, ...children: ReadonlyArray<View.Input<M, never>>) =>
-  h.div.class("fd-showcase-separator-inline").children(...children);
+  h.div
+    .class(
+      "flex min-w-0 items-center gap-2 font-sans text-body font-normal text-ink wrap-anywhere [&>p]:m-0",
+    )
+    .children(...children);
+
+export const separatorExampleProps = Schema.Struct({
+  orientation: Schema.Literals(["horizontal", "vertical"]),
+  label: Schema.optional(Schema.String),
+  between: Schema.Literals(["text", "card", "buttons"]),
+  narrow: Schema.optional(Schema.Boolean),
+  first: Schema.optional(Schema.String),
+  second: Schema.optional(Schema.String),
+});
 
 export const SeparatorExample = Html.component({
   name: "SeparatorExample",
-  props: Schema.Struct({
-    orientation: Schema.Literals(["horizontal", "vertical"]),
-    label: Schema.optional(Schema.String),
-    between: Schema.Literals(["text", "card", "buttons"]),
-    narrow: Schema.optional(Schema.Boolean),
-  }),
+  props: separatorExampleProps,
   model,
   message: Message,
 }).make({
@@ -40,28 +51,29 @@ export const SeparatorExample = Html.component({
         ? Separator(h, { orientation })
         : Separator(h, { label: label === "" ? undefined : label });
 
-    const [first, second] =
+    const first =
       between === "buttons"
-        ? [
-            Button(h, { label: "Save", variant: "primary", onPress: press }),
-            Button(h, { label: "Delete", variant: "danger", onPress: press }),
-          ]
-        : [h.p.children("Dinner is at six."), h.p.children("Bins go out tonight.")];
+        ? Button(h, { label: h.props.first ?? "Edit", onPress: press })
+        : h.p.children(h.props.first ?? "Dinner is at six.");
+
+    const second =
+      between === "text"
+        ? h.p.children(h.props.second ?? "Bins go out tonight.")
+        : Button(h, {
+            label: h.props.second ?? (between === "card" ? "Delete dinner" : "Pin"),
+            variant: between === "card" ? "danger" : "secondary",
+            onPress: press,
+          });
 
     const group =
       orientation === "vertical" ? inline(h, first, rule, second) : stack(h, first, rule, second);
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
+      .class("w-full min-w-0", narrow === true && "max-w-[320px]")
       .children(
-        h.div
-          .class(narrow === true ? "fd-showcase-narrow" : "fd-showcase-row")
-          .children(
-            between === "card"
-              ? h.div.class("fd-showcase-separator-frame").children(Card(h, { children: [group] }))
-              : group,
-          ),
+        between === "card"
+          ? h.div.class("w-full max-w-96").children(Card(h, { children: [group] }))
+          : group,
       );
   },
 });
@@ -72,10 +84,25 @@ const vertical = { orientation: "vertical", between: "text" } as const;
 
 export const separatorExamples = {
   paragraphs: { props: horizontal },
-  card: { props: { ...horizontal, between: "card" } },
-  buttons: { props: { ...vertical, between: "buttons" } },
-  texts: { props: vertical },
-  labelled: { props: { ...horizontal, between: "buttons", label: "or" } },
+  card: {
+    props: {
+      ...horizontal,
+      between: "card",
+      first: "Repeats every week.",
+      second: "Delete dinner",
+    },
+  },
+  buttons: { props: { ...vertical, between: "buttons", first: "Edit", second: "Pin" } },
+  texts: { props: { ...vertical, first: "Today", second: "This week" } },
+  labelled: {
+    props: {
+      ...horizontal,
+      between: "buttons",
+      label: "or",
+      first: "Scan a recipe",
+      second: "Type it in",
+    },
+  },
   long: {
     props: {
       ...horizontal,
@@ -84,7 +111,7 @@ export const separatorExamples = {
     },
   },
   unbroken: {
-    props: { ...horizontal, label: "Supercalifragilisticexpialidocioushousehold", narrow: true },
+    props: { ...horizontal, label: "FamilyRecipesFromGrandmasKitchen", narrow: true },
   },
 } as const;
 
@@ -92,76 +119,42 @@ export const SeparatorCases = Case.make(SeparatorExample, separatorExamples);
 
 export const SeparatorShowcase = Html.component({
   name: "SeparatorShowcase",
-  model,
-  message: Message,
+  model: Schema.Void,
+  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: { PressedButton: ($) => $.model },
+  init: () => undefined,
+  update: () => undefined,
   view: (h) => {
-    const press = Message.PressedButton();
+    const sample = (name: keyof typeof separatorExamples) =>
+      SeparatorExample(h, { key: name, props: separatorExamples[name].props });
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(
-        h,
-        "Between paragraphs",
-        stack(h, h.p.children("Dinner is at six."), Separator(h), h.p.children("Bins go out.")),
-      ),
-      ShowcaseRow(
-        h,
-        "Inside a card",
-        h.div.class("fd-showcase-separator-frame").children(
-          Card(h, {
-            children: [
-              stack(
-                h,
-                h.p.children("Repeats every week."),
-                Separator(h),
-                Button(h, { label: "Delete dinner", variant: "danger", onPress: press }),
-              ),
-            ],
-          }),
-        ),
-      ),
-      ShowcaseRow(
-        h,
-        "Vertical",
-        inline(
-          h,
-          Button(h, { label: "Save", variant: "primary", onPress: press }),
-          Separator(h, { orientation: "vertical" }),
-          Button(h, { label: "Delete", variant: "danger", onPress: press }),
-        ),
-        inline(
-          h,
-          h.span.children("Today"),
-          Separator(h, { orientation: "vertical" }),
-          h.span.children("This week"),
-        ),
-      ),
-      ShowcaseRow(
-        h,
-        "With a label",
-        stack(
-          h,
-          Button(h, { label: "Scan a recipe", onPress: press }),
-          Separator(h, { label: "or" }),
-          Button(h, { label: "Type it in", onPress: press }),
-        ),
-      ),
-      ShowcaseRow(
-        h,
-        "Long and unbroken labels in 320px",
-        h.div.class("fd-showcase-narrow").children(
-          stack(
-            h,
-            Separator(h, {
-              label: "or pick something from the recipes the whole household saved last month",
-            }),
-            Separator(h, { label: "Supercalifragilisticexpialidocioushousehold" }),
+    const example = (label: string, child: View.Input<never, never>) =>
+      h.div
+        .class("grid min-w-0 grid-cols-1 gap-2")
+        .children(h.p.class("m-0 text-caption text-muted wrap-anywhere").children(label), child);
+
+    return h.div
+      .class("@container mx-auto w-full max-w-5xl min-w-0")
+      .children(
+        h.div
+          .class("grid min-w-0 grid-cols-1 items-start gap-6 @2xl:grid-cols-2")
+          .children(
+            example("Between paragraphs", sample("paragraphs")),
+            example("Inside a card", sample("card")),
+            example("Between buttons", sample("buttons")),
+            example("Between text", sample("texts")),
+            example("With a label", sample("labelled")),
+            example(
+              "Long labels in a narrow space",
+              h.div
+                .class("grid w-full max-w-[320px] grid-cols-1 gap-3")
+                .children(
+                  Separator(h, { label: separatorExamples.long.props.label }),
+                  Separator(h, { label: separatorExamples.unbroken.props.label }),
+                ),
+            ),
           ),
-        ),
-      ),
-    );
+      );
   },
 });
 

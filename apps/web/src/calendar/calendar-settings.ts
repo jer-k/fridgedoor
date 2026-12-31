@@ -5,7 +5,6 @@ import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { ColorPicker } from "#components/ui/color-picker";
-import { IconButton } from "#components/ui/icon-button";
 import { plus } from "#components/ui/icons/plus";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
@@ -551,7 +550,8 @@ export const CalendarSettingsNoDeps = Html.component({
 
     const refreshing = refresh?.outcome === "refreshing";
 
-    const addButton = IconButton(h, {
+    const addButton = Button(h, {
+      iconOnly: true,
       label: "Add calendar",
       icon: plus,
       ref: AddCalendar,
@@ -672,7 +672,8 @@ export const CalendarSettingsNoDeps = Html.component({
                     justify: "end",
                     children: [
                       isIcs &&
-                        IconButton(h, {
+                        Button(h, {
+                          iconOnly: true,
                           label: `Refresh now for ${label}`,
                           icon: refreshCw,
                           pending: refreshing && refresh?.id === id,
@@ -680,7 +681,8 @@ export const CalendarSettingsNoDeps = Html.component({
                           keepFocusWhenDisabled: true,
                           onPress: Message.ClickedRefreshSubscription({ id }),
                         }),
-                      IconButton(h, {
+                      Button(h, {
+                        iconOnly: true,
                         label: `Change owner for ${label}`,
                         icon: pencil,
                         ref: changeOwnerButton(id),
@@ -744,7 +746,8 @@ export const CalendarSettingsNoDeps = Html.component({
         failedMembers ||
         (issue === "changed" && !newer && !unavailable)) &&
       h.div.key("reload").children(
-        IconButton(h, {
+        Button(h, {
+          iconOnly: true,
           icon: refreshCw,
           label: "Refresh calendars and owners",
           disabled: busy || readWaiting(calendars) || readWaiting(membersResult),
@@ -767,7 +770,8 @@ export const CalendarSettingsNoDeps = Html.component({
           onPress: Message.ReviewedCalendarVersion({ version: current.version }),
         });
       } else if (issue === "created") {
-        remedy = IconButton(h, {
+        remedy = Button(h, {
+          iconOnly: true,
           label: "Start another calendar",
           icon: plus,
           part: pressWithId((id) => Message.ClickedStartAnotherCalendar({ id })),

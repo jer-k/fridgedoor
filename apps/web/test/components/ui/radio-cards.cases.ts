@@ -9,7 +9,7 @@ import { calendar } from "../../../src/components/ui/icons/calendar.ts";
 import { check } from "../../../src/components/ui/icons/check.ts";
 import { clock } from "../../../src/components/ui/icons/clock.ts";
 import { RadioCards } from "../../../src/components/ui/radio-cards.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const icons = { calendar, check, clock } satisfies Record<string, IconGlyph>;
 
@@ -21,7 +21,7 @@ const option = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
 });
 
-const exampleProps = Schema.Struct({
+export const exampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.NullOr(Schema.String),
   options: Schema.Array(option),
@@ -31,6 +31,7 @@ const exampleProps = Schema.Struct({
   refuses: Schema.optional(Schema.String),
   narrow: Schema.optional(Schema.Boolean),
   rtl: Schema.optional(Schema.Boolean),
+  inCard: Schema.optional(Schema.Boolean),
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -39,12 +40,10 @@ const Message = UiSchema.TaggedEnum({
 
 type Message = typeof Message.Type;
 
-type ExampleText = Omit<typeof exampleProps.Type, "refuses" | "narrow" | "rtl">;
-
 const draw = (
   h: Html.H<Message>,
   set: string,
-  text: ExampleText,
+  text: typeof exampleProps.Type,
   value: string | null,
 ): View.Node<Message> =>
   Field(h, {
@@ -66,6 +65,22 @@ const draw = (
       }),
   });
 
+const renderChoice = (
+  h: Html.H<Message>,
+  key: string,
+  props: typeof exampleProps.Type,
+  value: string | null,
+) => {
+  const group = draw(h, key, props, value);
+
+  return h.div
+    .class("grid min-w-0 grid-cols-1", props.narrow === true && "max-w-xs")
+    .attr("dir", props.rtl === true ? "rtl" : "ltr")
+    .children(
+      props.inCard ? Card(h, { title: "Chore setup", headingLevel: 3, children: [group] }) : group,
+    );
+};
+
 export const RadioCardsExample = Html.component({
   name: "RadioCardsExample",
   props: exampleProps,
@@ -84,14 +99,12 @@ export const RadioCardsExample = Html.component({
     const value = picked ?? h.props.value;
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .attr("dir", h.props.rtl === true ? "rtl" : "ltr")
+      .class("grid min-w-0 grid-cols-1 gap-3")
       .children(
-        h.div
-          .style({ maxInlineSize: h.props.narrow === true ? "20rem" : "none" })
-          .children(draw(h, "example", h.props, value)),
-        h.output(`Chosen: ${value ?? "nothing"}. Picks: ${asked}`),
+        renderChoice(h, "example", h.props, value),
+        h.output
+          .class("min-w-0 text-caption text-muted wrap-anywhere")
+          .children(`Chosen: ${value ?? "nothing"}. Picks: ${asked}`),
       );
   },
 });
@@ -157,6 +170,7 @@ const whoProps = { label: "Who completes it", value: "anyone", options: who };
 
 export const radioCardsExamples = {
   three: { props: whoProps },
+  card: { props: { ...whoProps, inCard: true, label: "Who does the bins" } },
   two: { props: { label: "Grocery layout", value: "one", options: list } },
   plain: { props: { label: "Display colors", value: "system", options: colors } },
   icons: { props: { label: "Chore schedule", value: "weekly", options: schedule } },
@@ -178,7 +192,7 @@ export const radioCardsExamples = {
   six: { props: { label: "Wall theme", value: "sea", options: six } },
   people: { props: { label: "Who is cooking", value: "kit", options: people } },
   refused: { props: { ...whoProps, refuses: "turns" } },
-  rtl: { props: { ...whoProps, rtl: true } },
+  rtl: { props: { ...whoProps, label: "Who waters the plants", rtl: true } },
 } as const;
 
 export const RadioCardsCases = Case.make(RadioCardsExample, radioCardsExamples);
@@ -192,62 +206,53 @@ export const RadioCardsShowcase = Html.component({
   update: {
     PickedChoice: ($, { set, choice }) =>
       $.evolve({
-        picks: set === "refused" ? $.model.picks : { ...$.model.picks, [set]: choice },
+        picks:
+          set === "refused" && choice === radioCardsExamples.refused.props.refuses
+            ? $.model.picks
+            : { ...$.model.picks, [set]: choice },
       }),
   },
   view: (h, { picks }) => {
-    const set = (name: string, text: ExampleText, narrow = false) =>
-      h.div
-        .key(name)
-        .style({ inlineSize: "100%", maxInlineSize: narrow ? "20rem" : "none" })
-        .children(draw(h, name, text, picks[name] ?? text.value));
+    const sample = (key: keyof typeof radioCardsExamples, title: string) =>
+      h.article
+        .key(key)
+        .class("grid min-w-0 grid-cols-1 content-start gap-3")
+        .children(
+          h.p.class("m-0 font-sans text-body font-semibold text-ink wrap-anywhere").children(title),
+          renderChoice(
+            h,
+            key,
+            radioCardsExamples[key].props,
+            picks[key] ?? radioCardsExamples[key].props.value,
+          ),
+        );
 
-    const { three, two, plain, icons, unpicked, oneDisabled, disabled, invalid } =
-      radioCardsExamples;
-
-    const { long, unbroken, six, people, refused, rtl } = radioCardsExamples;
-
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "With a line of detail", set("three", three.props)),
-      ShowcaseRow(h, "Two choices", set("two", two.props)),
-      ShowcaseRow(h, "Without detail", set("plain", plain.props)),
-      ShowcaseRow(h, "With icons", set("icons", icons.props)),
-      ShowcaseRow(
-        h,
-        "Inside a card",
-        Card(h, {
-          title: "Chore setup",
-          headingLevel: 3,
-          children: [set("card", { ...three.props, label: "Who does the bins" })],
-        }),
-      ),
-      ShowcaseRow(h, "Nothing picked yet", set("unpicked", unpicked.props)),
-      ShowcaseRow(h, "One choice disabled", set("one-disabled", oneDisabled.props)),
-      ShowcaseRow(h, "All disabled", set("disabled", disabled.props)),
-      ShowcaseRow(h, "Invalid", set("invalid", invalid.props)),
-      ShowcaseRow(
-        h,
-        "Long and unbroken text in 320px",
-        set("long", long.props, true),
-        set("unbroken", unbroken.props, true),
-      ),
-      ShowcaseRow(h, "Six choices", set("six", six.props)),
-      ShowcaseRow(h, "People's names", set("people", people.props)),
-      ShowcaseRow(h, "Refuses the last choice", set("refused", refused.props)),
-      ShowcaseRow(
-        h,
-        "Right to left",
-        h.div
-          .attr("dir", "rtl")
-          .style({ inlineSize: "100%" })
-          .children(set("rtl", { ...rtl.props, label: "Who waters the plants" })),
-      ),
-    );
+    return h.div
+      .class(
+        "mx-auto grid w-full max-w-7xl min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] gap-6",
+      )
+      .children(
+        sample("three", "With details"),
+        sample("two", "Two choices"),
+        sample("plain", "Labels only"),
+        sample("icons", "With icons"),
+        sample("card", "Inside a card"),
+        sample("unpicked", "No selection"),
+        sample("oneDisabled", "One disabled option"),
+        sample("disabled", "Disabled group"),
+        sample("invalid", "Validation error"),
+        sample("long", "Long labels"),
+        sample("unbroken", "Unbroken text"),
+        sample("six", "Six choices"),
+        sample("people", "Mixed scripts"),
+        sample("refused", "Refused update"),
+        sample("rtl", "Right to left"),
+      );
   },
 });
 
 export const showcase: Showcase = {
   group: "Forms",
-  name: "Radio cards",
+  name: "Radio Cards",
   component: RadioCardsShowcase,
 };

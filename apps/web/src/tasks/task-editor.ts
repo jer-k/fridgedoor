@@ -1,6 +1,6 @@
 import { ListTaskOccurrences, ListTasks, ReadTaskStreaks } from "#queries/task-board";
 import { Command, Component, Mount, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Button } from "#components/ui/button";
 import { Alert } from "#components/ui/alert";
 import { Chips, MultiChips } from "#components/ui/chips";
@@ -153,6 +153,8 @@ const icons = [
 ] as const;
 
 type EditorHtml = Html.H<typeof TaskEditorMessage.Type>;
+
+const titleInput = Html.ref("TaskEditorTitle", "input");
 
 /**
  * Starts the editor in its title box. The sheet first focuses its close button,
@@ -379,6 +381,7 @@ const TaskEditorProps = Schema.Struct({
 
 const TaskEditorModel = Schema.Struct({
   title: Schema.String,
+  missingTitle: Schema.Boolean,
   icon: Schema.String,
   assignees: TaskDetails.fields.assignees,
   completion: TaskDetails.fields.completion,
@@ -449,6 +452,7 @@ export const TaskEditorNoDeps = Html.component({
     return {
       ...fields,
       opened: draftText(fields),
+      missingTitle: false,
       dateDraft: emptyDateDraft,
       asking: false,
       initialVersion: task?.version ?? null,
@@ -461,7 +465,8 @@ export const TaskEditorNoDeps = Html.component({
     };
   },
   update: {
-    UpdatedTitle: ($, { value }) => $.evolve({ title: value }),
+    UpdatedTitle: ($, { value }) =>
+      $.evolve({ title: value, missingTitle: $.model.missingTitle && value.trim() === "" }),
     PickedIcon: ($, { icon }) => $.evolve({ icon }),
     PickedAssignees: ($, { assignees }) => $.evolve({ assignees }),
     PickedCompletion: ($, { value }) => $.evolve({ completion: value }),
@@ -536,7 +541,11 @@ export const TaskEditorNoDeps = Html.component({
 
       if (conflictVersion !== null && task?.version === conflictVersion) return $.model;
 
-      if (title.trim() === "") return $.evolve({ error: "Enter a title." });
+      if (title.trim() === "")
+        return $.evolve({ missingTitle: true, error: null }).run(
+          HtmlCommand.focus(titleInput, () => Component.noop),
+        );
+
       const date = checkDate(scheduleDate(draft, $.model.dateDraft));
 
       if (draft.preset !== "custom" && date.value === undefined)
@@ -659,9 +668,11 @@ export const TaskEditorNoDeps = Html.component({
     const titleField = Field(h, {
       key: "title",
       label: "Title",
+      error: model.missingTitle ? "Enter a title." : undefined,
       control: (field) =>
         Input(h, {
           field,
+          ref: titleInput,
           value: title,
           required: true,
           readOnly: busy,

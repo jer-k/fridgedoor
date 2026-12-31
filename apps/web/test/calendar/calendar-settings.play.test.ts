@@ -115,7 +115,7 @@ it.effect(
 
       yield* play.expect(Locator.text("Current owner: Kit")).toExist();
       yield* play.expect(owner).toHaveText("Ada");
-      yield* play.expect(button("Save owner")).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(button("Save owner")).toBeDisabled();
       yield* play.click(button("Keep my selection on this version"));
       yield* play.expect(owner).toHaveText("Ada");
       server.answer(answered());
@@ -150,7 +150,7 @@ it.effect("keeps a removed owner selection visible and lets the user select No o
     yield* play.click(button("Save owner"));
 
     yield* play.expect(owner).toHaveText("Unavailable member");
-    yield* play.expect(button("Save owner")).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(button("Save owner")).toBeDisabled();
     yield* pick(play, owner, "No owner");
     server.answer(answered());
     yield* play.click(button("Save owner"));
@@ -184,7 +184,7 @@ it.effect("offers to close when another device already selected the same owner",
     yield* play.click(button("Save owner"));
 
     yield* play.expect(Locator.text("already has your selected owner")).toExist();
-    yield* play.expect(button("Save owner")).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(button("Save owner")).toBeDisabled();
     yield* play.expect(button("Keep my selection on this version")).toBeAbsent();
     yield* play.click(button("Close"));
     yield* play.expect(button("Save owner")).toBeAbsent();

@@ -5,8 +5,6 @@ const checked = /(?:^|\/)apps\/web\/(?:src\/|test\/.*\.cases\.ts$)/u;
 
 const librarySource = /(?:^|\/)apps\/web\/src\/components\/ui\//u;
 
-const libraryButtons = new Set(["Button", "IconButton", "LinkButton"]);
-
 const libraryDialogs = new Set(["Dialog", "Sheet"]);
 
 const kitDialogs = new Set(["AlertDialog", "Dialog", "Drawer"]);
@@ -475,7 +473,7 @@ export const dialogFooterButtonsRule = defineRule({
 
           const name = keyName(specifier.imported) ?? "";
 
-          if (library && libraryButtons.has(name)) buttons.add(specifier.local.name);
+          if (library && name === "Button") buttons.add(specifier.local.name);
 
           if (library && libraryDialogs.has(name)) dialogs.add(specifier.local.name);
 

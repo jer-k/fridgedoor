@@ -19,7 +19,7 @@
 .recipe-step-fields {
   display: grid;
   min-inline-size: 0;
-  gap: 0.9em;
+  gap: var(--fd-orchard-gap);
   margin: 0;
   padding: 0;
   border: 0;

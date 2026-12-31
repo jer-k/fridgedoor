@@ -31,6 +31,7 @@ const growing = {
 
 export interface RowOptions<M, R, E, N, Tag extends string, C extends ReadonlyArray<unknown>> {
   readonly children: C;
+  /** The space between children. Defaults to `small`. */
   readonly gap?: Gap | undefined;
   /** Use `baseline` for text of different sizes, and `start` beside text that wraps. Defaults to `center`. */
   readonly align?: RowAlign | undefined;
@@ -68,7 +69,7 @@ export const Row = <
 ): View.Element<M, NoInfer<R | View.Requirements<C[number]>>> => {
   const classes = [
     "flex list-none flex-row flex-wrap *:max-w-full",
-    gapClasses[options.gap ?? "medium"],
+    options.gap === undefined ? "gap-related" : gapClasses[options.gap],
     aligns[options.align ?? "center"],
     justifications[options.justify ?? "start"],
     options.grow !== undefined && growing[options.grow],

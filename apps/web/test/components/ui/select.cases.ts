@@ -6,10 +6,11 @@ import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Select } from "../../../src/components/ui/select.ts";
 import { Sheet } from "../../../src/components/ui/sheet.ts";
 import { Stack } from "../../../src/components/ui/stack.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const option = Schema.Struct({
   value: Schema.String,
@@ -18,7 +19,7 @@ const option = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
 });
 
-const exampleProps = Schema.Struct({
+export const selectExampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.NullOr(Schema.String),
   options: Schema.Array(option),
@@ -32,6 +33,9 @@ const exampleProps = Schema.Struct({
   layout: Schema.optional(Schema.Literals(["pair", "dialog", "sheet", "low", "edges"])),
 });
 
+const pairedFields =
+  "grid w-full max-w-xl grid-cols-[repeat(auto-fit,minmax(min(100%,9em),1fr))] gap-2";
+
 const second = Html.ref("SecondSelect", "button");
 
 const Message = UiSchema.TaggedEnum({
@@ -44,7 +48,7 @@ const Message = UiSchema.TaggedEnum({
 
 type Message = typeof Message.Type;
 
-type ExampleText = Omit<typeof exampleProps.Type, "narrow" | "rtl" | "layout">;
+type ExampleText = Omit<typeof selectExampleProps.Type, "narrow" | "rtl" | "layout">;
 
 const draw = (
   h: Html.H<Message>,
@@ -74,7 +78,7 @@ const draw = (
 /** Words that fill a dialog body, so a select can sit low in it. */
 const filler = (h: Html.H<Message>) =>
   Array.from({ length: 9 }, (_, index) =>
-    h.p.style({ margin: "0" }).children(`Step ${index + 1}: clear the counter and wipe it down.`),
+    h.p.class("m-0").children(`Step ${index + 1}: clear the counter and wipe it down.`),
   );
 
 const inDialog = (
@@ -114,7 +118,7 @@ const inSheet = (
 
 export const SelectExample = Html.component({
   name: "SelectExample",
-  props: exampleProps,
+  props: selectExampleProps,
   model: Schema.Struct({
     picked: Schema.Record(Schema.String, Schema.String),
     asked: Schema.Int,
@@ -146,10 +150,10 @@ export const SelectExample = Html.component({
     const body = () => {
       if (layout === "pair") {
         return h.div
-          .style({ display: "flex", gap: "0.5rem", maxInlineSize: "20rem" })
+          .class(pairedFields)
           .children(
-            h.div.style({ flex: "1", minInlineSize: "0" }).children(one("example")),
-            h.div.style({ flex: "1", minInlineSize: "0" }).children(one("second", "Then")),
+            h.div.class("min-w-0").children(one("example")),
+            h.div.class("min-w-0").children(one("second", "Then")),
           );
       }
 
@@ -165,30 +169,33 @@ export const SelectExample = Html.component({
       }
 
       if (layout === "edges") {
-        const corner = (set: string, place: Record<string, string>) =>
-          h.div
-            .key(set)
-            .style({ position: "fixed", inlineSize: "9rem", ...place })
-            .children(one(set, set));
+        const places = {
+          topStart: "top-0 start-0",
+          topEnd: "top-0 end-0",
+          bottomStart: "bottom-0 start-0",
+          bottomEnd: "bottom-0 end-0",
+        } as const;
+
+        const corner = (set: string, place: keyof typeof places) =>
+          h.div.key(set).class("fixed w-52 max-w-[48%]", places[place]).children(one(set, set));
 
         return h.div.children(
-          corner("Top start", { top: "0", insetInlineStart: "0" }),
-          corner("Top end", { top: "0", insetInlineEnd: "0" }),
-          corner("Bottom start", { bottom: "0", insetInlineStart: "0" }),
-          corner("Bottom end", { bottom: "0", insetInlineEnd: "0" }),
+          corner("Top start", "topStart"),
+          corner("Top end", "topEnd"),
+          corner("Bottom start", "bottomStart"),
+          corner("Bottom end", "bottomEnd"),
         );
       }
 
-      return h.div
-        .style({ maxInlineSize: h.props.narrow === true ? "20rem" : "none" })
-        .children(one("example"));
+      return h.div.class(h.props.narrow === true ? "max-w-80" : "").children(one("example"));
     };
 
-    const result = h.output(`Chosen: ${value ?? "nothing"}. Picks: ${asked}`);
+    const result = h.output(
+      layout === "edges" ? `Picks: ${asked}` : `Chosen: ${value ?? "nothing"}. Picks: ${asked}`,
+    );
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
+      .class("grid min-w-0 grid-cols-1 gap-5 p-4", layout === "edges" && "min-h-80 content-center")
       .attr("dir", h.props.rtl === true ? "rtl" : "ltr")
       .on("keydown", ({ key }) => (key === "F2" ? Message.ToggledOptions() : undefined))
       .children(
@@ -228,7 +235,7 @@ const owners = [
 const rewards = [
   { value: "park", label: "Trip to the park", detail: "5 stars" },
   { value: "film", label: "Film night", detail: "12 stars" },
-  { value: "cake", label: "Bake a cake", detail: "20 stars", disabled: true },
+  { value: "cake", label: "Bake a cake", detail: "20 stars · Need 8 more", disabled: true },
 ];
 
 const long = [
@@ -301,80 +308,114 @@ export const SelectShowcase = Html.component({
     ToggledOptions: ($) => $.model,
   },
   view: (h, { picks, open }) => {
-    const set = (name: string, text: ExampleText, width = "20rem") =>
+    const set = (name: string, text: ExampleText, wide = false) =>
       h.div
         .key(name)
-        .style({ inlineSize: "100%", maxInlineSize: width })
+        .class(wide ? "w-full max-w-160" : "w-full max-w-80")
         .children(draw(h, name, text, picks[name] ?? text.value));
+
+    const sample = (title: string, ...examples: ReadonlyArray<View.Input<Message, never>>) =>
+      h.div
+        .class(
+          "grid min-w-0 grid-cols-1 gap-3 rounded-control border border-solid border-line bg-surface p-4",
+        )
+        .children(h.p.class("m-0 text-caption text-muted").children(title), ...examples);
+
+    const wideSample = (title: string, ...examples: ReadonlyArray<View.Input<Message, never>>) =>
+      sample(title, ...examples).class("col-span-full");
+
+    const section = (title: string, ...examples: ReadonlyArray<View.Input<Message, never>>) =>
+      h.section
+        .class("grid min-w-0 grid-cols-1 gap-3")
+        .children(
+          Heading(h, { level: 2, size: "subtitle", children: [title] }),
+          h.div
+            .class(
+              "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] items-start gap-4",
+            )
+            .children(...examples),
+        );
 
     const { picked, placeholder, chooser, hint, invalid, disabled, optional, oneDisabled } =
       selectExamples;
 
-    const { disabledPicked, gone, long, unbroken, rtl, thirty: month, empty } = selectExamples;
+    const {
+      disabledPicked,
+      gone,
+      long,
+      unbroken,
+      rtl,
+      thirty: month,
+      empty,
+      timeZones,
+    } = selectExamples;
 
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(h, "Picked", set("picked", picked.props)),
-      ShowcaseRow(h, "Nothing picked", set("placeholder", placeholder.props)),
-      ShowcaseRow(h, "Own placeholder, with detail", set("chooser", chooser.props)),
-      ShowcaseRow(h, "Hint", set("hint", hint.props)),
-      ShowcaseRow(h, "Invalid", set("invalid", invalid.props)),
-      ShowcaseRow(h, "Disabled", set("disabled", disabled.props)),
-      ShowcaseRow(h, "Optional, with a choice of none", set("optional", optional.props)),
-      ShowcaseRow(h, "One option disabled", set("one-disabled", oneDisabled.props)),
-      ShowcaseRow(h, "Picked option disabled", set("disabled-picked", disabledPicked.props)),
-      ShowcaseRow(h, "Picked option gone", set("gone", gone.props)),
-      ShowcaseRow(h, "Long and unbroken", set("long", long.props), set("word", unbroken.props)),
-      ShowcaseRow(
-        h,
-        "Right to left",
-        h.div
-          .attr("dir", "rtl")
-          .style({ inlineSize: "100%" })
-          .children(set("rtl", { ...rtl.props, label: "חזרה" })),
+    return h.div.class("mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-6").children(
+      section(
+        "Values and guidance",
+        sample("Picked", set("picked", picked.props)),
+        sample("Nothing picked", set("placeholder", placeholder.props)),
+        sample("Reward details", set("chooser", chooser.props)),
+        sample("Hint", set("hint", hint.props)),
+        sample("Validation error", set("invalid", invalid.props)),
+        sample("Optional owner", set("optional", optional.props)),
       ),
-      ShowcaseRow(h, "Thirty options", set("thirty", month.props)),
-      ShowcaseRow(h, "No options", set("empty", empty.props)),
-      ShowcaseRow(
-        h,
-        "Wider than the list",
-        set("wide", { ...picked.props, label: "Every" }, "40rem"),
+      section(
+        "Availability",
+        sample("Disabled", set("disabled", disabled.props)),
+        sample("Disabled option", set("one-disabled", oneDisabled.props)),
+        sample("Disabled picked value", set("disabled-picked", disabledPicked.props)),
+        sample("Missing picked value", set("gone", gone.props)),
+        sample("No options", set("empty", empty.props)),
       ),
-      ShowcaseRow(
-        h,
-        "Two side by side",
-        h.div
-          .style({ display: "flex", gap: "0.5rem", inlineSize: "100%", maxInlineSize: "20rem" })
-          .children(
-            h.div
-              .style({ flex: "1", minInlineSize: "0" })
-              .children(set("first", { ...picked.props, label: "First" })),
-            h.div
-              .style({ flex: "1", minInlineSize: "0" })
-              .children(set("then", { ...placeholder.props, label: "Then" })),
-          ),
+      section(
+        "Content and direction",
+        sample("Long labels", set("long", long.props)),
+        sample("Unbroken word", set("word", unbroken.props)),
+        sample(
+          "Right to left",
+          h.div
+            .class("w-full")
+            .attr("dir", "rtl")
+            .children(set("rtl", { ...rtl.props, label: "חזרה" })),
+        ),
+        sample("Thirty options", set("thirty", month.props)),
+        sample("Time zones", set("time-zones", timeZones.props)),
+        wideSample("Wide field", set("wide", { ...picked.props, label: "Every" }, true)),
       ),
-      ShowcaseRow(
-        h,
-        "Inside a card",
-        Card(h, {
-          title: "Bin night",
-          headingLevel: 3,
-          children: [set("card", { ...picked.props, label: "Bins go out" })],
-        }),
-      ),
-      ShowcaseRow(
-        h,
-        "In a dialog and a sheet",
-        inDialog(h, open === "dialog", "dialog", "Edit bin night", [
-          set("dialog", { ...picked.props, label: "Bin repeat" }),
-        ]),
-        inSheet(h, open === "sheet", "sheet", "Bin night details", [
-          set("sheet", { ...picked.props, label: "Sheet repeat" }),
-        ]),
-        inDialog(h, open === "low", "low", "Kitchen reset", [
-          ...filler(h),
-          set("low", { ...month.props, label: "Reset day" }),
-        ]),
+      section(
+        "In context",
+        sample(
+          "Side by side",
+          h.div
+            .class(pairedFields)
+            .children(
+              h.div.class("min-w-0").children(set("first", { ...picked.props, label: "First" })),
+              h.div.class("min-w-0").children(set("then", { ...placeholder.props, label: "Then" })),
+            ),
+        ),
+        sample(
+          "Inside a card",
+          Card(h, {
+            title: "Bin night",
+            headingLevel: 3,
+            children: [set("card", { ...picked.props, label: "Bins go out" })],
+          }),
+        ),
+        sample(
+          "Inside a dialog",
+          h.div
+            .class("flex flex-wrap gap-3")
+            .children(
+              inDialog(h, open === "dialog", "dialog", "Edit bin night", [
+                set("dialog", { ...picked.props, label: "Bin repeat" }),
+              ]),
+              inDialog(h, open === "low", "low", "Kitchen reset", [
+                ...filler(h),
+                set("low", { ...month.props, label: "Reset day" }),
+              ]),
+            ),
+        ),
       ),
     );
   },

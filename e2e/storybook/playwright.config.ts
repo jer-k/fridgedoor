@@ -5,7 +5,7 @@ const port = 6184;
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-  testMatch: "accessibility.ts",
+  testMatch: ["accessibility.ts", "guides.ts"],
   fullyParallel: true,
   workers: 4,
   reporter: [

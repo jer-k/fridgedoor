@@ -2,19 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--fd-orchard-gap);
-  max-inline-size: 65rem;
-  margin-inline: auto;
-  padding-block-start: clamp(0.75rem, 2vw, 2rem);
   color: var(--fd-orchard-ink);
-}
-
-.calendar-page[data-density="standard"][data-calendar-view="week"] {
-  max-inline-size: 70rem;
-}
-
-.calendar-page[data-density="wall"] {
-  max-inline-size: 88rem;
-  padding-block-start: 0;
 }
 
 @media (max-width: 24rem) {
@@ -25,7 +13,8 @@
 
 .calendar-page h1 {
   margin: 0;
-  font: 560 clamp(2.25rem, 1.65rem + 3vw, 3.75rem) / 1.08 var(--fd-orchard-heading-font);
+  overflow-wrap: anywhere;
+  font: 560 var(--fd-ui-text-title) / 1.08 var(--fd-orchard-heading-font);
   letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
@@ -45,7 +34,7 @@
   box-shadow: none;
 
   @media (width < 26rem) {
-    --fd-mini-month-target: var(--fd-orchard-touch-target);
+    --fd-calendar-min-target-size: var(--fd-orchard-touch-target);
   }
 }
 

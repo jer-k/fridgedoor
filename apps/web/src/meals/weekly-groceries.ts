@@ -7,9 +7,7 @@ import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
 import { Grid } from "#components/ui/grid";
 import { Heading } from "#components/ui/heading";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronLeft } from "#components/ui/icons/chevron-left";
-import { LinkButton } from "#components/ui/link-button";
 import { Row } from "#components/ui/row";
 import { Separator } from "#components/ui/separator";
 import { Stack } from "#components/ui/stack";
@@ -331,7 +329,7 @@ const GuardWeeklyPress = Mount.makeStream(
         const options = { capture: true, signal: listening.signal };
 
         const enabled = () =>
-          wrapper.querySelector("button")?.getAttribute("aria-disabled") !== "true";
+          wrapper.querySelector("button")?.matches(':enabled:not([aria-disabled="true"])') === true;
 
         const onButton = (event: Event) => {
           const button = wrapper.querySelector("button");
@@ -954,6 +952,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const confirming = Phase.guards.Confirming(phase);
     const problem = editing || confirming ? reviewProblem(model, h.queries) : null;
     const ready = online && latest !== undefined;
+    const checking = online && readWaiting(h.queries.week);
     const listName = observed?.destination.name ?? "";
     const priorDestination = observed !== null && observed.destination.id !== listId;
     const destinations = Option.getOrElse(AsyncResult.value(h.queries.lists), () => []);
@@ -977,6 +976,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
           label: "Try again",
           accessibleLabel: "Try again to review the selection",
           variant: "primary",
+          pending: checking && choices.selectedIds.length > 0,
           disabled: !ready || choices.selectedIds.length === 0,
           onPress: Message.ClickedReview(),
         });
@@ -988,14 +988,16 @@ export const WeeklyGroceriesNoDeps = Html.component({
             label: "Try again",
             accessibleLabel: "Try again to load weekly groceries",
             variant: "primary",
-            disabled: !online || readWaiting(h.queries.week) || readWaiting(h.queries.lists),
+            pending: checking || (online && readWaiting(h.queries.lists)),
+            disabled: !online,
             onPress: Message.ClickedReload(),
           })
         : Button(h, {
             key: "primary",
             label: "Load latest review",
             variant: "primary",
-            disabled: !online || latest === undefined,
+            pending: checking,
+            disabled: !ready,
             onPress: Message.ClickedLatest(),
           });
     };
@@ -1018,7 +1020,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
           accessibleLabel:
             preparing && phase.retry ? "Try again to review the selection" : "Review selection",
           variant: "primary",
-          disabled: preparing || choices.selectedIds.length === 0 || !ready,
+          pending: preparing || (checking && choices.selectedIds.length > 0),
+          disabled: choices.selectedIds.length === 0 || !ready,
           onPress: Message.ClickedReview(),
         });
 
@@ -1030,6 +1033,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
           key: "add",
           label: `Add ${countLabel(phase.payload.selectedIds.length, "item")}`,
           variant: "primary",
+          pending: checking,
           disabled: !ready,
           onPress: Message.ClickedSend(),
         });
@@ -1181,7 +1185,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
         onPress: Message.ClearedSelection(),
       });
 
-      const openLists = LinkButton(h, {
+      const openLists = Button(h, {
         label: "Lists",
         href: AppRoute.Lists.href({
           search: { density: density === "wall" ? "wall" : undefined, view },
@@ -1236,7 +1240,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const confirmation = () => {
       if (!confirming || observed === null) return false;
 
-      const back = IconButton(h, {
+      const back = Button(h, {
+        iconOnly: true,
         label: "Back to ingredients",
         icon: chevronLeft,
         onPress: Message.ClickedBack(),
@@ -1286,7 +1291,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
           open: false,
           title: "Weekly groceries",
           triggerId,
-          keepOpenOnOutsidePress: true,
           focusTitle: true,
           onClose: Message.Closed(),
           children: [],
@@ -1342,7 +1346,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
         title: "Weekly groceries",
         description: editing ? calendarPeriodLabel(start, 7, locale) : undefined,
         triggerId,
-        keepOpenOnOutsidePress: true,
         focusTitle: true,
         onClose: Message.Closed(),
         children: [

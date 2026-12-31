@@ -1,4 +1,4 @@
-const disabledSelector = '[aria-disabled="true"]';
+const disabledSelector = ':disabled, [aria-disabled="true"]';
 
 /**
  * Catch activation before Effect UI's delegated root capture listener.
@@ -32,7 +32,7 @@ export function guardConfirmationPress(
   const disabled = new MutationObserver(reset);
   disabled.observe(button, {
     attributes: true,
-    attributeFilter: ["aria-disabled"],
+    attributeFilter: ["disabled", "aria-disabled"],
     subtree: true,
   });
   signal.addEventListener("abort", () => disabled.disconnect(), { once: true });

@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Card } from "./ui/card.ts";
 import { plus } from "./ui/icons/plus.ts";
-import { LinkButton } from "./ui/link-button.ts";
+import { Button } from "./ui/button.ts";
 import { Row } from "./ui/row.ts";
 import { Text } from "./ui/text.ts";
 
@@ -18,7 +18,7 @@ export const FirstRunNoDeps = Html.component({
   init: () => ({}),
   update: {},
   view: (h) => {
-    const link = LinkButton(h, {
+    const link = Button(h, {
       label: "Add",
       accessibleLabel: "Add household members",
       icon: plus,

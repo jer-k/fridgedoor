@@ -9,16 +9,16 @@ import { Field } from "../../../src/components/ui/field.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { Textarea } from "../../../src/components/ui/textarea.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./textarea.cases.css";
 
 const Message = UiSchema.TaggedEnum({
   UpdatedValue: { value: Schema.String },
   UpdatedTitle: { value: Schema.String },
   OpenedDialog: {},
   ClosedDialog: {},
+  SubmittedNotes: {},
 });
 
-const exampleProps = Schema.Struct({
+export const textareaExampleProps = Schema.Struct({
   label: Schema.String,
   value: Schema.optional(Schema.String),
   placeholder: Schema.optional(Schema.String),
@@ -37,20 +37,22 @@ const exampleProps = Schema.Struct({
 
 export const TextareaExample = Html.component({
   name: "TextareaExample",
-  props: exampleProps,
+  props: textareaExampleProps,
   model: Schema.Struct({
     typed: Schema.NullOr(Schema.String),
+    saved: Schema.NullOr(Schema.String),
     title: Schema.String,
     open: Schema.Boolean,
   }),
   message: Message,
 }).make({
-  init: () => ({ typed: null, title: "", open: false }),
+  init: () => ({ typed: null, saved: null, title: "", open: false }),
   update: {
     UpdatedValue: ($, { value }) => $.evolve({ typed: value }),
     UpdatedTitle: ($, { value }) => $.evolve({ title: value }),
     OpenedDialog: ($) => $.evolve({ open: true }),
-    ClosedDialog: ($) => $.evolve({ open: false }),
+    ClosedDialog: ($) => $.evolve({ open: false, typed: $.model.saved }),
+    SubmittedNotes: ($) => $.evolve({ open: false, saved: $.model.typed }),
   },
   view: (h, model) => {
     const { label, hint, error, optional, disabled, narrow, pair, dialog } = h.props;
@@ -93,10 +95,10 @@ export const TextareaExample = Html.component({
           open: model.open,
           onOpen: Message.OpenedDialog(),
           onClose: Message.ClosedDialog(),
-          onSubmit: Message.ClosedDialog(),
+          onSubmit: Message.SubmittedNotes(),
           trigger: (part) => Button(h, { label: "Edit recipe notes", part }),
           title: "Recipe notes",
-          children: [title, box],
+          children: [box],
           actions: (close) => [
             Button(h, { key: "cancel", label: "Cancel", part: close }),
             Button(h, { key: "save", label: "Save notes", variant: "primary", type: "submit" }),
@@ -106,7 +108,7 @@ export const TextareaExample = Html.component({
     }
 
     if (pair === true) {
-      return h.div.class("fd-textarea-cases__pair").children(title, box);
+      return h.div.class("grid gap-3").children(title, box);
     }
 
     return h.div.class(narrow === true ? "fd-showcase-narrow" : "").children(box);
@@ -161,11 +163,20 @@ const groceries = [
 export const textareaExamples = {
   empty: { props: notes },
   filled: { props: filled },
-  hint: { props: { ...filled, hint: "Shown on the wall" } },
-  error: { props: { ...notes, error: "Write a note first" } },
-  disabled: { props: { ...filled, disabled: true } },
+  hint: { props: { ...filled, label: "Wall note", hint: "Shown on the wall" } },
+  error: { props: { ...notes, label: "Missing note", error: "Write a note first" } },
+  disabled: { props: { ...filled, label: "Unavailable note", disabled: true } },
   readOnly: { props: { ...filled, label: "Items from removed list", readOnly: true } },
-  optional: { props: { ...notes, optional: true } },
+  optional: { props: { ...notes, label: "Family note", optional: true } },
+  required: { props: { ...notes, label: "Required note", required: true } },
+  limited: {
+    props: {
+      ...notes,
+      label: "Short note",
+      value: "Bring towels",
+      maxLength: 24,
+    },
+  },
   oneRow: { props: { ...notes, label: "Cooking step", rows: 1 } },
   grown: {
     props: {
@@ -175,7 +186,7 @@ export const textareaExamples = {
     },
   },
   long: { props: { label: "Method", value: long } },
-  pasted: { props: { label: "Add items", value: groceries, rows: 2 } },
+  pasted: { props: { label: "Pasted items", value: groceries, rows: 2 } },
   unbroken: {
     props: {
       label: "Recipe link",
@@ -202,7 +213,7 @@ export const TextareaShowcase = Html.component({
     const show = (key: keyof typeof textareaExamples) =>
       h.div
         .key(key)
-        .class("fd-textarea-cases__cell")
+        .class("box-border w-80 max-w-full min-w-0 self-start")
         .children(TextareaExample(h, { key, props: textareaExamples[key].props }));
 
     return h.div.class("fd-showcase").children(
@@ -214,19 +225,22 @@ export const TextareaShowcase = Html.component({
         show("disabled"),
         show("readOnly"),
         show("optional"),
+        show("required"),
+        show("limited"),
         show("oneRow"),
       ),
       ShowcaseRow(
         h,
-        "Long text and right to left",
+        "Growth, scrolling and direction",
         show("grown"),
+        show("pasted"),
         show("unbroken"),
         show("rightToLeft"),
       ),
       ShowcaseRow(
         h,
         "In a card and a dialog",
-        h.div.class("fd-textarea-cases__cell").children(
+        h.div.class("box-border w-80 max-w-full min-w-0 self-start").children(
           Card(h, {
             title: "Leave a note",
             headingLevel: 3,

@@ -4,10 +4,8 @@ import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronLeft } from "#components/ui/icons/chevron-left";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
-import { LinkButton } from "#components/ui/link-button";
 import { List, ListRow } from "#components/ui/list-row";
 import { Row } from "#components/ui/row";
 import { Select } from "#components/ui/select";
@@ -314,7 +312,8 @@ function problem(h: Html.H<typeof Message.Type>, message: string) {
 }
 
 function readFailure(h: Html.H<typeof Message.Type>, noun: string) {
-  const retry = IconButton(h, {
+  const retry = Button(h, {
+    iconOnly: true,
     label: `Try again to load ${noun}`,
     icon: refreshCw,
     onPress: Message.ClickedRefresh(),
@@ -365,7 +364,8 @@ function picking(
   }
 
   if (meal.value.version !== model.version) {
-    const latest = IconButton(h, {
+    const latest = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       label: "Load latest ingredients",
       disabled: meal.waiting,
@@ -385,7 +385,7 @@ function picking(
   }
 
   if (lists.value.length === 0) {
-    const open = LinkButton(h, {
+    const open = Button(h, {
       label: "Open Lists",
       href: AppRoute.Lists.href({
         search: { view: props.view, density: props.density === "wall" ? "wall" : undefined },
@@ -507,7 +507,8 @@ function reviewing(
     Option.contains(AsyncResult.error(reads.meal), "unavailable") ||
     Option.contains(AsyncResult.error(reads.destination), "unavailable");
 
-  const back = IconButton(h, {
+  const back = Button(h, {
+    iconOnly: true,
     icon: chevronLeft,
     label: "Back to ingredients",
     ref: BackButton,
@@ -787,7 +788,6 @@ export const IngredientReviewNoDeps = Html.component({
         ? h.queries.meal.value.name
         : initialMeal.name,
       triggerId: triggerId ?? null,
-      keepOpenOnOutsidePress: true,
       onClose: Message.ClosedDialog(),
       children: [
         content,

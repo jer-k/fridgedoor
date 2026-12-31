@@ -1,10 +1,11 @@
+import { maxRewardStarCost } from "@fridgedoor/domain/rewards";
 import { area } from "../endpoint-tool.ts";
 
 const reward = area("rewards");
 
 const details = {
   name: "Display name of 1 to 120 characters with no leading or trailing whitespace.",
-  starCost: "Positive whole number of stars required to redeem the reward.",
+  starCost: `Whole number of stars required to redeem the reward, from 1 to ${maxRewardStarCost}.`,
 };
 
 const rewardId = "Reward ID from rewards_list.";

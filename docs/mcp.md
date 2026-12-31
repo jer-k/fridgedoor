@@ -148,6 +148,9 @@ original household-wide request ID and every argument, including array order. Af
 stale review, start fresh with empty pantry exclusions and confirm each
 omission and selection again. [Weekly groceries](meal-groceries.md#review-a-week-over-http)
 
+`rewards_create` and `rewards_update` accept whole star costs from 1 to 999.
+Older prices remain valid for redemption and history.
+
 For `rewards_redeem`, get explicit confirmation of the reviewed member,
 reward and cost before spending stars. Retry an unknown outcome with the
 original UUID and all arguments. If the review changed, read the reward and

@@ -5,6 +5,9 @@ import {
   type MiniMonthEvents,
   type MiniMonthProps,
 } from "@fridgedoor/calendar/ui/mini-month";
+import { Icon, type IconGlyph } from "#components/ui/icon";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import "./mini-month.css";
 
 export { MiniMonthEvents, MiniMonthProps } from "@fridgedoor/calendar/ui/mini-month";
@@ -23,15 +26,15 @@ export const MiniMonth = <M>(
   CalendarMiniMonth(h, {
     ...options,
     view: (miniMonth) => {
-      const chevron = (glyph: string) =>
-        h.span.class("fd-mini-month__chevron").attr("aria-hidden", "true").children(glyph);
+      const chevron = (icon: IconGlyph) =>
+        h.span.class("fd-mini-month__chevron").children(Icon(h, { icon, size: 1.25 }));
 
       const header = h.header
         .class("fd-mini-month__header")
         .children(
-          miniMonth.previous(h.button).children(chevron("‹")),
+          miniMonth.previous(h.button).children(chevron(chevronLeft)),
           miniMonth.heading(h[`h${headingLevel}`]).children(miniMonth.title),
-          miniMonth.next(h.button).children(chevron("›")),
+          miniMonth.next(h.button).children(chevron(chevronRight)),
         );
 
       const weekdays = miniMonth.weekdays.map(({ weekdayHeader, short }) =>

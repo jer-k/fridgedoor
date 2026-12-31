@@ -262,7 +262,7 @@ it.effect("requires a new review after another device changes the selected list 
         ],
       };
       yield* changed;
-      yield* play.expect(button("Add 5 to list")).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(button("Add 5 to list")).toBeDisabled();
       yield* play.click(button("Back to ingredients"));
       yield* play.expect(nthCheckbox("4 limes", 0)).toBeDisabled();
       yield* play.expect(Locator.text("Already on the list")).toExist();

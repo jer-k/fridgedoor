@@ -14,8 +14,8 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
+import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
-import { IconButton } from "#components/ui/icon-button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { pencil } from "#components/ui/icons/pencil";
 import { Row } from "#components/ui/row";
@@ -31,7 +31,7 @@ import { ShoppingAisles } from "./shopping-aisles.ts";
 
 export function EmptyLists<M>(h: Html.H<M>, nested = false) {
   const message = [
-    h.h2("No lists yet"),
+    Heading(h, { level: 2, size: "subtitle", children: ["No lists yet"] }),
     Text(h, {
       tone: "muted",
       children: ["Create a list for groceries, errands, or anything you share."],
@@ -587,7 +587,8 @@ export const SharedListPanelNoDeps = Html.component({
         });
       });
 
-    const retryList = IconButton(h, {
+    const retryList = Button(h, {
+      iconOnly: true,
       icon: refreshCw,
       label: "Try again to load this list",
       ref: RetryListButton,
@@ -603,7 +604,8 @@ export const SharedListPanelNoDeps = Html.component({
 
     const renameButton =
       list &&
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         icon: pencil,
         label: "Rename list",
         ref: RenameButton,
@@ -686,7 +688,7 @@ export const SharedListPanelNoDeps = Html.component({
             ref: ItemsInput,
             value: text,
             rows: 2,
-            placeholder: "Type or paste one item per line",
+            placeholder: "One item per line",
             readOnly: adding || retry !== null,
             onInput: (value) => Message.UpdatedItems({ text: value }),
           }),
@@ -723,6 +725,8 @@ export const SharedListPanelNoDeps = Html.component({
 
     const itemFailure = itemError && Alert(h, { tone: "danger", live: true, message: itemError });
 
+    const pendingItems = pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : []));
+
     const content = [
       ...removedDrafts,
       AsyncResult.isInitial(result)
@@ -732,9 +736,12 @@ export const SharedListPanelNoDeps = Html.component({
       !empty && AsyncResult.isFailure(result) ? listFailure : null,
       list &&
         Row(h, {
-          justify: "between",
+          grow: "first",
           element: h.header,
-          children: [h.h2(list.name), rename === null && renameButton],
+          children: [
+            Heading(h, { level: 2, size: "subtitle", children: [list.name] }),
+            rename === null && renameButton,
+          ],
         }),
       renameForm(),
       addForm(),
@@ -744,7 +751,7 @@ export const SharedListPanelNoDeps = Html.component({
           listId,
           availableIds: h.props.availableIds,
           visible: list !== undefined,
-          pendingItems: pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : [])),
+          pendingItems,
         },
         slots: {
           flat:
@@ -756,7 +763,7 @@ export const SharedListPanelNoDeps = Html.component({
                   listId,
                   "Items",
                   list.items,
-                  (id) => !fresh || pending.some((slot) => sameSlot(slot, listId, id)),
+                  { checkable: fresh, pendingItems },
                   (item) => Message.ClickedItem({ listId, item }),
                 )),
         },

@@ -213,7 +213,7 @@ test.describe("Shared lists", () => {
       await firstPear.press("Space");
       await expect(rows).toHaveText(["Oats", "Pears", "Pears"]);
       await expect(rows.last()).toBeChecked();
-      await expect(rows.last()).toBeFocused();
+      await expect(rows.last()).toBeEnabled();
 
       const wallRows = wallPage
         .getByRole("list", { name: "Items", exact: true })
@@ -432,6 +432,12 @@ test.describe("Meals planner", () => {
     const slot = dinnerSlot(page);
     const add = slot.getByRole("button", { name: /Add dinner/ });
     const dialog = page.getByRole("dialog", { name: `Dinner for ${label}` });
+    const empty = (await slot.getByText("No dinner planned").boundingBox())!;
+    const action = (await add.boundingBox())!;
+
+    expect(empty.x + empty.width).toBeLessThan(action.x);
+    expect(action.y + action.height / 2).toBeGreaterThanOrEqual(empty.y);
+    expect(action.y + action.height / 2).toBeLessThanOrEqual(empty.y + empty.height);
 
     await add.press("Enter");
     const input = dialog.getByRole("textbox", { name: "Dinner name" });
@@ -442,7 +448,10 @@ test.describe("Meals planner", () => {
     await expect(slot.getByText("Leftovers", { exact: true })).toBeVisible();
 
     const edit = slot.getByRole("button", { name: /Edit dinner/ });
+    const planned = (await slot.getByText("Leftovers", { exact: true }).boundingBox())!;
 
+    expect(planned.x).toBeCloseTo(empty.x, 0);
+    expect(planned.y + planned.height).toBeLessThan((await edit.boundingBox())!.y);
     await edit.press("Enter");
     await expect(input).toHaveValue("Leftovers");
 
@@ -1005,6 +1014,7 @@ test.describe("Meals planner", () => {
 
     await page.touchscreen.tap(...point);
     await expect(nameField).toBeVisible();
+    await settledSheet(editor);
     await page.touchscreen.tap(...point);
     await editor.getByRole("button", { name: "Cancel" }).tap({ trial: true });
     await expect(editor).toBeVisible();
@@ -1151,13 +1161,7 @@ test.describe("Meals planner", () => {
     const save = editor.getByRole("button", { name: "Save meal" });
     const steps = editor.getByRole("group", { name: "Cooking steps (optional)" });
 
-    const stepGapInEm = await steps.evaluate((fieldset) => {
-      const { rowGap, fontSize } = getComputedStyle(fieldset);
-
-      return Number.parseFloat(rowGap) / Number.parseFloat(fontSize);
-    });
-
-    expect(stepGapInEm).toBeCloseTo(0.9);
+    await expect(steps).toHaveCSS("row-gap", "16px");
     await nameField.fill("My draft");
     await nameField.focus();
     await peerEdit("Skillet tacos", 6);
@@ -1412,11 +1416,7 @@ test.describe("Today dashboard", () => {
     expect(
       Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
     ).toBeLessThan(1);
-    expect(
-      await ada.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
-      ),
-    ).toBeGreaterThan(10);
+    await expect(ada).toHaveCSS("padding-inline-end", "10px");
     await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
     await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(
       "border-top-width",
@@ -1740,7 +1740,8 @@ test.describe("Today dashboard", () => {
 
         const idleBlocker = page.locator(".today-dashboard[data-prevent-idle]");
         await expect(idleBlocker).toHaveCount(1);
-        await expect(check).toHaveAccessibleName(/, Saving…$/u);
+        await expect(check).toBeDisabled();
+        await expect(check).toHaveAccessibleDescription("Saving…");
 
         if (recovery === "repeated live updates") {
           for (const id of ["bea", "pat"]) {
@@ -1758,7 +1759,7 @@ test.describe("Today dashboard", () => {
 
           await expect(idleBlocker).toHaveCount(0);
           await expect(check).toBeDisabled();
-          await expect(check).not.toHaveAccessibleName(/, Saving…$/u);
+          await expect(check).not.toHaveAccessibleDescription("Saving…");
           await expect(chores.getByRole("alert")).toContainText("Chore saved");
           await check.press("Space");
           expect(writes).toBe(1);
@@ -1989,7 +1990,11 @@ test("sets up a household, assigns the first task, completes it and undoes it", 
   await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).tap();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person${density}`);
   await expect(page.getByText("Add your first task", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add first task" }).tap();
+  const first = page.getByRole("button", { name: "Add first task", exact: true });
+  const add = page.getByRole("button", { name: "Add task", exact: true });
+
+  await expect(add).toHaveCount(0);
+  await first.tap();
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await settledSheet(drawer);
   await drawer.getByRole("textbox", { name: "Title" }).fill("Feed the cat");
@@ -1999,6 +2004,9 @@ test("sets up a household, assigns the first task, completes it and undoes it", 
   await expectNoPageOverflow(page);
   await drawer.getByRole("button", { name: "Save task" }).tap();
   await expect(drawer).toHaveCount(0);
+
+  await expect(add).toBeEnabled();
+  await expect(first).toHaveCount(0);
 
   const done = page.getByRole("checkbox", { name: "Mark Feed the cat done for Robin" });
   const undo = page.getByRole("checkbox", { name: "Undo Feed the cat for Robin" });
@@ -2081,7 +2089,12 @@ test("switching custom colors keeps member and calendar actions in place @fixed-
 test("renames, recolours and removes a household member", async ({ page, emptyHousehold }) => {
   await page.goto(`${emptyHousehold}/settings`);
   await addMember(page, "Kit", "Clay");
-  await page.getByRole("button", { name: "Edit Kit" }).tap();
+  const edit = page.getByRole("button", { name: "Edit Kit" });
+  const add = page.getByRole("button", { name: "Add member" });
+  const addBottom = await add.evaluate((button) => button.getBoundingClientRect().bottom);
+  const editTop = await edit.evaluate((button) => button.getBoundingClientRect().top);
+  expect(editTop - addBottom).toBeGreaterThanOrEqual(8);
+  await edit.tap();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Katherine");
   await page.getByRole("radio", { name: "Mint", exact: true }).tap();
   await page.getByRole("button", { name: "Save member" }).tap();
@@ -2388,6 +2401,8 @@ test.describe("Calendar Agenda route", () => {
     await expect(jump).toBeEnabled();
     await jump.press("Enter");
     await expect(selectedDay).toBeFocused();
+    const month = picker.getByRole("grid", { name: "December 2027" });
+    await expect(month).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("PageDown");
     await expect(picker.getByRole("grid", { name: "January 2028" })).toBeVisible();
     await expect(page).toHaveURL(firstUrl);

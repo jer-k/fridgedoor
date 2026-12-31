@@ -3,13 +3,19 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { ColorPicker } from "../../../src/components/ui/color-picker.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({ PickedColor: { key: Schema.String, value: Schema.String } });
 
+export const colorPickerExampleProps = Schema.Struct({
+  value: Schema.String,
+  disabled: Schema.optional(Schema.Boolean),
+});
+
 export const ColorPickerExample = Html.component({
   name: "ColorPickerExample",
-  props: Schema.Struct({ value: Schema.String, disabled: Schema.optional(Schema.Boolean) }),
+  props: colorPickerExampleProps,
   model: Schema.NullOr(Schema.String),
   message: Message,
 }).make({
@@ -39,21 +45,33 @@ export const ColorPickerShowcase = Html.component({
 }).make({
   init: () => ({}),
   update: { PickedColor: ($, { key, value }) => ({ ...$.model, [key]: value }) },
-  view: (h, picks) =>
-    h.div.class("fd-showcase").children(
-      ...Object.entries(colorPickerExamples).map(([key, { props }]) =>
-        ShowcaseRow(
-          h,
-          key,
+  view: (h, picks) => {
+    const show = (key: keyof typeof colorPickerExamples, heading: string) => {
+      const props = colorPickerExamples[key].props;
+
+      return h.section
+        .key(key)
+        .attr("aria-label", heading)
+        .class("grid min-w-0 gap-2")
+        .children(
+          Heading(h, { level: 3, children: [heading] }),
           ColorPicker(h, {
             key,
             ...props,
             value: picks[key] ?? props.value,
             onSelect: (value) => Message.PickedColor({ key, value }),
           }),
-        ),
-      ),
-    ),
+        );
+    };
+
+    return h.div
+      .class("mx-auto grid w-full min-w-0 max-w-5xl gap-5")
+      .children(
+        show("forest", "Palette color"),
+        show("custom", "Custom color"),
+        show("disabled", "Disabled"),
+      );
+  },
 });
 
 export const showcase: Showcase = {

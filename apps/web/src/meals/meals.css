@@ -1,10 +1,7 @@
 .meals-page {
   container-type: inline-size;
   display: grid;
-  gap: clamp(1rem, 2.5vi, 2rem);
-  max-inline-size: 100rem;
-  margin-inline: auto;
-  padding-block-start: clamp(1rem, 3dvh, 2.5rem);
+  gap: var(--fd-orchard-gap);
   font-size: var(--fd-orchard-text-size);
 }
 
@@ -24,10 +21,13 @@
 .meals-week {
   display: grid;
   grid-template-columns: fit-content(46%) minmax(0, 1fr) auto;
-  gap: 0.5rem;
+  column-gap: var(--fd-orchard-gap);
   margin: 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
 }
 
 .meals-day {
@@ -35,15 +35,35 @@
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-  padding: clamp(0.5rem, 1vi, 1rem);
-  background: var(--fd-orchard-surface);
+  padding: var(--fd-orchard-gap) calc(4 * var(--fd-ui-spacing));
+}
+
+.meals-day + .meals-day {
+  border-block-start: 1px solid var(--fd-orchard-line);
+}
+
+.meals-day:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.meals-day:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
 }
 
 .meals-day[data-highlighted] {
-  border-color: var(--fd-orchard-accent);
+  position: relative;
   background: var(--fd-orchard-accent-surface);
+}
+
+.meals-day[data-highlighted]::before {
+  position: absolute;
+  inset-block: var(--fd-orchard-gap);
+  inset-inline-start: 0;
+  border-inline-start: var(--fd-ui-spacing) solid var(--fd-orchard-accent);
+  border-radius: var(--fd-ui-spacing);
+  content: "";
 }
 
 .meals-loading-title {
@@ -62,26 +82,42 @@
 
 .meals-day-actions {
   display: flex;
+  max-inline-size: 100%;
   min-block-size: var(--fd-orchard-target-size);
+  min-inline-size: var(--fd-orchard-target-size);
   align-items: center;
-  gap: 0.5rem;
-  min-inline-size: 0;
+  gap: calc(2 * var(--fd-ui-spacing));
   justify-self: end;
 }
 
 @container (width < 31em) {
-  .meals-day {
-    row-gap: 0.5rem;
+  .meals-day[data-planned] {
+    row-gap: calc(2 * var(--fd-ui-spacing));
     align-items: start;
   }
 
-  .meals-day-actions {
+  .meals-day[data-planned] .meals-day-actions {
     grid-column: 1 / -1;
   }
 }
 
-@container (width < 12em) {
+@container (17em <= width < 31em) {
+  .meals-day[data-planned] .meals-dinner {
+    grid-column: 2 / -1;
+  }
+}
+
+@container (width < 17em) {
   .meals-week {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meals-day {
+    row-gap: calc(2 * var(--fd-ui-spacing));
+  }
+
+  .meals-day-actions {
+    flex-wrap: wrap;
+    justify-content: end;
   }
 }

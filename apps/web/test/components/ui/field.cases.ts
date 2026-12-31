@@ -4,13 +4,13 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Checkbox, CheckboxGroup } from "../../../src/components/ui/checkbox.ts";
 import { Field, type FieldText } from "../../../src/components/ui/field.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { Input } from "../../../src/components/ui/input.ts";
 import { RadioCards } from "../../../src/components/ui/radio-cards.ts";
 import { Select } from "../../../src/components/ui/select.ts";
 import { Switch } from "../../../src/components/ui/switch.ts";
 import { Textarea } from "../../../src/components/ui/textarea.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./field.cases.css";
+import type { Showcase } from "./showcase.ts";
 
 const Message = UiSchema.TaggedEnum({
   UpdatedName: { value: Schema.String },
@@ -97,7 +97,7 @@ const draw = (
       key,
       kind: "group",
       control: (group) =>
-        group.group(h.div.class("fd-field-fixture__pair")).children(
+        group.group(h.div.class("grid min-w-0 grid-cols-2 gap-3")).children(
           Field(h, {
             key: "first",
             label: "First name",
@@ -145,6 +145,7 @@ const draw = (
       control: (field) =>
         CheckboxGroup(h, {
           field,
+          layout: "inline",
           value: values.days,
           options: days,
           onChange: (value) => Message.UpdatedDays({ value }),
@@ -210,7 +211,7 @@ const draw = (
   });
 };
 
-const exampleProps = Schema.Struct({
+export const fieldExampleProps = Schema.Struct({
   fixture: Schema.Literals(fixtures),
   label: Schema.String,
   hint: Schema.optional(Schema.String),
@@ -222,16 +223,28 @@ const exampleProps = Schema.Struct({
   narrow: Schema.optional(Schema.Boolean),
   pair: Schema.optional(Schema.Boolean),
   stacked: Schema.optional(Schema.Boolean),
+  embedded: Schema.optional(Schema.Boolean),
+  initialName: Schema.optional(Schema.String),
+  initialCook: Schema.optional(Schema.NullOr(Schema.String)),
+  initialRepeat: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 export const FieldExample = Html.component({
   name: "FieldExample",
-  props: exampleProps,
+  props: fieldExampleProps,
   model,
   message: Message,
 }).make({
-  init: ({ props }) =>
-    props.fixture === "shared" ? { ...init(), name: "Kit", notes: "Sam" } : init(),
+  init: ({ props }) => {
+    const initial = props.fixture === "shared" ? { ...init(), name: "Kit", notes: "Sam" } : init();
+
+    return {
+      ...initial,
+      name: props.initialName ?? initial.name,
+      cook: props.initialCook === undefined ? initial.cook : props.initialCook,
+      repeat: props.initialRepeat === undefined ? initial.repeat : props.initialRepeat,
+    };
+  },
   update: {
     UpdatedName: ($, { value }) => $.evolve({ name: value }),
     UpdatedNotes: ($, { value }) => $.evolve({ notes: value }),
@@ -241,33 +254,44 @@ export const FieldExample = Html.component({
     ToggledRemind: ($, { checked }) => $.evolve({ remind: checked, toggles: $.model.toggles + 1 }),
     ToggledPacked: ($, { checked }) => $.evolve({ packed: checked, toggles: $.model.toggles + 1 }),
   },
-  view: (h, values) => {
-    const { fixture, label, hint, error, invalid, optional, disabled, labelHidden } = h.props;
+  view: (h, values): View.Content<Message> => {
+    const { hint, error, invalid, optional, disabled, labelHidden, fixture, label } = h.props;
+
     const text = { label, hint, error, invalid, optional, disabled, labelHidden };
 
     return h.div
-      .class("fd-showcase fd-field-fixture")
+      .class(h.props.embedded === true ? "min-w-0" : "fd-showcase min-w-0 p-4")
       .attr("data-toggles", `${values.toggles}`)
       .children(
         h.props.pair === true
-          ? h.div
-              .class("fd-field-fixture__pair")
-              .children(
-                draw(h, values, fixture, { ...text, key: "first" }),
-                draw(h, values, fixture, { label: "Second name", key: "second" }),
-              )
+          ? h.div.class("grid min-w-0 grid-cols-2 gap-3").children(
+              draw(h, values, fixture, { ...text, key: "first" }),
+              FieldExample(h, {
+                key: "second",
+                props: { fixture, label: "Dessert", initialName: "Pie", embedded: true },
+              }),
+            )
           : h.div
-              .class(h.props.narrow === true ? "fd-showcase-narrow fd-field-fixture__narrow" : "")
+              .class(
+                h.props.narrow === true
+                  ? "grid w-72 max-w-full min-w-0 grid-cols-1 gap-3"
+                  : "min-w-0",
+              )
               .children(
                 draw(h, values, fixture, text),
                 h.props.stacked === true &&
-                  draw(h, values, fixture, { label: "Set the table", key: "second" }),
+                  FieldExample(h, {
+                    key: "second",
+                    props: { fixture, label: "Set the table", embedded: true },
+                  }),
               ),
       );
   },
 });
 
 const name = { fixture: "input", label: "Dinner name" } as const;
+
+const missingName = { ...name, initialName: "", error: "Give the dinner a name" };
 
 const longError =
   "A dinner called this is already planned for Wednesday, so pick another name or move that one first.";
@@ -279,11 +303,18 @@ export const fieldExamples = {
   radios: { props: { fixture: "radios", label: "Who cooks" } },
   select: { props: { fixture: "select", label: "Repeat" } },
   hint: { props: { ...name, hint: "Shown on the wall" } },
-  error: { props: { ...name, error: "Give the dinner a name" } },
-  marked: { props: { ...name, hint: "Pick a shorter name", invalid: true } },
+  error: { props: missingName },
+  marked: {
+    props: {
+      ...name,
+      initialName: "Sheet-pan chicken and vegetable casserole for Wednesday",
+      hint: "Pick a shorter name",
+      invalid: true,
+    },
+  },
   shared: { props: { fixture: "shared", label: "Names", hint: "Shown on the wall" } },
   hintAndError: {
-    props: { ...name, hint: "Shown on the wall", error: "Give the dinner a name" },
+    props: { ...missingName, hint: "Shown on the wall" },
   },
   optional: { props: { ...name, optional: true } },
   disabled: { props: { ...name, hint: "Shown on the wall", disabled: true } },
@@ -292,7 +323,7 @@ export const fieldExamples = {
     props: {
       ...name,
       label: "What should the wall call the slow-cooked chicken and vegetable casserole?",
-      hint: "Supercalifragilisticexpialidocioushouseholdcasserolewithextradumplings",
+      hint: "Use a short name everyone in the household will recognize.",
       error: longError,
       optional: true,
       narrow: true,
@@ -306,7 +337,7 @@ export const fieldExamples = {
       narrow: true,
     },
   },
-  pair: { props: { ...name, error: "Give the dinner a name", pair: true } },
+  pair: { props: { ...missingName, pair: true } },
   switch: { props: { fixture: "switch", label: "Remind me" } },
   checkbox: { props: { fixture: "checkbox", label: "Pack school bag" } },
   rows: {
@@ -322,8 +353,8 @@ export const fieldExamples = {
     props: {
       fixture: "switch",
       label: "Remind everyone to take the recycling and the garden waste out tonight",
-      hint: "Supercalifragilisticexpialidocioushouseholdreminderwithextrabells",
-      error: longError,
+      hint: "A reminder appears on the wall after dinner.",
+      error: "Choose a time before turning on this reminder.",
       optional: true,
       narrow: true,
     },
@@ -332,6 +363,96 @@ export const fieldExamples = {
 
 export const FieldCases = Case.make(FieldExample, fieldExamples);
 
+const fieldGallery = <M>(h: Html.H<M>) => {
+  const show = (key: string, title: string, props: typeof fieldExampleProps.Type) =>
+    h.div
+      .key(key)
+      .class("grid min-w-0 grid-cols-1 gap-2")
+      .children(
+        Heading(h, { level: 3, children: [title] }),
+        FieldExample(h, { key, props: { ...props, embedded: true } }),
+      );
+
+  const group = (title: string, ...examples: ReadonlyArray<View.Input<M, never>>) =>
+    h.div
+      .class("grid min-w-0 grid-cols-1 gap-3")
+      .children(
+        Heading(h, { level: 2, size: "subtitle", children: [title] }),
+        h.div
+          .class(
+            "grid min-w-0 grid-cols-1 items-start gap-5 @2xl:grid-cols-2",
+            examples.length === 6 && "@4xl:grid-cols-3",
+          )
+          .children(...examples),
+      );
+
+  const { input, textarea, checkboxes, radios, select } = fieldExamples;
+
+  return h.div.class("@container mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-6").children(
+    group(
+      "Controls",
+      show("input", "Input", { ...input.props, hint: "Shown on the wall" }),
+      show("textarea", "Textarea", { ...textarea.props, optional: true }),
+      show("checkboxes", "Checkbox group", checkboxes.props),
+      show("radios", "Radio cards", radios.props),
+      show("select", "Select", select.props),
+      show("shared", "Shared guidance", fieldExamples.shared.props),
+    ),
+    group(
+      "Guidance and validation",
+      show("hint", "Hint", fieldExamples.hint.props),
+      show("marked", "Marked invalid", fieldExamples.marked.props),
+      show("error", "Error", fieldExamples.error.props),
+      show("hint-error", "Hint and error", fieldExamples.hintAndError.props),
+      show("radios-error", "Radio cards error", {
+        ...radios.props,
+        error: "Pick who cooks",
+        initialCook: null,
+      }),
+      show("select-error", "Select error", {
+        ...select.props,
+        error: "Pick how often it repeats",
+        initialRepeat: null,
+      }),
+    ),
+    group(
+      "Availability and naming",
+      show("optional", "Optional", fieldExamples.optional.props),
+      show("disabled", "Disabled", fieldExamples.disabled.props),
+      show("disabled-days", "Disabled checkbox group", {
+        ...checkboxes.props,
+        disabled: true,
+      }),
+      show("disabled-radios", "Disabled radio cards", { ...radios.props, disabled: true }),
+      show("disabled-select", "Disabled select", { ...select.props, disabled: true }),
+      show("hidden", "Dinner name", fieldExamples.labelHidden.props),
+    ),
+    group(
+      "Rows",
+      show("switch", "Switch", {
+        ...fieldExamples.switch.props,
+        hint: "A nudge on the wall",
+      }),
+      show("rows", "Stacked checkboxes", fieldExamples.rows.props),
+      show("checkbox-error", "Checkbox error", {
+        ...fieldExamples.checkbox.props,
+        error: "Pack it before you leave",
+      }),
+      show("switch-disabled", "Disabled switch", {
+        ...fieldExamples.switch.props,
+        disabled: true,
+      }),
+    ),
+    group(
+      "Tight layouts",
+      show("pair", "Side by side", fieldExamples.pair.props),
+      show("long", "Long wrapping text", fieldExamples.long.props),
+      show("unbroken", "Unbroken text", fieldExamples.unbroken.props),
+      show("long-row", "Long row", fieldExamples.longRow.props),
+    ),
+  );
+};
+
 export const FieldShowcase = Html.component({
   name: "FieldShowcase",
   model: Schema.Struct({}),
@@ -339,61 +460,7 @@ export const FieldShowcase = Html.component({
 }).make({
   init: () => ({}),
   update: {},
-  view: (h) => {
-    const show = (key: string, props: typeof exampleProps.Type) =>
-      h.div.key(key).class("fd-field-fixture__cell").children(FieldExample(h, { key, props }));
-
-    const { input, textarea, checkboxes, radios, select } = fieldExamples;
-
-    return h.div.class("fd-showcase").children(
-      ShowcaseRow(
-        h,
-        "Around any control",
-        show("input", { ...input.props, hint: "Shown on the wall" }),
-        show("textarea", { ...textarea.props, optional: true }),
-        show("checkboxes", checkboxes.props),
-        show("radios", radios.props),
-        show("select", select.props),
-        show("shared", fieldExamples.shared.props),
-      ),
-      ShowcaseRow(
-        h,
-        "With an error",
-        show("error", fieldExamples.error.props),
-        show("marked", fieldExamples.marked.props),
-        show("hint-error", fieldExamples.hintAndError.props),
-        show("radios-error", { ...radios.props, error: "Pick who cooks" }),
-        show("select-error", { ...select.props, error: "Pick how often it repeats" }),
-      ),
-      ShowcaseRow(
-        h,
-        "Disabled and hidden label",
-        show("disabled", fieldExamples.disabled.props),
-        show("disabled-days", { ...checkboxes.props, disabled: true }),
-        show("disabled-select", { ...select.props, disabled: true }),
-        show("hidden", fieldExamples.labelHidden.props),
-      ),
-      ShowcaseRow(
-        h,
-        "Label beside a switch or checkbox",
-        show("switch", { ...fieldExamples.switch.props, hint: "A nudge on the wall" }),
-        show("rows", fieldExamples.rows.props),
-        show("checkbox-error", {
-          ...fieldExamples.checkbox.props,
-          error: "Pack it before you leave",
-        }),
-        show("switch-disabled", { ...fieldExamples.switch.props, disabled: true }),
-        show("long-row", fieldExamples.longRow.props),
-      ),
-      ShowcaseRow(
-        h,
-        "Side by side, long and unbroken text",
-        show("pair", fieldExamples.pair.props),
-        show("long", fieldExamples.long.props),
-        show("unbroken", fieldExamples.unbroken.props),
-      ),
-    );
-  },
+  view: fieldGallery,
 });
 
 export const showcase: Showcase = { group: "Forms", name: "Field", component: FieldShowcase };

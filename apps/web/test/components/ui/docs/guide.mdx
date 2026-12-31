@@ -1,0 +1,14 @@
+import { Canvas, Controls, Markdown } from "@storybook/addon-docs/blocks";
+
+<div className="orchard-guide">
+  <div className="orchard-prose" data-theme="light">
+    <Markdown>{props.page.intro}</Markdown>
+  </div>
+  <div className="orchard-example">
+    {props.control && <Controls of={props.story} include={[props.control]} />}
+    <Canvas of={props.story} story={{ inline: true }} sourceState="none" />
+  </div>
+  <div className="orchard-prose" data-theme="light">
+    <Markdown>{props.page.details}</Markdown>
+  </div>
+</div>

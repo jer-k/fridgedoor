@@ -59,8 +59,10 @@ test("wraps the roster and long names on a narrow touch display", async ({ page 
 
   await expect(group.getByRole("radio")).toHaveCount(11);
   await expect(long).toBeChecked();
-  await expect(first).toHaveCSS("min-height", "44px");
-  await expect(last).toHaveCSS("min-height", "44px");
+  await expect(first).toHaveCSS("height", "36px");
+  await expect(last).toHaveCSS("height", "36px");
+  await expect(last).toHaveCSS("padding-inline-start", "10px");
+  await expect(last).toHaveCSS("padding-inline-end", "10px");
   const firstBox = await first.boundingBox();
   const lastBox = await last.boundingBox();
   expect(lastBox!.y).toBeGreaterThan(firstBox!.y);

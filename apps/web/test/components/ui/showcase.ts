@@ -1,6 +1,5 @@
 import type { Component, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import "./showcase.css";
 
 /** The overview's groups, in the order it draws them. */
 export const showcaseGroups = [

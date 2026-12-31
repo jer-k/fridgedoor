@@ -185,7 +185,8 @@ test("reviews a live zone change, saves the retained choice and resets device fa
   await save.press("Enter");
   await expect(panel).toContainText("Current household time zone: America/New_York");
   await expect(select).toBeEnabled();
-  await expect(save).toBeFocused();
+  await expect(save).toHaveJSProperty("disabled", true);
+  await expect(save).not.toBeFocused();
   await pickTimeZone(select, "Use device time zone", { clockPaused: true });
   await save.tap();
   await expect(panel).toContainText("Current time zone on this device: Pacific/Honolulu");

@@ -11,7 +11,6 @@ import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Text } from "#components/ui/text";
 import { EmptyState } from "#components/ui/empty-state";
-import { IconButton } from "#components/ui/icon-button";
 import { Checkbox } from "#components/ui/checkbox";
 import { ellipsis } from "#components/ui/icons/ellipsis";
 import { Menu } from "#components/ui/menu";
@@ -89,7 +88,7 @@ const BoardEditor = UiSchema.TaggedEnum({
 });
 
 const EditorOpener = UiSchema.TaggedEnum({
-  Add: { empty: Schema.Boolean },
+  Add: {},
   Task: {
     sectionId: Schema.String,
     rowId: Schema.String,
@@ -170,7 +169,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   SavedTaskOrder: { destination: Schema.NullOr(MoveDestination) },
   RejectedTaskOrder: { reason: Schema.String },
   WaitedToSettle: { revision: Schema.Int },
-  ClickedAddTask: { empty: Schema.Boolean },
+  ClickedAddTask: {},
   ClickedTaskTitle: { taskId: Task.fields.id, sectionId: Schema.String, rowId: Schema.String },
   RequestedOpenViewsMenu: {},
   RequestedCloseViewsMenu: {},
@@ -1124,7 +1123,8 @@ const SlotControls = (h: BoardHtml, current: Slot, row: BoardRow, context: RowCo
                 : TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
               onClose: TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
               trigger: (part) =>
-                IconButton(h, {
+                Button(h, {
+                  iconOnly: true,
                   label: `Actions for ${label}`,
                   icon: ellipsis,
                   variant: "quiet",
@@ -1203,8 +1203,6 @@ export const ReturnEditorFocus = Mount.make(
 
 const addTaskId = (h: BoardHtml) => h.id("add-task");
 
-const addFirstTaskId = (h: BoardHtml) => h.id("add-first-task");
-
 const titleId = (h: BoardHtml, sectionId: string, rowId: string) =>
   h.id(`task-title:${JSON.stringify([sectionId, rowId])}`);
 
@@ -1215,7 +1213,7 @@ const titleId = (h: BoardHtml, sectionId: string, rowId: string) =>
 function returnTargetId(h: BoardHtml, opener: typeof EditorOpener.Type, board: BoardState | null) {
   return EditorOpener.match(opener, {
     Views: () => undefined,
-    Add: ({ empty }) => (empty && board?.tasks.length === 0 ? addFirstTaskId(h) : addTaskId(h)),
+    Add: () => addTaskId(h),
     Task: ({ sectionId, rowId, taskId, following }) => {
       if (board === null) return titleId(h, sectionId, rowId);
 
@@ -1423,11 +1421,11 @@ export const TaskBoardNoDeps = Board.make({
       revision === $.model.settleRevision
         ? $.evolve({ heldStatuses: [], animatedRevision: revision })
         : $.model,
-    ClickedAddTask: ($, { empty }) =>
+    ClickedAddTask: ($) =>
       openEditor(
         $,
         BoardEditor.NewTask({ position: nextPosition(getValue($.queries.tasks) ?? []) }),
-        EditorOpener.Add({ empty }),
+        EditorOpener.Add(),
       ),
     ClickedTaskTitle: ($, { taskId, sectionId, rowId }) => {
       const task = shownReadValue($.queries.tasks)?.find(({ id }) => id === taskId);
@@ -1617,13 +1615,30 @@ export const TaskBoardNoDeps = Board.make({
 
     const readOnly = boardReads.some((result) => !AsyncResult.isSuccess<unknown, unknown>(result));
 
-    const requestedViewMissing = view === undefined && AsyncResult.isFailure(views);
+    const boardFailed =
+      (view === undefined && AsyncResult.isFailure(views)) ||
+      boardReads.some((result) => presentRead(result).state === "error");
+
+    const visibleBoard =
+      model.tab === "board" && !boardFailed && range !== null && boardNow !== null
+        ? readBoard(h.queries, h.props, model, shownReadValue)
+        : null;
+
+    const firstTask = visibleBoard?.tasks.length === 0;
+
+    const addTask = Button(h, {
+      id: addTaskId(h),
+      label: firstTask ? "Add first task" : "Add task",
+      variant: "primary",
+      opensDialog: true,
+      disabled: firstTask
+        ? readOnly
+        : model.now === null || !AsyncResult.isSuccess(tasks) || !AsyncResult.isSuccess(members),
+      onPress: TaskBoardMessage.ClickedAddTask(),
+    });
 
     const renderBoard = () => {
-      if (
-        requestedViewMissing ||
-        boardReads.some((result) => presentRead(result).state === "error")
-      ) {
+      if (boardFailed) {
         const retry = Button(h, {
           label: "Try again",
           accessibleLabel: "Try again to load the task board",
@@ -1641,30 +1656,17 @@ export const TaskBoardNoDeps = Board.make({
       if (shownReadValue(views)?.length === 0)
         return Text(h, { children: ["No saved task views."] });
 
-      if (range === null || boardNow === null)
-        return Text(h, { element: h.p.attr("role", "status"), children: ["Loading tasks…"] });
-
-      const board = readBoard(h.queries, h.props, model, shownReadValue);
+      const board = visibleBoard;
 
       if (board === null)
         return Text(h, { element: h.p.attr("role", "status"), children: ["Loading tasks…"] });
 
-      if (board.tasks.length === 0) {
-        const addFirst = Button(h, {
-          id: addFirstTaskId(h),
-          label: "Add first task",
-          variant: "primary",
-          opensDialog: true,
-          disabled: readOnly,
-          onPress: TaskBoardMessage.ClickedAddTask({ empty: true }),
-        });
-
+      if (firstTask)
         return EmptyState(h, {
           title: "Add your first task",
           message: "Start with a chore or routine you want the household to see.",
-          action: addFirst,
+          action: addTask,
         });
-      }
 
       const { sections, today, view } = board;
       const byId = new Map(board.members.map((member) => [member.id, member]));
@@ -1837,7 +1839,7 @@ export const TaskBoardNoDeps = Board.make({
 
     const returnTarget =
       editingTask || Predicate.isTagged("NewTask")(editor)
-        ? (returnTargetId(h, opener, readBoard(h.queries, h.props, model, shownReadValue)) ?? null)
+        ? (returnTargetId(h, opener, visibleBoard) ?? null)
         : null;
 
     const taskEditor =
@@ -1965,16 +1967,6 @@ export const TaskBoardNoDeps = Board.make({
           }),
         );
 
-    const addTask = Button(h, {
-      id: addTaskId(h),
-      label: "Add task",
-      variant: "primary",
-      opensDialog: true,
-      disabled:
-        model.now === null || !AsyncResult.isSuccess(tasks) || !AsyncResult.isSuccess(members),
-      onPress: TaskBoardMessage.ClickedAddTask({ empty: false }),
-    });
-
     const header = PageHeader(h, {
       title: "Tasks",
       subtitle:
@@ -1983,7 +1975,7 @@ export const TaskBoardNoDeps = Board.make({
           : dateText.length === 1
             ? dateText[0]
             : `${dateText[0]} – ${dateText.at(-1)}`,
-      actions: [addTask],
+      actions: [!firstTask && addTask],
     });
 
     const renderStreaks = () => {
@@ -2061,7 +2053,8 @@ export const TaskBoardNoDeps = Board.make({
     const failure =
       model.moveError ?? (model.error === null ? null : completionErrors[model.error]);
 
-    const dismiss = IconButton(h, {
+    const dismiss = Button(h, {
+      iconOnly: true,
       label: "Dismiss error",
       icon: x,
       onPress: TaskBoardMessage.DismissedError(),

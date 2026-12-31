@@ -18,7 +18,6 @@ import { Field } from "../components/ui/field.ts";
 import { Input } from "../components/ui/input.ts";
 import { NamedDisplaysApi } from "../services/api.ts";
 import { adminWriteError } from "./admin-error.ts";
-import { IconButton } from "../components/ui/icon-button.ts";
 import { chevronDown } from "../components/ui/icons/chevron-down.ts";
 import { chevronUp } from "../components/ui/icons/chevron-up.ts";
 import { refreshCw } from "../components/ui/icons/refresh-cw.ts";
@@ -404,7 +403,8 @@ export const NamedDisplaysNoDeps = Html.component({
     const open = phase !== "closed";
     const panel = h.id("display-panel");
 
-    const toggle = IconButton(h, {
+    const toggle = Button(h, {
+      iconOnly: true,
       key: "toggle",
       label: "Manage displays",
       icon: open ? chevronUp : chevronDown,
@@ -416,7 +416,8 @@ export const NamedDisplaysNoDeps = Html.component({
       onPress: open ? Message.ClosedDisplays() : Message.RequestedDisplays(),
     });
 
-    const reload = IconButton(h, {
+    const reload = Button(h, {
+      iconOnly: true,
       key: "reload",
       label: "Refresh displays",
       icon: refreshCw,
@@ -701,7 +702,8 @@ function DisplayRow(h: H, model: Model, display: NamedDisplay) {
 
   const disabled = model.phase !== "ready" || model.draft !== null;
 
-  const edit = IconButton(h, {
+  const edit = Button(h, {
+    iconOnly: true,
     icon: pencil,
     label: `Edit ${label}`,
     ref: rowButton.at("edit").at(linkId),

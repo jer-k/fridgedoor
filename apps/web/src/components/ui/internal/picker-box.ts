@@ -7,10 +7,10 @@ import { Icon, type IconGlyph } from "../icon.ts";
 import { controlButtonClasses } from "./control-button.ts";
 import { controlClasses } from "./control-look.ts";
 import {
+  pickerSurface,
   popupPositioner,
   popupRoot,
   popupSpacing,
-  popupSurface,
   trackPopupInput,
 } from "./popup-look.ts";
 
@@ -99,7 +99,7 @@ export type PickerBoxOptions<M> = {
   readonly children: ReadonlyArray<View.Input<M>>;
 };
 
-const boxClasses = `block pe-target tabular-nums ${controlClasses}`;
+const boxClasses = `block pe-control-hit tabular-nums ${controlClasses}`;
 
 /**
  * A `Field`'s label, a box to type in with a button at its end, and the popup
@@ -122,12 +122,12 @@ export const PickerBox = <M>(h: Html.H<M>, options: PickerBoxOptions<M>): View.C
               disabled: field.disabled,
             })
             .attr("aria-label", options.buttonName)
-            .children(Icon(h, { icon: options.icon, size: 1.25 })),
+            .children(Icon(h, { icon: options.icon, size: "control" })),
         ),
         popover.portal(h.div)?.children(
           popover.positioner(h.div.class(popupPositioner)).children(
             popover
-              .popup(h.div.class(`${popupSurface} w-max rounded-control p-1`))
+              .popup(h.div.class(pickerSurface))
               .attr("aria-label", field.label)
               .attr("data-swipe-ignore", "")
               .children(...options.children),

@@ -25,9 +25,7 @@ import { Button } from "./ui/button.ts";
 import { CheckRow } from "./ui/check-row.ts";
 import { Dialog } from "./ui/dialog.ts";
 import { HiddenText } from "./ui/hidden-text.ts";
-import { IconButton } from "./ui/icon-button.ts";
 import { refreshCw } from "./ui/icons/refresh-cw.ts";
-import { LinkButton } from "./ui/link-button.ts";
 import { ListRow } from "./ui/list-row.ts";
 import { Row } from "./ui/row.ts";
 import { Stack } from "./ui/stack.ts";
@@ -213,7 +211,7 @@ export const PreparationItemsNoDeps = Html.component({
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    saving: Schema.Boolean,
+    savingLinkId: Schema.NullOr(PreparationItem.fields.linkId),
     outcome: Outcome,
     attemptVersion: Schema.optional(Schema.Natural),
   }),
@@ -221,21 +219,21 @@ export const PreparationItemsNoDeps = Html.component({
   events: Events,
   restore: false,
 }).make({
-  init: () => ({ open: false, saving: false, outcome: Outcome.Confirmed() }),
+  init: () => ({ open: false, savingLinkId: null, outcome: Outcome.Confirmed() }),
   update: {
     OpenedPreparation: ($) => $.evolve({ open: true }).emit(Events.Opened()),
     ClosedPreparation: ($) =>
-      $.model.saving ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
+      $.model.savingLinkId !== null ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
     ClickedCompletion: ($, { selection }) => {
       const { checklist, timeZone, canComplete, waiting, readOnly } = $.props;
-      const { saving, outcome } = $.model;
+      const { savingLinkId, outcome } = $.model;
 
       if (
         checklist === null ||
         !canComplete ||
         readOnly ||
         waiting ||
-        saving ||
+        savingLinkId !== null ||
         Outcome.guards.Unconfirmed(outcome) ||
         (Outcome.guards.TimeZoneChanged(outcome) &&
           zoneReviewBlocked(
@@ -251,24 +249,24 @@ export const PreparationItemsNoDeps = Html.component({
       if (current === undefined || !sameSelection(current, selection)) return $.model;
 
       return $.evolve({
-        saving: true,
+        savingLinkId: selection.params.linkId,
         outcome: Outcome.Confirmed(),
         attemptVersion: $.props.zoneReview?.version,
       }).run(submit(selection));
     },
     ClickedRetryCompletion: ($) => {
-      const { saving, outcome } = $.model;
+      const { savingLinkId, outcome } = $.model;
 
-      if (saving || !Outcome.guards.Unconfirmed(outcome)) return $.model;
+      if (savingLinkId !== null || !Outcome.guards.Unconfirmed(outcome)) return $.model;
 
-      return $.evolve({ saving: true }).run(submit(outcome.attempt));
+      return $.evolve({ savingLinkId: outcome.attempt.params.linkId }).run(submit(outcome.attempt));
     },
     ClickedRefreshPreparation: ($) =>
-      $.model.saving || $.props.waiting
+      $.model.savingLinkId !== null || $.props.waiting
         ? $.model
         : $.run(RefreshPreparation.make().pipe(Command.asNoop)),
     ClickedReviewChecklist: ($) =>
-      $.model.saving ||
+      $.model.savingLinkId !== null ||
       $.props.checklist === null ||
       $.props.readOnly ||
       $.props.waiting ||
@@ -276,12 +274,12 @@ export const PreparationItemsNoDeps = Html.component({
         ? $.model
         : $.evolve({ outcome: Outcome.Confirmed() }),
     FinishedCompletion: ($, { outcome }) =>
-      $.model.saving ? $.evolve({ saving: false, outcome }) : $.model,
+      $.model.savingLinkId !== null ? $.evolve({ savingLinkId: null, outcome }) : $.model,
     ClickedUnlink: ($, { linkId, base }) => {
       if (
         $.props.checklist === null ||
         !$.props.unlink?.enabled ||
-        $.model.saving ||
+        $.model.savingLinkId !== null ||
         Outcome.guards.Unconfirmed($.model.outcome)
       )
         return $.model;
@@ -289,7 +287,9 @@ export const PreparationItemsNoDeps = Html.component({
       return $.emit(Events.RequestedUnlink({ linkId, base }));
     },
   },
-  view: (h, { open, saving, outcome, attemptVersion }) => {
+  view: (h, { open, savingLinkId, outcome, attemptVersion }) => {
+    const saving = savingLinkId !== null;
+
     const {
       checklist,
       timeZone,
@@ -309,7 +309,8 @@ export const PreparationItemsNoDeps = Html.component({
       zoneReviewBlocked({ timeZone: outcome.timeZone, version: attemptVersion }, h.props);
 
     const refresh = (label: string) =>
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         label,
         icon: refreshCw,
         disabled: saving || waiting,
@@ -367,7 +368,8 @@ export const PreparationItemsNoDeps = Html.component({
             ...row,
             detail: details,
             checked: item.status === "done",
-            locked: saving || waiting || readOnly || uncertain || timeZoneBlocked,
+            loading: savingLinkId === item.linkId,
+            disabled: saving || waiting || readOnly || uncertain || timeZoneBlocked,
             onToggle: () => PreparationItemsMessage.ClickedCompletion({ selection }),
           });
         }),
@@ -413,7 +415,8 @@ export const PreparationItemsNoDeps = Html.component({
                 onPress: PreparationItemsMessage.ClickedReviewChecklist(),
                 disabled: waiting || readOnly || checklist === null,
               }),
-              IconButton(h, {
+              Button(h, {
+                iconOnly: true,
                 label: "Retry completion change",
                 icon: refreshCw,
                 onPress: PreparationItemsMessage.ClickedRetryCompletion(),
@@ -447,7 +450,7 @@ export const PreparationItemsNoDeps = Html.component({
         ],
         actions: (close) => [
           Button(h, { label: "Close", part: close, disabled: saving }),
-          LinkButton(h, { label: "Open Tasks", href: taskBoardHref, variant: "primary" }),
+          Button(h, { label: "Open Tasks", href: taskBoardHref, variant: "primary" }),
         ],
       }),
     );

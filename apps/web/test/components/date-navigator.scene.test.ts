@@ -43,9 +43,7 @@ describe("DateNavigator", () => {
       const next = HtmlLocator.role("button", { name: nextLabel });
       const today = HtmlLocator.role("button", { name: "Today" });
 
-      scene.expect(today).toHaveAttributes({ "aria-disabled": "true", disabled: false });
-      scene.click(today).expectIgnored();
-      expect(scene.defaultPrevented).toBe(true);
+      scene.expect(today).toBeDisabled();
       scene.expect(heading).toHaveText(todayRange);
 
       scene.click(previous).expect(heading).toHaveText(previousRange);

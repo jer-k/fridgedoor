@@ -3,7 +3,9 @@ import { workbenchURL } from "../../../playwright.config.ts";
 
 test.use({ viewport: { width: 320, height: 568 } });
 
-test("opens 8px from its trigger, and a press in the gap only closes it", async ({ page }) => {
+test("opens one small gap from its trigger, and a press in the gap only closes it", async ({
+  page,
+}) => {
   await page.goto(`${workbenchURL}MenuExample/rows?bare`);
   const trigger = page.getByRole("button", { name: "More for Feed the cat" });
   const menu = page.getByRole("menu");
@@ -17,11 +19,14 @@ test("opens 8px from its trigger, and a press in the gap only closes it", async 
     return button === null || popup === null ? NaN : popup.y - (button.y + button.height);
   };
 
-  await expect.poll(gap).toBeCloseTo(8, 0);
+  const row = page.getByRole("listitem").filter({ has: trigger });
+  const spacing = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
+  expect(spacing).toBeGreaterThan(0);
+  await expect.poll(gap).toBeCloseTo(spacing, 0);
 
   const box = (await trigger.boundingBox())!;
 
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height + 4);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height + spacing / 2);
   await expect(menu).toBeHidden();
   await expect(page.getByRole("status")).toHaveText("Sent: closed");
   await expect(page.locator("[aria-haspopup='menu'][aria-expanded='true']")).toHaveCount(0);
@@ -41,17 +46,18 @@ test("wraps long choices beside the check at 200% text", async ({ page }) => {
     await row.tap({ trial: true });
 
     const fits = await row.evaluate((node) => {
-      const [label, check] = [...node.children].slice(-2).map((each) => ({
-        box: each.getBoundingClientRect(),
-        overflows: each.scrollWidth > each.clientWidth + 1,
-      }));
-
+      const label = node.querySelector<HTMLElement>("[dir=auto]")!;
+      const slot = node.querySelector<HTMLElement>("[aria-hidden=true]")!;
+      const text = label.getBoundingClientRect();
+      const icon = slot.getBoundingClientRect();
       const own = node.getBoundingClientRect();
 
       return (
-        !label!.overflows &&
-        label!.box.right <= check!.box.left &&
-        check!.box.right <= own.right &&
+        label.scrollWidth <= label.clientWidth + 1 &&
+        slot.scrollWidth <= slot.clientWidth + 1 &&
+        own.left <= icon.left &&
+        icon.right <= text.left &&
+        text.right <= own.right &&
         own.right <= window.innerWidth
       );
     });
@@ -65,4 +71,22 @@ test("wraps long choices beside the check at 200% text", async ({ page }) => {
     .evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().x)));
 
   expect(new Set(starts).size).toBe(1);
+
+  const longChoice = page.getByRole("menuitemradio", { name: /^Everything/ });
+  const label = longChoice.getByText(/^Everything/);
+
+  const lines = () =>
+    label.evaluate((element) =>
+      Math.round(
+        element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight),
+      ),
+    );
+
+  const before = await lines();
+
+  expect(before).toBeLessThanOrEqual(5);
+  await longChoice.tap();
+  await page.getByRole("button", { name: "More for Board" }).tap();
+  await expect(longChoice).toHaveAttribute("aria-checked", "true");
+  expect(await lines()).toBe(before);
 });

@@ -1,3 +1,10 @@
+@import "../../../src/components/ui/theme.css";
+
+@source "./**/*.{cases,stories}.ts";
+@source "../agenda.{cases,stories}.ts";
+@source "./piece-fixtures.ts";
+@source "./showcase.ts";
+
 .fd-showcase {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

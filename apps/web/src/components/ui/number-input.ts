@@ -9,7 +9,7 @@ import { plus } from "./icons/plus.ts";
 import { controlButtonClasses } from "./internal/control-button.ts";
 import { controlClasses } from "./internal/control-look.ts";
 
-const classes = `block ps-target pe-target text-center! tabular-nums ${controlClasses}`;
+const classes = `block ps-control-hit pe-control-hit text-center! tabular-nums ${controlClasses}`;
 
 const format = { maximumFractionDigits: 0, useGrouping: false } as const;
 
@@ -106,7 +106,7 @@ export const NumberInput = <M>(h: Html.H<M>, options: NumberInputOptions<M>): Vi
           .class(controlButtonClasses[side])
           .attr("aria-label", `${verb} ${field.label}`);
 
-        return View.build(part({ element }), [Icon(h, { icon, size: 1.25 })]);
+        return View.build(part({ element }), [Icon(h, { icon, size: "control" })]);
       };
 
       const input = View.build(parts.input(field.part(h.input.class(classes))), []);

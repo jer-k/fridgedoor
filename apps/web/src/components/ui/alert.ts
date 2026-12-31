@@ -83,21 +83,25 @@ export const Alert = <M, R = never>(
     h.div.class(
       empty
         ? "sr-only"
-        : `box-border m-0 min-w-0 max-w-full rounded-control p-3 ps-11 text-start font-sans text-body font-normal text-ink wrap-anywhere ${tone.surface}`,
+        : `box-border m-0 min-w-0 max-w-full rounded-control p-3 text-start font-sans text-body font-normal text-ink wrap-anywhere ${tone.surface}`,
     ),
     [
-      h.div.class("flex flex-wrap items-center gap-x-3 gap-y-2").children(
+      h.div.class("flex flex-wrap items-center justify-end gap-x-3 gap-y-2").children(
         h.div
-          .class("relative min-w-0 grow basis-40")
+          .class("grid min-w-0 grow basis-48 grid-flow-col justify-start gap-x-3")
           .attr("role", options.live === true ? role : undefined)
           .children(
             !empty && [
               h.span
-                .class(`absolute -start-8 top-0 flex h-lh items-center ${tone.strong}`)
+                .class(`flex h-lh items-center ${tone.strong}`)
                 .children(Icon(h, { icon: tone.icon, label: tone.name })),
-              title !== undefined &&
-                h.span.class(`block font-semibold ${tone.strong}`).children(title),
-              h.span.class("block").children(message),
+              h.div
+                .class("min-w-0")
+                .children(
+                  title !== undefined &&
+                    h.span.class(`block font-semibold ${tone.strong}`).children(title),
+                  h.span.class("block").children(message),
+                ),
             ],
           ),
         !empty && action !== undefined && h.div.class("flex min-w-0 max-w-full").children(action),

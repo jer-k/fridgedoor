@@ -31,31 +31,22 @@ export interface BadgeOptions {
   readonly icon?: IconGlyph | undefined;
 }
 
-const sizing = (label: string) => {
-  if (label.length <= 20) return { badge: "shrink-0", text: "min-w-0" };
-
-  return {
-    badge: "min-w-0",
-    text: /\S{20}/u.test(label) ? "min-w-0 wrap-anywhere" : "min-w-0 wrap-break-word",
-  };
-};
-
 /**
  * A short status or count beside something, such as "Done" or "Late". It can't
  * be pressed, so use a `Button` for anything that acts.
  */
 export const Badge = <M>(h: Html.H<M>, options: BadgeOptions): View.Element<M> => {
   const { icon, label } = options;
-  const size = sizing(label);
+  const sizing = label.length <= 20 ? "shrink-0" : "min-w-0";
 
   return View.build(
     h.span.class(
-      `${base} ${size.badge} ${tones[options.tone ?? "neutral"]} ${icon === undefined ? "ps-2.5" : "ps-2"}`,
+      `${base} ${sizing} ${tones[options.tone ?? "neutral"]} ${icon === undefined ? "ps-2.5" : "ps-2"}`,
     ),
     [
       icon !== undefined &&
         h.span.class("flex h-lh shrink-0 items-center").children(Icon(h, { icon, size: 1.1 })),
-      h.bdi.class(size.text).children(label),
+      h.bdi.class("min-w-0 wrap-anywhere").children(label),
     ],
   );
 };

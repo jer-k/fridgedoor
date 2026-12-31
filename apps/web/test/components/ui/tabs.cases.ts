@@ -4,9 +4,10 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
+import { Heading } from "../../../src/components/ui/heading.ts";
 import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
 import { Tabs } from "../../../src/components/ui/tabs.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import type { Showcase } from "./showcase.ts";
 
 const Item = Schema.Struct({
   value: Schema.String,
@@ -34,10 +35,10 @@ interface Set {
   readonly action?: boolean | undefined;
   readonly reorder?: boolean | undefined;
   readonly card?: boolean | undefined;
+  readonly rtl?: boolean | undefined;
 }
 
-const text = <M>(h: Html.H<M>, content: string) =>
-  h.p.style({ margin: "0", overflowWrap: "anywhere" }).children(content);
+const text = <M>(h: Html.H<M>, content: string) => h.p.class("m-0 wrap-anywhere").children(content);
 
 const views = ["Day", "Week", "Month"].map((value) => ({ value, label: value }));
 
@@ -88,20 +89,22 @@ const example = (
     ],
   });
 
+export const tabsExampleProps = Schema.Struct({
+  label: Schema.String,
+  tabs: Schema.Array(Item),
+  initial: Schema.optional(Schema.String),
+  nestedLabel: Schema.optional(Schema.String),
+  nestedTabs: Schema.optional(Schema.Array(Item)),
+  narrow: Schema.optional(Schema.Boolean),
+  rtl: Schema.optional(Schema.Boolean),
+  action: Schema.optional(Schema.Boolean),
+  card: Schema.optional(Schema.Boolean),
+  reorder: Schema.optional(Schema.Boolean),
+});
+
 export const TabsExample = Html.component({
   name: "TabsExample",
-  props: Schema.Struct({
-    label: Schema.String,
-    tabs: Schema.Array(Item),
-    initial: Schema.optional(Schema.String),
-    nestedLabel: Schema.optional(Schema.String),
-    nestedTabs: Schema.optional(Schema.Array(Item)),
-    narrow: Schema.optional(Schema.Boolean),
-    rtl: Schema.optional(Schema.Boolean),
-    action: Schema.optional(Schema.Boolean),
-    card: Schema.optional(Schema.Boolean),
-    reorder: Schema.optional(Schema.Boolean),
-  }),
+  props: tabsExampleProps,
   model,
   message: Message,
 }).make({
@@ -114,31 +117,35 @@ export const TabsExample = Html.component({
       $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
   view: (h, state) => {
-    const { rtl, reorder } = h.props;
-
-    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, action, card } =
-      reorder === true ? { ...h.props, ...tabsExamples.eight.props } : h.props;
+    const { rtl, reorder, label, tabs, initial, nestedLabel, nestedTabs, narrow, action, card } =
+      h.props;
 
     return h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
+      .class("grid min-w-0 grid-cols-1 gap-5 p-4 font-sans text-body text-ink")
       .attr("dir", rtl === true ? "rtl" : "ltr")
       .children(
-        h.div.class(narrow === true ? "fd-showcase-narrow" : "").children(
-          example(h, state, {
-            key: "example",
-            label,
-            tabs,
-            reorder,
-            initial,
-            action,
-            card,
-            nested:
-              nestedTabs === undefined
-                ? undefined
-                : { key: "nested", label: nestedLabel ?? "More", tabs: nestedTabs },
-          }),
-        ),
+        h.div
+          .class(
+            "min-w-0",
+            narrow === true
+              ? "box-border w-[322px] max-w-full border border-dashed border-control"
+              : "w-full",
+          )
+          .children(
+            example(h, state, {
+              key: "example",
+              label,
+              tabs,
+              reorder,
+              initial,
+              action,
+              card,
+              nested:
+                nestedTabs === undefined
+                  ? undefined
+                  : { key: "nested", label: nestedLabel ?? "More", tabs: nestedTabs },
+            }),
+          ),
       );
   },
 });
@@ -176,10 +183,10 @@ export const tabsExamples = {
   },
   two: {
     props: {
-      label: "Grocery list",
+      label: "Household lists",
       tabs: [
-        { value: "list", label: "List" },
-        { value: "aisles", label: "Aisles" },
+        { value: "groceries", label: "Groceries" },
+        { value: "errands", label: "Errands" },
       ],
     },
   },
@@ -199,41 +206,55 @@ export const TabsCases = Case.make(TabsExample, tabsExamples);
 
 const fill = <M>(h: Html.H<M>, narrow: boolean, content: View.Input<M, never>) =>
   h.div
-    .class(narrow ? "fd-showcase-narrow" : "")
-    .style(narrow ? {} : { inlineSize: "100%", minInlineSize: "0" })
+    .class(
+      "min-w-0",
+      narrow ? "box-border w-[322px] max-w-full border border-dashed border-control" : "w-full",
+    )
     .children(content);
 
-const pair = [
-  { value: "list", label: "List" },
-  { value: "aisles", label: "Aisles" },
-];
+const pair = tabsExamples.two.props.tabs;
 
-const showcaseSets: ReadonlyArray<readonly [string, Set, "narrow"?]> = [
-  ["Three tabs", { key: "three", label: "Tasks", tabs: tasks }],
-  ["A disabled tab", { key: "disabled", label: "Chores", tabs: tabsExamples.disabled.props.tabs }],
-  ["Two tabs", { key: "two", label: "Grocery list", tabs: pair }],
-  [
-    "Nested",
-    {
-      key: "outer",
-      label: "Household",
-      tabs: tasks,
-      nested: { key: "inner", label: "Lists", tabs: pair },
-    },
+const showcaseSets = {
+  core: [
+    ["Three tabs", { key: "three", label: "Tasks", tabs: tasks }],
+    [
+      "A disabled tab",
+      { key: "disabled", label: "Chores", tabs: tabsExamples.disabled.props.tabs },
+    ],
+    ["Two tabs", { key: "two", ...tabsExamples.two.props }],
+    ["Card panel", { key: "card", ...tabsExamples.card.props }],
   ],
-  ["One control beside the tabs", { key: "action", label: "Chores", tabs: tasks, action: true }],
-  [
-    "One control, under the tabs in 320px",
-    { key: "action-narrow", label: "Errands", tabs: tasks, action: true },
-    "narrow",
+  composition: [
+    ["One control beside the tabs", { key: "action", label: "Chores", tabs: tasks, action: true }],
+    [
+      "Nested",
+      {
+        key: "outer",
+        label: "Household",
+        tabs: tasks,
+        nested: { key: "inner", label: "Lists", tabs: pair },
+      },
+    ],
+    [
+      "One control, under the tabs in 320px",
+      { key: "action-narrow", label: "Errands", tabs: tasks, action: true },
+      "narrow",
+    ],
+    [
+      "One control, right to left",
+      { key: "action-rtl", label: "Tasks", tabs: tasks, action: true, rtl: true },
+    ],
   ],
-  [
-    "Eight tabs in 320px, a late one selected",
-    { key: "eight", label: "Rooms", tabs: rooms, initial: "pets", reorder: true },
-    "narrow",
+  overflow: [
+    [
+      "Eight tabs in 320px, a late one selected",
+      { key: "eight", label: "Rooms", tabs: rooms, initial: "pets", reorder: true },
+      "narrow",
+    ],
+    ["Long and unbroken labels in 320px", { key: "long", label: "Plans", tabs: awkward }, "narrow"],
+    ["Right to left", { key: "rtl", ...tabsExamples.rtl.props }, "narrow"],
   ],
-  ["Long and unbroken labels in 320px", { key: "long", label: "Plans", tabs: awkward }, "narrow"],
-];
+} as const satisfies Readonly<Record<string, ReadonlyArray<readonly [string, Set, "narrow"?]>>>;
 
 export const TabsShowcase = Html.component({
   name: "TabsShowcase",
@@ -248,14 +269,32 @@ export const TabsShowcase = Html.component({
     PickedView: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
-  view: (h, state) =>
-    h.div
-      .class("fd-showcase")
-      .children(
-        showcaseSets.map(([title, set, narrow]) =>
-          ShowcaseRow(h, title, fill(h, narrow === "narrow", example(h, state, set))),
+  view: (h, state) => {
+    const section = (title: string, sets: ReadonlyArray<readonly [string, Set, "narrow"?]>) =>
+      h.section.class("grid min-w-0 grid-cols-1 gap-3").children(
+        Heading(h, { level: 3, children: [title] }),
+        h.div.class("grid min-w-0 grid-cols-1 items-start gap-5 @3xl:grid-cols-2").children(
+          sets.map(([caption, set, narrow]) =>
+            h.div
+              .key(set.key)
+              .class("grid min-w-0 grid-cols-1 gap-2", set.action && !narrow ? "col-span-full" : "")
+              .attr("dir", set.rtl === true ? "rtl" : "ltr")
+              .children(
+                h.p.class("m-0 text-caption text-muted wrap-anywhere").children(caption),
+                fill(h, narrow === "narrow", example(h, state, set)),
+              ),
+          ),
         ),
-      ),
+      );
+
+    return h.div
+      .class("@container mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-6")
+      .children(
+        section("Core states", showcaseSets.core),
+        section("Composition", showcaseSets.composition),
+        section("Overflow and direction", showcaseSets.overflow),
+      );
+  },
 });
 
 export const showcase: Showcase = { group: "Actions", name: "Tabs", component: TabsShowcase };

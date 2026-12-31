@@ -1,7 +1,6 @@
 import { Button, pressWithId } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Grid } from "#components/ui/grid";
-import { IconButton } from "#components/ui/icon-button";
 import { chevronDown } from "#components/ui/icons/chevron-down";
 import { chevronUp } from "#components/ui/icons/chevron-up";
 import { plus } from "#components/ui/icons/plus";
@@ -123,7 +122,8 @@ function CookingSteps(
 ) {
   const hint = h.id("recipe-steps-hint");
 
-  const add = IconButton(h, {
+  const add = Button(h, {
+    iconOnly: true,
     icon: plus,
     label: "Add step",
     ref: AddCookingStep,
@@ -170,7 +170,8 @@ function CookingSteps(
                 }),
             });
 
-            const up = IconButton(h, {
+            const up = Button(h, {
+              iconOnly: true,
               icon: chevronUp,
               label: `Move up step ${position}`,
               keepFocusWhenDisabled: true,
@@ -179,7 +180,8 @@ function CookingSteps(
               onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: -1 })),
             });
 
-            const down = IconButton(h, {
+            const down = Button(h, {
+              iconOnly: true,
               icon: chevronDown,
               label: `Move down step ${position}`,
               keepFocusWhenDisabled: true,

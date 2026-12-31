@@ -15,7 +15,6 @@ import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Dialog, type DialogPart } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";
-import { IconButton } from "#components/ui/icon-button";
 import { ellipsis } from "#components/ui/icons/ellipsis";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Menu, type MenuAction } from "#components/ui/menu";
@@ -49,7 +48,8 @@ export function listActions<M>(
     onClose: options.onClose,
     align: "end",
     trigger: (part) =>
-      IconButton(h, {
+      Button(h, {
+        iconOnly: true,
         id: triggerId,
         ref: ListActionsButton,
         label: "List actions",
@@ -257,7 +257,8 @@ function templatePreview(
   return AsyncResult.match(result, {
     onInitial: () => h.p("Loading items…"),
     onFailure: () => {
-      const retry = IconButton(h, {
+      const retry = Button(h, {
+        iconOnly: true,
         icon: refreshCw,
         label: "Try again to load template items",
         onPress: Message.ClickedRefreshTemplates(),
@@ -299,7 +300,8 @@ function chooseTemplate(
 
   const selected = selectedTemplate(result, selectedId);
 
-  const retryTemplates = IconButton(h, {
+  const retryTemplates = Button(h, {
+    iconOnly: true,
     icon: refreshCw,
     label: "Try again to load templates",
     onPress: Message.ClickedRefreshTemplates(),
@@ -733,7 +735,6 @@ export const ListTemplatesDialogNoDeps = Html.component({
       open,
       title,
       titleRef: TemplateTitle,
-      keepOpenOnOutsidePress: true,
       triggerId,
       onClose: Message.RequestedCloseTemplates(),
       onSubmit: Message.SubmittedTemplateForm(),

@@ -202,9 +202,7 @@ it.effect(
         yield* play.click(review);
         yield* play.click(button("Remove star"));
         yield* play.expect(alert).toHaveText(/Go back and review/);
-        yield* play.expect(button("Remove star")).toHaveAttribute("aria-disabled", "true");
-        yield* play.click(button("Remove star"));
-        yield* play.expectIgnored();
+        yield* play.expect(button("Remove star")).toBeDisabled();
         expect(writes).toHaveLength(1);
         expect(readBody(writes[0])).toMatchObject({
           completionVersion: credited.completionVersion,
@@ -216,7 +214,7 @@ it.effect(
           { ...credited, recognitionVersion: "00000000-0000-4000-8000-000000000012" },
         ];
         yield* changed;
-        yield* play.expect(button("Remove star")).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(button("Remove star")).toBeDisabled();
         yield* play.click(button("Back"));
         yield* play.click(review);
 
@@ -225,9 +223,7 @@ it.effect(
         ];
         yield* changed;
         yield* play.expect(alert).toHaveText(/Go back and review/);
-        yield* play.expect(button("Remove star")).toHaveAttribute("aria-disabled", "true");
-        yield* play.click(button("Remove star"));
-        yield* play.expectIgnored();
+        yield* play.expect(button("Remove star")).toBeDisabled();
         yield* play.click(button("Back"));
         yield* play.expect(Locator.text("0 stars credited")).toExist();
         yield* play.click(review);

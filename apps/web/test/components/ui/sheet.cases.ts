@@ -11,11 +11,8 @@ import { Input } from "../../../src/components/ui/input.ts";
 import { Select } from "../../../src/components/ui/select.ts";
 import { Sheet, type SheetPart } from "../../../src/components/ui/sheet.ts";
 import { Textarea } from "../../../src/components/ui/textarea.ts";
-import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./sheet.cases.css";
 
-/** Every sheet the showcase can open. */
-export const sheetKinds = [
+const sheetKinds = [
   "details",
   "content",
   "long",
@@ -100,7 +97,7 @@ const names: Record<Kind, string> = {
 type Close = SheetPart<Message>;
 
 const text = <M>(h: Html.H<M>, content: string) =>
-  h.p.key(content).class("fd-sheet-text").attr("dir", "auto").children(content);
+  h.p.key(content).class("m-0").attr("dir", "auto").children(content);
 
 const packing = [
   "Swimsuit and two towels",
@@ -151,7 +148,7 @@ const form = (h: Html.H<Message>, filters: Model["filters"]) => [
     label: "Days ahead",
     control: (field) =>
       field
-        .part(h.input.class("fd-sheet-range"))
+        .part(h.input.class("m-0 box-border min-h-target w-full min-w-0 accent-accent"))
         .attr("type", "range")
         .attr("min", "0")
         .attr("max", "14")
@@ -165,9 +162,16 @@ const form = (h: Html.H<Message>, filters: Model["filters"]) => [
   }),
   h.div
     .key("chips")
-    .class("fd-sheet-chips")
+    .class("flex flex-none gap-2 overflow-x-auto py-1")
     .attrs({ role: "group", "aria-label": "Quick filters", tabindex: "0" })
-    .children(chips.map((chip) => h.span.key(chip).class("fd-sheet-chip").children(chip))),
+    .children(
+      chips.map((chip) =>
+        h.span
+          .key(chip)
+          .class("flex-none whitespace-nowrap rounded-pill bg-fill px-4 py-2")
+          .children(chip),
+      ),
+    ),
   ...packing.slice(0, 8).map((item) => text(h, item)),
 ];
 
@@ -343,7 +347,7 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
           text(h, "Stop the timers to close this."),
           h.p
             .key("status")
-            .class("fd-sheet-text")
+            .class("m-0")
             .attr("role", "status")
             .children(state.refused > 0 ? `Still running. Close requests: ${state.refused}` : ""),
         ],
@@ -385,9 +389,13 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
         }),
       );
     case "elsewhere":
-      return h.div.class("fd-showcase-row__examples").children(
+      return h.div.class("flex flex-wrap items-center gap-3").children(
         DialogTrigger(h, {
-          element: h.button.id("packing-trigger").class("fd-sheet-plain"),
+          element: h.button
+            .id("packing-trigger")
+            .class(
+              "box-border min-h-target cursor-pointer rounded-control border border-solid border-line bg-fill px-4 font-sans text-body font-semibold text-ink",
+            ),
           props: { open: shared.open, popupId: shared.id },
           onPress: ({ method }) => Message.PressedElsewhere({ method }),
         }).children(names[kind]),
@@ -420,13 +428,10 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
   }
 };
 
-/**
- * The sheet of one kind and the button that opens it, or every kind when no
- * `kind` is given.
- */
+/** Workbench coverage for the two remaining Sheet editors. */
 export const LibrarySheetExample = Html.component({
   name: "LibrarySheetExample",
-  props: Schema.Struct({ kind: Schema.optional(Kind) }),
+  props: Schema.Struct({ kind: Kind }),
   model,
   message: Message,
 }).make({
@@ -458,23 +463,13 @@ export const LibrarySheetExample = Html.component({
     const { kind } = h.props;
     const saved = state.saved > 0 ? `, saved: ${state.saved}` : "";
     const output = h.output(`Closed: ${state.closed}, refused: ${state.refused}${saved}`);
-    const draw = (each: Kind) => sheet(h, each, state);
 
-    return kind === undefined
-      ? h.div
-          .class("fd-showcase")
-          .children(
-            ShowcaseRow(h, "Reading", draw("details"), draw("content"), draw("long")),
-            ShowcaseRow(h, "Working through", draw("form"), draw("refuses"), draw("nested")),
-            ShowcaseRow(h, "Editing", draw("editor"), draw("rename")),
-            ShowcaseRow(h, "Long text and direction", draw("longTitle"), draw("rtl")),
-            ShowcaseRow(h, "Trigger drawn elsewhere", draw("elsewhere")),
-            output,
-          )
-      : h.div
-          .class("fd-showcase")
-          .style({ padding: "1rem" })
-          .children(h.div.class("fd-showcase-row__examples").children(draw(kind)), output);
+    return h.div
+      .class("grid min-w-0 grid-cols-1 gap-3 p-4")
+      .children(
+        h.div.class("flex flex-wrap items-center gap-3").children(sheet(h, kind, state)),
+        output,
+      );
   },
 });
 
@@ -495,9 +490,3 @@ export const sheetExamples = {
 } as const;
 
 export const SheetCases = Case.make(LibrarySheetExample, sheetExamples);
-
-export const showcase: Showcase = {
-  group: "Overlays",
-  name: "Sheet",
-  component: LibrarySheetExample,
-};

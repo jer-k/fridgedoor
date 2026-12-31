@@ -10,7 +10,7 @@ const wall = (page: Page) =>
 
 const layout = (row: Locator) =>
   row.evaluate((node) => {
-    const square = node.querySelector(".fd-checkbox")?.getBoundingClientRect();
+    const square = node.firstElementChild?.getBoundingClientRect();
     const title = node.querySelector("[dir=auto]")?.getBoundingClientRect();
     const own = node.getBoundingClientRect();
 
@@ -23,9 +23,14 @@ const layout = (row: Locator) =>
   });
 
 test("ticks from anywhere on the row, by touch and by keyboard", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await open(page, "chores");
   const row = box(page, "Pack swim bag, Max · Morning");
+  const square = row.locator(".fd-checkbox");
+  const mark = row.locator(".fd-checkbox-mark");
   await expect(row).not.toBeChecked();
+  await expect(mark).toHaveCSS("scale", "0.7");
+  await expect(mark).toHaveCSS("transition-duration", /^0\.12s(?:,|$)/u);
 
   const size = await row.boundingBox();
 
@@ -39,17 +44,27 @@ test("ticks from anywhere on the row, by touch and by keyboard", async ({ page }
   await page.keyboard.press("Space");
   await expect(row).not.toBeChecked();
   await expect(row).toBeFocused();
+  await expect(square).toHaveCSS("transition-duration", "0s");
+  await expect(mark).toHaveCSS("transition-duration", "0s");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(mark).toHaveCSS("scale", "none");
 });
 
-test("keeps focus and ignores presses when locked, and leaves the tab order when off", async ({
-  page,
-}) => {
+test("disables loading and unavailable rows", async ({ page }) => {
   await open(page, "chores");
   const saving = box(page, "Set the table, Ada, Max");
-  await expect(saving).toHaveAttribute("aria-disabled", "true");
+  await expect(saving).toHaveAttribute("aria-busy", "true");
+  await expect(saving).toBeDisabled();
   await expect(saving).toHaveAccessibleDescription("Saving…");
+  const spinner = saving.locator("span:has(> svg)");
+  await expect(spinner).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(spinner).toHaveCSS("animation-name", "fd-ui-spin");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toHaveCSS("animation-name", "fd-ui-busy");
   await saving.focus();
-  await expect(saving).toBeFocused();
+  await expect(saving).not.toBeFocused();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await saving.click({ force: true });
