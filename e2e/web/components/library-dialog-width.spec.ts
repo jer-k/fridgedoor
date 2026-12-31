@@ -28,8 +28,8 @@ test("widens with wall text and keeps equal space above and below the field", as
   }
 
   const gaps = await dialog.evaluate((panel) => {
-    const body = panel.querySelector(".fd-dialog-content")!;
-    const field = body.firstElementChild!.getBoundingClientRect();
+    const header = panel.querySelector(".fd-dialog-header")!;
+    const field = header.nextElementSibling!.getBoundingClientRect();
     const title = panel.querySelector("h2")!.getBoundingClientRect();
     const action = panel.querySelector("button")!.getBoundingClientRect();
 

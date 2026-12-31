@@ -25,10 +25,6 @@
     scroll-padding-block-start: calc(var(--fd-dialog-pinned, 0px) + 3 * var(--fd-ui-spacing));
   }
 
-  .fd-dialog-frame > .fd-dialog-body::after {
-    margin-block-start: -1px;
-  }
-
   .fd-dialog-footer {
     padding-block-end: calc(var(--fd-ui-spacing) * 5);
   }

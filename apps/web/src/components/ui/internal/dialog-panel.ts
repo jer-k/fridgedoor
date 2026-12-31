@@ -342,19 +342,10 @@ export const DialogPanel = <M, RC = never, RA = never>(
 
   const reading = h.div
     .class(
-      `fd-dialog-body flex min-h-0 flex-col overflow-y-auto overscroll-contain scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus ${scrolls ? "" : "gap-3 px-5 wrap-break-word"}`,
+      "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
     )
     .onMount(TrackOverlayScroll())
-    .children(
-      ...(scrolls
-        ? [
-            header,
-            h.div
-              .class("fd-dialog-content flex flex-none flex-col gap-3 px-5 pt-1.5 wrap-break-word")
-              .children(...details),
-          ]
-        : details),
-    );
+    .children(scrolls && header.class("-mx-5 -mb-1.5"), ...details);
 
   const content = [
     !scrolls && header,
