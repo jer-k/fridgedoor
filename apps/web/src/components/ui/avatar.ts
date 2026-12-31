@@ -12,8 +12,8 @@ const sizes = {
 
 /**
  * The avatar's role: `small` sits in a line of text or a list row, `medium`
- * stands on its own. `medium` is the size of a touch target, and grows with
- * the initials where a wide wall screen has larger text.
+ * stands on its own. `medium` starts at the touch target size and grows
+ * with the initials when text is enlarged.
  */
 export type AvatarSize = keyof typeof sizes;
 

@@ -18,9 +18,9 @@ handle selection.
 ## Anatomy and spacing
 
 Keep the circle round and let the surrounding row set the gap to the name.
-The small size follows the text. Medium starts at the standard tap target
-size and grows on a wall. A centered photo fills the circle. Initials sit
-on a light tint of the member’s color.
+Both sizes grow with the text so wide initials like MW stay centered
+inside the circle. Medium starts at 44px, or 56px on the wall. A centered
+photo fills the circle. Initials sit on a tint of the member’s color.
 
 ## Variants and states
 
