@@ -232,7 +232,7 @@ test("Customize Today waits for its save, asks after a failed one, and survives 
   emptyHousehold,
 }, testInfo) => {
   const { editor, open, agenda, save } = layout(page);
-  const { question, keep, discard } = asked(page);
+  const { question, keep, close } = asked(page, "close");
   await openToday(page, emptyHousehold, testInfo.project.name);
   await open.tap();
   await expect(agenda).toBeChecked();
@@ -250,11 +250,12 @@ test("Customize Today waits for its save, asks after a failed one, and survives 
   await save.tap();
   await expect(editor.getByText("Saving layout…")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(question).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
   release.resolve();
   await expect(editor.getByRole("alert")).toContainText("Couldn’t confirm the save");
   await page.keyboard.press("Escape");
+  await expect(question).toContainText("Your changes may already be saved.");
   await expect(keep).toBeFocused();
 
   const hidden = defaultTodayWidgets.map((widget) =>
@@ -270,7 +271,7 @@ test("Customize Today waits for its save, asks after a failed one, and survives 
   await expect(editor.getByRole("button", { name: "Keep my edits" })).toBeEnabled();
 
   await page.keyboard.press("Escape");
-  await discard.tap();
+  await close.tap();
   await expect(editor).toHaveCount(0);
   await open.tap();
   await expect(editor.getByRole("checkbox", { name: "Show Weather" })).not.toBeChecked();

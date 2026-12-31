@@ -22,8 +22,8 @@ const panels = [
     opener: "Delete long list",
     title: "Delete Donaudampfschifffahrtsgesellschaftskapitänskajüte?",
     size: { width: 320, height: 260 },
-    previous: "Delete list",
-    next: "Cancel",
+    previous: "Cancel",
+    next: "Delete list",
   },
   {
     name: "sheet",
