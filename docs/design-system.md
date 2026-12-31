@@ -30,7 +30,6 @@ and open **Guide** beside the story.
 | [Discard Question](design-system/discard-question.md)       | [Return to an unsaved draft](http://localhost:6006/?path=/docs/app-components-discard-question--guide).           |
 | [Event Card](design-system/event-card.md)                   | [Compare times across a clock change](http://localhost:6006/?path=/docs/app-components-event-card--guide).        |
 | [First Run](design-system/first-run.md)                     | [Compare member setup on two task boards](http://localhost:6006/?path=/docs/app-components-first-run--guide).     |
-| [Member Avatar](design-system/member-avatar.md)             | [Compare member initials](http://localhost:6006/?path=/docs/app-components-member-avatar--guide).                 |
 | [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |

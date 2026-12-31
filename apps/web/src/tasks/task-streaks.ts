@@ -1,8 +1,8 @@
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
-import { MemberAvatar } from "#components/member-avatar";
 import { Alert } from "#components/ui/alert";
+import { Avatar } from "#components/ui/avatar";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Grid } from "#components/ui/grid";
@@ -167,7 +167,11 @@ export const TaskStreaksNoDeps = Html.component({
                       grow: "last",
                       gap: "small",
                       children: [
-                        MemberAvatar(h, { member, decorative: true }),
+                        Avatar(h, {
+                          name: member.name,
+                          color: member.colour,
+                          decorative: true,
+                        }),
                         Text(h, {
                           element: h.span.attr("dir", "auto"),
                           strong: true,

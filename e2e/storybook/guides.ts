@@ -12,7 +12,6 @@ const guides = [
   ["app-components-discard-question", "Discard Question"],
   ["app-components-event-card", "Event Card"],
   ["app-components-first-run", "First Run"],
-  ["app-components-member-avatar", "Member Avatar"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -238,15 +237,6 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
-    } else if (title === "Member Avatar") {
-      await expect(example.getByRole("img", { name: "Household member" })).toHaveText("?");
-      await control.selectOption({ label: "Beside a name" });
-      await expect(example.getByText("نور حداد", { exact: true })).toBeVisible();
-      await expect(example.getByRole("img")).toHaveCount(0);
-      await control.selectOption({ label: "Standalone" });
-      const avatar = example.getByRole("img", { name: "Celia Vale" });
-      await expect(avatar).toHaveText("CV");
-      await expect(avatar).toHaveCSS("width", wall ? "56px" : "44px");
     } else if (title === "First Run") {
       const card = example.getByRole("region", { name: "Who lives here?" });
       const link = card.getByRole("link", { name: "Add household members" });

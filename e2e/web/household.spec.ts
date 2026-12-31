@@ -1427,7 +1427,7 @@ test.describe("Today dashboard", () => {
     const pickupRow = calendarPanel.getByRole("button", { name: /Library pickup/ });
     await expect(pickupRow.getByText("Ada", { exact: true })).toBeVisible();
 
-    const initials = pickupRow.locator(".fd-member-avatar");
+    const initials = pickupRow.locator(".fd-ui-avatar");
     const filters = overview.getByRole("radio");
 
     await expect(filters).toHaveCount(4);
@@ -1475,10 +1475,9 @@ test.describe("Today dashboard", () => {
     await expect(page.getByText("In 15 min", { exact: true })).toBeVisible();
     const owner = page.getByRole("article").getByText("Ada", { exact: true });
     await expect(owner).toBeVisible();
-    await expect(owner.locator("..").getByText("A", { exact: true })).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    const ownerAvatar = owner.locator("..").locator(".fd-ui-avatar");
+    await expect(ownerAvatar).toHaveText("A");
+    await expect(ownerAvatar).toHaveAttribute("aria-hidden", "true");
     await expect(remaining.getByRole("button", { name: /Library pickup/ })).toHaveCount(0);
     await expect(remaining.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
     await expect(remaining.getByRole("heading", { name: "Remaining today" })).toBeInViewport();

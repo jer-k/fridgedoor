@@ -37,22 +37,9 @@ under the ISC license (some shapes from Feather, under MIT).
 [Lucide license](../../public/licenses/lucide-isc.txt) ·
 [Component library guide](../../../../docs/component-library.md)
 
-## MemberAvatar
+## Avatar
 
-```ts
-MemberAvatar(h, { member });
-h.span.children(MemberAvatar(h, { member, decorative: true, size: "compact" }), member.name);
-```
-
-Pass a member or a `{ name, colour }` object. The standalone marker exposes
-the full display name. Use `decorative` alongside a visible name or inside
-a control with its own accessible label. The marker inherits the surrounding
-density by default. Set `size` to `compact`, `touch` or `wall` to override it.
-When putting a compact marker inside a control, use Orchard's `target-size`
-for the control's hit area.
-
-The avatar takes graphemes from the first and last words containing letters or
-numbers. A one-word name uses a single initial. A name without letters or
-numbers uses its first emoji or `?`. Blank names use “Household member” as their
-accessible label. The tint accepts opaque three- and six-digit hex colours,
-with Orchard evergreen as the fallback.
+Use the shared [Avatar](ui/avatar.ts) for household member photos or initials.
+Pass `name` and `color`, choose `small` beside text and leave the default medium
+size for standalone use. Set `decorative: true` when nearby text already names
+the person. See the [Avatar guide](../../../../docs/design-system/avatar.md).

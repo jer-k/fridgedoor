@@ -15,7 +15,6 @@ or mark a chore done. Each action needs a different cue.
 | Understand a problem and retry                     | [Alert](alert.md)                             |
 | Confirm a brief result without moving focus        | [Toast](toast.md)                             |
 | Recognize a household member                       | [Avatar](avatar.md)                           |
-| Identify a task or calendar owner by initials      | [Member Avatar](member-avatar.md)             |
 | Set a member or calendar color                     | [Color Picker](color-picker.md)               |
 | Find a group of related items                      | [Card](card.md)                               |
 | Tell where one group ends and the next begins      | [Separator](separator.md)                     |

@@ -4,8 +4,8 @@ import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
-import { MemberAvatar } from "#components/member-avatar";
 import { Alert } from "#components/ui/alert";
+import { Avatar } from "#components/ui/avatar";
 import { Button } from "#components/ui/button";
 import { Heading } from "#components/ui/heading";
 import { HiddenText } from "#components/ui/hidden-text";
@@ -601,7 +601,11 @@ export const TaskRoutineNoDeps = Routine.make({
                     ListRow(h, {
                       key: member.id,
                       title: member.name,
-                      leading: MemberAvatar(h, { member, decorative: true }),
+                      leading: Avatar(h, {
+                        name: member.name,
+                        color: member.colour,
+                        decorative: true,
+                      }),
                       onPress: TaskRoutineMessage.PickedMember({ memberId: member.id }),
                     }),
                   ),
@@ -762,7 +766,11 @@ export const TaskRoutineNoDeps = Routine.make({
                       Row(h, {
                         gap: "small",
                         children: [
-                          MemberAvatar(h, { member: selected, decorative: true }),
+                          Avatar(h, {
+                            name: selected.name,
+                            color: selected.colour,
+                            decorative: true,
+                          }),
                           Text(h, { strong: true, children: [selected.name] }),
                         ],
                       }),

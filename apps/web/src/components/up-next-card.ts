@@ -3,7 +3,7 @@ import type { MemberDetails } from "@fridgedoor/domain/members";
 import { DateTime } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { MemberAvatar } from "./member-avatar.ts";
+import { Avatar } from "./ui/avatar.ts";
 import { Card } from "./ui/card.ts";
 import { HiddenText } from "./ui/hidden-text.ts";
 import { Row } from "./ui/row.ts";
@@ -153,7 +153,12 @@ export function UpNextCard<M>(
               Row(h, {
                 gap: "xsmall",
                 children: [
-                  MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+                  Avatar(h, {
+                    name: owner.name,
+                    color: owner.colour,
+                    size: "small",
+                    decorative: true,
+                  }),
                   HiddenText(h, { element: h.span, children: ["Calendar owner: "] }),
                   Text(h, { element: h.bdi, tone: "muted", children: [ownerName] }),
                 ],

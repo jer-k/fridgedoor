@@ -18,7 +18,9 @@ it.effect("shows the upcoming appointment with its resolved start and details", 
     scene.expect(text("West entrance, Cedar Grove")).toExist();
     scene.expect(text("Calendar owner:")).toExist();
     scene.expect(text("Robin Chen")).toExist();
-    scene.expect(text("RC")).toHaveAttributes({ "aria-hidden": "true" });
+    const avatar = Locator.className("fd-ui-avatar");
+    scene.expect(avatar).toHaveText("RC");
+    scene.expect(avatar).toHaveAttributes({ "aria-hidden": "true" });
     scene.expect(Locator.attr("aria-live")).toHaveCount(0);
     scene.expect(Locator.attr("role", "status")).toHaveCount(0);
     scene.expect(Locator.tag("button")).toHaveCount(0);

@@ -11,7 +11,7 @@ import { Predicate } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { DialogTrigger, type DialogTriggerElement } from "effect/ui/kit";
-import { MemberAvatar } from "./member-avatar.ts";
+import { Avatar } from "./ui/avatar.ts";
 
 type AgendaCalendar = Pick<typeof StoredCalendar.Type, "ownerId"> & {
   readonly value: Pick<typeof StoredCalendar.Type.value, "id" | "name" | "colour">;
@@ -37,9 +37,14 @@ export function AgendaMember<M>(h: Html.H<M>, member: AgendaOwner) {
   return h.span
     .class("inline-flex max-w-full flex-wrap items-center gap-x-related gap-y-1 wrap-anywhere")
     .children(
-      h.span
-        .class("hidden sm:inline-flex")
-        .children(MemberAvatar(h, { member, size: "compact", decorative: true })),
+      h.span.class("hidden sm:inline-flex").children(
+        Avatar(h, {
+          name: member.name,
+          color: member.colour,
+          size: "small",
+          decorative: true,
+        }),
+      ),
       h.bdi.children(member.name.trim()),
     );
 }

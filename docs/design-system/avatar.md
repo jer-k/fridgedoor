@@ -4,8 +4,10 @@ Help people recognize a household member by their photo or initials.
 
 ## When to use
 
-Show a small avatar beside the name on a chore or a medium avatar in
-a member profile. Compare **Image** and **Broken image fallback** below.
+Use a small avatar beside a calendar owner in [Agenda](agenda.md) or
+Up Next. Use medium when someone is choosing a person in My routine
+or checking a household streak. Keep names visible because people can
+share initials and colors. Compare **Image** and **Broken image fallback** below.
 
 ## When to avoid
 
