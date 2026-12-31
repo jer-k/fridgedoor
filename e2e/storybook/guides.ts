@@ -8,6 +8,7 @@ const guides = [
   ["app-components-calendar-pager", "Calendar Pager"],
   ["app-components-chore-progress-card", "Chore Progress Card"],
   ["app-components-dashboard-grid", "Dashboard Grid"],
+  ["app-components-date-navigator", "Date Navigator"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -233,6 +234,20 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Date Navigator") {
+      await expect(example.getByRole("heading", { name: "December 7–13, 2026" })).toBeVisible();
+      await control.selectOption({ label: "Calendar · month" });
+      const jump = example.getByRole("button", { name: "Jump to date" });
+      const picker = page.getByRole("dialog", { name: "Jump to date" });
+
+      await jump.click();
+      await picker.getByRole("button", { name: "January 2027" }).click();
+      await expect(picker).toBeHidden();
+      await expect(jump).toBeFocused();
+      await expect(example.getByRole("heading", { name: "January 2027" })).toBeVisible();
+      await expect(example.getByRole("button", { name: "Next month" })).toBeDisabled();
+      await example.getByRole("button", { name: "Today" }).click();
+      await expect(example.getByRole("heading", { name: "December 2026" })).toBeVisible();
     } else if (title === "Dashboard Grid") {
       await control.selectOption({ label: "Single column" });
       const toggle = example.getByRole("switch", { name: "Show meal plan" });

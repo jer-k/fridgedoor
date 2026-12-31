@@ -34,7 +34,8 @@ or mark a chore done. Each action needs a different cue.
 | Name a page and group its main actions             | [Page Header](page-header.md)                 |
 | Scan upcoming events by day                        | [Agenda](agenda.md)                           |
 | Inspect one event or a selected day’s schedule     | [Calendar Details](calendar-details.md)       |
-| Move to the next or previous day, week or month    | [Calendar Pager](calendar-pager.md)           |
+| Move to the next or previous day, week or month    | [Date Navigator](date-navigator.md)           |
+| Swipe between adjacent calendar periods            | [Calendar Pager](calendar-pager.md)           |
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
 | Arrange slim and wide widgets on Today             | [Dashboard Grid](dashboard-grid.md)           |
 | Group related cards under one title                | [Section](section.md)                         |

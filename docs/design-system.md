@@ -26,6 +26,7 @@ and open **Guide** beside the story.
 | [Calendar Pager](design-system/calendar-pager.md)           | [Browse adjacent calendar periods](http://localhost:6006/?path=/docs/app-components-calendar-pager--guide).       |
 | [Chore Progress Card](design-system/chore-progress-card.md) | [Check off today’s chores](http://localhost:6006/?path=/docs/app-components-chore-progress-card--guide).          |
 | [Dashboard Grid](design-system/dashboard-grid.md)           | [Arrange Today’s widgets](http://localhost:6006/?path=/docs/app-components-dashboard-grid--guide).                |
+| [Date Navigator](design-system/date-navigator.md)           | [Step through days, weeks and months](http://localhost:6006/?path=/docs/app-components-date-navigator--guide).    |
 | [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |
