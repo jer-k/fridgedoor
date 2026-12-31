@@ -4,11 +4,11 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { EventChipExample, eventChipFixtures } from "./event-chip.cases.ts";
 
-const chip = Locator.attr("class", "fd-event-chip");
+const chip = Locator.className("fd-event-chip");
 
-const marker = Locator.attr("class", "fd-event-chip-marker");
+const marker = Locator.className("fd-event-chip-marker");
 
-const time = Locator.attr("class", "fd-event-chip-time");
+const time = Locator.className("fd-event-chip-time");
 
 it.effect("lets a native button take its full name from the event text", () =>
   Effect.gen(function* () {
@@ -17,7 +17,7 @@ it.effect("lets a native button take its full name from the event text", () =>
     scene.expect(HtmlLocator.role("button")).toHaveAccessibleName("Music lesson 4:30 PM");
     scene.expect(time).toHaveText("4:30 PM");
     scene.expect(marker).toHaveAttributes({ "aria-hidden": "true" });
-    scene.expect(marker).toHaveStyle({ "--fd-event-chip-colour": "#6756a6" });
+    scene.expect(marker).toHaveStyle({ "background-color": "#6756a6" });
   }),
 );
 
@@ -41,7 +41,7 @@ it.effect("renders an all-day overflow entry without adding a control or a time"
     scene.expect(HtmlLocator.role("listitem")).toHaveText("School holiday");
     scene.expect(HtmlLocator.role("button")).toBeAbsent();
     scene.expect(time).toBeAbsent();
-    scene.expect(marker).toHaveStyle({ "--fd-event-chip-colour": false });
+    scene.expect(marker).toHaveStyle({ "background-color": false });
   }),
 );
 

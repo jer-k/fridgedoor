@@ -1,5 +1,4 @@
 import type { Html } from "effect/ui/html";
-import "./event-chip.css";
 
 export interface EventChipOptions {
   readonly title: string;
@@ -24,17 +23,27 @@ export function EventChip<M>(h: Html.H<M>, { title, time, colour, marker }: Even
   const markerColour = colour?.trim();
   const showMarker = marker ?? Boolean(markerColour);
 
-  return h.span.class("fd-event-chip").children(
-    showMarker &&
-      h.span
-        .class("fd-event-chip-marker")
-        .attr("aria-hidden", "true")
-        .style({
-          "--fd-event-chip-colour":
-            markerColour && hexColour.test(markerColour) ? markerColour : undefined,
-        }),
-    h.bdi.class("fd-event-chip-title").children(displayTitle),
-    timeLabel && " ",
-    timeLabel && h.bdi.class("fd-event-chip-time").children(timeLabel),
-  );
+  return h.span
+    .class("fd-event-chip inline-flex min-w-0 max-w-full items-center text-start align-middle")
+    .style({ gap: "0.4em" })
+    .children(
+      showMarker &&
+        h.span
+          .class("fd-event-chip-marker size-[0.5em] shrink-0 rounded-full bg-accent")
+          .attr("aria-hidden", "true")
+          .style({
+            backgroundColor:
+              markerColour && hexColour.test(markerColour) ? markerColour : undefined,
+          }),
+      h.bdi
+        .class("fd-event-chip-title min-w-0 truncate")
+        .style({ fontWeight: "650" })
+        .children(displayTitle),
+      timeLabel && " ",
+      timeLabel &&
+        h.bdi
+          .class("fd-event-chip-time max-w-[45%] min-w-0 shrink-0 truncate tabular-nums")
+          .style({ fontSize: "0.875em" })
+          .children(timeLabel),
+    );
 }

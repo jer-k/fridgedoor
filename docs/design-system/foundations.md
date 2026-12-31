@@ -36,6 +36,7 @@ or mark a chore done. Each action needs a different cue.
 | Scan upcoming events by day                        | [Agenda](agenda.md)                           |
 | Inspect one event or a selected day’s schedule     | [Calendar Details](calendar-details.md)       |
 | Read details beneath an event title                | [Event Card](event-card.md)                   |
+| Review a compact calendar label                    | [Event Chip](event-chip.md)                   |
 | Move to the next or previous day, week or month    | [Date Navigator](date-navigator.md)           |
 | Swipe between adjacent calendar periods            | [Calendar Pager](calendar-pager.md)           |
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
