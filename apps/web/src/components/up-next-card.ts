@@ -3,13 +3,12 @@ import type { MemberDetails } from "@fridgedoor/domain/members";
 import { DateTime } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { MemberAvatar } from "./member-avatar.ts";
+import { Avatar } from "./ui/avatar.ts";
 import { Card } from "./ui/card.ts";
 import { HiddenText } from "./ui/hidden-text.ts";
 import { Row } from "./ui/row.ts";
 import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
-import "./up-next-card.css";
 
 export type UpNextOccurrence = Extract<Occurrence, { readonly startInstant: string }>;
 
@@ -133,7 +132,7 @@ export function UpNextCard<M>(
     ],
   });
 
-  const content = h.article.class("fd-up-next-card").children(
+  const content = h.article.class("@container min-w-0").children(
     Stack(h, {
       gap: "xsmall",
       children: [
@@ -141,7 +140,10 @@ export function UpNextCard<M>(
           ? Row(h, { grow: "first", justify: "end", gap: "xsmall", children: [summary, action] })
           : summary,
         h.h2
-          .class("fd-up-next-card-title")
+          .class("m-0 max-w-[26ch] font-serif text-title font-heading wrap-anywhere text-balance")
+          .style({
+            fontSize: "clamp(var(--fd-ui-text-heading), 1.25rem + 4.5cqi, var(--fd-ui-text-title))",
+          })
           .attr("dir", "auto")
           .children(event.title.trim() || "Untitled event"),
         Row(h, {
@@ -153,7 +155,12 @@ export function UpNextCard<M>(
               Row(h, {
                 gap: "xsmall",
                 children: [
-                  MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+                  Avatar(h, {
+                    name: owner.name,
+                    color: owner.colour,
+                    size: "small",
+                    decorative: true,
+                  }),
                   HiddenText(h, { element: h.span, children: ["Calendar owner: "] }),
                   Text(h, { element: h.bdi, tone: "muted", children: [ownerName] }),
                 ],

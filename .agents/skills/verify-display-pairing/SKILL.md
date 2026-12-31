@@ -316,4 +316,4 @@ migration, pairing and preference stores, browser client, IndexedDB proof
 store and both pairing views. Rerun the models, replays, conformance and
 handler checks before recording a new fingerprint.
 
-**Covered fingerprint:** `sha256:481ab84cdecead40fef9ef242d8150a26ee5887708ddc97efee03a035d70883d`
+**Covered fingerprint:** `sha256:28aee3f59ed94fbe9a826fa8d5fb67e5adc692d47f25d5a602882571a42aaf00`

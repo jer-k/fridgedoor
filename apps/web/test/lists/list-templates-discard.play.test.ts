@@ -179,20 +179,26 @@ it.effect("stays open while saving, then asks about a save it couldn't confirm",
     yield* play.type(templateName, "Sunday");
     yield* play.click(button("Save template"));
     yield* closeByAccident(play);
-    yield* play.expect(asked).toBeAbsent();
+    yield* play.expect(HtmlLocator.role("alertdialog")).toBeAbsent();
     yield* play.expect(saving).toExist();
 
     yield* TestClock.adjust("8 seconds");
     yield* closeByAccident(play);
-    yield* play.expect(asked).toExist();
     yield* play
-      .expect(Locator.text("This may already be saved. You can’t try again after closing."))
+      .expect(HtmlLocator.role("alertdialog", { name: "Close without retrying?" }))
+      .toExist();
+    yield* play
+      .expect(
+        Locator.text(
+          "Your changes may already be saved. You won’t be able to retry after closing.",
+        ),
+      )
       .toExist();
     yield* play.click(button("Keep editing"));
     yield* play.expect(button("Retry")).toBeFocused();
 
     yield* closeByAccident(play);
-    yield* play.click(button("Discard"));
+    yield* play.click(button("Close anyway"));
     yield* play.expect(saving).toBeAbsent();
 
     yield* showTemplates(play);
@@ -209,7 +215,7 @@ it.effect("has nothing to ask about an unconfirmed delete", () =>
     yield* play.click(button("Confirm delete"));
     yield* TestClock.adjust("8 seconds");
     yield* closeByAccident(play);
-    yield* play.expect(asked).toBeAbsent();
+    yield* play.expect(HtmlLocator.role("alertdialog")).toBeAbsent();
     yield* play.expect(button("Retry")).toExist();
     yield* play.click(button("Close without confirming"));
   }).pipe(Effect.provide(server("silent").layer)),

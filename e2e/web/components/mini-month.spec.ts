@@ -26,6 +26,9 @@ test("uses the Orchard palette for busy and selected dates and accepts touch nav
     "rgb(28, 41, 30)",
   );
   expect(await selected.evaluate((day) => getComputedStyle(day, "::after").content)).toBe('""');
+  expect(await selected.evaluate((day) => getComputedStyle(day, "::after").backgroundColor)).toBe(
+    "rgb(28, 41, 30)",
+  );
   expect(await quiet.evaluate((day) => getComputedStyle(day, "::after").content)).not.toBe('""');
   await expect(november.getByRole("button", { name: "Sunday, November 1, 2026" })).toHaveAttribute(
     "aria-current",
@@ -36,10 +39,43 @@ test("uses the Orchard palette for busy and selected dates and accepts touch nav
   const december = page.getByRole("grid", { name: "December 2026" });
   const busyDay = december.getByRole("button", { name: "Wednesday, December 2, 2026" });
   await expect(busyDay).toHaveAccessibleDescription("Has events");
+  expect(await busyDay.evaluate((day) => getComputedStyle(day, "::after").backgroundColor)).toBe(
+    "rgb(178, 221, 166)",
+  );
   await busyDay.tap();
   await expect(december.getByRole("gridcell", { selected: true })).toContainText("2");
   await page.getByRole("button", { name: "Previous month" }).tap();
   await expect(november).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  const sunday = november.getByRole("columnheader", { name: "Sunday" });
+
+  await expect(sunday).toHaveText("Sun", { useInnerText: true });
+  await page.locator("html").evaluate((element) => {
+    element.style.fontSize = "200%";
+  });
+  await expect(sunday).toHaveText("S", { useInnerText: true });
+  await expect(november.getByRole("columnheader")).toHaveText(["S", "M", "T", "W", "T", "F", "S"], {
+    useInnerText: true,
+  });
+
+  const gap = await selected.evaluate((day) => {
+    const mark = getComputedStyle(day, "::after");
+    const text = document.createRange();
+    text.selectNodeContents(day);
+
+    const dotTop =
+      day.getBoundingClientRect().top +
+      day.clientTop +
+      day.clientHeight -
+      parseFloat(mark.bottom) -
+      parseFloat(mark.height);
+
+    return dotTop - text.getBoundingClientRect().bottom;
+  });
+
+  expect(gap).toBeGreaterThan(0);
+  expect(await november.evaluate((grid) => grid.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test("keeps wall targets at narrow widths and follows RTL keyboard direction", async ({ page }) => {

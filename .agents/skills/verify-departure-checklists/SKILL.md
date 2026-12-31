@@ -154,4 +154,10 @@ The preparation chooser uses the reviewed slot and member versions. The editor
 replay distinguishes an option removed during refresh from an explicit clear.
 An uncertain retry still sends the same change against the same revisions.
 
-**Covered fingerprint:** `sha256:c3331a3834cb611263c0b09ca84aa32e00253b72b38be0a52572ccf7dd511859`
+Today embeds Agenda and shares its member renderer. Departure matching,
+checklist revisions and the completion command are unchanged.
+
+Skipped chores keep a disabled checkbox when other chores can change.
+They still have no completion selection. Unlink uses the same reviewed revisions.
+
+**Covered fingerprint:** `sha256:6e4da2de6116bf5f4a3cb1e9db0474422f9dd7bb22177e127aa0ba6050ee8d0c`

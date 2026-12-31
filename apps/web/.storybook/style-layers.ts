@@ -40,13 +40,15 @@ export function styleLayers({
         const base = baseByName.get(name);
 
         const css =
-          base === undefined
-            ? defaults
-            : args["styles"] === "Headless"
-              ? ""
-              : args["styles"] === "Base"
-                ? base
-                : [base, themes[name], ...fixtures].join("\n");
+          name === false
+            ? ""
+            : base === undefined
+              ? defaults
+              : args["styles"] === "Headless"
+                ? ""
+                : args["styles"] === "Base"
+                  ? base
+                  : [base, themes[name], ...fixtures].join("\n");
 
         const document = canvasElement.ownerDocument;
 

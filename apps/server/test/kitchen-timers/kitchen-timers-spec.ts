@@ -32,6 +32,7 @@ export const coveredFiles = [
   "apps/server/src/migrations/kitchen-timers.ts",
   "apps/server/src/changes/household-changes.ts",
   "apps/web/src/kitchen-timers/kitchen-timers.ts",
+  "apps/web/src/components/wall-night-clock.ts",
   "apps/web/src/kitchen-timers/finished-timers.ts",
   "apps/web/src/kitchen-timers/timer-display.ts",
   "apps/web/src/queries/kitchen-timers.ts",

@@ -361,16 +361,26 @@ export const PreparationItemsNoDeps = Html.component({
 
           const row = { key: item.linkId, title: item.title, trailing };
 
-          if (selection === undefined || !canComplete)
+          if (!canComplete)
             return ListRow(h, { ...row, detail: `${details} · ${statuses[item.status]}` });
 
           return CheckRow(h, {
             ...row,
             detail: details,
+            state: item.status === "skipped" ? statuses.skipped : undefined,
             checked: item.status === "done",
             loading: savingLinkId === item.linkId,
-            disabled: saving || waiting || readOnly || uncertain || timeZoneBlocked,
-            onToggle: () => PreparationItemsMessage.ClickedCompletion({ selection }),
+            disabled:
+              selection === undefined ||
+              saving ||
+              waiting ||
+              readOnly ||
+              uncertain ||
+              timeZoneBlocked,
+            onToggle: () =>
+              selection === undefined
+                ? undefined
+                : PreparationItemsMessage.ClickedCompletion({ selection }),
           });
         }),
       });

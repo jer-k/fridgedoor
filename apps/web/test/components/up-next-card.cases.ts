@@ -1,8 +1,15 @@
 import { Event, UtcValue } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
+import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { DialogTrigger } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
+import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
+import { Button } from "#components/ui/button";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 import { UpNextCard, type UpNextOccurrence } from "../../src/components/up-next-card.ts";
+import orchard from "../../src/today/orchard-landscape.svg?url";
+import "../../src/today/today.css";
 
 const timeZone = "America/Los_Angeles";
 
@@ -60,35 +67,86 @@ const events = {
   ),
 };
 
-const UpNextExampleProps = Schema.Struct({
+export const UpNextExampleProps = Schema.Struct({
   event: Schema.Literals(["appointment", "long-title", "overnight", "fall-back", "instant"]),
   minutesFromStart: Schema.Finite,
+  illustrated: Schema.optional(Schema.Boolean),
+  showAction: Schema.optional(Schema.Boolean),
   showOwner: Schema.Boolean,
   locale: Schema.String,
   timeZone: Schema.String,
 });
 
+const Message = UiSchema.TaggedEnum({ OpenedDetails: {}, ClosedDetails: {} });
+
 /** A Today view caller that selects a fixture and supplies a deterministic clock. */
 export const UpNextCardExample = Html.component({
   name: "UpNextCardExample",
   props: UpNextExampleProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: Message,
 }).make({
-  init: () => ({}),
-  update: {},
-  view: (h) => {
-    const { event, minutesFromStart, showOwner, locale } = h.props;
+  init: () => ({ open: false }),
+  update: {
+    OpenedDetails: ($) => $.evolve({ open: true }),
+    ClosedDetails: ($) => $.evolve({ open: false }),
+  },
+  view: (h, { open }) => {
+    const { event, minutesFromStart, showOwner, locale, illustrated, showAction } = h.props;
     const occurrence = events[event];
+    const owner = showOwner ? { name: "Robin Chen", colour: "#27634c" } : null;
+    const triggerId = h.id("details");
 
-    return h.main.style({ padding: "clamp(0.75rem, 3vw, 2rem)" }).children(
-      UpNextCard(h, {
-        occurrence,
-        now: Date.parse(occurrence.startInstant) + minutesFromStart * 60_000,
-        timeZone: h.props.timeZone,
-        locale,
-        owner: showOwner ? { name: "Robin Chen", colour: "#27634c" } : null,
+    const card = UpNextCard(h, {
+      occurrence,
+      now: Date.parse(occurrence.startInstant) + minutesFromStart * 60_000,
+      timeZone: h.props.timeZone,
+      locale,
+      owner,
+      illustrated: illustrated ?? false,
+      ...(showAction && {
+        action: Button(h, {
+          id: triggerId,
+          iconOnly: true,
+          label: "View event details",
+          icon: chevronRight,
+          part: (element) =>
+            DialogTrigger(h, {
+              element,
+              props: { open, popupId: calendarDetailsId(h) },
+              onPress: Message.OpenedDetails(),
+            }),
+        }),
       }),
+    });
+
+    return h.div.class("min-w-0").children(
+      illustrated
+        ? h.div.class("today-dashboard").children(
+            h.div.class("today-hero").children(
+              card,
+              h.img.class("today-orchard").attrs({
+                src: orchard,
+                alt: "",
+                "aria-hidden": "true",
+                width: "480",
+                height: "264",
+              }),
+            ),
+          )
+        : card,
+      showAction &&
+        CalendarDetails(
+          h,
+          open
+            ? eventDetails(h, occurrence, locale, h.props.timeZone, {
+                owner,
+                calendarName: "Weekend",
+              })
+            : null,
+          Message.ClosedDetails(),
+          { triggerId },
+        ),
     );
   },
 });
@@ -104,6 +162,14 @@ export const upcomingCard = {
 
 export const UpNextCardCases = Case.make(UpNextCardExample, {
   upcoming: { props: upcomingCard },
+  illustrated: { props: { ...upcomingCard, illustrated: true, showAction: true } },
+  imminent: { props: { ...upcomingCard, minutesFromStart: -0.5 } },
+  instant: { props: { ...upcomingCard, event: "instant", minutesFromStart: 0 } },
+  ended: { props: { ...upcomingCard, minutesFromStart: 45 } },
+  overnight: {
+    props: { ...upcomingCard, event: "overnight", minutesFromStart: 5, showOwner: false },
+  },
+  "fall-back": { props: { ...upcomingCard, event: "fall-back", minutesFromStart: 15 } },
   ongoing: { props: { ...upcomingCard, minutesFromStart: 20 } },
   "long-title": { props: { ...upcomingCard, event: "long-title", showOwner: false } },
 });

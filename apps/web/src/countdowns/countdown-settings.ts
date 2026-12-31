@@ -391,18 +391,19 @@ function CountdownEditor(
         describedBy: removing ? descriptionId : undefined,
       });
 
-      const submit = Button(h, {
+      const submit = {
         key: "submit",
         label: retrying ? (removing ? "Retry delete" : "Retry save") : action,
-        accessibleLabel: retrying ? undefined : `${action} countdown`,
-        variant: removing ? "danger" : "primary",
+        accessibleLabel: retrying ? undefined : (`${action} countdown` as const),
         type: retrying ? "button" : "submit",
         onPress: retrying ? Message.RetriedWrite() : undefined,
         disabled: !canSubmit && !retrying,
         pending: busy,
-      });
+      } as const;
 
-      return [cancel, submit];
+      return removing
+        ? [Button(h, { ...submit, variant: "danger" }), cancel]
+        : [cancel, Button(h, { ...submit, variant: "primary" })];
     },
   });
 }

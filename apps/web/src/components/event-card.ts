@@ -6,7 +6,6 @@ import { Avatar } from "./ui/avatar.ts";
 import { Row } from "./ui/row.ts";
 import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
-import "./event-card.css";
 
 export interface EventCardOptions {
   readonly occurrence: Occurrence;
@@ -49,9 +48,6 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
 
   const clockOptions: Intl.DateTimeFormatOptions = {
     timeZone,
-    year: sameDay ? undefined : "numeric",
-    month: sameDay ? undefined : "short",
-    day: sameDay ? undefined : "numeric",
     hour: "numeric",
     minute: "2-digit",
     second: hasSeconds ? "2-digit" : undefined,
@@ -69,7 +65,7 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
 
   const clock = (formatter: Intl.DateTimeFormat, milliseconds: number) =>
     formatter.formatToParts(milliseconds).map(({ type, value }, index, parts) => {
-      if (type === "timeZoneName") return h.span.class("fd-event-card-offset").children(value);
+      if (type === "timeZoneName") return h.span.class("whitespace-nowrap").children(value);
 
       if (type !== "literal" || value !== " ") return value;
 
@@ -83,20 +79,42 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
       return joinsClock ? "\u00a0" : value;
     });
 
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone });
+
+  if (!sameDay) {
+    const endpoint = (instant: string, milliseconds: number, formatter: Intl.DateTimeFormat) =>
+      h.time
+        .attrs({ datetime: instant, dir: "auto" })
+        .class("col-span-full grid grid-cols-subgrid items-baseline")
+        .children(
+          Text(h, { element: h.span, strong: true, children: [date.format(milliseconds)] }),
+          " ",
+          Text(h, { element: h.span, tone: "muted", children: [clock(formatter, milliseconds)] }),
+        );
+
+    return h.div
+      .class("@container/overnight")
+      .children(
+        h.div
+          .class(
+            "grid grid-cols-1 gap-x-related gap-y-1 @3xs/overnight:grid-cols-[fit-content(45%)_minmax(0,1fr)]",
+          )
+          .children(
+            endpoint(startInstant, start.epochMilliseconds, startClock),
+            endpoint(endInstant, end.epochMilliseconds, clockWithOffset),
+          ),
+      );
+  }
+
   return [
-    sameDay &&
-      Text(h, {
-        strong: true,
-        children: [
-          h.time
-            .attrs({ datetime: startDate, dir: "auto" })
-            .children(
-              new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
-                start.epochMilliseconds,
-              ),
-            ),
-        ],
-      }),
+    Text(h, {
+      strong: true,
+      children: [
+        h.time
+          .attrs({ datetime: startDate, dir: "auto" })
+          .children(date.format(start.epochMilliseconds)),
+      ],
+    }),
     Text(h, {
       tone: "muted",
       children: [
@@ -144,7 +162,7 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
       description &&
         Text(h, {
           element: h.p.attr("dir", "auto"),
-          children: [h.span.class("fd-event-card-description").children(description)],
+          children: [h.span.class("whitespace-pre-wrap").children(description)],
         }),
     ],
   });

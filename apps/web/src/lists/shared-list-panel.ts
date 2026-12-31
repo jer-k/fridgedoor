@@ -663,7 +663,7 @@ export const SharedListPanelNoDeps = Html.component({
             element: h.p.attr("role", "status"),
             children: [rename.busy ? "Saving…" : ""],
           }),
-          Row(h, { gap: "small", children: [save, cancel] }),
+          Row(h, { gap: "small", children: [cancel, save] }),
         ],
       });
     };

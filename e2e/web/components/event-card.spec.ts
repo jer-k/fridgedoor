@@ -83,4 +83,33 @@ test("keeps each clock and each UTC offset intact as event times wrap", async ({
       expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
   }
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(exampleURL + "overnight?bare");
+  const overnight = page.getByRole("article");
+  const start = overnight.locator('time[datetime="2026-12-31T23:00:00Z"]');
+  const end = overnight.locator('time[datetime="2027-01-01T02:00:00Z"]');
+
+  await expect(start).toContainText(/Dec 31, 2026.*11:00\s*PM/u);
+  await expect(end).toContainText(/Jan 1, 2027.*2:00\s*AM.*GMT/u);
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const size of ["100%", "200%"]) {
+    await page.evaluate((value) => {
+      document.documentElement.style.fontSize = value;
+    }, size);
+
+    const first = await start.boundingBox();
+    const last = await end.boundingBox();
+
+    expect(last!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+    const startClock = await start.getByText(/11:00/u).boundingBox();
+    const endClock = await end.getByText(/2:00/u).boundingBox();
+
+    expect(endClock!.x).toBeCloseTo(startClock!.x);
+
+    if (size === "100%") expect(startClock!.y).toBeCloseTo(first!.y);
+    else expect(startClock!.y).toBeGreaterThan(first!.y);
+    expect(await overnight.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
 });

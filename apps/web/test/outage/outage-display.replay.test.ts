@@ -48,7 +48,7 @@ const TodayInShell = Html.component({
     }),
 });
 
-const outage = Locator.attr("class", "read-outage");
+const outage = Locator.className("read-outage");
 
 const notice = Locator.inside(outage, Locator.attr("role", "status"));
 

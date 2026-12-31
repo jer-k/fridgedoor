@@ -103,6 +103,8 @@ export const AvatarExample = Html.component({
 export const avatarExamples = {
   gallery: { props: { gallery: true } },
   medium: { props: kit },
+  "deep-color": { props: { ...kit, color: "#000" } },
+  "pale-color": { props: { ...kit, color: "#fff" } },
   small: { props: { ...kit, size: "small" } },
   image: { props: { name: "Jun Park", color: "#ba5c46", src: avatarPhoto } },
   "broken-image": {

@@ -18,7 +18,7 @@ the same four items are still grouped by aisle.
 
 Use [Tabs](tabs.md) for separate panels even if there are only two. Use a
 [Menu](menu.md) for view choices that need longer labels or rarely
-change. Choose [Chips](chips.md) to filter by person or a [Switch](switch.md) to show
+change. Choose [Member Picker](member-picker.md) to filter by person or a [Switch](switch.md) to show
 or hide chores. Use [Radio Cards](radio-cards.md) for a form choice
 that needs a description.
 

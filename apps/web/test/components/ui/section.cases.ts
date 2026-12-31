@@ -4,13 +4,15 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Card } from "../../../src/components/ui/card.ts";
+import { chevronDown } from "../../../src/components/ui/icons/chevron-down.ts";
+import { chevronUp } from "../../../src/components/ui/icons/chevron-up.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
 import { Section } from "../../../src/components/ui/section.ts";
 import type { Showcase } from "./showcase.ts";
 
-const Message = UiSchema.TaggedEnum({ PressedAction: {} });
+const Message = UiSchema.TaggedEnum({ PressedAction: {}, ToggledItems: {} });
 
-const model = Schema.Struct({ presses: Schema.Int });
+const model = Schema.Struct({ presses: Schema.Int, expanded: Schema.Boolean });
 
 export const sectionExampleProps = Schema.Struct({
   title: Schema.String,
@@ -19,24 +21,62 @@ export const sectionExampleProps = Schema.Struct({
   actionLabel: Schema.optional(Schema.String),
   items: Schema.Array(Schema.String),
   narrow: Schema.optional(Schema.Boolean),
+  disclosure: Schema.optional(Schema.Boolean),
+  rtl: Schema.optional(Schema.Boolean),
 });
 
 const sample = (
   h: Html.H<typeof Message.Type>,
-  { actionLabel, detail, headingLevel, items, narrow, title }: typeof sectionExampleProps.Type,
-) =>
-  h.div.class("min-w-0", narrow === true && "w-full max-w-[320px]").children(
-    Section(h, {
-      title,
-      detail,
-      headingLevel,
-      action:
-        actionLabel === undefined
-          ? undefined
-          : Button(h, { label: actionLabel, icon: plus, onPress: Message.PressedAction() }),
-      children: items.map((item) => Card(h, { children: [item] })),
-    }),
-  );
+  {
+    actionLabel,
+    detail,
+    headingLevel,
+    items,
+    narrow,
+    title,
+    disclosure,
+    rtl,
+  }: typeof sectionExampleProps.Type,
+  expanded = false,
+) => {
+  const id = h.id("section-items");
+
+  const action =
+    actionLabel === undefined
+      ? undefined
+      : disclosure
+        ? Button(h, {
+            label: actionLabel,
+            icon: expanded ? chevronUp : chevronDown,
+            expanded,
+            controls: expanded ? id : undefined,
+            onPress: Message.ToggledItems(),
+          })
+        : Button(h, { label: actionLabel, icon: plus, onPress: Message.PressedAction() });
+
+  return h.div
+    .class("min-w-0", narrow === true && "w-full max-w-[320px]")
+    .attr("dir", rtl ? "rtl" : undefined)
+    .children(
+      Section(h, {
+        title,
+        detail,
+        headingLevel,
+        action,
+        children:
+          disclosure && action
+            ? expanded
+              ? [
+                  h.ul
+                    .id(id)
+                    .class("m-0 ps-5")
+                    .children(items.map((item) => h.li(item))),
+                ]
+              : []
+            : items.map((item) => Card(h, { children: [item] })),
+      }),
+    );
+};
 
 const status = (h: Html.H<typeof Message.Type>, presses: number) =>
   h.output.class("text-caption text-muted").children(`Presses: ${presses}`);
@@ -47,15 +87,48 @@ export const SectionExample = Html.component({
   model,
   message: Message,
 }).make({
-  init: () => ({ presses: 0 }),
-  update: { PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }) },
-  view: (h, { presses }) =>
-    h.div.class("grid min-w-0 grid-cols-1 gap-3").children(sample(h, h.props), status(h, presses)),
+  init: () => ({ presses: 0, expanded: false }),
+  update: {
+    PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }),
+    ToggledItems: ($) => $.evolve({ expanded: !$.model.expanded }),
+  },
+  view: (h, { presses, expanded }) =>
+    h.props.disclosure
+      ? sample(h, h.props, expanded)
+      : h.div
+          .class("grid min-w-0 grid-cols-1 gap-3")
+          .children(sample(h, h.props), status(h, presses)),
 });
 
 const items = ["Sheet-pan chicken and greens", "Tacos"];
 
+const chores = {
+  title: "Chores",
+  detail: "0 chores remaining",
+  actionLabel: "Completed chores",
+  disclosure: true,
+  items: ["Water the herbs"],
+} as const;
+
 export const sectionExamples = {
+  chores: { props: chores },
+  weekend: {
+    props: {
+      ...chores,
+      title: "Chores for the long weekend",
+      detail: "Ready for the next school day",
+    },
+  },
+  rtl: {
+    props: {
+      title: "مهام اليوم",
+      detail: "لا توجد مهام متبقية",
+      actionLabel: "المهام المكتملة",
+      disclosure: true,
+      rtl: true,
+      items: ["سقي الأعشاب"],
+    },
+  },
   title: { props: { title: "Recipes", items } },
   detail: { props: { title: "Recipes", detail: "24 saved", items } },
   action: { props: { title: "Recipes", actionLabel: "Add recipe", items } },
@@ -87,15 +160,20 @@ export const SectionShowcase = Html.component({
   model,
   message: Message,
 }).make({
-  init: () => ({ presses: 0 }),
-  update: { PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }) },
+  init: () => ({ presses: 0, expanded: false }),
+  update: {
+    PressedAction: ($) => $.evolve({ presses: $.model.presses + 1 }),
+    ToggledItems: ($) => $.evolve({ expanded: !$.model.expanded }),
+  },
   view: (h, { presses }) => {
     const example = (label: string, props: typeof sectionExampleProps.Type) =>
       h.div
         .class("grid min-w-0 grid-cols-1 gap-2")
         .children(
           h.p.class("m-0 text-caption text-muted wrap-anywhere").children(label),
-          sample(h, { ...props, headingLevel: 3 }),
+          props.disclosure
+            ? SectionExample(h, { key: label, props: { ...props, headingLevel: 3 } })
+            : sample(h, { ...props, headingLevel: 3 }),
         );
 
     return h.div
@@ -113,6 +191,8 @@ export const SectionShowcase = Html.component({
             ...sectionExamples.both.props,
             items: ["Pancakes", "Minestrone"],
           }),
+          example("Completed chores", sectionExamples.chores.props),
+          example("Right to left", sectionExamples.rtl.props),
           example("Long title", sectionExamples.long.props),
           example("Unbroken text", sectionExamples.unbroken.props),
         ),

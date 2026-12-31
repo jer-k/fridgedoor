@@ -126,12 +126,27 @@ const watchScroll = (content: HTMLElement): (() => void) => {
     }
   };
 
-  const sizes = new view.ResizeObserver(update);
+  const header = content.querySelector<HTMLElement>(":scope > .fd-dialog-header");
+  const frame = content.closest<HTMLElement>(".fd-dialog-frame");
+
+  const sizes = new view.ResizeObserver(() => {
+    if (header !== null && frame !== null) {
+      const height = header.offsetHeight;
+      const pinned = height * 2 <= Math.min(content.clientHeight, frame.clientHeight);
+
+      header.toggleAttribute("data-pinned", pinned);
+      frame.style.setProperty("--fd-dialog-pinned", pinned ? `${height}px` : "0px");
+    }
+
+    update();
+  });
 
   const measure = () => {
     sizes.disconnect();
 
     sizes.observe(content);
+
+    if (frame !== null) sizes.observe(frame);
 
     for (const child of content.children) sizes.observe(child);
   };
@@ -161,7 +176,8 @@ const watchScroll = (content: HTMLElement): (() => void) => {
 
 /**
  * Lets the keyboard scroll an overlay's content when nothing in it takes
- * focus. Mount it on the scrolling part between the title and the buttons.
+ * focus. In a dialog, keep the title pinned only while at least half the scroll
+ * area remains available for reading.
  */
 export const TrackOverlayScroll = Mount.makeStream(
   "TrackOverlayScroll",
@@ -185,7 +201,7 @@ export const RevealDialogField = Mount.makeStream(
   (node: HTMLElement) =>
     Stream.callback<never>(() =>
       Effect.acquireRelease(
-        Effect.sync(() => watchReveal(node, ".fd-dialog-header")),
+        Effect.sync(() => watchReveal(node, ".fd-dialog-header[data-pinned]")),
         (stop) => Effect.sync(stop),
       ),
     ),
@@ -300,30 +316,40 @@ export const DialogPanel = <M, RC = never, RA = never>(
       ? titleElement
       : titleElement.ref(options.titleRef).attr("tabindex", "-1");
 
+  const header = h.div
+    .class(
+      "fd-dialog-header flex-none px-5 pt-5 pb-3 data-pinned:sticky data-pinned:top-0 data-pinned:z-1 data-pinned:bg-surface",
+    )
+    .children(
+      parts
+        .title(
+          options.focusTitle === true
+            ? parts.initialFocus(heading.attr("tabindex", "-1").onMount(InitialDialogFocus()))
+            : heading,
+        )
+        .children(title),
+    );
+
+  const scrolls = options.actionsScrollWhenShort === true;
+
+  const details = [
+    description !== undefined &&
+      parts
+        .description(h.p.class("m-0 text-muted wrap-anywhere"))
+        .children(...descriptionText(h, description)),
+    ...children,
+  ];
+
+  const reading = h.div
+    .class(
+      "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
+    )
+    .onMount(TrackOverlayScroll())
+    .children(scrolls && header.class("-mx-5 -mb-1.5"), ...details);
+
   const content = [
-    h.div
-      .class("fd-dialog-header flex-none px-5 pt-5 pb-3")
-      .children(
-        parts
-          .title(
-            options.focusTitle === true
-              ? parts.initialFocus(heading.attr("tabindex", "-1").onMount(InitialDialogFocus()))
-              : heading,
-          )
-          .children(title),
-      ),
-    h.div
-      .class(
-        "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
-      )
-      .onMount(TrackOverlayScroll())
-      .children(
-        description !== undefined &&
-          parts
-            .description(h.p.class("m-0 text-muted wrap-anywhere"))
-            .children(...descriptionText(h, description)),
-        ...children,
-      ),
+    !scrolls && header,
+    reading,
     h.div
       .class(
         "fd-dialog-footer flex flex-none flex-wrap justify-end gap-related px-5 pt-3 max-sm:*:min-w-fit max-sm:*:flex-1 max-sm:*:basis-0",
@@ -331,7 +357,6 @@ export const DialogPanel = <M, RC = never, RA = never>(
       .children(...actions),
   ];
 
-  const scrolls = options.actionsScrollWhenShort === true;
   const frame = scrolls ? "fd-dialog-frame m-0 flex min-h-0 flex-col" : "m-0 flex min-h-0 flex-col";
 
   return parts.portal(h.div)?.children(

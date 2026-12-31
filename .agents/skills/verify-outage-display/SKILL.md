@@ -61,4 +61,13 @@ The task board now uses a single Add action for both empty and populated
 boards. The same failed-read guard still controls board rendering, and
 the editor's inline title validation leaves the read cache untouched.
 
-**Covered fingerprint:** `sha256:c216945d6376452de3ff1b729befb0bced4b726c80324660b21ab42d24176cee`
+Calendar selects Agenda’s timetable layout and Today embeds Agenda in its
+card. Both pass through the same reads, dates and outage notices as before.
+
+The revised dialog action order, Month Grid layout, task avatars and
+skipped preparation rows leave retained reads and retry handling unchanged.
+
+Read Outage Notice keeps its status region mounted through recovery.
+The replay locates the notice by its class alongside the new utilities.
+
+**Covered fingerprint:** `sha256:5e40192d93b98eaddfb8e75b35e59582d821ad40fa8b3de62c34cd2ed07660cc`

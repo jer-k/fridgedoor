@@ -3,7 +3,6 @@ import { Effect, Schema, Stream } from "effect";
 import { Component, Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import "@fridgedoor/components/pager/base.css";
-import "./calendar-pager.css";
 
 /** Returns focus to the pager when a change makes its focused period inert or removes it. */
 const KeepPeriodFocus = Mount.make(
@@ -115,10 +114,23 @@ export function CalendarPager<M, R = never>(h: Html.H<M>, options: CalendarPager
     onEmit: { RequestedPage: ({ index }) => onRequestPeriod(index) },
     view: (pager) =>
       pager
-        .root(h.section.class("fd-calendar-pager").onMount(KeepPeriodFocus({ index })))
+        .root(
+          h.section
+            .class(
+              "fd-calendar-pager relative grid min-inline-0 min-block-0 grid-rows-1 rounded-card shadow-panel text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+            )
+            .style({ font: "var(--fd-orchard-text-size) / 1.4 var(--fd-orchard-font)" })
+            .onMount(KeepPeriodFocus({ index })),
+        )
         .children(
           pager
-            .viewport(h.div.class("fd-calendar-pager__viewport").on("keydown", () => undefined))
+            .viewport(
+              h.div
+                .class(
+                  "fd-calendar-pager__viewport min-inline-0 rounded-card border border-solid border-line bg-surface",
+                )
+                .on("keydown", () => undefined),
+            )
             .children(
               pager
                 .track(h.div)

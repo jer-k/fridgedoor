@@ -1,5 +1,6 @@
 import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
-import { Clock, Effect, Layer, Schema } from "effect";
+import { Clock, Effect, Layer, Match, Schema } from "effect";
+import { Button } from "#components/ui/button";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import {
@@ -140,23 +141,26 @@ const clock = Layer.succeed(Clock.Clock, {
   sleep: () => Effect.never,
 });
 
-const CaseProps = Schema.Struct({
+export const timeGridExampleProps = Schema.Struct({
   ...TimeGridProps.fields,
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
-  pagedSchedule: Schema.optionalKey(Schema.Boolean),
+  showToolbar: Schema.optionalKey(Schema.Boolean),
 });
 
 const resizeWeek = {
   ...householdWeek,
   startDay: "2026-10-13",
   dayCount: 3,
-  pagedSchedule: true,
   occurrences: [{ occurrence: schoolCall }],
   editableOccurrenceIds: [calendarOccurrenceId(schoolCall)],
-} satisfies typeof CaseProps.Type;
+} satisfies typeof timeGridExampleProps.Type;
+
+const ClickedChores = Schema.TaggedStruct("ClickedChores", {});
+
+const ExampleMessage = Schema.Union([TimeGridEvents, ClickedChores]);
 
 function status(
-  press: typeof TimeGridEvents.Type | null,
+  press: typeof ExampleMessage.Type | null,
   occurrences: TimeGridProps["occurrences"],
 ) {
   switch (press?._tag) {
@@ -173,35 +177,41 @@ function status(
       return press.day;
     case "RequestedWeek":
       return `Week of ${press.startDay}`;
+    case "RequestedOccurrenceResize":
+      return `Resize requested · ${press.day}`;
+    case "RequestedOccurrenceChange":
+      return `Change requested · ${press.change.day}`;
+    case "ClickedChores":
+      return "Chores requested";
     default:
       return "";
   }
 }
 
-const TimeGridExample = Html.component({
+export const TimeGridExample = Html.component({
   name: "OrchardTimeGrid",
-  props: CaseProps,
-  model: Schema.Struct({ press: Schema.NullOr(TimeGridEvents) }),
-  message: TimeGridEvents,
+  props: timeGridExampleProps,
+  model: Schema.Struct({ press: Schema.NullOr(ExampleMessage) }),
+  message: ExampleMessage,
   events: TimeGridEvents,
 }).make({
   init: () => ({ press: null }),
-  update: ($, press) => $.evolve({ press }).emit(press),
+  update: ($, press) =>
+    Match.value(press).pipe(
+      Match.tag("ClickedChores", (message) => $.evolve({ press: message })),
+      Match.orElse((event) => $.evolve({ press: event }).emit(event)),
+    ),
   view: (h, { press }) => {
-    const { density, pagedSchedule, ...props } = h.props;
+    const { density, showToolbar, ...props } = h.props;
 
-    return h.main
+    return h.div
       .attr("data-density", density)
-      .style({
-        boxSizing: "border-box",
-        maxInlineSize: "105rem",
-        ...(pagedSchedule && { blockSize: "min(85dvh, 54rem)" }),
-        marginInline: "auto",
-        padding: "var(--fd-orchard-gap)",
-      })
+      .class("mx-auto box-border block-[min(85dvh,54rem)] max-inline-[105rem] p-(--fd-orchard-gap)")
       .children(
         TimeGrid(h, {
-          ...(pagedSchedule && { pagedSchedule }),
+          toolbarAction: showToolbar
+            ? Button(h, { label: "Chores", onPress: ClickedChores.make({}) })
+            : undefined,
           props: {
             ...props,
             ...(press?._tag === "PressedDay" && { selectedDay: press.day }),
@@ -218,10 +228,17 @@ const TimeGridExample = Html.component({
           },
           onEmit: (event) => event,
         }),
-        h.output.attr("role", "status").children(status(press, props.occurrences)),
+        h.output
+          .attrs({ role: "status", "aria-label": "Last action" })
+          .children(status(press, props.occurrences)),
       );
   },
 });
+
+const compactWeek = {
+  ...householdWeek,
+  occurrences: compactSchedule,
+} satisfies typeof timeGridExampleProps.Type;
 
 export const OrchardTimeGridCases = Case.make(TimeGridExample, {
   week: { props: householdWeek, layer: clock },
@@ -229,20 +246,12 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     props: { ...householdWeek, startDay: "2026-10-13", dayCount: 3 },
     layer: clock,
   },
-  "compact-week": {
-    props: {
-      ...householdWeek,
-      pagedSchedule: true,
-      occurrences: compactSchedule,
-    },
-    layer: clock,
-  },
+  "compact-week": { props: compactWeek, layer: clock },
+  "calendar-week": { props: { ...compactWeek, showToolbar: true }, layer: clock },
   "compact-week-wall": {
     props: {
-      ...householdWeek,
+      ...compactWeek,
       density: "wall",
-      pagedSchedule: true,
-      occurrences: compactSchedule,
     },
     layer: clock,
   },
@@ -250,7 +259,6 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     props: {
       ...householdWeek,
       density: "wall",
-      pagedSchedule: true,
       startDay: "2026-10-13",
       dayCount: 3,
       occurrences: [
@@ -264,11 +272,10 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
   },
   "compact-day": {
     props: {
-      ...householdWeek,
+      ...compactWeek,
       view: "day",
+      pageNavigation: false,
       startDay: "2026-10-14",
-      pagedSchedule: true,
-      occurrences: compactSchedule,
     },
     layer: clock,
   },
@@ -279,7 +286,13 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     layer: clock,
   },
   day: {
-    props: { ...householdWeek, view: "day", startDay: "2026-10-14", occurrences: appointments },
+    props: {
+      ...householdWeek,
+      view: "day",
+      pageNavigation: false,
+      startDay: "2026-10-14",
+      occurrences: appointments,
+    },
     layer: clock,
   },
   "spring-forward": {
@@ -287,6 +300,7 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
       ...householdWeek,
       view: "day",
       startDay: "2026-03-08",
+      pageNavigation: false,
       scrollToHour: 2,
       occurrences: [
         {

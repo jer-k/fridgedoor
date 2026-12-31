@@ -30,7 +30,7 @@ const view = (content: string) =>
 tester.run("fridgedoor/dialog-footer-buttons", dialogFooterButtonsRule, {
   valid: [
     footer(`(close) => [${cancel}, ${save}]`),
-    footer(`(close) => [${cancel}, ${remove}]`),
+    footer(`(close) => [${remove}, ${cancel}]`),
     footer(`(close) => [${cancel}]`),
     footer("() => []"),
     footer(`(close) => [${save}]`),
@@ -41,13 +41,13 @@ tester.run("fridgedoor/dialog-footer-buttons", dialogFooterButtonsRule, {
       `(close) => { const next = ready && ${save}; const out = ${cancel}; return next ? [out, next] : [out]; }`,
     ),
     footer(
-      `(close) => Phase.match(phase, { A: () => [${cancel}, ${save}], B: () => [${cancel}, ${remove}], C: () => [${save}] })`,
+      `(close) => Phase.match(phase, { A: () => [${cancel}, ${save}], B: () => [${remove}, ${cancel}], C: () => [${save}] })`,
     ),
     `${library}const wrap = (key, button) => h.div.key(key).children(button); Dialog(h, { actions: (close) => [wrap("back", ${cancel}), wrap("save", ${save})] });`,
     view("h.div.children(dialog.close(h.button).children(label), h.button.children(save))"),
     view("h.div.children(h.button.children(save), dialog.close(h.button).children(label))"),
     footer(`(close) => done ? [${cancel}] : [${cancel}, ${save}]`),
-    footer(`(close) => [${cancel}, busy ? ${save} : ${remove}]`),
+    footer(`(close) => busy ? [${cancel}, ${save}] : [${remove}, ${cancel}]`),
     footer(`(close) => Phase.match(phase, { A: () => [${cancel}, ${save}], B: () => [${plain}] })`),
     footer(
       `(close) => { if (busy) return [${save}]; const next = ready && ${save}; return [${cancel}, next]; }`,
@@ -63,7 +63,8 @@ tester.run("fridgedoor/dialog-footer-buttons", dialogFooterButtonsRule, {
   invalid: [
     ...[
       footer(`(close) => [${save}, ${cancel}]`),
-      footer(`(close) => [${remove}, ${cancel}]`),
+      footer(`(close) => [${cancel}, ${remove}]`),
+      footer(`(close) => [${cancel}, busy ? ${save} : ${remove}]`),
       footer(`(close) => [ready && ${save}, ${cancel}]`),
       footer(`(close) => done ? [${cancel}] : [${save}, ${cancel}]`),
       footer(`(close) => [busy ? ${save} : ${remove}, ${cancel}]`),
@@ -78,7 +79,7 @@ tester.run("fridgedoor/dialog-footer-buttons", dialogFooterButtonsRule, {
       `${library}const wrap = (key, button) => h.div.key(key).children(button).attr("a", ""); Dialog(h, { actions: (close) => [wrap("save", ${save}), wrap("back", ${cancel})] });`,
       `${library}function rows(close) { return [${save}, ${cancel}]; } Dialog(h, { actions: (close) => rows(close) });`,
       `${kit}import { Button } from "#components/ui/button"; Dialog(h, { view: (dialog) => dialog.popup(h.div).children(h.div.children(${save}, ${plain})) });`,
-    ].map((code) => ({ code, filename, errors: [{ messageId: "mainFirst" }] })),
+    ].map((code) => ({ code, filename, errors: [{ messageId: "wrongOrder" }] })),
     ...[
       [footer(`(close) => [${cancel}, ${plain}, ${save}]`), "tooMany"],
       [footer(`(close) => [${cancel}, step > 0 && ${plain}, ${save}]`), "tooMany"],

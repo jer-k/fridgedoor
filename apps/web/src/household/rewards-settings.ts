@@ -1211,7 +1211,7 @@ function CatalogView(h: RewardsH, model: Model) {
           "This permanently retires the reward. Existing goals and receipts will still show it.",
         ),
         archiveStale && alert(h, "This reward changed. Cancel and review its current details."),
-        Row(h, { justify: "between", gap: "small", children: [cancel, confirm] }),
+        Row(h, { justify: "between", gap: "small", children: [confirm, cancel] }),
       ],
     });
   };

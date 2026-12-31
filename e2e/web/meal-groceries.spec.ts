@@ -434,8 +434,8 @@ test("replays a committed wall-display send while another device changes the lis
     await expect(dialog.getByRole("alert")).toHaveText(/Couldn’t confirm the add to Groceries/);
     await expect(dialog).toHaveAttribute("data-open", "");
     await page.keyboard.press("Escape");
-    const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
-    await expect(question).toContainText("This may already be saved.");
+    const question = page.getByRole("alertdialog", { name: "Close without retrying?" });
+    await expect(question).toContainText("Your changes may already be saved.");
     await question.getByRole("button", { name: "Keep editing" }).tap();
     await expect(dialog).toBeVisible();
     expect(batches).toHaveLength(1);

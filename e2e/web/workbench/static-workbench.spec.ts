@@ -48,8 +48,8 @@ test("a static demo deep link bundles the photos and default theme", async ({ pa
 
 test("the built Orchard palette follows the system and explicit themes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/__workbench/MemberAvatarExample/standalone?bare");
-  const avatar = page.getByRole("img", { name: "Celia Vale" });
+  await page.goto("/__workbench/AvatarExample/medium?bare");
+  const avatar = page.getByRole("img", { name: "Kit Alvarez" });
   await expect(avatar).toBeVisible();
   const light = await avatar.evaluate((element) => getComputedStyle(element).color);
 

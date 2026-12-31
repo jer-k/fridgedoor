@@ -17,7 +17,7 @@ happens when the setting is on.
   someone presses Save, as in [reminder settings](../../apps/web/src/reminders/reminder-settings.ts).
 - Use [Check Row](check-row.md) to mark a task done.
 - Use a [Segmented Control](segmented-control.md) to choose between named
-  views such as List and Calendar. Use [Chips](chips.md) to filter by person.
+  views such as List and Calendar. Use [Member Picker](member-picker.md) to filter by person.
 
 ## Anatomy and spacing
 

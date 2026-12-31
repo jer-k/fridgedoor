@@ -344,7 +344,7 @@ export const PairingSettingsNoDeps = Html.component({
               element: h.div.key("actions"),
               justify: "end",
               gap: "small",
-              children: [retryButton, reviewButton, confirmButton, codeButton],
+              children: [retryButton, confirmButton, reviewButton, codeButton],
             }),
           ],
         }),

@@ -36,7 +36,10 @@ it.layer(TestHost.layer())("App Agenda", (it) => {
       yield* play.expect(Locator.text("Community arts center", { exact: true })).toHaveCount(1);
       yield* play
         .expect(
-          Locator.and(Locator.attr("aria-hidden", "true"), Locator.text("·", { exact: true })),
+          Locator.inside(
+            pottery,
+            Locator.and(Locator.attr("aria-hidden", "true"), Locator.text("·", { exact: true })),
+          ),
         )
         .toHaveCount(1);
       yield* play

@@ -453,8 +453,8 @@ test.describe("Google writes", () => {
     await sheet.getByRole("button", { name: "Save to Google" }).click();
     await expect(sheet.getByRole("button", { name: "Retry Google save" })).toBeEnabled();
 
-    const { question, keep, discard } = asked(page);
-    const warning = "This may already be saved. You can’t try again after closing.";
+    const { question, keep, close } = asked(page, "close");
+    const warning = "Your changes may already be saved. You won’t be able to retry after closing.";
 
     const lines = () =>
       question.evaluate(
@@ -472,7 +472,7 @@ test.describe("Google writes", () => {
           }),
       );
 
-    for (const answer of [keep, discard]) {
+    for (const answer of [keep, close]) {
       await page.keyboard.press("Escape");
       await settledSheet(question);
       const shown = lines();
@@ -791,9 +791,9 @@ test.describe("Google writes", () => {
       );
       await expect(title).toHaveValue("Check this event");
       await page.keyboard.press("Escape");
-      const { question, discard } = asked(page);
-      await expect(question).toContainText("This may already be saved.");
-      await discard.tap();
+      const { question, close } = asked(page, "close");
+      await expect(question).toContainText("Your changes may already be saved.");
+      await close.tap();
       await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
       await expect(addGoogle).toHaveCount(0);
       expect((await calendarHarness.inventory()).committed).toBe(5);

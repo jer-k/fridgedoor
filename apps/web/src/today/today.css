@@ -163,51 +163,12 @@
   object-position: left bottom;
 }
 
-.today-agenda > .fd-agenda[data-view="agenda"] {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.today-agenda .fd-agenda[data-view="agenda"] [data-part="event-list"] {
-  gap: 0;
-}
-
-.today-agenda .fd-agenda[data-view="agenda"] [data-part="event-list"] > li + li {
-  border-block-start: 1px solid var(--fd-orchard-line);
-}
-
-.today-agenda .fd-agenda[data-view="agenda"] [data-part="event"]:not([data-selected]) {
-  border-color: transparent;
-}
-
-@media (hover: hover) {
-  .today-agenda .fd-agenda[data-view="agenda"] [data-part="event"]:hover {
-    background: var(--fd-orchard-tint);
+@container today (max-width: 21rem) {
+  .today-hero {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
 
-.today-agenda .fd-agenda-today {
-  display: none;
-}
-
-.today-agenda-member {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35em 0.5em;
-  max-inline-size: 100%;
-  overflow-wrap: anywhere;
-}
-
-@container today (max-width: 30rem) {
-  .today-agenda-member .fd-member-avatar {
+  .today-hero .today-orchard {
     display: none;
-  }
-
-  .today-agenda .fd-agenda .fd-agenda-owner {
-    flex-basis: 100%;
-    margin-inline-start: 0;
   }
 }

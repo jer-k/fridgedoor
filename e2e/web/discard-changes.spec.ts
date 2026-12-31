@@ -311,6 +311,7 @@ test("a raw optional date asks on close and only a true clear can save an undate
   await due.press("ArrowLeft");
   await due.press("Escape");
   await expect(keep).toBeFocused();
+  await settledSheet(question);
   await keep.tap();
   await expect(due).toBeFocused();
   await expect(due).toHaveValue("08/1");
@@ -324,6 +325,7 @@ test("a raw optional date asks on close and only a true clear can save an undate
   await expect(due).toHaveValue("02/30/2027");
   await expect(due).toHaveAttribute("aria-invalid", "true");
   await sheet.getByRole("button", { name: "Close", exact: true }).tap();
+  await settledSheet(question);
   await discard.tap();
   await expect(sheet).toHaveCount(0);
   await openTask(page, title);

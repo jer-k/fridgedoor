@@ -5,28 +5,58 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { EventCard } from "../../src/components/event-card.ts";
 
+export const eventCardExampleProps = Schema.Struct({
+  occurrence: Occurrence,
+  timeZone: TimeZone,
+  locale: Schema.String,
+  owner: Schema.optionalKey(Schema.NullOr(MemberDetails)),
+  calendarName: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  location: Schema.optionalKey(Schema.String),
+  note: Schema.optionalKey(Schema.String),
+  ownerName: Schema.optionalKey(Schema.String),
+  unknownOwnerLabel: Schema.optionalKey(Schema.String),
+  direction: Schema.Literals(["ltr", "rtl"]),
+  density: Schema.optionalKey(Schema.Literal("wall")),
+});
+
 export const EventCardExample = Html.component({
   name: "EventCardExample",
-  props: Schema.Struct({
-    occurrence: Occurrence,
-    timeZone: TimeZone,
-    locale: Schema.String,
-    owner: Schema.optionalKey(MemberDetails),
-    direction: Schema.Literals(["ltr", "rtl"]),
-    density: Schema.optionalKey(Schema.Literal("wall")),
-  }),
+  props: eventCardExampleProps,
   model: Schema.Null,
   message: Schema.Never,
 }).make({
   init: () => null,
   update: {},
   view: (h) => {
-    const { direction, density, ...options } = h.props;
+    const { direction, density, location, note, ownerName, unknownOwnerLabel, ...options } =
+      h.props;
+
+    const occurrence = {
+      ...options.occurrence,
+      event: {
+        ...options.occurrence.event,
+        ...(location !== undefined && { location }),
+        ...(note !== undefined && { description: note }),
+      },
+    };
+
+    const owner =
+      ownerName === undefined
+        ? options.owner
+        : { name: ownerName, colour: options.owner?.colour ?? libraryVisit.owner.colour };
 
     return h.div
       .attrs({ dir: direction, "data-density": density })
-      .style({ maxInlineSize: "42rem" })
-      .children(EventCard(h, options));
+      .class("w-full max-w-2xl min-w-0")
+      .children(
+        EventCard(h, {
+          ...options,
+          occurrence,
+          owner,
+          labels: unknownOwnerLabel === undefined ? {} : { unknownOwner: unknownOwnerLabel },
+        }),
+      );
   },
 });
 
@@ -88,10 +118,41 @@ const libraryVisit = {
   owner: { name: "Celia Vale", colour: "#ba5c46" },
 };
 
+const readableVisit = {
+  ...display,
+  occurrence: library,
+  title: "Library volunteer night",
+  location: "Cedar Library, west entrance",
+  note: "Bring the signed form.\nMeet beside the returns desk.",
+  owner: libraryVisit.owner,
+  ownerName: libraryVisit.owner.name,
+  calendarName: "Family plans",
+};
+
 export const EventCardCases = Case.make(EventCardExample, {
   timed: { props: libraryVisit },
+  "timed-review": { props: readableVisit },
   "all-day": { props: { ...display, occurrence: allDay("2026-06-15") } },
   "all-day-single": { props: { ...display, occurrence: allDay("2026-06-13") } },
+  unowned: {
+    props: {
+      ...display,
+      occurrence: library,
+      title: "Neighborhood planning meeting",
+      location: "Community room",
+      owner: null,
+      calendarName: "Household",
+    },
+  },
+  "owner-absent": {
+    props: {
+      ...display,
+      occurrence: library,
+      title: "City recycling pickup",
+      calendarName: "City services",
+      unknownOwnerLabel: "Owner unknown",
+    },
+  },
   overnight: {
     props: {
       ...display,

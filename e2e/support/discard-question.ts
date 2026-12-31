@@ -1,12 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 
-export function asked(page: Page) {
-  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+export function asked(page: Page, kind: "discard" | "close" = "discard") {
+  const question = page.getByRole("alertdialog", {
+    name: kind === "discard" ? "Discard your changes?" : "Close without retrying?",
+  });
 
   return {
     question,
     keep: question.getByRole("button", { name: "Keep editing" }),
     discard: question.getByRole("button", { name: "Discard" }),
+    close: question.getByRole("button", { name: "Close anyway" }),
   };
 }
 

@@ -1,3 +1,4 @@
+import { FinishedTimerCount } from "../components/wall-night-clock.ts";
 import {
   ListKitchenTimers,
   monotonicMillis,
@@ -97,11 +98,7 @@ export const FinishedTimersNoDeps = Html.component({
       });
     }
 
-    return finished === 0
-      ? h.text("")
-      : h.strong
-          .class("wall-night-finished-timers")
-          .children(finished === 1 ? "1 timer finished" : `${finished} timers finished`);
+    return FinishedTimerCount(h, finished);
   },
 });
 

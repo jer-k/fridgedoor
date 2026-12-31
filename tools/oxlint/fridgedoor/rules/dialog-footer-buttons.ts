@@ -9,15 +9,14 @@ const libraryDialogs = new Set(["Dialog", "Sheet"]);
 
 const kitDialogs = new Set(["AlertDialog", "Dialog", "Drawer"]);
 
-const mainVariants = new Set(["primary", "danger"]);
-
 const manyCalls = new Set(["map", "flatMap"]);
 
 type Footer = {
-  readonly main: number;
+  readonly primary: number;
+  readonly danger: number;
   readonly plain: number;
   readonly unclear: number;
-  readonly mainFirst: boolean;
+  readonly wrongOrder: boolean;
 };
 
 type Footers = ReadonlyArray<Footer>;
@@ -26,7 +25,7 @@ type Bindings = ReadonlyMap<Variable, ESTree.Node>;
 
 type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
 
-const empty: Footer = { main: 0, plain: 0, unclear: 0, mainFirst: false };
+const empty: Footer = { primary: 0, danger: 0, plain: 0, unclear: 0, wrongOrder: false };
 
 const nothing: Footers = [empty];
 
@@ -34,12 +33,15 @@ const unclear: Footers = [{ ...empty, unclear: 1 }];
 
 const many: Footers = [{ ...empty, unclear: Number.POSITIVE_INFINITY }];
 
-const total = ({ main, plain, unclear }: Footer) => main + plain + unclear;
+const total = ({ primary, danger, plain, unclear }: Footer) => primary + danger + plain + unclear;
 
 function distinct(footers: Footers): Footers {
   return [
     ...new Map(
-      footers.map((one) => [`${one.main},${one.plain},${one.unclear},${one.mainFirst}`, one]),
+      footers.map((one) => [
+        `${one.primary},${one.danger},${one.plain},${one.unclear},${one.wrongOrder}`,
+        one,
+      ]),
     ).values(),
   ];
 }
@@ -50,10 +52,15 @@ function together(parts: ReadonlyArray<Footers>): Footers {
       distinct(
         all.flatMap((left) =>
           part.map((right) => ({
-            main: left.main + right.main,
+            primary: left.primary + right.primary,
+            danger: left.danger + right.danger,
             plain: left.plain + right.plain,
             unclear: left.unclear + right.unclear,
-            mainFirst: left.mainFirst || right.mainFirst || (left.main > 0 && right.plain > 0),
+            wrongOrder:
+              left.wrongOrder ||
+              right.wrongOrder ||
+              (left.primary > 0 && right.plain > 0) ||
+              (left.plain > 0 && right.danger > 0),
           })),
         ),
       ),
@@ -114,7 +121,7 @@ export const dialogFooterButtonsRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "A dialog or sheet ends with at most two buttons: one way out, such as Cancel, then one main action.",
+        "A dialog or sheet ends with at most two buttons: one way out, such as Cancel, and one main action.",
     },
     messages: {
       tooMany:
@@ -123,8 +130,8 @@ export const dialogFooterButtonsRule = defineRule({
         "A dialog's footer holds one way out, such as Cancel, and one main action. This one can show two plain buttons. Move the one that isn't a way out into the content, or make it the primary action.",
       twoMain:
         "A dialog's footer holds one way out, such as Cancel, and one main action. This one can show two main actions. Move one into the content.",
-      mainFirst:
-        "A dialog's footer puts the way out, such as Cancel, first and the main action last, on the right. This one can show the main action first. Swap them.",
+      wrongOrder:
+        "Put a destructive action before the safe choice and a primary action after the secondary choice. Swap these buttons.",
     },
   },
   create(context) {
@@ -251,9 +258,11 @@ export const dialogFooterButtonsRule = defineRule({
       const value = unwrap(variant);
 
       if (value.type === "Literal") {
-        return mainVariants.has(String(value.value))
-          ? [{ ...empty, main: 1 }]
-          : [{ ...empty, plain: 1 }];
+        if (value.value === "primary") return [{ ...empty, primary: 1 }];
+
+        if (value.value === "danger") return [{ ...empty, danger: 1 }];
+
+        return [{ ...empty, plain: 1 }];
       }
 
       return value.type === "ConditionalExpression"
@@ -404,10 +413,10 @@ export const dialogFooterButtonsRule = defineRule({
         });
       } else if (footers.some(({ plain }) => plain > 1)) {
         context.report({ node, messageId: "twoPlain" });
-      } else if (footers.some(({ main }) => main > 1)) {
+      } else if (footers.some(({ primary, danger }) => primary + danger > 1)) {
         context.report({ node, messageId: "twoMain" });
-      } else if (footers.some(({ mainFirst }) => mainFirst)) {
-        context.report({ node, messageId: "mainFirst" });
+      } else if (footers.some(({ wrongOrder }) => wrongOrder)) {
+        context.report({ node, messageId: "wrongOrder" });
       }
     }
 

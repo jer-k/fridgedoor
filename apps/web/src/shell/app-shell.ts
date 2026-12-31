@@ -19,6 +19,7 @@ import { DisplayColorScheme, DisplayId, DisplayPalette } from "@fridgedoor/domai
 import { Effect, Predicate, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { WallNightClock } from "../components/wall-night-clock.ts";
 import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
@@ -34,12 +35,7 @@ import { AppRoute } from "../routes.ts";
 import { WallHold, wallHoldKey } from "./wall-hold.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import { DocumentAppearance } from "./document-appearance.ts";
-import {
-  isWallIdleView,
-  wallIdleReturnLayer,
-  WallIdleReturnNoDeps,
-  WallNightClock,
-} from "./wall-idle-return.ts";
+import { isWallIdleView, wallIdleReturnLayer, WallIdleReturnNoDeps } from "./wall-idle-return.ts";
 
 const Message = UiSchema.TaggedEnum({
   WokeWallDisplay: {},
@@ -301,15 +297,10 @@ export const AppShellNoDeps = Html.component({
               },
             }),
           idle.dimmed &&
-            h.div
-              .class("wall-night-clock")
-              .children(
-                WallNightClock(h),
-                FinishedTimers(h, { props: { refreshOnHouseholdChange: !today } }),
-                idle
-                  .wakeButton(h.button.class("wall-night-wake").attr("type", "button"))
-                  .children(h.span("Wake display")),
-              ),
+            WallNightClock(h, {
+              timers: FinishedTimers(h, { props: { refreshOnHouseholdChange: !today } }),
+              wake: idle.wakeButton(h.button),
+            }),
         );
       },
     });

@@ -75,6 +75,36 @@ describe("Section", () => {
     }),
   );
 
+  it.effect("keeps the count out of the heading and toggles the completed chores", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(SectionExample, sectionExamples.chores.props);
+      const action = HtmlLocator.role("button", { name: "Completed chores" });
+      const list = Locator.tag("ul");
+
+      scene
+        .expect(HtmlLocator.role("heading", { level: 2, name: "Chores" }))
+        .toExist()
+        .expect(Locator.tag("p"))
+        .toHaveText("0 chores remaining")
+        .expect(action)
+        .toHaveAttributes({ "aria-expanded": "false", "aria-controls": false })
+        .click(action);
+
+      const id = list.all(scene.root)[0]?.attrs?.["id"];
+
+      if (!id) throw new Error("The completed chores list needs an ID");
+
+      scene
+        .expect(action)
+        .toHaveAttributes({ "aria-expanded": "true", "aria-controls": id })
+        .expect(HtmlLocator.role("listitem"))
+        .toHaveText("Water the herbs")
+        .click(action)
+        .expect(list)
+        .toBeAbsent();
+    }),
+  );
+
   it.effect("shows its detail and runs its action", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(SectionExample, sectionExamples.both.props);

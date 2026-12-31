@@ -1,4 +1,3 @@
-import { FlipClock } from "@fridgedoor/components/flip-clock";
 import { IdleDetector } from "@fridgedoor/components/idle-detector";
 import { DisplayScreensaver, NightSchedule } from "@fridgedoor/domain/displays";
 import { Clock, Effect, Option, Queue, Schema, Stream } from "effect";
@@ -26,7 +25,6 @@ import {
 import { DisplayScreensaverClient } from "../display/display-screensaver.ts";
 import { ReminderWakeOwner } from "./reminder-wake.ts";
 import { AppRoute } from "../routes.ts";
-import "../components/wall-night-clock.css";
 
 const Availability = Schema.Struct({
   href: Schema.String,
@@ -458,11 +456,18 @@ class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallI
 }
 
 const FocusWakeButton = Mount.make("FocusWakeButton", {}, (button: HTMLButtonElement) =>
-  Effect.sync(() => {
-    button.focus({ preventScroll: true });
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const classes = button.ownerDocument.body.classList;
+      const locked = classes.contains("overflow-hidden");
 
-    return Component.noop;
-  }),
+      classes.add("overflow-hidden");
+      button.focus({ preventScroll: true });
+
+      return locked ? undefined : classes;
+    }),
+    (classes) => Effect.sync(() => classes?.remove("overflow-hidden")),
+  ).pipe(Effect.as(Component.noop)),
 );
 
 export const WallIdleReturnNoDeps = Html.component({
@@ -673,10 +678,3 @@ export const WallIdleReturnNoDeps = Html.component({
 });
 
 export const wallIdleReturnLayer = CheckWallIdle.layer;
-
-export function WallNightClock<M>(h: Html.H<M>) {
-  return FlipClock(h, {
-    props: { label: "Local time" },
-    view: (clock) => clock.root(h.span.class("wall-night-time")).children(clock.text),
-  });
-}

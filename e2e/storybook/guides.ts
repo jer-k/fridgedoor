@@ -4,6 +4,22 @@ import { expect, test } from "@playwright/test";
 const guides = [
   ["foundations", "Foundations"],
   ["app-components-agenda", "Agenda"],
+  ["app-components-calendar-details", "Calendar Details"],
+  ["app-components-calendar-pager", "Calendar Pager"],
+  ["app-components-chore-progress-card", "Chore Progress Card"],
+  ["app-components-dashboard-grid", "Dashboard Grid"],
+  ["app-components-date-navigator", "Date Navigator"],
+  ["app-components-discard-question", "Discard Question"],
+  ["app-components-event-card", "Event Card"],
+  ["app-components-first-run", "First Run"],
+  ["app-components-member-picker", "Member Picker"],
+  ["app-components-mini-month", "Mini Month"],
+  ["app-components-month-grid", "Month Grid"],
+  ["app-components-preparation-items", "Preparation Items"],
+  ["app-components-read-outage-notice", "Read Outage Notice"],
+  ["app-components-time-grid", "Time Grid"],
+  ["app-components-up-next-card", "Up Next Card"],
+  ["app-components-wall-night-clock", "Wall Night Clock"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -192,28 +208,38 @@ for (const [id, title, preset, result] of guides) {
         );
       }
     } else if (title === "Textarea") {
-      await control.selectOption({ label: "One row" });
+      const selectPreset = async (label: string) => {
+        await control.selectOption({ label });
+        await page.waitForFunction(
+          (name) =>
+            window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyArgsUpdated")?.[0].args.preset === name,
+          label,
+        );
+      };
+
+      await selectPreset("One row");
       const oneRow = example.getByRole("textbox", { name: "Cooking step" });
+      await expect(oneRow).toBeVisible();
       const oneRowHeight = await oneRow.evaluate((node) => node.clientHeight);
 
-      await control.selectOption({ label: "Grown" });
+      await selectPreset("Grown");
       const grown = example.getByRole("textbox", { name: "Add items" });
-      const grownHeight = await grown.evaluate((node) => node.clientHeight);
+      await expect
+        .poll(() => grown.evaluate((node) => node.clientHeight))
+        .toBeGreaterThan(oneRowHeight);
 
-      expect(grownHeight).toBeGreaterThan(oneRowHeight);
-
-      await control.selectOption({ label: "Pasted list" });
+      await selectPreset("Pasted list");
       const capped = example.getByRole("textbox", { name: "Pasted items" });
 
-      const dimensions = await capped.evaluate((node) => ({
-        clientHeight: node.clientHeight,
-        scrollHeight: node.scrollHeight,
-      }));
+      await expect(capped).toBeVisible();
+      await expect
+        .poll(() => capped.evaluate((node) => node.scrollHeight - node.clientHeight))
+        .toBeGreaterThan(0);
 
-      expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
-
-      await capped.focus();
-      await capped.press("ControlOrMeta+End");
+      await capped.click();
+      await expect(capped).toBeFocused();
+      await capped.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+      await expect(capped).toHaveJSProperty("selectionEnd", (await capped.inputValue()).length);
       await expect.poll(() => capped.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     } else if (title === "Time Input") {
       await control.selectOption({ label: "Odd minute" });
@@ -229,6 +255,247 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Wall Night Clock") {
+      await control.selectOption({ label: "Several finished timers" });
+      const wake = example.getByRole("button", { name: "Wake display" });
+      const clock = example.getByRole("timer", { name: /Local time/ });
+      await expect(clock).toBeVisible();
+      await expect(example.getByText(/timers finished/)).toBeVisible();
+      await wake.press("Enter");
+      await expect(clock).toHaveCount(0);
+      await example.getByRole("button", { name: "Show clock" }).click();
+      await expect(wake).toBeVisible();
+    } else if (title === "Up Next Card") {
+      const details = example.getByRole("button", { name: "View event details" });
+      await details.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Morning at the garden" });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(details).toBeFocused();
+      await control.selectOption({ label: "Under a minute" });
+      await expect(example.getByText("In under a minute")).toBeVisible();
+      await expect(example.getByRole("article")).toHaveCount(1);
+    } else if (title === "Time Grid") {
+      const week = example.getByRole("region", { name: "Calendar week", exact: true });
+      await expect(week.locator('[data-part="day-header"]')).toHaveCount(wall ? 7 : 3);
+      await week.getByRole("button", { name: "Chores" }).click();
+      await expect(week.locator("..").getByRole("status", { name: "Last action" })).toHaveText(
+        "Chores requested",
+      );
+      await control.selectOption({ label: "Spring forward" });
+
+      const slot = example.getByRole("button", {
+        name: "2:30 AM, Sunday, March 8, 2026",
+        exact: true,
+      });
+
+      await slot.press("Enter");
+      await expect(slot).toHaveAttribute("aria-pressed", "true");
+      await expect(example.locator("output")).toHaveText("2026-03-08T10:00:00Z");
+    } else if (title === "Read Outage Notice") {
+      await expect(example.getByRole("heading", { name: "Connection lost" })).toBeVisible();
+      await control.selectOption({ label: "Retry and recovery" });
+      const retry = example.getByRole("button", { name: "Try again to refresh this page" });
+      const status = example.getByRole("status");
+
+      await expect(status).toContainText("Can’t reach the server.");
+      await retry.press("Enter");
+      await expect(status).toContainText("Couldn’t refresh.");
+      await expect(retry).toBeFocused();
+      await retry.press("Space");
+      await expect(status).toBeEmpty();
+      await expect(retry).toHaveCount(0);
+      await expect(example.getByRole("heading", { name: "Tonight" })).toBeFocused();
+      await expect(example.getByText("Vegetable soup")).toBeVisible();
+    } else if (title === "Preparation Items") {
+      await expect(example.getByRole("heading", { name: "Calendar inline" })).toBeVisible();
+      await control.selectOption({ label: "Today dialog" });
+      const trigger = example.getByRole("button", { name: /Prep: 1\/3 done/ });
+      const dialog = page.getByRole("dialog", { name: "Departure preparation" });
+
+      await trigger.press("Enter");
+      await expect(dialog.getByText("Swim lesson")).toBeVisible();
+      await dialog.getByRole("checkbox", { name: /Pack swim bag/ }).click();
+      await expect(dialog.getByRole("checkbox", { name: /Pack swim bag/ })).toBeChecked();
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(example.getByRole("button", { name: /Prep: 2\/3 done/ })).toBeFocused();
+    } else if (title === "Month Grid") {
+      await expect(example.getByRole("grid").nth(1)).toBeVisible();
+      await control.selectOption({ label: "Busy overflow" });
+      const grid = example.getByRole("grid", { name: "April 2026" });
+
+      const day = grid.getByRole("button", { name: "Wednesday, April 8, 2026, 4 events" });
+
+      await expect(grid.getByRole("button", { name: /2 more events/ })).toBeHidden();
+      await expect(day.getByText("4", { exact: true })).toBeVisible();
+      await day.click();
+      await expect(grid.getByRole("gridcell", { selected: true })).toContainText("8");
+      await expect(day.getByText("8", { exact: true })).toHaveCSS("box-shadow", "none");
+    } else if (title === "Mini Month") {
+      await expect(example.getByRole("grid").nth(1)).toBeVisible();
+      await control.selectOption({ label: "Scheduled days" });
+      await expect(example.getByRole("grid")).toHaveCount(1);
+      await example.getByRole("button", { name: "Next month" }).click();
+      const busyDay = example.getByRole("button", { name: "Wednesday, December 2, 2026" });
+
+      await expect(busyDay).toHaveAccessibleDescription("Has events");
+      await busyDay.click();
+      await expect(example.getByRole("gridcell", { selected: true })).toContainText("2");
+    } else if (title === "Member Picker") {
+      const first = example.getByRole("radiogroup", { name: "Everyone filter" });
+      const selected = example.getByRole("radiogroup", { name: "Selected member filter" });
+
+      await first.getByRole("radio", { name: "Ari Soto" }).click();
+      await expect(first.getByRole("radio", { name: "Ari Soto" })).toBeChecked();
+      await expect(selected.getByRole("radio", { name: "Sam Okafor" })).toBeChecked();
+      await expect
+        .poll(() => example.evaluate((node) => node.scrollWidth - node.clientWidth))
+        .toBe(0);
+
+      await control.selectOption({ label: "Missing selection" });
+      const group = example.getByRole("radiogroup", { name: "Filter by person" });
+      const everyone = group.getByRole("radio", { name: "Everyone" });
+      await expect(everyone).toBeVisible();
+      await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+      await everyone.click();
+      await expect(everyone).toBeChecked();
+      await control.selectOption({ label: "Selected member" });
+      await expect(group.getByRole("radio", { name: "Sam Okafor" })).toBeChecked();
+    } else if (title === "First Run") {
+      const card = example.getByRole("region", { name: "Who lives here?" });
+      const link = card.getByRole("link", { name: "Add household members" });
+
+      const rightInset = async () => {
+        const bounds = await card.boundingBox();
+        const target = await link.boundingBox();
+
+        if (!bounds || !target) throw new Error("Missing First Run card or action");
+
+        return bounds.x + bounds.width - target.x - target.width;
+      };
+
+      await expect(link).toHaveAttribute("href", "/settings");
+      expect(await rightInset()).toBeCloseTo(wall ? 25 : 17, 0);
+      const primary = await link.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await control.selectOption({ label: "Alongside tasks" });
+      await expect(link).not.toHaveCSS("background-color", primary);
+      expect(await rightInset()).toBeCloseTo(wall ? 25 : 17, 0);
+      await expect(link).toHaveAttribute("href", "/settings");
+      await control.selectOption({ label: "Empty household" });
+      await expect(link).toHaveCSS("background-color", primary);
+    } else if (title === "Event Card") {
+      const events = example.getByRole("article");
+
+      await expect(example.getByText("Unowned", { exact: true })).toBeVisible();
+      await expect(example.getByText("Owner unknown", { exact: true })).toBeVisible();
+      await control.selectOption({ label: "Clock change" });
+      await expect(events).toHaveCount(1);
+      await expect(events).toContainText(/1:30\s*AM\s+GMT-7.*1:30\s*AM\s+GMT-8/u);
+      await expect(events).not.toContainText("Cedar Library");
+    } else if (title === "Discard Question") {
+      await control.selectOption({ label: "Save unconfirmed" });
+      const open = example.getByRole("button", { name: "Review unconfirmed save" });
+      const name = page.getByRole("textbox", { name: "List name" });
+      const question = page.getByRole("alertdialog", { name: "Close without retrying?" });
+      const keep = question.getByRole("button", { name: "Keep editing" });
+
+      await open.press("Enter");
+      await name.press("Escape");
+      await expect(keep).toBeFocused();
+      await expect(question).toContainText("Your changes may already be saved.");
+      await keep.press("Enter");
+      await expect(name).toBeFocused();
+      await expect(name).toHaveValue("Saturday errands");
+      await name.press("Escape");
+      await expect(question.getByRole("button")).toHaveText(["Close anyway", "Keep editing"]);
+      await question.getByRole("button", { name: "Close anyway" }).click();
+      await expect(open).toBeFocused();
+    } else if (title === "Date Navigator") {
+      await expect(example.getByRole("heading", { name: "December 7–13, 2026" })).toBeVisible();
+      await control.selectOption({ label: "Calendar · month" });
+      const jump = example.getByRole("button", { name: "Jump to date" });
+      const picker = page.getByRole("dialog", { name: "Jump to date" });
+
+      await jump.click();
+      await picker.getByRole("button", { name: "January 2027" }).click();
+      await expect(picker).toBeHidden();
+      await expect(jump).toBeFocused();
+      await expect(example.getByRole("heading", { name: "January 2027" })).toBeVisible();
+      await expect(example.getByRole("button", { name: "Next month" })).toBeDisabled();
+      await example.getByRole("button", { name: "Today" }).click();
+      await expect(example.getByRole("heading", { name: "December 2026" })).toBeVisible();
+    } else if (title === "Dashboard Grid") {
+      await control.selectOption({ label: "Single column" });
+      const toggle = example.getByRole("switch", { name: "Show meal plan" });
+      const dinner = example.getByRole("region", { name: "Dinner" });
+      const calendar = example.getByRole("region", { name: "Today’s calendar" });
+      const departure = example.getByRole("region", { name: "Before you leave" });
+
+      await expect(dinner).toBeVisible();
+      await toggle.press("Space");
+      await expect(dinner).toHaveCount(0);
+      await expect(toggle).toBeFocused();
+      await expect
+        .poll(async () => {
+          const above = await calendar.boundingBox();
+          const below = await departure.boundingBox();
+
+          return above && below && Math.round(below.y - above.y - above.height);
+        })
+        .toBe(16);
+      await toggle.press("Space");
+      await expect(dinner).toBeVisible();
+    } else if (title === "Chore Progress Card") {
+      const mixed = example.getByRole("region", { name: "Mixed chores" });
+      const heading = await mixed.getByRole("heading", { name: "Chores" }).boundingBox();
+      const bar = await mixed.getByRole("progressbar", { includeHidden: true }).boundingBox();
+
+      if (!heading || !bar) throw new Error("Missing chore heading or progress bar");
+
+      if (wall) expect(bar.x).toBeGreaterThan(heading.x + heading.width);
+      else expect(bar.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+
+      await expect(example.getByText("No chores to show.")).toBeVisible();
+      await control.selectOption({ label: "Read-only with feedback" });
+      const retry = example.getByRole("button", { name: "Retry chores" });
+      const chore = example.getByRole("checkbox").first();
+
+      await expect(chore).toBeDisabled();
+      await retry.click();
+      await expect(example.getByRole("alert")).toHaveCount(0);
+      await expect(chore).toBeEnabled();
+      await chore.press("Space");
+      await expect(example.getByRole("status")).toHaveText("0 of 2 done");
+    } else if (title === "Calendar Pager") {
+      const months = example.getByRole("region", { name: "Months", exact: true });
+      const rtl = example.getByRole("region", { name: "Right to left" });
+      await months.press("PageDown");
+      await expect(months.getByRole("heading", { name: "January 2027" })).toBeVisible();
+      await expect(rtl.getByRole("heading", { name: "December 2026" })).toBeVisible();
+      await control.selectOption({ label: "Right to left" });
+      const pager = example.getByRole("region", { name: "Household calendar" });
+
+      await pager.press("Alt+ArrowLeft");
+      await expect(pager.getByRole("status")).toHaveText("January 2027");
+      await expect(pager).toBeFocused();
+    } else if (title === "Calendar Details") {
+      await expect(example.getByRole("button", { name: "Wednesday schedule" })).toBeVisible();
+      await control.selectOption({ label: "Populated day" });
+      const schedule = example.getByRole("button", { name: "Sunday schedule" });
+
+      await schedule.press("Enter");
+      const day = page.getByRole("dialog", { name: /Schedule for Sunday/ });
+
+      await expect(day.getByRole("heading")).toBeFocused();
+      await day.getByRole("button", { name: "Pottery workshop" }).press("Enter");
+      const event = page.getByRole("dialog", { name: "Pottery workshop" });
+
+      await expect(event.getByText("Community arts center")).toBeVisible();
+      await expect(event.getByRole("button", { name: "Close" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(event).toBeHidden();
+      await expect(schedule).toBeFocused();
     } else if (title === "Agenda") {
       const timetable = example.getByRole("region", { name: "Timetable" });
       const standard = example.getByRole("region", { name: "Standard list" });
@@ -237,6 +504,14 @@ for (const [id, title, preset, result] of guides) {
       await timetable.getByRole("button", event).click();
       await expect(timetable.getByRole("button", event)).toHaveAttribute("aria-pressed", "true");
       await expect(standard.getByRole("button", event)).toHaveAttribute("aria-pressed", "false");
+      await control.selectOption({ label: "Embedded" });
+      await expect(example.getByRole("heading", { name: "On the calendar" })).toBeVisible();
+      const embedded = example.getByRole("region", { name: "Agenda" });
+
+      await expect(embedded).toHaveCSS("padding-inline-start", "0px");
+      await expect(embedded).toHaveCSS("border-top-width", "0px");
+      await expect(embedded.getByRole("button", { name: /Sunday, .*Today/ })).toBeVisible();
+      await expect(embedded.getByText("Today", { exact: true })).toHaveCount(0);
       await control.selectOption({ label: "Two-day timetable" });
       await expect(example.getByRole("button", event)).toHaveAttribute("aria-pressed", "false");
       await expect(example.getByRole("button", { name: /Overnight train/ })).toHaveCount(2);
@@ -263,6 +538,7 @@ for (const [id, title, preset, result] of guides) {
       await list.getByRole("button", { name: "Remove Tacos" }).press("Enter");
       const removal = page.getByRole("alertdialog", { name: "Remove Tacos?" });
 
+      await expect(removal.getByRole("button")).toHaveText(["Remove recipe", "Cancel"]);
       await expect(removal.getByRole("button", { name: "Cancel" })).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(removal.getByRole("button", { name: "Remove recipe" })).toBeFocused();
@@ -474,6 +750,17 @@ for (const [id, title, preset, result] of guides) {
       expect(rows).toBe(wall ? 1 : 3);
     } else if (title === "Section") {
       await expect(example.getByRole("region", { name: "Leftovers" })).toBeVisible();
+      const completed = example.getByRole("button", { name: "Completed chores" });
+      await completed.press("Enter");
+      await expect(
+        example.getByRole("region", { name: "Chores", exact: true }).getByText("Water the herbs"),
+      ).toBeVisible();
+      await expect(example.getByRole("button", { name: "المهام المكتملة" })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      await completed.press("Space");
+      await expect(completed).toBeFocused();
       await control.selectOption({ label: "Long title" });
       const heading = example.getByRole("heading", { name: /Chores for the long holiday/ });
       const add = example.getByRole("button", { name: "Add chore" });

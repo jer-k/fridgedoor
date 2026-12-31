@@ -12,7 +12,7 @@ can select several names. Compare **Inline layout** and **Stacked layout**.
 
 Use a [Switch](switch.md) when a setting takes effect immediately. Use [Check Row](check-row.md)
 to complete a whole list item. For exactly one choice, use
-[Radio Cards](radio-cards.md) or a Select. For a quick person filter, consider [Chips](chips.md).
+[Radio Cards](radio-cards.md) or a Select. For a quick person filter, consider [Member Picker](member-picker.md).
 
 ## Anatomy and spacing
 

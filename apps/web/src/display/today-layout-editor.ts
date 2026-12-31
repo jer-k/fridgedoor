@@ -506,7 +506,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
                   tone: "muted",
                   size: "caption",
                   children: [
-                    "Saving switches Today to a grid. Drag or use arrows to reorder. Wide uses two columns when they fit.",
+                    "Saving switches Today to a grid. Drag or use arrows to reorder. Slim widgets can share a row. Wide widgets always fill one.",
                   ],
                 }),
                 widgets === undefined &&

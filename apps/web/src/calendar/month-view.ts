@@ -504,7 +504,6 @@ export const MonthViewNoDeps = Html.component({
                   loadingEvents: AsyncResult.isInitial(result),
                   detailTriggerId,
                 }),
-                responsiveSchedule: true,
                 onEmit: (event) => (active ? event : undefined),
               });
             },

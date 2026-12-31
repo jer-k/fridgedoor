@@ -13,13 +13,9 @@ import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/ta
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import "./chore-progress-card.css";
-
 type Slot = TaskOccurrence["slots"][number];
 
 type Assignee = Pick<typeof Member.Type, "id" | "name">;
-
-const savingLabel = "Saving…";
 
 const slotLabels: Partial<Record<Slot["status"], string>> = {
   skipped: "Skipped",
@@ -32,7 +28,7 @@ const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Eveni
 /**
  * Renders the completion slots supplied by Today, in caller order. Shared chores
  * count once and individual assignments count separately. Skipped and missed
- * slots remain in the total. Repeated slots use their first appearance.
+ * slots are reported separately when no work remains. Repeated slots use their first appearance.
  * Wall rows can display the assignee beside the title without reordering on completion.
  *
  * `onToggle` receives a completion target, the requested checked state and
@@ -52,6 +48,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     readOnly,
     feedback,
     taskBoardHref,
+    accessibleLabel = "Chores",
   }: {
     readonly occurrences: ReadonlyArray<O>;
     readonly wall?: boolean;
@@ -66,14 +63,9 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     readonly readOnly?: (target: TaskCompletionTarget) => boolean;
     readonly feedback?: View.Children<M, never>;
     readonly taskBoardHref?: string | undefined;
+    readonly accessibleLabel?: string | undefined;
   },
 ) {
-  const reserved = (text: string | undefined, widest: string) =>
-    h.span
-      .class("chore-progress-state")
-      .attr("data-reserve", widest)
-      .children(h.span.children(text));
-
   const names = new Map(members.map(({ id, name }) => [id, name]));
   const slots = new Map<string, { occurrence: O; slot: Slot }>();
 
@@ -105,39 +97,36 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     const metadata = [assigned, shared, part].filter(Boolean).join(" · ");
     const pending = isPending?.(target) ?? false;
     const disabled = status === "skipped" || status === "missed";
-    const description = pending ? savingLabel : slotLabels[status];
 
     return CheckRow(h, {
       key,
       title,
-      accessibleLabel:
-        disabled || pending || !description
-          ? undefined
-          : [title, metadata, description].filter(Boolean).join(", "),
       detail: metadata || undefined,
       detailBeside: wall,
       checked: status === "done",
       loading: pending,
       disabled: disabled || readOnly?.(target),
-      state: disabled && !pending ? description : undefined,
-      stateTone: status === "missed" ? "warning" : "muted",
-      trailing: disabled
-        ? undefined
-        : Text(h, {
-            element: h.span.attr("aria-hidden", "true"),
-            tone: !pending && status === "late" ? "warning" : "muted",
-            size: "caption",
-            strong: true,
-            children: [reserved(description, savingLabel)],
-          }),
+      state: pending ? "Saving…" : slotLabels[status],
+      stateTone: !pending && (status === "late" || status === "missed") ? "warning" : "muted",
       completionAction: completionAction?.(target, occurrence),
       onToggle: (checked) => onToggle(target, checked, occurrence),
     });
   });
 
-  const total = rows.length;
-  const done = ordered.filter(([, { slot }]) => slot.status === "done").length;
-  const summary = `${done} of ${total} done`;
+  const count = (status: Slot["status"]) =>
+    ordered.filter(([, { slot }]) => slot.status === status).length;
+
+  const done = count("done");
+  const skipped = count("skipped");
+  const missed = count("missed");
+  const total = rows.length - skipped - missed;
+
+  const summary =
+    done === total && (skipped > 0 || missed > 0)
+      ? [`${done} done`, skipped > 0 && `${skipped} skipped`, missed > 0 && `${missed} missed`]
+          .filter(Boolean)
+          .join(" · ")
+      : `${done} of ${total} done`;
 
   const progress =
     total > 0 &&
@@ -159,18 +148,19 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     gap: "small",
     children: [
       Heading(h, { level: 2, children: ["Chores"] }),
-      Text(h, {
-        element: h.span.attr("role", "status"),
-        size: "caption",
-        tone: "muted",
-        numbers: true,
-        strong: true,
-        children: [reserved(summary, `${total} of ${total} done`)],
-      }),
+      rows.length > 0 &&
+        Text(h, {
+          element: h.span.attr("role", "status"),
+          size: "caption",
+          tone: "muted",
+          numbers: true,
+          strong: true,
+          children: [summary],
+        }),
     ],
   });
 
-  return h.section.attr("aria-label", "Chores").children(
+  return h.section.attr("aria-label", accessibleLabel).children(
     Card(h, {
       children: [
         Stack(h, {
@@ -179,7 +169,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
             wall && progress ? Row(h, { grow: "last", children: [heading, progress] }) : heading,
             ...(feedback ?? []),
             !wall && progress,
-            total === 0
+            rows.length === 0
               ? Text(h, { tone: "muted", children: ["No chores to show."] })
               : List(h, { children: rows }),
           ],

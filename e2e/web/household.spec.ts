@@ -589,8 +589,9 @@ test.describe("Meals planner", () => {
     await create.getByRole("button", { name: "Save meal" }).tap();
     await expect(create.getByRole("alert")).toContainText("didn’t confirm the save");
     await create.getByRole("button", { name: "Close", exact: true }).tap();
-    await expect(question).toContainText("This may already be saved.");
-    await keep.tap();
+    const closeQuestion = page.getByRole("alertdialog", { name: "Close without retrying?" });
+    await expect(closeQuestion).toContainText("Your changes may already be saved.");
+    await closeQuestion.getByRole("button", { name: "Keep editing" }).tap();
     await expect(create.getByRole("textbox", { name: "Meal name" })).toHaveValue("Bean tacos");
     expect(payloads).toHaveLength(1);
     await create.getByRole("button", { name: "Retry save" }).tap();
@@ -1426,7 +1427,7 @@ test.describe("Today dashboard", () => {
     const pickupRow = calendarPanel.getByRole("button", { name: /Library pickup/ });
     await expect(pickupRow.getByText("Ada", { exact: true })).toBeVisible();
 
-    const initials = pickupRow.locator(".fd-member-avatar");
+    const initials = pickupRow.locator(".fd-ui-avatar");
     const filters = overview.getByRole("radio");
 
     await expect(filters).toHaveCount(4);
@@ -1474,10 +1475,9 @@ test.describe("Today dashboard", () => {
     await expect(page.getByText("In 15 min", { exact: true })).toBeVisible();
     const owner = page.getByRole("article").getByText("Ada", { exact: true });
     await expect(owner).toBeVisible();
-    await expect(owner.locator("..").getByText("A", { exact: true })).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    const ownerAvatar = owner.locator("..").locator(".fd-ui-avatar");
+    await expect(ownerAvatar).toHaveText("A");
+    await expect(ownerAvatar).toHaveAttribute("aria-hidden", "true");
     await expect(remaining.getByRole("button", { name: /Library pickup/ })).toHaveCount(0);
     await expect(remaining.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
     await expect(remaining.getByRole("heading", { name: "Remaining today" })).toBeInViewport();
@@ -1513,6 +1513,25 @@ test.describe("Today dashboard", () => {
       "/tasks?view=by-person&density=wall",
     );
     await expectNoPageOverflow(page);
+
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+
+      return document.fonts.ready;
+    });
+    await expect(hero.locator("img")).toBeHidden();
+
+    const titleLines = await heroHeading.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+
+      return range.getClientRects().length;
+    });
+
+    expect(titleLines).toBeLessThanOrEqual(2);
+    await details.tap();
+    await expect(pickupTitle).toBeFocused();
   });
 
   test("checks and undoes chores on Today and follows shared household updates", async ({
@@ -1573,7 +1592,8 @@ test.describe("Today dashboard", () => {
     await expect(remaining.getByText("Nothing is scheduled today.")).toBeVisible();
     await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
     await expect(chores.getByRole("checkbox")).toHaveCount(3);
-    await expect(ada).toHaveAccessibleName("Pack lunches, Ada · Morning, Late");
+    await expect(ada).toHaveAccessibleName("Pack lunches, Ada · Morning");
+    await expect(ada).toHaveAccessibleDescription("Late");
     await expect(chores.getByRole("link", { name: "Open task board" })).toHaveAttribute(
       "href",
       "/tasks?view=by-person&density=wall",
@@ -1585,7 +1605,8 @@ test.describe("Today dashboard", () => {
     await expect(ada).toBeEnabled();
     const rows = chores.getByRole("checkbox");
     await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning");
-    await expect(rows.nth(1)).toHaveAccessibleName("Pack lunches, Max · Morning, Late");
+    await expect(rows.nth(1)).toHaveAccessibleName("Pack lunches, Max · Morning");
+    await expect(rows.nth(1)).toHaveAccessibleDescription("Late");
     await page.reload();
     await expect(ada).toBeChecked();
     await expect(max).not.toBeChecked();
@@ -1593,7 +1614,8 @@ test.describe("Today dashboard", () => {
     await ada.tap();
     await expect(ada).not.toBeChecked();
     await expect(ada).toBeEnabled();
-    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning, Late");
+    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning");
+    await expect(rows.first()).toHaveAccessibleDescription("Late");
 
     await plants.tap();
     await expect(plants).toBeChecked();
@@ -1618,7 +1640,7 @@ test.describe("Today dashboard", () => {
     await expect(max).toBeDisabled();
     await expect(max).toHaveAttribute("aria-description", "Skipped");
     await expect(plants).toBeFocused();
-    await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
+    await expect(chores.getByRole("status")).toHaveText("0 of 2 done");
   });
 
   for (const recovery of ["Retry chores", "repeated live updates"]) {
@@ -2247,7 +2269,7 @@ test.describe("Calendar Agenda route", () => {
     const todayBox = (await today.boundingBox())!;
     const jumpBox = (await jump.boundingBox())!;
 
-    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(arrowBox.y);
+    expect(arrowBox.y + arrowBox.height).toBeLessThanOrEqual(titleBox.y);
     expect(todayBox.y).toBe(arrowBox.y);
     expect(jumpBox.y).toBe(arrowBox.y);
     await jump.press("Enter");

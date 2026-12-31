@@ -9,11 +9,12 @@ day or event for details. Try **Two-day timetable** to follow an overnight event
 into the next, then select either a date or an event.
 
 [Calendar](../../apps/web/src/calendar/day-agenda.ts) uses the timetable to align start and end
-times across rows. [Today](../../apps/web/src/today/today-dashboard.ts) embeds the standard
-list in its **On the calendar** card and shows each owner alongside the event.
+times across rows. [Today](../../apps/web/src/today/today-dashboard.ts) uses **Embedded**
+inside its **On the calendar** card so the list shares the card’s border and padding.
 
 ## When to avoid
 
+Use [Calendar Details](calendar-details.md) to inspect one event or a selected day.
 Use Time Grid when duration, overlap and free space matter more than a compact chronological list.
 Use Mini Month when people are choosing a date instead of reading its events.
 
@@ -23,9 +24,13 @@ Agenda is one labelled region containing a day list. Each day has a date button 
 event buttons. The timetable places time in a stable leading column and puts the title, owner and
 location beside it. The standard layout keeps the time and color marker close to the event copy.
 
-The standalone panel has a 1px border and 12px of padding, increasing to 16px on the wall.
+When the list has less than 20rem of usable width, the time moves above the details.
+Keep each clock value together. The timetable gives the owner and location separate lines
+below 24rem. These decisions follow the space inside Agenda, including when someone enlarges text.
+
+The standalone panel has a 1px border and uses the 12px card gap for padding.
 Day and event buttons are at least 44px tall in standard density and 56px on the wall.
-Today supplies its own panel border and padding.
+Embedded lists separate events with a single 1px rule.
 
 Long titles and locations wrap. Multi-day events appear on every displayed
 day and say **Continues** where the visible segment crosses a day boundary. Compare **Long
@@ -34,7 +39,10 @@ content** and **Two-day timetable** at phone width and wall density.
 ## Variants and states
 
 - **Timetable.** Use for the main calendar agenda and schedules where times should line up.
-- **Standard list.** Use for a short list of plans inside a dashboard card.
+- **Standard list.** Use for a short, standalone list of plans with individually outlined events.
+- **Embedded.** Use inside a Card that already identifies today. Set the date heading one level
+  below the card title. The date button still announces **Today** without repeating it on screen.
+  Use `AgendaMember` to show a name with a decorative avatar when there is room.
 - **Owners.** Show the known household member for a personal calendar. Agenda falls back to the
   calendar name when there is no matching member. Owner decoration is visual. The full owner name
   remains in the event's accessible name.

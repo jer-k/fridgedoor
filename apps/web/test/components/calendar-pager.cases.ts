@@ -5,6 +5,8 @@ import { DirectionProvider } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { CalendarPager } from "../../src/components/calendar-pager.ts";
 import { Button } from "../../src/components/ui/button.ts";
+import { Row } from "../../src/components/ui/row.ts";
+import { Heading } from "../../src/components/ui/heading.ts";
 import { chevronLeft } from "../../src/components/ui/icons/chevron-left.ts";
 import { chevronRight } from "../../src/components/ui/icons/chevron-right.ts";
 
@@ -18,10 +20,11 @@ const periods = [
 
 const max = periods.length - 1;
 
-const props = Schema.Struct({
+export const calendarPagerExampleProps = Schema.Struct({
   direction: Schema.Literals(["ltr", "rtl"]),
   acceptRequests: Schema.Boolean,
   nativeScroller: Schema.Boolean,
+  galleryTitle: Schema.optional(Schema.String),
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -30,9 +33,9 @@ const Message = UiSchema.TaggedEnum({
   ToggledEventDetails: { index: Schema.Int },
 });
 
-const CalendarPagerExample = Html.component({
+export const CalendarPagerExample = Html.component({
   name: "CalendarPagerExample",
-  props,
+  props: calendarPagerExampleProps,
   model: Schema.Struct({ index: Schema.Int, opened: Schema.NullOr(Schema.Int) }),
   message: Message,
 }).make({
@@ -49,32 +52,40 @@ const CalendarPagerExample = Html.component({
       view: ({ direction }) =>
         h.div
           .attr("dir", direction)
-          .style({ maxInlineSize: "42rem", marginInline: "auto", padding: "1rem" })
+          .class("mx-auto grid box-border w-full min-inline-0 max-w-168 grid-cols-1 gap-3")
           .children(
-            h.div
-              .style({ display: "flex", gap: "var(--fd-orchard-gap)", marginBlockEnd: "1rem" })
-              .children(
-                Button(h, {
-                  iconOnly: true,
-                  label: "Previous month",
-                  icon: direction === "rtl" ? chevronRight : chevronLeft,
-                  disabled: index === 0,
-                  onPress: Message.PressedPeriodControl({ index: index - 1 }),
+            Row(h, {
+              justify: "between",
+              children: [
+                h.props.galleryTitle === undefined
+                  ? null
+                  : Heading(h, { level: 2, children: [h.props.galleryTitle] }),
+                Row(h, {
+                  children: [
+                    Button(h, {
+                      iconOnly: true,
+                      label: "Previous month",
+                      icon: direction === "rtl" ? chevronRight : chevronLeft,
+                      disabled: index === 0,
+                      onPress: Message.PressedPeriodControl({ index: index - 1 }),
+                    }),
+                    Button(h, {
+                      iconOnly: true,
+                      label: "Next month",
+                      icon: direction === "rtl" ? chevronLeft : chevronRight,
+                      disabled: index === max,
+                      onPress: Message.PressedPeriodControl({ index: index + 1 }),
+                    }),
+                  ],
                 }),
-                Button(h, {
-                  iconOnly: true,
-                  label: "Next month",
-                  icon: direction === "rtl" ? chevronLeft : chevronRight,
-                  disabled: index === max,
-                  onPress: Message.PressedPeriodControl({ index: index + 1 }),
-                }),
-              ),
+              ],
+            }),
             CalendarPager(h, {
               key: "months",
               index,
               min: 0,
               max,
-              label: "Household calendar",
+              label: h.props.galleryTitle ?? "Household calendar",
               periodLabel: periods[index]?.label ?? "",
               onRequestPeriod: (index) => Message.RequestedPeriod({ index }),
               renderPeriod: (index) => {
@@ -82,49 +93,44 @@ const CalendarPagerExample = Html.component({
 
                 if (period === undefined) return null;
 
-                return h.div
-                  .style({
-                    padding: "1rem",
-                    minBlockSize: "16rem",
-                    background: "var(--fd-orchard-surface)",
-                  })
-                  .children(
-                    h.h2
-                      .style({ fontFamily: "var(--fd-orchard-heading-font)" })
-                      .children(period.label),
+                return h.div.class("grid grid-cols-1 content-start gap-3 bg-surface p-4").children(
+                  Heading(h, {
+                    level: h.props.galleryTitle === undefined ? 2 : 3,
+                    size: "heading",
+                    children: [period.label],
+                  }),
+                  h.div.children(
                     Button(h, {
                       label: period.event,
                       expanded: opened === index,
                       onPress: Message.ToggledEventDetails({ index }),
                     }),
-                    opened === index ? h.p("Household event") : null,
-                    h.props.nativeScroller
-                      ? h.div
-                          .attrs({
-                            role: "region",
-                            "aria-label": "Schedule",
-                            tabindex: "0",
-                            "data-swipe-ignore": "",
-                          })
-                          .style({
-                            overflow: "auto",
-                            touchAction: "auto",
-                            blockSize: "8rem",
-                            marginBlockStart: "1rem",
-                          })
-                          .children(
-                            h.ol
-                              .style({ minInlineSize: "52rem", lineHeight: "2.5" })
-                              .children(
-                                h.li("8:00 am · Breakfast"),
-                                h.li("9:30 am · Walk"),
-                                h.li("12:00 pm · Lunch"),
-                                h.li("3:30 pm · Groceries"),
-                                h.li("6:00 pm · Dinner"),
-                              ),
-                          )
-                      : null,
-                  );
+                  ),
+                  opened === index
+                    ? h.p.class("m-0 text-body text-muted").children("Household event")
+                    : null,
+                  h.props.nativeScroller
+                    ? h.div
+                        .attrs({
+                          role: "region",
+                          "aria-label": "Schedule",
+                          tabindex: "0",
+                          "data-swipe-ignore": "",
+                        })
+                        .class("block-[8rem] min-inline-0 touch-auto overflow-auto")
+                        .children(
+                          h.ol
+                            .class("m-0 min-inline-[52rem] list-none p-0 leading-[2.5]")
+                            .children(
+                              h.li.class("bg-surface text-ink").children("8:00 am · Breakfast"),
+                              h.li.class("bg-surface text-ink").children("9:30 am · Walk"),
+                              h.li.class("bg-surface text-ink").children("12:00 pm · Lunch"),
+                              h.li.class("bg-surface text-ink").children("3:30 pm · Groceries"),
+                              h.li.class("bg-surface text-ink").children("6:00 pm · Dinner"),
+                            ),
+                        )
+                    : null,
+                );
               },
             }),
           ),

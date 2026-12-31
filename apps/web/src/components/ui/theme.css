@@ -94,9 +94,7 @@
   --spacing-calendar-week: calc(7 * --theme(--spacing-target));
   --spacing-calendar-grid: calc(6 * --theme(--spacing-target) + 8 * var(--fd-ui-spacing));
   --spacing-avatar-small: max(1.75em, 2.4 * var(--fd-ui-text-caption));
-  --spacing-avatar-medium: calc(
-    var(--fd-orchard-target-size) + max(0px, 56 / 22 * (var(--fd-ui-text-body) - 1.375rem))
-  );
+  --spacing-avatar-medium: max(var(--fd-orchard-target-size), 56 / 22 * var(--fd-ui-text-body));
   --spacing-chip-group-pad: var(--fd-ui-chip-group-pad);
   --spacing-chip-face: var(--fd-ui-chip-face);
   --spacing-chip-hit-inset: min(0px, 50% - --theme(--spacing-target) / 2);
@@ -146,6 +144,7 @@
   --radius-button-hit: --theme(--radius-control) / --theme(--radius-button-hit-square);
   --radius-card: var(--fd-orchard-panel-radius);
   --radius-dialog: var(--fd-orchard-dialog-radius);
+  --radius-chip: calc(--theme(--spacing-chip-face) / 2);
   --radius-pill: calc(infinity * 1px);
 
   --shadow-chip-dot: 0 0 0 0.125em currentColor;

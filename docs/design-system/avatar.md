@@ -4,21 +4,23 @@ Help people recognize a household member by their photo or initials.
 
 ## When to use
 
-Show a small avatar beside the name on a chore or a medium avatar in
-a member profile. Compare **Image** and **Broken image fallback** below.
+Use a small avatar beside a calendar owner in [Agenda](agenda.md) or
+Up Next. Use medium when someone is choosing a person in My routine
+or checking a household streak. Keep names visible because people can
+share initials and colors. Compare **Image** and **Broken image fallback** below.
 
 ## When to avoid
 
 If the name is enough, leave out the avatar. In a compact person filter,
-a color dot beside the name can save space. Use [Chips](chips.md) to
+a color dot beside the name can save space. Use [Member Picker](member-picker.md) to
 handle selection.
 
 ## Anatomy and spacing
 
 Keep the circle round and let the surrounding row set the gap to the name.
-The small size follows the text. Medium starts at the standard tap target
-size and grows on a wall. A centered photo fills the circle. Initials sit
-on a light tint of the member’s color.
+Both sizes grow with the text so wide initials like MW stay centered
+inside the circle. Medium starts at 44px, or 56px on the wall. A centered
+photo fills the circle. Initials sit on a tint of the member’s color.
 
 ## Variants and states
 

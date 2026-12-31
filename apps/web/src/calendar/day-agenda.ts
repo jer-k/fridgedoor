@@ -332,7 +332,7 @@ export const DayAgenda = Html.component({
           })
         : "value" in occurrencesRead &&
             Agenda(h, {
-              timetable: true,
+              layout: "timetable",
               props: {
                 occurrences,
                 calendars: visibleCalendars,

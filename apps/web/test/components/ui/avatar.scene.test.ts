@@ -54,6 +54,7 @@ describe("Avatar", () => {
       });
 
       scene.expect(avatar).toHaveText(initials);
+      scene.expect(Locator.attr("dir", "auto")).toHaveText(initials);
       scene.expect(avatar).toHaveAttributes({ "aria-hidden": false, tabindex: false });
     }),
   );

@@ -28,6 +28,7 @@ interface StoryFinished {
 declare global {
   interface Window {
     __STORYBOOK_ADDONS_CHANNEL__?: {
+      last(event: "storyArgsUpdated"): [{ args: { preset?: string } }] | undefined;
       last(event: "storyFinished"): [StoryFinished] | undefined;
       last(event: "storyErrored"): [{ title: string; description: string }] | undefined;
       last(event: "storyThrewException"): [{ message: string }] | undefined;
@@ -116,6 +117,47 @@ for (const { type, id } of entries) {
         unreviewed,
         "New inconclusive axe findings. See Needs manual review and docs/ci.md",
       ).toEqual([]);
+    }
+
+    if (id === "app-components-time-grid--time-grid" && !wall) {
+      const day = story.getByRole("region", { name: "Calendar day schedule", exact: true });
+
+      const count = day
+        .getByRole("button", { name: /^4 events,/u })
+        .getByText("4 events", { exact: true });
+
+      await page.setViewportSize({ width: 320, height: 844 });
+      await expect(count).toBeVisible();
+      expect(
+        (await contrast(count)).ratio,
+        "Grouped events against the count background",
+      ).toBeGreaterThanOrEqual(4.5);
+
+      await page.setViewportSize({ width: 430, height: 844 });
+      const event = day.getByRole("button", { name: /, Garden club$/u });
+      const title = event.locator('[data-part="event-title"]');
+
+      await expect(title).toBeVisible();
+      await expect(title).toHaveText("Garden club");
+      const { ratio } = await contrast(title, '[data-part="event-interval"]');
+
+      expect(ratio, "Garden club against the event background").toBeGreaterThanOrEqual(4.5);
+    }
+
+    if (id === "app-components-month-grid--month-grid" && wall) {
+      const calendar = story.getByRole("region", { name: "Family calendar" });
+
+      for (const arrow of ["←", "→"]) {
+        const { ratio } = await contrast(calendar.getByText(arrow, { exact: true }), "button");
+        expect(ratio, "Continuation arrow against the event background").toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+
+      const counts = story.getByRole("region", { name: "Schedule counts" });
+      const day = counts.getByRole("button", { name: "Wednesday, April 8, 2026, 4 events" });
+      const { ratio } = await contrast(day.getByText("4", { exact: true }));
+      expect(ratio, "Event count against its background").toBeGreaterThanOrEqual(4.5);
     }
 
     if (id === "app-components-ui-tabs--tabs") {

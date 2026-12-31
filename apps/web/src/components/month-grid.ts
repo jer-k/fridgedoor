@@ -3,14 +3,37 @@ import {
   MonthGridEvents as CalendarMonthGridEvents,
   MonthGridProps as CalendarMonthGridProps,
 } from "@fridgedoor/calendar/ui/month";
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import type { Renderer, View } from "effect/ui";
-import { Html } from "effect/ui/html";
+import type { Html } from "effect/ui/html";
 import "@fridgedoor/calendar/ui/base.css";
 import "./month-grid.css";
 
+const control = [
+  "cursor-pointer touch-manipulation font-sans font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
+  "forced-colors:focus-visible:outline-system-highlight",
+].join(" ");
+
+const dayControl = [
+  control,
+  "grid w-full border-0 bg-transparent text-body text-ink tabular-nums data-outside-month:text-muted disabled:cursor-default",
+  "forced-colors:data-selected:border-2 forced-colors:data-selected:border-system-highlight",
+].join(" ");
+
+const eventControl = [
+  control,
+  "min-h-target min-w-target px-2 py-1 text-label flex-col justify-center rounded-none border-0 border-t border-line text-start text-ink",
+  "data-spans-days:relative data-spans-days:border-y data-spans-days:border-control not-data-spans-days:bg-transparent",
+  "data-selected:inset-ring-2 data-selected:inset-ring-accent",
+  "data-selected:focus-visible:inset-ring-5 data-selected:focus-visible:inset-ring-on-accent",
+].join(" ");
+
+const overflowControl = `${control} w-full overflow-hidden rounded-control border-0 bg-transparent p-1 text-label text-accent whitespace-normal`;
+
+const keyLabel = "col-start-1 row-start-1 data-inactive:invisible";
+
 export const MonthGridProps = Schema.Struct({
-  ...CalendarMonthGridProps.fields,
+  ...Struct.omit(CalendarMonthGridProps.fields, ["showWeekNumbers"]),
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
 });
 
@@ -28,7 +51,6 @@ type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M
     readonly ref: Renderer.Ref<HTMLButtonElement>;
   };
   readonly detailTriggerId?: (day: string, occurrenceId: string) => string;
-  readonly responsiveSchedule?: boolean;
   readonly loadingEvents?: boolean;
   readonly progress?:
     | ReadonlyMap<string, { readonly done: number; readonly total: number }>
@@ -37,6 +59,7 @@ type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M
     | undefined;
 };
 
+/** A date or overflow press opens that day. Accept month requests on the same instance to keep focus. */
 export function renderMonthGrid<M>(
   h: Html.H<M>,
   {
@@ -46,37 +69,47 @@ export function renderMonthGrid<M>(
     onFailure,
     dayFocus,
     detailTriggerId,
-    responsiveSchedule,
     loadingEvents,
     progress,
   }: MonthGridOptions<M>,
 ) {
-  const { density, ...calendar } = props;
+  const { density, showEventCounts = true, ...calendar } = props;
 
   const counts = progress === "failed" || progress === "loading" ? undefined : progress;
 
+  const header = () =>
+    h.div.class(
+      "min-w-0 truncate bg-canvas px-2xsmall py-2 text-center text-label font-semibold text-muted",
+    );
+
   const grid = CalendarMonthGrid(h, {
     key,
-    props: calendar,
+    props: { ...calendar, showEventCounts },
     onEmit,
     onFailure,
     view: (monthGrid) =>
       monthGrid
-        .root(h.div.class("fd-month-grid"))
-        .attrs({
-          "data-density": density,
-          "data-responsive-schedule": responsiveSchedule ? "" : undefined,
-        })
+        .root(
+          h.div
+            .class(
+              "fd-month-grid w-full min-w-0 gap-y-0 grid-cols-7 overflow-visible scroll-auto rounded-card bg-surface p-0 font-sans text-body text-ink",
+            )
+            .style({
+              "--fd-calendar-min-target-size": "var(--fd-orchard-target-size)",
+              colorScheme: "var(--fd-orchard-color-scheme, light dark)",
+            }),
+        )
+        .attr("data-density", density)
         .children(
-          monthGrid.header(h.div).children(
-            monthGrid.weekNumberHeader?.(h.div).children(monthGrid.weekLabel),
-            monthGrid.weekdays.map(({ weekdayHeader, label }) =>
-              weekdayHeader(h.div).children(label),
+          monthGrid
+            .header(h.div)
+            .children(
+              monthGrid.weekdays.map(({ weekdayHeader, label }) =>
+                weekdayHeader(header()).children(label),
+              ),
             ),
-          ),
-          monthGrid.weeks.map(({ key, weekRow, weekNumber, days }) =>
-            weekRow(h.div.key(key)).children(
-              weekNumber?.part(h.div).children(weekNumber.label),
+          monthGrid.weeks.map(({ key, weekRow, days }) =>
+            weekRow(h.div.key(key).class("gap-y-0")).children(
               days.map(
                 ({ day, dayCell, dayNumber, label, weekday, eventCount, events, overflow }) => {
                   const count = counts?.get(day);
@@ -85,7 +118,7 @@ export function renderMonthGrid<M>(
                     counts === undefined
                       ? undefined
                       : [
-                          calendar.showEventCounts && eventCount === undefined && "No events",
+                          showEventCounts && eventCount === undefined && "No events",
                           count === undefined
                             ? "No chores scheduled"
                             : count.done +
@@ -96,29 +129,47 @@ export function renderMonthGrid<M>(
                           .filter(Boolean)
                           .join(". ");
 
-                  return dayCell(h.div.key(day)).children(
-                    dayNumber(dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button)
+                  return dayCell(
+                    h.div
+                      .key(day)
+                      .class(
+                        "not-data-selected:data-weekend:bg-canvas not-data-selected:data-outside-month:bg-canvas data-selected:bg-tint",
+                      )
+                      .style({
+                        boxShadow:
+                          calendar.direction === "rtl"
+                            ? "inset -1px 1px var(--fd-orchard-line)"
+                            : "inset 1px 1px var(--fd-orchard-line)",
+                      }),
+                  ).children(
+                    dayNumber(
+                      (dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button).class(
+                        dayControl,
+                      ),
+                    )
                       .attr(
                         "data-completion-action",
                         progress !== undefined ? "day:" + day : undefined,
                       )
                       .attr("aria-description", description)
                       .children(
-                        responsiveSchedule &&
+                        h.span
+                          .class("fd-month-grid-date-weekday text-label text-muted")
+                          .attr("aria-hidden", "true")
+                          .children(weekday),
+                        h.span.class("fd-month-grid-date grid place-items-center").children(label),
+                        (eventCount !== undefined || progress !== undefined) &&
                           h.span
-                            .class("fd-month-grid-date-weekday")
-                            .attr("aria-hidden", "true")
-                            .children(weekday),
-                        h.span.class("fd-month-grid-date").children(label),
-                        responsiveSchedule &&
-                          (eventCount !== undefined || progress !== undefined) &&
-                          h.span
-                            .class("fd-month-grid-date-count")
+                            .class(
+                              "fd-month-grid-date-count min-w-[1.5em] rounded-pill bg-accent-surface px-1 text-label text-accent empty:invisible empty:min-h-[1lh]",
+                            )
                             .attr("aria-hidden", "true")
                             .children(eventCount),
                         progress !== undefined &&
                           h.span
-                            .class("fd-month-grid-progress")
+                            .class(
+                              "fd-month-grid-progress min-w-0 max-w-full text-label text-accent proportional-nums wrap-anywhere",
+                            )
                             .attr("aria-hidden", "true")
                             .children(
                               count === undefined
@@ -136,7 +187,7 @@ export function renderMonthGrid<M>(
                         continuesBefore,
                         continuesAfter,
                       }) =>
-                        event(h.button.key(eventKey))
+                        event(h.button.key(eventKey).class(eventControl))
                           .attrs({
                             id: detailTriggerId?.(day, occurrenceId),
                             "data-completion-action":
@@ -146,28 +197,35 @@ export function renderMonthGrid<M>(
                             "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
                           })
                           .children(
-                            responsiveSchedule
-                              ? [
-                                  startTime &&
-                                    h.span.class("fd-month-grid-event-time").children(startTime),
+                            startTime &&
+                              h.span
+                                .class("text-caption font-normal text-muted tabular-nums")
+                                .children(startTime),
+                            h.span
+                              .class(
+                                continuesAfter
+                                  ? "block max-w-[calc(100%-1.25em)] truncate"
+                                  : "block max-w-full truncate",
+                              )
+                              .children(
+                                continuesBefore &&
                                   h.span
-                                    .class("fd-month-grid-event-title")
-                                    .children(
-                                      continuesBefore &&
-                                        h.span.attr("aria-hidden", "true").children("← "),
-                                      title,
-                                    ),
-                                  continuesAfter &&
-                                    h.span
-                                      .class("fd-month-grid-event-end")
-                                      .attr("aria-hidden", "true")
-                                      .children("→"),
-                                ]
-                              : title,
+                                    .class(
+                                      "fd-month-grid-event-start rtl:inline-block rtl:-scale-x-100",
+                                    )
+                                    .attr("aria-hidden", "true")
+                                    .children("← "),
+                                title,
+                              ),
+                            continuesAfter &&
+                              h.span
+                                .class("fd-month-grid-event-end absolute end-2 rtl:-scale-x-100")
+                                .attr("aria-hidden", "true")
+                                .children("→"),
                           ),
                     ),
                     overflow
-                      ?.trigger(h.button)
+                      ?.trigger(h.button.class(overflowControl))
                       .attr(
                         "data-completion-action",
                         progress !== undefined ? "more:" + day : undefined,
@@ -181,67 +239,53 @@ export function renderMonthGrid<M>(
         ),
   });
 
-  return responsiveSchedule
-    ? h.div
-        .class("fd-month-schedule")
-        .attrs({ "data-density": density })
-        .children(
-          progress !== undefined
-            ? h.div.class("fd-month-grid-key").children(
-                h.span
-                  .class("fd-month-grid-event-key")
-                  .attr("role", "status")
-                  .attr("data-loading", loadingEvents ? "" : undefined)
-                  .children(
-                    h.span
-                      .attr(
-                        "data-inactive",
-                        calendar.showEventCounts && calendar.occurrences.length > 0
-                          ? undefined
-                          : "",
-                      )
-                      .children("Events per day"),
-                    h.span
-                      .attr("data-inactive", loadingEvents ? undefined : "")
-                      .children("Loading events…"),
-                  ),
-                h.span
-                  .class("fd-month-grid-chore-key")
-                  .attr("role", "status")
-                  .children(
-                    h.span
-                      .attr("data-inactive", counts === undefined ? "" : undefined)
-                      .children("Chores done / total"),
-                    h.span
-                      .attr("data-inactive", progress !== "loading" ? "" : undefined)
-                      .children("Loading chores…"),
-                  ),
-              )
-            : calendar.showEventCounts &&
-                calendar.occurrences.length > 0 &&
-                h.p.class("fd-month-grid-count-key").children("Events per day"),
-          grid,
-        )
-    : grid;
+  return h.div
+    .class("@container/fd-month")
+    .style({ fontSize: "var(--fd-orchard-text-size)" })
+    .attrs({ "data-density": density })
+    .children(
+      progress !== undefined
+        ? h.div
+            .class(
+              "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-label font-semibold text-accent",
+            )
+            .children(
+              h.span
+                .class("fd-month-grid-event-key data-loading:grid")
+                .attr("role", "status")
+                .attr("data-loading", loadingEvents ? "" : undefined)
+                .children(
+                  h.span
+                    .class(keyLabel)
+                    .attr(
+                      "data-inactive",
+                      showEventCounts && calendar.occurrences.length > 0 ? undefined : "",
+                    )
+                    .children("Events per day"),
+                  h.span
+                    .class(keyLabel)
+                    .attr("data-inactive", loadingEvents ? undefined : "")
+                    .children("Loading events…"),
+                ),
+              h.span
+                .class("grid")
+                .attr("role", "status")
+                .children(
+                  h.span
+                    .class(keyLabel)
+                    .attr("data-inactive", counts === undefined ? "" : undefined)
+                    .children("Chores done / total"),
+                  h.span
+                    .class(keyLabel)
+                    .attr("data-inactive", progress !== "loading" ? "" : undefined)
+                    .children("Loading chores…"),
+                ),
+            )
+        : showEventCounts &&
+            calendar.occurrences.length > 0 &&
+            h.p
+              .class("fd-month-grid-count-key m-0 px-3 py-2 text-caption text-muted")
+              .children("Events per day"),
+      grid,
+    );
 }
-
-/**
- * Render the Orchard month grid. The parent supplies the display month, clock,
- * time zone and occurrences, and updates selection in response to presses.
- * Handle `PressedOverflow` to show that date's events. To accept a
- * `RequestedMonth`, update `month` on the same instance so focus follows the request.
- */
-export const MonthGridNoDeps = Html.component({
-  name: "AppMonthGrid",
-  props: MonthGridProps,
-  model: Schema.Struct({}),
-  message: MonthGridEvents,
-  events: MonthGridEvents,
-  restore: false,
-}).make({
-  init: () => ({}),
-  update: ($, event) => $.emit(event),
-  view: (h) => renderMonthGrid(h, { props: h.props, onEmit: (event) => event }),
-});
-
-export const MonthGrid = MonthGridNoDeps;

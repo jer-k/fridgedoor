@@ -164,6 +164,7 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
   apps/web/src/shell/{wall-idle-return,app-shell}.ts \
   apps/web/src/domain/night-schedule.ts \
   apps/web/src/display/{demo-screensaver,wall-idle-preference,display-preferences}.ts \
+  apps/web/src/components/wall-night-clock.ts \
   apps/web/src/kitchen-timers/finished-timers.ts packages/components/src/idle-detector.ts
 ```
 
@@ -250,4 +251,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:5ab06d460ef9865ee0e9183573250bdd5e691380cd02715b532afcec0c276bc1`
+**Covered fingerprint:** `sha256:ad35dfcbf1aa2f545db8c2f485f3e42bb5be9d3d79af3933bdd10f3a42c98659`

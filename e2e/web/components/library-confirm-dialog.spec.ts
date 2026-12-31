@@ -48,4 +48,17 @@ test("widens on a wide wall screen, so its two buttons stay side by side", async
   await setText(page, "wall", wallText[1]);
   expect(await width()).toBeCloseTo(570, 0);
   expect(await top(cancel)).toBeCloseTo(await top(confirm), 0);
+
+  const left = (button: typeof cancel) =>
+    button.evaluate((node) => node.getBoundingClientRect().left);
+
+  expect(await left(confirm)).toBeLessThan(await left(cancel));
+  await expect(cancel).toBeFocused();
+
+  await page.goto(`${workbenchURL}ConfirmDialogExample/primary?bare`);
+  await page.getByRole("button", { name: "Start a new week" }).click();
+  await expect(cancel).toBeFocused();
+  const start = dialog.getByRole("button", { name: "Start new week" });
+
+  expect(await left(cancel)).toBeLessThan(await left(start));
 });

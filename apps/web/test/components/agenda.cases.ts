@@ -2,7 +2,13 @@ import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calenda
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Agenda, AgendaEvents, type AgendaProps } from "../../src/components/agenda.ts";
+import {
+  Agenda,
+  AgendaEvents,
+  AgendaMember,
+  type AgendaProps,
+} from "../../src/components/agenda.ts";
+import { Card } from "../../src/components/ui/card.ts";
 
 const range = { from: "2026-10-18", to: "2026-10-20" };
 
@@ -104,7 +110,7 @@ export const appAgendaExampleProps = Schema.Struct({
   density: Schema.optionalKey(Schema.Literal("wall")),
   renderOwner: Schema.optionalKey(Schema.Boolean),
   galleryTitle: Schema.optionalKey(Schema.String),
-  timetable: Schema.optionalKey(Schema.Boolean),
+  layout: Schema.optionalKey(Schema.Literals(["standard", "embedded", "timetable"])),
   longContent: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -122,7 +128,16 @@ export const AppAgendaExample = Html.component({
     PressedOccurrence: ($, selection) => $.evolve({ selection }).emit(selection),
   },
   view: (h, { selection }) => {
-    const { schedule, density, renderOwner, galleryTitle, timetable = true, longContent } = h.props;
+    const {
+      schedule,
+      density,
+      renderOwner,
+      galleryTitle,
+      layout = "timetable",
+      longContent,
+    } = h.props;
+
+    const embedded = layout === "embedded";
 
     const props = {
       ...agendaProps,
@@ -138,33 +153,46 @@ export const AppAgendaExample = Html.component({
       ...(selection?._tag === "PressedOccurrence" && { selectedOccurrence: selection }),
     };
 
-    return h.div.attr("data-density", density).children(
-      renderOwner &&
-        galleryTitle === undefined &&
-        h.h2
-          .class("m-0 mb-3 font-serif text-subtitle font-heading text-ink")
-          .children("Household plans"),
-      Agenda(h, {
-        timetable,
-        headingLevel: galleryTitle !== undefined || renderOwner === true ? 3 : 2,
-        props,
-        onEmit: (event) => event,
-        ...(renderOwner === true && {
-          renderOwner: (owner) => h.strong.children(owner.name),
-        }),
+    const agenda = Agenda(h, {
+      layout,
+      headingLevel: galleryTitle !== undefined || renderOwner === true || embedded ? 3 : 2,
+      props,
+      onEmit: (event) => event,
+      ...(renderOwner === true && {
+        renderOwner: embedded
+          ? (member) => AgendaMember(h, member)
+          : (owner) => h.strong.children(owner.name),
       }),
-    );
+    });
+
+    if (embedded) {
+      return h.div
+        .attr("data-density", density)
+        .children(Card(h, { title: "On the calendar", children: [agenda] }));
+    }
+
+    return h.div
+      .attr("data-density", density)
+      .children(
+        renderOwner &&
+          galleryTitle === undefined &&
+          h.h2
+            .class("m-0 mb-3 font-serif text-subtitle font-heading text-ink")
+            .children("Household plans"),
+        agenda,
+      );
   },
 });
 
 export const agendaExamples = {
-  today: { props: { schedule: "today" } },
-  "two-days": { props: { schedule: "two-days" } },
-  wall: { props: { schedule: "two-days", density: "wall" } },
-  "custom-owner": { props: { schedule: "today", renderOwner: true } },
-  standard: { props: { schedule: "two-days", timetable: false } },
-  long: { props: { schedule: "today", longContent: true, renderOwner: true } },
-  empty: { props: { schedule: "empty" } },
+  today: { props: { schedule: "today", layout: "timetable" } },
+  "two-days": { props: { schedule: "two-days", layout: "timetable" } },
+  wall: { props: { schedule: "two-days", layout: "timetable", density: "wall" } },
+  "custom-owner": { props: { schedule: "today", layout: "timetable", renderOwner: true } },
+  standard: { props: { schedule: "two-days", layout: "standard" } },
+  embedded: { props: { schedule: "today", layout: "embedded", renderOwner: true } },
+  long: { props: { schedule: "today", layout: "timetable", longContent: true, renderOwner: true } },
+  empty: { props: { schedule: "empty", layout: "timetable" } },
 } as const;
 
 export const AppAgendaCases = Case.make(AppAgendaExample, agendaExamples);

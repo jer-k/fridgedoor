@@ -52,10 +52,10 @@ export type DialogOptions<M, RC, RA, RT> = {
 
 /**
  * A modal for one focused task, such as adding a dinner or reading an event.
- * The title and actions stay in place while the content scrolls above an
- * on-screen keyboard, except on a very short screen, where the actions scroll
- * with the content. A focused field's hint and error stay in view with it while
- * the keyboard is up or the field is invalid.
+ * The title scrolls with the content when it would take over half the reading
+ * space. On very short screens the actions also scroll with the content.
+ * A focused field's hint and error stay in view with it while the keyboard
+ * is up or the field is invalid.
  */
 export const Dialog = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,
