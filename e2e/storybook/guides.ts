@@ -700,6 +700,17 @@ for (const [id, title, preset, result] of guides) {
       expect(rows).toBe(wall ? 1 : 3);
     } else if (title === "Section") {
       await expect(example.getByRole("region", { name: "Leftovers" })).toBeVisible();
+      const completed = example.getByRole("button", { name: "Completed chores" });
+      await completed.press("Enter");
+      await expect(
+        example.getByRole("region", { name: "Chores", exact: true }).getByText("Water the herbs"),
+      ).toBeVisible();
+      await expect(example.getByRole("button", { name: "المهام المكتملة" })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      await completed.press("Space");
+      await expect(completed).toBeFocused();
       await control.selectOption({ label: "Long title" });
       const heading = example.getByRole("heading", { name: /Chores for the long holiday/ });
       const add = example.getByRole("button", { name: "Add chore" });

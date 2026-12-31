@@ -1,11 +1,11 @@
-import { expect, test } from "../../support/browser-test.ts";
-import { workbenchURL } from "../../../playwright.config.ts";
+import { expect, test } from "../../../support/browser-test.ts";
+import { workbenchURL } from "../../../../playwright.config.ts";
 
 test("wraps a long heading before the action and keeps the control usable on a phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto(`${workbenchURL}SectionHeaderExample/long-heading?bare`);
+  await page.goto(`${workbenchURL}SectionExample/weekend?bare`);
 
   const heading = page.getByRole("heading", { name: "Chores for the long weekend", level: 2 });
   const metadata = page.getByText("Ready for the next school day");
@@ -32,7 +32,7 @@ test("wraps a long heading before the action and keeps the control usable on a p
 
 test("puts the trailing action on the left in a right-to-left section", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
-  await page.goto(`${workbenchURL}SectionHeaderExample/rtl?bare`);
+  await page.goto(`${workbenchURL}SectionExample/rtl?bare`);
 
   const heading = page.getByRole("heading", { name: "مهام اليوم", level: 2 });
   const action = page.getByRole("button", { name: "المهام المكتملة" });
@@ -53,9 +53,9 @@ test("increases heading size and touch targets on wall displays", async ({ page 
   const headingSize = () =>
     heading.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
 
-  await page.goto(`${workbenchURL}SectionHeaderExample/chores?bare`);
+  await page.goto(`${workbenchURL}SectionExample/chores?bare`);
   const standardSize = await headingSize();
-  await page.goto(`${workbenchURL}SectionHeaderExample/wall?bare`);
+  await page.locator("html").evaluate((root) => root.setAttribute("data-density", "wall"));
   await expect(action).toBeVisible();
   expect(await headingSize()).toBeGreaterThan(standardSize);
   expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(56);

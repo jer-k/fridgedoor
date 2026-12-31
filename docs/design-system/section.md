@@ -35,11 +35,17 @@ the number of saved recipes. Use a [Button](button.md) beside the title
 for a group action like adding a recipe. Keep actions for a single item
 on its own card.
 
+In **Completed chores**, the button shows or hides a list. Keep the count
+in the detail so the heading stays “Chores”. The example owns the expanded
+state. In **Right to left**, the action sits to the left of the heading.
+
 ## Interaction and accessibility
 
 The title names the section’s region. It defaults to a level 2 heading.
 Choose levels 2 through 6 to follow the page outline. The subtitle size
 stays the same at every level. Under a level 2 section, use level 3 for
-card titles. Only interactive children receive keyboard focus.
+card titles. Only interactive children receive keyboard focus. For a disclosure, set
+`expanded` on the button and point `controls` at the list’s ID. Enter or
+Space toggles the list while focus stays on the button.
 
 [Implementation](../../apps/web/src/components/ui/section.ts) · [Cases](../../apps/web/test/components/ui/section.cases.ts) · [Foundations](foundations.md)
