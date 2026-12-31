@@ -19,8 +19,8 @@ its own [Page](page.md) so someone can make changes without losing their draft.
 
 [Dialog](dialog.md) supplies the panel, title and footer. They share 20px side
 padding. Keep 12px between groups in the body and 8px between actions.
-The event title appears once, in the heading. The event information below
-it needs no extra card, border or padding.
+The event title appears once, in the heading. [Event Card](event-card.md) displays the details
+below it without extra padding or a second border.
 
 ## Variants and states
 

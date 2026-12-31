@@ -10,6 +10,7 @@ const guides = [
   ["app-components-dashboard-grid", "Dashboard Grid"],
   ["app-components-date-navigator", "Date Navigator"],
   ["app-components-discard-question", "Discard Question"],
+  ["app-components-event-card", "Event Card"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -235,6 +236,15 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Event Card") {
+      const events = example.getByRole("article");
+
+      await expect(example.getByText("Unowned", { exact: true })).toBeVisible();
+      await expect(example.getByText("Owner unknown", { exact: true })).toBeVisible();
+      await control.selectOption({ label: "Clock change" });
+      await expect(events).toHaveCount(1);
+      await expect(events).toContainText(/1:30\s*AM\s+GMT-7.*1:30\s*AM\s+GMT-8/u);
+      await expect(events).not.toContainText("Cedar Library");
     } else if (title === "Discard Question") {
       await control.selectOption({ label: "Save unconfirmed" });
       const open = example.getByRole("button", { name: "Review unconfirmed save" });

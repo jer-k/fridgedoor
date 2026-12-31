@@ -6,7 +6,6 @@ import { Avatar } from "./ui/avatar.ts";
 import { Row } from "./ui/row.ts";
 import { Stack } from "./ui/stack.ts";
 import { Text } from "./ui/text.ts";
-import "./event-card.css";
 
 export interface EventCardOptions {
   readonly occurrence: Occurrence;
@@ -69,7 +68,7 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
 
   const clock = (formatter: Intl.DateTimeFormat, milliseconds: number) =>
     formatter.formatToParts(milliseconds).map(({ type, value }, index, parts) => {
-      if (type === "timeZoneName") return h.span.class("fd-event-card-offset").children(value);
+      if (type === "timeZoneName") return h.span.class("whitespace-nowrap").children(value);
 
       if (type !== "literal" || value !== " ") return value;
 
@@ -144,7 +143,7 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
       description &&
         Text(h, {
           element: h.p.attr("dir", "auto"),
-          children: [h.span.class("fd-event-card-description").children(description)],
+          children: [h.span.class("whitespace-pre-wrap").children(description)],
         }),
     ],
   });
