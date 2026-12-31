@@ -54,8 +54,8 @@ describe("MemberAvatar", () => {
         colour: "#fff; color: black",
       });
 
-      custom.expect(avatar).toHaveStyle({ "--fd-member-avatar-colour": "#a5D" });
-      fallback.expect(avatar).toHaveStyle({ "--fd-member-avatar-colour": false });
+      custom.expect(avatar).toHaveStyle({ "--fd-ui-avatar-color": "#a5D" });
+      fallback.expect(avatar).toHaveStyle({ "--fd-ui-avatar-color": false });
     }),
   );
 });
