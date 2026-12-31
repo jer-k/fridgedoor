@@ -13,6 +13,7 @@ or mark a chore done. Each action needs a different cue.
 | -------------------------------------------------- | --------------------------------------------- |
 | See a status or count, such as “Late”              | [Badge](badge.md)                             |
 | Understand a problem and retry                     | [Alert](alert.md)                             |
+| Check how current a page is and retry a refresh    | [Read Outage Notice](read-outage-notice.md)   |
 | Confirm a brief result without moving focus        | [Toast](toast.md)                             |
 | Recognize a household member                       | [Avatar](avatar.md)                           |
 | Set a member or calendar color                     | [Color Picker](color-picker.md)               |

@@ -67,4 +67,7 @@ card. Both pass through the same reads, dates and outage notices as before.
 The revised dialog action order, Month Grid layout, task avatars and
 skipped preparation rows leave retained reads and retry handling unchanged.
 
-**Covered fingerprint:** `sha256:e05f741bd8acd42b497eaa2eb56cf8e8f29b32a2c374d79098b19e1a049a2389`
+Read Outage Notice keeps its status region mounted through recovery.
+The replay locates the notice by its class alongside the new utilities.
+
+**Covered fingerprint:** `sha256:04ae1916b6f3df74cd36980677efe695bebf84412a1ba5b15469917aec3baeae`

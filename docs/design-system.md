@@ -34,6 +34,7 @@ and open **Guide** beside the story.
 | [Mini Month](design-system/mini-month.md)                   | [Jump to a date in Calendar](http://localhost:6006/?path=/docs/app-components-mini-month--guide).                 |
 | [Month Grid](design-system/month-grid.md)                   | [See a month of events and chores](http://localhost:6006/?path=/docs/app-components-month-grid--guide).           |
 | [Preparation Items](design-system/preparation-items.md)     | [Check off chores before leaving](http://localhost:6006/?path=/docs/app-components-preparation-items--guide).     |
+| [Read Outage Notice](design-system/read-outage-notice.md)   | [Retry a failed refresh](http://localhost:6006/?path=/docs/app-components-read-outage-notice--guide).             |
 | [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |

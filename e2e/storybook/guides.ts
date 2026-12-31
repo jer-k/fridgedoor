@@ -16,6 +16,7 @@ const guides = [
   ["app-components-mini-month", "Mini Month"],
   ["app-components-month-grid", "Month Grid"],
   ["app-components-preparation-items", "Preparation Items"],
+  ["app-components-read-outage-notice", "Read Outage Notice"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -241,6 +242,21 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Read Outage Notice") {
+      await expect(example.getByRole("heading", { name: "Connection lost" })).toBeVisible();
+      await control.selectOption({ label: "Retry and recovery" });
+      const retry = example.getByRole("button", { name: "Try again to refresh this page" });
+      const status = example.getByRole("status");
+
+      await expect(status).toContainText("Can’t reach the server.");
+      await retry.press("Enter");
+      await expect(status).toContainText("Couldn’t refresh.");
+      await expect(retry).toBeFocused();
+      await retry.press("Space");
+      await expect(status).toBeEmpty();
+      await expect(retry).toHaveCount(0);
+      await expect(example.getByRole("heading", { name: "Tonight" })).toBeFocused();
+      await expect(example.getByText("Vegetable soup")).toBeVisible();
     } else if (title === "Preparation Items") {
       await expect(example.getByRole("heading", { name: "Calendar inline" })).toBeVisible();
       await control.selectOption({ label: "Today dialog" });

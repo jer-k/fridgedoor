@@ -11,7 +11,6 @@ import { KeepPanelFocus } from "./keep-panel-focus.ts";
 import { Button } from "./ui/button.ts";
 import { Row } from "./ui/row.ts";
 import { Text } from "./ui/text.ts";
-import "./read-outage-notice.css";
 
 export const ReadOutageReport = Schema.NullOr(
   Schema.Struct({
@@ -68,7 +67,17 @@ export function ReadOutageNotice<M>(
 ) {
   const shown = outage !== null && now !== null;
 
-  const frame = h.div.key("read-outage").class("read-outage");
+  const frame = h.div
+    .key("read-outage")
+    .class(
+      "read-outage",
+      shown ? "rounded-control border border-solid border-line bg-tint py-1" : "sr-only m-0",
+    )
+    .style(
+      shown
+        ? { marginBlockEnd: "var(--fd-orchard-gap)", paddingInline: "var(--fd-orchard-gap)" }
+        : {},
+    );
 
   const panel =
     focusFallback === undefined
