@@ -144,6 +144,7 @@
   --radius-button-hit: --theme(--radius-control) / --theme(--radius-button-hit-square);
   --radius-card: var(--fd-orchard-panel-radius);
   --radius-dialog: var(--fd-orchard-dialog-radius);
+  --radius-chip: calc(--theme(--spacing-chip-face) / 2);
   --radius-pill: calc(infinity * 1px);
 
   --shadow-chip-dot: 0 0 0 0.125em currentColor;

@@ -71,6 +71,20 @@ test("wraps the roster and long names on a narrow touch display", async ({ page 
 
   await last.tap();
   await expect(last).toBeChecked();
+
+  await page.locator("html").evaluate((root) => {
+    root.style.fontSize = "200%";
+  });
+
+  await long.tap();
+  await expect(long).toBeChecked();
+
+  const single = (await first.boundingBox())!;
+  const wrapped = (await long.boundingBox())!;
+
+  expect(wrapped.height).toBeGreaterThan(single.height);
+  await expect(long).toHaveCSS("border-radius", `${single.height / 2}px`);
+  expect(await group.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test("inherits wall sizing and can clear a stale selection", async ({ page }) => {

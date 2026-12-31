@@ -9,7 +9,7 @@ const group =
   "group/chips m-0 box-border flex min-w-0 max-w-full flex-wrap items-start gap-x-related gap-y-chip-row-gap px-0 py-chip-group-pad font-sans";
 
 const chip =
-  "group/chip relative m-0 box-border flex min-h-chip-face min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-pill border font-sans text-chip font-semibold touch-manipulation select-none tap-transparent transition-chip duration-press ease-out group-has-focus-visible/chips:duration-0 after:absolute after:inset-x-0 after:inset-y-chip-hit-inset focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "group/chip relative m-0 box-border flex min-h-chip-face min-w-target max-w-full appearance-none items-center justify-center gap-icon rounded-chip border font-sans text-chip font-semibold touch-manipulation select-none tap-transparent transition-chip duration-press ease-out group-has-focus-visible/chips:duration-0 after:absolute after:inset-x-0 after:inset-y-chip-hit-inset focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const dotClasses =
   "fd-ui-chip-dot size-chip-dot shrink-0 rounded-pill bg-chip-dot outline-1 -outline-offset-1 outline-current/55 forced-color-adjust-none group-aria-checked/chip:shadow-chip-dot";
