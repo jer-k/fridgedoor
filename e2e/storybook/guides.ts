@@ -6,6 +6,7 @@ const guides = [
   ["app-components-agenda", "Agenda"],
   ["app-components-calendar-details", "Calendar Details"],
   ["app-components-calendar-pager", "Calendar Pager"],
+  ["app-components-chore-progress-card", "Chore Progress Card"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -231,6 +232,27 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Chore Progress Card") {
+      const mixed = example.getByRole("region", { name: "Mixed chores" });
+      const heading = await mixed.getByRole("heading", { name: "Chores" }).boundingBox();
+      const bar = await mixed.getByRole("progressbar", { includeHidden: true }).boundingBox();
+
+      if (!heading || !bar) throw new Error("Missing chore heading or progress bar");
+
+      if (wall) expect(bar.x).toBeGreaterThan(heading.x + heading.width);
+      else expect(bar.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+
+      await expect(example.getByText("No chores to show.")).toBeVisible();
+      await control.selectOption({ label: "Read-only with feedback" });
+      const retry = example.getByRole("button", { name: "Retry chores" });
+      const chore = example.getByRole("checkbox").first();
+
+      await expect(chore).toBeDisabled();
+      await retry.click();
+      await expect(example.getByRole("alert")).toHaveCount(0);
+      await expect(chore).toBeEnabled();
+      await chore.press("Space");
+      await expect(example.getByRole("status")).toHaveText("0 of 2 done");
     } else if (title === "Calendar Pager") {
       const months = example.getByRole("region", { name: "Months", exact: true });
       const rtl = example.getByRole("region", { name: "Right to left" });

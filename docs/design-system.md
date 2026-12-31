@@ -18,52 +18,53 @@ to match a task to a control. Read the component’s guide before building a
 screen. For the same guidance beside a working example, run `pnpm storybook`
 and open **Guide** beside the story.
 
-| Guide                                                   | Try it in Storybook                                                                                               |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [Foundations](design-system/foundations.md)             | [Choose a component](http://localhost:6006/?path=/docs/foundations--guide) and compare spacing, type and targets. |
-| [Agenda](design-system/agenda.md)                       | [Follow an overnight event across two days](http://localhost:6006/?path=/docs/app-components-agenda--guide).      |
-| [Calendar Details](design-system/calendar-details.md)   | [Open an event or a day’s schedule](http://localhost:6006/?path=/docs/app-components-calendar-details--guide).    |
-| [Calendar Pager](design-system/calendar-pager.md)       | [Browse adjacent calendar periods](http://localhost:6006/?path=/docs/app-components-calendar-pager--guide).       |
-| [Alert](design-system/alert.md)                         | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
-| [Avatar](design-system/avatar.md)                       | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
-| [Badge](design-system/badge.md)                         | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |
-| [Button](design-system/button.md)                       | [Open a dialog from an icon](http://localhost:6006/?path=/docs/app-components-ui-button--guide).                  |
-| [Card](design-system/card.md)                           | [Try a long heading beside an action](http://localhost:6006/?path=/docs/app-components-ui-card--guide).           |
-| [Check Row](design-system/check-row.md)                 | [Move an item without checking it off](http://localhost:6006/?path=/docs/app-components-ui-check-row--guide).     |
-| [Checkbox](design-system/checkbox.md)                   | [Compare inline and stacked choices](http://localhost:6006/?path=/docs/app-components-ui-checkbox--guide).        |
-| [Chips](design-system/chips.md)                         | [Filter chores by person](http://localhost:6006/?path=/docs/app-components-ui-chips--guide).                      |
-| [Color Picker](design-system/color-picker.md)           | [Choose a calendar color](http://localhost:6006/?path=/docs/app-components-ui-color-picker--guide).               |
-| [Confirm Dialog](design-system/confirm-dialog.md)       | [Cancel a deletion](http://localhost:6006/?path=/docs/app-components-ui-confirm-dialog--guide).                   |
-| [Date Input](design-system/date-input.md)               | [Pick a date or type one](http://localhost:6006/?path=/docs/app-components-ui-date-input--guide).                 |
-| [Dialog](design-system/dialog.md)                       | [Edit a dinner and add a recipe](http://localhost:6006/?path=/docs/app-components-ui-dialog--guide).              |
-| [Empty State](design-system/empty-state.md)             | [Try an empty search](http://localhost:6006/?path=/docs/app-components-ui-empty-state--guide).                    |
-| [Field](design-system/field.md)                         | [Try labels, hints and errors](http://localhost:6006/?path=/docs/app-components-ui-field--guide).                 |
-| [Grid](design-system/grid.md)                           | [Compare column widths and gaps](http://localhost:6006/?path=/docs/app-components-ui-grid--guide).                |
-| [Heading](design-system/heading.md)                     | [Compare sizes and heading levels](http://localhost:6006/?path=/docs/app-components-ui-heading--guide).           |
-| [Hidden Text](design-system/hidden-text.md)             | [Check screen reader labels and updates](http://localhost:6006/?path=/docs/app-components-ui-hidden-text--guide). |
-| [Icon](design-system/icon.md)                           | [Compare glyphs, sizes and labels](http://localhost:6006/?path=/docs/app-components-ui-icon--guide).              |
-| [Input](design-system/input.md)                         | [Try single-line fields and keyboard options](http://localhost:6006/?path=/docs/app-components-ui-input--guide).  |
-| [List Row](design-system/list-row.md)                   | [Try row actions and independent controls](http://localhost:6006/?path=/docs/app-components-ui-list-row--guide).  |
-| [Menu](design-system/menu.md)                           | [Try actions and checked choices](http://localhost:6006/?path=/docs/app-components-ui-menu--guide).               |
-| [Number Input](design-system/number-input.md)           | [Try limits, steps and paired fields](http://localhost:6006/?path=/docs/app-components-ui-number-input--guide).   |
-| [Page](design-system/page.md)                           | [Compare full and reading widths](http://localhost:6006/?path=/docs/app-components-ui-page--guide).               |
-| [Page Header](design-system/page-header.md)             | [Try titles, actions and wrapping](http://localhost:6006/?path=/docs/app-components-ui-page-header--guide).       |
-| [Popover](design-system/popover.md)                     | [Try inline settings and dismissal](http://localhost:6006/?path=/docs/app-components-ui-popover--guide).          |
-| [Progress](design-system/progress.md)                   | [Compare counts, captions and goal states](http://localhost:6006/?path=/docs/app-components-ui-progress--guide).  |
-| [Radio Cards](design-system/radio-cards.md)             | [Compare choices and try the arrow keys](http://localhost:6006/?path=/docs/app-components-ui-radio-cards--guide). |
-| [Row](design-system/row.md)                             | [Try wrapping, spacing and grouped controls](http://localhost:6006/?path=/docs/app-components-ui-row--guide).     |
-| [Section](design-system/section.md)                     | [Compare a title, detail and group action](http://localhost:6006/?path=/docs/app-components-ui-section--guide).   |
-| [Segmented Control](design-system/segmented-control.md) | [Switch views with arrow keys](http://localhost:6006/?path=/docs/app-components-ui-segmented-control--guide).     |
-| [Select](design-system/select.md)                       | [Choose a reward or browse time zones](http://localhost:6006/?path=/docs/app-components-ui-select--guide).        |
-| [Separator](design-system/separator.md)                 | [Separate groups or label alternatives](http://localhost:6006/?path=/docs/app-components-ui-separator--guide).    |
-| [Skeleton](design-system/skeleton.md)                   | [Compare placeholders with loaded content](http://localhost:6006/?path=/docs/app-components-ui-skeleton--guide).  |
-| [Stack](design-system/stack.md)                         | [Compare vertical gaps and container elements](http://localhost:6006/?path=/docs/app-components-ui-stack--guide). |
-| [Switch](design-system/switch.md)                       | [Toggle a setting by label or keyboard](http://localhost:6006/?path=/docs/app-components-ui-switch--guide).       |
-| [Tabs](design-system/tabs.md)                           | [Open a panel and scroll the tab strip](http://localhost:6006/?path=/docs/app-components-ui-tabs--guide).         |
-| [Text](design-system/text.md)                           | [Compare sizes, tones and numeric alignment](http://localhost:6006/?path=/docs/app-components-ui-text--guide).    |
-| [Textarea](design-system/textarea.md)                   | [Try growing notes and long pasted lists](http://localhost:6006/?path=/docs/app-components-ui-textarea--guide).   |
-| [Time Input](design-system/time-input.md)               | [Pick a time in 12- and 24-hour clocks](http://localhost:6006/?path=/docs/app-components-ui-time-input--guide).   |
-| [Toast](design-system/toast.md)                         | [Post a result and replace a saving state](http://localhost:6006/?path=/docs/app-components-ui-toast--guide).     |
+| Guide                                                       | Try it in Storybook                                                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [Foundations](design-system/foundations.md)                 | [Choose a component](http://localhost:6006/?path=/docs/foundations--guide) and compare spacing, type and targets. |
+| [Agenda](design-system/agenda.md)                           | [Follow an overnight event across two days](http://localhost:6006/?path=/docs/app-components-agenda--guide).      |
+| [Calendar Details](design-system/calendar-details.md)       | [Open an event or a day’s schedule](http://localhost:6006/?path=/docs/app-components-calendar-details--guide).    |
+| [Calendar Pager](design-system/calendar-pager.md)           | [Browse adjacent calendar periods](http://localhost:6006/?path=/docs/app-components-calendar-pager--guide).       |
+| [Chore Progress Card](design-system/chore-progress-card.md) | [Check off today’s chores](http://localhost:6006/?path=/docs/app-components-chore-progress-card--guide).          |
+| [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
+| [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
+| [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |
+| [Button](design-system/button.md)                           | [Open a dialog from an icon](http://localhost:6006/?path=/docs/app-components-ui-button--guide).                  |
+| [Card](design-system/card.md)                               | [Try a long heading beside an action](http://localhost:6006/?path=/docs/app-components-ui-card--guide).           |
+| [Check Row](design-system/check-row.md)                     | [Move an item without checking it off](http://localhost:6006/?path=/docs/app-components-ui-check-row--guide).     |
+| [Checkbox](design-system/checkbox.md)                       | [Compare inline and stacked choices](http://localhost:6006/?path=/docs/app-components-ui-checkbox--guide).        |
+| [Chips](design-system/chips.md)                             | [Filter chores by person](http://localhost:6006/?path=/docs/app-components-ui-chips--guide).                      |
+| [Color Picker](design-system/color-picker.md)               | [Choose a calendar color](http://localhost:6006/?path=/docs/app-components-ui-color-picker--guide).               |
+| [Confirm Dialog](design-system/confirm-dialog.md)           | [Cancel a deletion](http://localhost:6006/?path=/docs/app-components-ui-confirm-dialog--guide).                   |
+| [Date Input](design-system/date-input.md)                   | [Pick a date or type one](http://localhost:6006/?path=/docs/app-components-ui-date-input--guide).                 |
+| [Dialog](design-system/dialog.md)                           | [Edit a dinner and add a recipe](http://localhost:6006/?path=/docs/app-components-ui-dialog--guide).              |
+| [Empty State](design-system/empty-state.md)                 | [Try an empty search](http://localhost:6006/?path=/docs/app-components-ui-empty-state--guide).                    |
+| [Field](design-system/field.md)                             | [Try labels, hints and errors](http://localhost:6006/?path=/docs/app-components-ui-field--guide).                 |
+| [Grid](design-system/grid.md)                               | [Compare column widths and gaps](http://localhost:6006/?path=/docs/app-components-ui-grid--guide).                |
+| [Heading](design-system/heading.md)                         | [Compare sizes and heading levels](http://localhost:6006/?path=/docs/app-components-ui-heading--guide).           |
+| [Hidden Text](design-system/hidden-text.md)                 | [Check screen reader labels and updates](http://localhost:6006/?path=/docs/app-components-ui-hidden-text--guide). |
+| [Icon](design-system/icon.md)                               | [Compare glyphs, sizes and labels](http://localhost:6006/?path=/docs/app-components-ui-icon--guide).              |
+| [Input](design-system/input.md)                             | [Try single-line fields and keyboard options](http://localhost:6006/?path=/docs/app-components-ui-input--guide).  |
+| [List Row](design-system/list-row.md)                       | [Try row actions and independent controls](http://localhost:6006/?path=/docs/app-components-ui-list-row--guide).  |
+| [Menu](design-system/menu.md)                               | [Try actions and checked choices](http://localhost:6006/?path=/docs/app-components-ui-menu--guide).               |
+| [Number Input](design-system/number-input.md)               | [Try limits, steps and paired fields](http://localhost:6006/?path=/docs/app-components-ui-number-input--guide).   |
+| [Page](design-system/page.md)                               | [Compare full and reading widths](http://localhost:6006/?path=/docs/app-components-ui-page--guide).               |
+| [Page Header](design-system/page-header.md)                 | [Try titles, actions and wrapping](http://localhost:6006/?path=/docs/app-components-ui-page-header--guide).       |
+| [Popover](design-system/popover.md)                         | [Try inline settings and dismissal](http://localhost:6006/?path=/docs/app-components-ui-popover--guide).          |
+| [Progress](design-system/progress.md)                       | [Compare counts, captions and goal states](http://localhost:6006/?path=/docs/app-components-ui-progress--guide).  |
+| [Radio Cards](design-system/radio-cards.md)                 | [Compare choices and try the arrow keys](http://localhost:6006/?path=/docs/app-components-ui-radio-cards--guide). |
+| [Row](design-system/row.md)                                 | [Try wrapping, spacing and grouped controls](http://localhost:6006/?path=/docs/app-components-ui-row--guide).     |
+| [Section](design-system/section.md)                         | [Compare a title, detail and group action](http://localhost:6006/?path=/docs/app-components-ui-section--guide).   |
+| [Segmented Control](design-system/segmented-control.md)     | [Switch views with arrow keys](http://localhost:6006/?path=/docs/app-components-ui-segmented-control--guide).     |
+| [Select](design-system/select.md)                           | [Choose a reward or browse time zones](http://localhost:6006/?path=/docs/app-components-ui-select--guide).        |
+| [Separator](design-system/separator.md)                     | [Separate groups or label alternatives](http://localhost:6006/?path=/docs/app-components-ui-separator--guide).    |
+| [Skeleton](design-system/skeleton.md)                       | [Compare placeholders with loaded content](http://localhost:6006/?path=/docs/app-components-ui-skeleton--guide).  |
+| [Stack](design-system/stack.md)                             | [Compare vertical gaps and container elements](http://localhost:6006/?path=/docs/app-components-ui-stack--guide). |
+| [Switch](design-system/switch.md)                           | [Toggle a setting by label or keyboard](http://localhost:6006/?path=/docs/app-components-ui-switch--guide).       |
+| [Tabs](design-system/tabs.md)                               | [Open a panel and scroll the tab strip](http://localhost:6006/?path=/docs/app-components-ui-tabs--guide).         |
+| [Text](design-system/text.md)                               | [Compare sizes, tones and numeric alignment](http://localhost:6006/?path=/docs/app-components-ui-text--guide).    |
+| [Textarea](design-system/textarea.md)                       | [Try growing notes and long pasted lists](http://localhost:6006/?path=/docs/app-components-ui-textarea--guide).   |
+| [Time Input](design-system/time-input.md)                   | [Pick a time in 12- and 24-hour clocks](http://localhost:6006/?path=/docs/app-components-ui-time-input--guide).   |
+| [Toast](design-system/toast.md)                             | [Post a result and replace a saving state](http://localhost:6006/?path=/docs/app-components-ui-toast--guide).     |
 
 See [Orchard’s sizing and interaction rules](design-system/rules.md) for the reasons behind the defaults and how they compare with other libraries.
 

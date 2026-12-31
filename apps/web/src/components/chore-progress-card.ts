@@ -13,8 +13,6 @@ import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/ta
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import "./chore-progress-card.css";
-
 type Slot = TaskOccurrence["slots"][number];
 
 type Assignee = Pick<typeof Member.Type, "id" | "name">;
@@ -52,6 +50,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     readOnly,
     feedback,
     taskBoardHref,
+    accessibleLabel = "Chores",
   }: {
     readonly occurrences: ReadonlyArray<O>;
     readonly wall?: boolean;
@@ -66,13 +65,20 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     readonly readOnly?: (target: TaskCompletionTarget) => boolean;
     readonly feedback?: View.Children<M, never>;
     readonly taskBoardHref?: string | undefined;
+    readonly accessibleLabel?: string | undefined;
   },
 ) {
-  const reserved = (text: string | undefined, widest: string) =>
-    h.span
-      .class("chore-progress-state")
-      .attr("data-reserve", widest)
-      .children(h.span.children(text));
+  const reserved = (text: string | undefined, widest: string, announce = false) =>
+    h.span.class("grid justify-items-end").children(
+      h.span
+        .class("invisible col-start-1 row-start-1")
+        .attr("aria-hidden", "true")
+        .children(text === widest ? undefined : widest),
+      h.span
+        .class("col-start-1 row-start-1")
+        .attr("role", announce ? "status" : undefined)
+        .children(text),
+    );
 
   const names = new Map(members.map(({ id, name }) => [id, name]));
   const slots = new Map<string, { occurrence: O; slot: Slot }>();
@@ -160,17 +166,17 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     children: [
       Heading(h, { level: 2, children: ["Chores"] }),
       Text(h, {
-        element: h.span.attr("role", "status"),
+        element: h.span,
         size: "caption",
         tone: "muted",
         numbers: true,
         strong: true,
-        children: [reserved(summary, `${total} of ${total} done`)],
+        children: [reserved(summary, `${total} of ${total} done`, true)],
       }),
     ],
   });
 
-  return h.section.attr("aria-label", "Chores").children(
+  return h.section.attr("aria-label", accessibleLabel).children(
     Card(h, {
       children: [
         Stack(h, {
