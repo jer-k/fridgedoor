@@ -37,9 +37,6 @@
       ["#_1b_MealsPage-read_19_meal_19_tomato_19_soup"]
     ]
   },
-  "phone/app-month-grid--household-month": {
-    "color-contrast": [["button[data-continues-after=\"\"]"]]
-  },
   "phone/app-time-grid--time-grid": {
     "color-contrast": [
       [
@@ -204,6 +201,15 @@
         "button[data-calendar-occurrence=\"[\\\"family\\\",\\\"swim\\\"]\"] > span[data-part=\"event-title\"]"
       ],
       ["span[data-part=\"event-time\"]"]
+    ]
+  },
+  "wall/app-components-month-grid--month-grid": {
+    "color-contrast": [
+      [".fd-month-grid-event-end"],
+      [".fd-month-grid-event-start"],
+      [
+        ".max-w-96 > .\\@container\\/fd-month > .fd-month-grid.gap-y-0[data-responsive-schedule=\"\"] > div[data-part=\"week-row\"][role=\"row\"]:nth-child(3) > div[data-calendar-day=\"2026-04-08\"][data-selected=\"\"][data-today=\"\"] > button[aria-current=\"date\"][data-selected=\"\"][data-today=\"\"] > .fd-month-grid-date-count.min-w-\\[1\\.5em\\].bg-accent-surface"
+      ]
     ]
   },
   "wall/app-components-ui-tabs--tabs": {

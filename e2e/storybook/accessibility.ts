@@ -118,6 +118,22 @@ for (const { type, id } of entries) {
       ).toEqual([]);
     }
 
+    if (id === "app-components-month-grid--month-grid" && wall) {
+      const calendar = story.getByRole("region", { name: "Family calendar" });
+
+      for (const arrow of ["←", "→"]) {
+        const { ratio } = await contrast(calendar.getByText(arrow, { exact: true }), "button");
+        expect(ratio, "Continuation arrow against the event background").toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+
+      const counts = story.getByRole("region", { name: "Schedule counts" });
+      const day = counts.getByRole("button", { name: "Wednesday, April 8, 2026, 4 events" });
+      const { ratio } = await contrast(day.getByText("4", { exact: true }));
+      expect(ratio, "Event count against its background").toBeGreaterThanOrEqual(4.5);
+    }
+
     if (id === "app-components-ui-tabs--tabs") {
       const strip = story.getByRole("tablist", { name: "Plans" });
 

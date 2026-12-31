@@ -15,7 +15,8 @@ go to December and choose the 2nd to see the selection move.
 
 Use [Date Navigator](date-navigator.md) to step through nearby days, weeks
 or months. Use [Date Input](date-input.md) for a form value such as a due
-date. To show what’s happening on a day, use [Agenda](agenda.md).
+date. Use [Month Grid](month-grid.md) to compare plans across the month
+and [Agenda](agenda.md) to read a day’s schedule.
 
 ## Anatomy and spacing
 

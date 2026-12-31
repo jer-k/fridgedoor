@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { MonthGridEvents } from "../../src/components/month-grid.ts";
 import { MonthGridCases, MonthGridExampleCases } from "./month-grid.cases.ts";
 
@@ -16,7 +16,8 @@ it.layer(TestHost.layer())("Orchard month grid", (it) => {
 
       yield* play
         .expect(HtmlLocator.role("grid", { name: "April 2026" }))
-        .toHaveAttributes({ class: "fd-month-grid", "data-density": "wall" });
+        .toHaveAttribute("data-density", "wall");
+      yield* play.expect(Locator.className("fd-month-grid")).toExist();
       yield* play.expect(HtmlLocator.role("columnheader", { name: "Week" })).toExist();
       yield* play.expect(HtmlLocator.role("rowheader")).toHaveCount(5);
       yield* play.expect(today).toHaveAttributes({

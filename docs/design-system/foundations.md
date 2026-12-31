@@ -39,6 +39,7 @@ or mark a chore done. Each action needs a different cue.
 | Read details beneath an event title                | [Event Card](event-card.md)                   |
 | Move to the next or previous day, week or month    | [Date Navigator](date-navigator.md)           |
 | Jump to a specific day in Calendar                 | [Mini Month](mini-month.md)                   |
+| Compare events and chores across a month           | [Month Grid](month-grid.md)                   |
 | Swipe between adjacent calendar periods            | [Calendar Pager](calendar-pager.md)           |
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
 | Arrange slim and wide widgets on Today             | [Dashboard Grid](dashboard-grid.md)           |

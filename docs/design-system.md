@@ -32,6 +32,7 @@ and open **Guide** beside the story.
 | [First Run](design-system/first-run.md)                     | [Compare member setup on two task boards](http://localhost:6006/?path=/docs/app-components-first-run--guide).     |
 | [Member Picker](design-system/member-picker.md)             | [Filter by one person or everyone](http://localhost:6006/?path=/docs/app-components-member-picker--guide).        |
 | [Mini Month](design-system/mini-month.md)                   | [Jump to a date in Calendar](http://localhost:6006/?path=/docs/app-components-mini-month--guide).                 |
+| [Month Grid](design-system/month-grid.md)                   | [See a month of events and chores](http://localhost:6006/?path=/docs/app-components-month-grid--guide).           |
 | [Alert](design-system/alert.md)                             | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                           | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                             | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |

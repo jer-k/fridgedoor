@@ -14,6 +14,7 @@ const guides = [
   ["app-components-first-run", "First Run"],
   ["app-components-member-picker", "Member Picker"],
   ["app-components-mini-month", "Mini Month"],
+  ["app-components-month-grid", "Month Grid"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -239,6 +240,13 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Month Grid") {
+      await expect(example.getByRole("grid").nth(1)).toBeVisible();
+      await control.selectOption({ label: "Busy overflow" });
+      const grid = example.getByRole("grid", { name: "April 2026" });
+
+      await grid.getByRole("button", { name: "2 more events, Wednesday, April 8, 2026" }).click();
+      await expect(example.getByRole("status")).toHaveText("More events · 2026-04-08");
     } else if (title === "Mini Month") {
       await expect(example.getByRole("grid").nth(1)).toBeVisible();
       await control.selectOption({ label: "Scheduled days" });
