@@ -75,11 +75,26 @@ export const MiniMonth = <M>(
             .children(chevron(chevronRight)),
         );
 
-      const weekdays = miniMonth.weekdays.map(({ weekdayHeader, short }) =>
-        weekdayHeader(h.th.class("text-center text-muted wrap-anywhere"))
+      const narrow = new Intl.DateTimeFormat(options.props.locale, {
+        weekday: "narrow",
+        timeZone: "UTC",
+      });
+
+      const weekdays = miniMonth.weekdays.map(({ weekdayHeader, short, long }, index) => {
+        const day = miniMonth.weeks[0]?.days[index]?.day;
+
+        return weekdayHeader(h.th.class("text-center whitespace-nowrap text-muted"))
+          .attr("aria-label", long)
           .style({ fontSize: "0.8125em", fontWeight: "650", padding: "0.4em 0" })
-          .children(short),
-      );
+          .children(
+            h.span.class("hidden @2xs/mini-month:inline").children(short),
+            h.span
+              .class("@2xs/mini-month:hidden")
+              .children(day === undefined ? short : narrow.format(Date.parse(day))),
+          );
+      });
+
+      const dayPadding = options.props.busyDays?.length ? "0.45em 0.6em" : "0 0.15em";
 
       const weeks = miniMonth.weeks.map(({ key, weekRow, days }) =>
         weekRow(h.tr.key(key)).children(
@@ -94,7 +109,7 @@ export const MiniMonth = <M>(
                   font: "inherit",
                   fontWeight: day === options.props.selectedDay ? "700" : "inherit",
                   textUnderlineOffset: "0.12em",
-                  paddingBlockEnd: "0.15em",
+                  paddingBlock: dayPadding,
                 })
                 .children(label),
             ),
@@ -129,6 +144,9 @@ export const MiniMonth = <M>(
           paddingInline:
             "clamp(0px, (100% - 7 * var(--fd-calendar-min-target-size) - 2px) / 2, var(--fd-orchard-gap))",
         })
-        .children(header, h.div.class("overflow-x-auto overscroll-x-contain").children(grid));
+        .children(
+          header,
+          h.div.class("@container/mini-month overflow-x-auto overscroll-x-contain").children(grid),
+        );
     },
   });

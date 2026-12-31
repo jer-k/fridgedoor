@@ -22,7 +22,10 @@ date. To show what’s happening on a day, use [Agenda](agenda.md).
 Previous and Next flank the month and year. The seven columns share the
 available width. Leave room for seven 44px days, or seven 56px days on the
 wall. Side padding shrinks first. If the days still can’t fit, the grid
-scrolls horizontally while the month controls stay in place.
+scrolls horizontally while the month controls stay in place. When the grid
+has less than 18rem of space, use the locale’s narrow weekday labels and
+keep full weekday names available to screen readers. Leave a separate
+space below the numbers for event dots, even at larger text sizes.
 
 Use the card on its own. Inside a [Dialog](dialog.md), use the embedded
 layout to avoid a second border and shadow. On narrow screens, Jump to

@@ -46,6 +46,36 @@ test("uses the Orchard palette for busy and selected dates and accepts touch nav
   await expect(december.getByRole("gridcell", { selected: true })).toContainText("2");
   await page.getByRole("button", { name: "Previous month" }).tap();
   await expect(november).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  const sunday = november.getByRole("columnheader", { name: "Sunday" });
+
+  await expect(sunday).toHaveText("Sun", { useInnerText: true });
+  await page.locator("html").evaluate((element) => {
+    element.style.fontSize = "200%";
+  });
+  await expect(sunday).toHaveText("S", { useInnerText: true });
+  await expect(november.getByRole("columnheader")).toHaveText(["S", "M", "T", "W", "T", "F", "S"], {
+    useInnerText: true,
+  });
+
+  const gap = await selected.evaluate((day) => {
+    const mark = getComputedStyle(day, "::after");
+    const text = document.createRange();
+    text.selectNodeContents(day);
+
+    const dotTop =
+      day.getBoundingClientRect().top +
+      day.clientTop +
+      day.clientHeight -
+      parseFloat(mark.bottom) -
+      parseFloat(mark.height);
+
+    return dotTop - text.getBoundingClientRect().bottom;
+  });
+
+  expect(gap).toBeGreaterThan(0);
+  expect(await november.evaluate((grid) => grid.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test("keeps wall targets at narrow widths and follows RTL keyboard direction", async ({ page }) => {
