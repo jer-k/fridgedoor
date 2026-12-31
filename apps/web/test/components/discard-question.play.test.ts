@@ -47,7 +47,12 @@ it.layer(TestHost.layer())("Discard Question", (it) => {
       play.root.send(DiscardQuestionExampleMessage.RequestedClose());
       yield* TestHost.settle;
       yield* play
-        .expect(Locator.inside(question, Locator.text("This may already be saved.")))
+        .expect(
+          Locator.inside(
+            HtmlLocator.role("alertdialog", { name: "Close without retrying?" }),
+            Locator.text("Your changes may already be saved."),
+          ),
+        )
         .toExist();
       yield* play.click(button("Keep editing"));
       yield* play.type(name, "Sunday errands");

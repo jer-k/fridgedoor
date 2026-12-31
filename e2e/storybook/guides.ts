@@ -239,18 +239,19 @@ for (const [id, title, preset, result] of guides) {
       await control.selectOption({ label: "Save unconfirmed" });
       const open = example.getByRole("button", { name: "Review unconfirmed save" });
       const name = page.getByRole("textbox", { name: "List name" });
-      const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+      const question = page.getByRole("alertdialog", { name: "Close without retrying?" });
       const keep = question.getByRole("button", { name: "Keep editing" });
 
       await open.press("Enter");
       await name.press("Escape");
       await expect(keep).toBeFocused();
-      await expect(question).toContainText("This may already be saved.");
+      await expect(question).toContainText("Your changes may already be saved.");
       await keep.press("Enter");
       await expect(name).toBeFocused();
       await expect(name).toHaveValue("Saturday errands");
       await name.press("Escape");
-      await question.getByRole("button", { name: "Discard" }).click();
+      await expect(question.getByRole("button")).toHaveText(["Close anyway", "Keep editing"]);
+      await question.getByRole("button", { name: "Close anyway" }).click();
       await expect(open).toBeFocused();
     } else if (title === "Date Navigator") {
       await expect(example.getByRole("heading", { name: "December 7–13, 2026" })).toBeVisible();
@@ -379,6 +380,7 @@ for (const [id, title, preset, result] of guides) {
       await list.getByRole("button", { name: "Remove Tacos" }).press("Enter");
       const removal = page.getByRole("alertdialog", { name: "Remove Tacos?" });
 
+      await expect(removal.getByRole("button")).toHaveText(["Remove recipe", "Cancel"]);
       await expect(removal.getByRole("button", { name: "Cancel" })).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(removal.getByRole("button", { name: "Remove recipe" })).toBeFocused();

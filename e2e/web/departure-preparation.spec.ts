@@ -220,14 +220,16 @@ test("protects a preparation selection through a conflict and retries an uncerta
   await expect(save).toHaveAccessibleDescription("Pack swim bag · Robin");
   await save.press("Enter");
   await expect(region.getByRole("alert")).toContainText("couldn’t be confirmed");
-  const { question, keep, discard } = asked(page);
+  const { question: closeQuestion, keep: keepRetrying } = asked(page, "close");
   await page.keyboard.press("Escape");
-  await expect(question).toContainText("This may already be saved");
-  await keep.tap();
+  await expect(closeQuestion).toContainText("Your changes may already be saved");
+  await keepRetrying.tap();
   await region.getByRole("button", { name: "Retry preparation change" }).tap();
   await expect(region.getByRole("alert")).toHaveCount(0);
   await expect(region.getByText(task.title, { exact: true })).toBeVisible();
   expect(puts[2]).toBe(puts[1]);
+
+  const { question, keep, discard } = asked(page);
 
   await pickOption(choice, "Chore 1 · Robin");
   const draft = "Chore 1 · Robin";

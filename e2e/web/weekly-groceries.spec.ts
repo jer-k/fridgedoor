@@ -564,8 +564,8 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await expect(retry).toBeVisible();
   expect(requests).toHaveLength(1);
   await page.keyboard.press("Escape");
-  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
-  await expect(question).toContainText("This may already be saved.");
+  const question = page.getByRole("alertdialog", { name: "Close without retrying?" });
+  await expect(question).toContainText("Your changes may already be saved.");
   await question.getByRole("button", { name: "Keep editing" }).press("Enter");
   await page.clock.runFor(500);
   await expect(question).toBeHidden();

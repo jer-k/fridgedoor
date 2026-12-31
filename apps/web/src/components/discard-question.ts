@@ -87,12 +87,15 @@ export function DiscardQuestion<M>(
   const question = ConfirmDialog(h, {
     id: h.id("discard-changes"),
     open: options.open,
-    title: "Discard your changes?",
+    title: options.unconfirmed ? "Close without retrying?" : "Discard your changes?",
     message: options.unconfirmed
-      ? "This may already be saved. You can’t try again after closing."
+      ? "Your changes may already be saved. You won’t be able to retry after closing."
       : "You’ll lose what you changed.",
     cancelLabel: "Keep editing",
-    confirm: { label: "Discard", onPress: options.onDiscard },
+    confirm: {
+      label: options.unconfirmed ? "Close anyway" : "Discard",
+      onPress: options.onDiscard,
+    },
     onCancel: options.onKeep,
   });
 

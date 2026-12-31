@@ -205,8 +205,8 @@ test("retries identical saves and copies after the source and template disappear
   const saving = saveDialog(page);
   await expect(saving.getByRole("alert")).toHaveText(/template may already have been saved/);
   await page.keyboard.press("Escape");
-  const { question, keep } = asked(page);
-  await expect(question).toContainText("You can’t try again after closing.");
+  const { question, keep } = asked(page, "close");
+  await expect(question).toContainText("You won’t be able to retry after closing.");
   await keep.tap();
   await expect(question).toHaveCount(0);
   const renamed = readList(await (await request.get(listUrl)).json());

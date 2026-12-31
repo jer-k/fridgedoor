@@ -30,16 +30,18 @@ the draft has changed.
 
 ## Variants and states
 
-- **Unsaved changes** warns that closing will lose the edits.
-- **Save unconfirmed** explains that the change may already be saved.
+- **Unsaved changes** puts **Discard** on the left and **Keep editing**
+  on the right.
+- **Save unconfirmed** asks **Close without retrying?** and replaces
+  **Discard** with **Close anyway**. The change may already be saved.
   Use this when a request lost its reply and closing would give up the
   chance to retry, as in [list templates](../../apps/web/src/lists/list-templates-dialog.ts).
 
 ## Interaction and accessibility
 
 Focus starts on **Keep editing**. Choosing it, pressing Escape or tapping
-outside the question returns to the draft. **Discard** closes both layers
-and returns focus to the editor’s opener. It does not undo a save that
-reached the server.
+outside the question returns to the draft. **Discard** and **Close anyway**
+close both layers and return focus to the editor’s opener. Closing cannot
+undo a save that reached the server.
 
 [Implementation](../../apps/web/src/components/discard-question.ts) · [Cases](../../apps/web/test/components/discard-question.cases.ts) · [Foundations](foundations.md)

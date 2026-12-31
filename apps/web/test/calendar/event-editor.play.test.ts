@@ -742,7 +742,11 @@ it.effect("warns that an unconfirmed Google save can't be retried after closing"
       yield* play.submit(HtmlLocator.role("button", { name: "Save to Google" }));
       yield* play.click(close);
       yield* play
-        .expect(Locator.text("This may already be saved. You can’t try again after closing."))
+        .expect(
+          Locator.text(
+            "Your changes may already be saved. You won’t be able to retry after closing.",
+          ),
+        )
         .toExist();
       yield* play.expect(Locator.text("You’ll lose what you changed.")).toBeAbsent();
       yield* play.click(keep);

@@ -292,8 +292,8 @@ test("reviews and retries an allowance posting before recording a separate payme
   await confirmApproval.press("Enter");
   await expect(button("Retry same request")).toBeVisible();
   await button("Close").press("Enter");
-  const { question, keep } = asked(page);
-  await expect(question).toContainText("This may already be saved.");
+  const { question, keep } = asked(page, "close");
+  await expect(question).toContainText("Your changes may already be saved.");
   await keep.press("Enter");
   await expect(button("Close")).toBeFocused();
   expect(writes).toHaveLength(1);
@@ -661,9 +661,9 @@ test("returns focus to Allowances when a peer settles an open confirmation", asy
   await first("Confirm paid").press("Enter");
   await expect(first("Retry same request")).toBeVisible();
   await first("Close").press("Enter");
-  const { question, discard } = asked(page);
-  await expect(question).toContainText("This may already be saved.");
-  await discard.press("Enter");
+  const { question, close } = asked(page, "close");
+  await expect(question).toContainText("Your changes may already be saved.");
+  await close.press("Enter");
   await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(0);
   await expect(place).toBeFocused();
   await expect(place).toBeInViewport({ ratio: 1 });

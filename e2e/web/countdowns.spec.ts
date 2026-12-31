@@ -157,14 +157,13 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   ).toBeVisible();
   await create.getByLabel("Name").fill("Museum day");
   await create.getByLabel("Date", { exact: true }).fill("2020-03-08");
-  const { question, keep } = asked(page);
 
   try {
     await create.getByRole("button", { name: "Save countdown" }).tap();
     await expect(create.getByRole("button", { name: "Cancel" })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(create).toBeVisible();
-    await expect(question).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
   } finally {
     held.resolve();
   }
@@ -172,8 +171,9 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   await expect(create.getByRole("alert")).toContainText("didn’t confirm");
   await expect(create.getByLabel("Name")).toBeDisabled();
   await create.getByRole("button", { name: "Close" }).tap();
-  await expect(question).toContainText("This may already be saved.");
-  await keep.tap();
+  const unconfirmed = asked(page, "close");
+  await expect(unconfirmed.question).toContainText("Your changes may already be saved.");
+  await unconfirmed.keep.tap();
   await expect(create.getByLabel("Name")).toHaveValue("Museum day");
   await create.getByRole("button", { name: "Retry save" }).tap();
   await expect(create).toBeHidden();
@@ -193,7 +193,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   const editor = page.getByRole("dialog", { name: "Edit date" });
   await editor.getByLabel("Name").fill("Our museum day");
   await page.keyboard.press("Escape");
-  await keep.tap();
+  await asked(page).keep.tap();
   await expect(editor.getByLabel("Name")).toBeFocused();
   await editor.getByLabel("Name").fill("Museum day");
   await page.keyboard.press("Escape");

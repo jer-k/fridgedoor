@@ -589,8 +589,9 @@ test.describe("Meals planner", () => {
     await create.getByRole("button", { name: "Save meal" }).tap();
     await expect(create.getByRole("alert")).toContainText("didn’t confirm the save");
     await create.getByRole("button", { name: "Close", exact: true }).tap();
-    await expect(question).toContainText("This may already be saved.");
-    await keep.tap();
+    const closeQuestion = page.getByRole("alertdialog", { name: "Close without retrying?" });
+    await expect(closeQuestion).toContainText("Your changes may already be saved.");
+    await closeQuestion.getByRole("button", { name: "Keep editing" }).tap();
     await expect(create.getByRole("textbox", { name: "Meal name" })).toHaveValue("Bean tacos");
     expect(payloads).toHaveLength(1);
     await create.getByRole("button", { name: "Retry save" }).tap();
