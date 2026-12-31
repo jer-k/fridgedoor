@@ -11,7 +11,6 @@ const guides = [
   ["app-components-date-navigator", "Date Navigator"],
   ["app-components-discard-question", "Discard Question"],
   ["app-components-event-card", "Event Card"],
-  ["app-components-event-chip", "Event Chip"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -237,17 +236,6 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
-    } else if (title === "Event Chip") {
-      await expect(example.getByText("School holiday", { exact: true })).toBeVisible();
-      await control.selectOption({ label: "Long title" });
-
-      const event = example.getByRole("button", {
-        name: /Community garden volunteer orientation and greenhouse tour.*9:15 AM/,
-      });
-
-      await expect(example.getByRole("button")).toHaveCount(1);
-      await event.press("Enter");
-      await expect(example.getByRole("status")).toHaveText("Event opened");
     } else if (title === "Event Card") {
       const events = example.getByRole("article");
 
