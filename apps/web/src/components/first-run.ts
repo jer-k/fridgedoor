@@ -33,7 +33,7 @@ export const FirstRunNoDeps = Html.component({
           tone: "muted",
           children: ["Add the people in your home so everyone can see their tasks."],
         }),
-        Row(h, { children: [link] }),
+        Row(h, { justify: "end", children: [link] }),
       ],
     });
   },

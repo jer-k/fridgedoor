@@ -240,10 +240,22 @@ for (const [id, title, preset, result] of guides) {
     } else if (title === "First Run") {
       const card = example.getByRole("region", { name: "Who lives here?" });
       const link = card.getByRole("link", { name: "Add household members" });
+
+      const rightInset = async () => {
+        const bounds = await card.boundingBox();
+        const target = await link.boundingBox();
+
+        if (!bounds || !target) throw new Error("Missing First Run card or action");
+
+        return bounds.x + bounds.width - target.x - target.width;
+      };
+
       await expect(link).toHaveAttribute("href", "/settings");
+      expect(await rightInset()).toBeCloseTo(wall ? 25 : 17, 0);
       const primary = await link.evaluate((node) => getComputedStyle(node).backgroundColor);
       await control.selectOption({ label: "Alongside tasks" });
       await expect(link).not.toHaveCSS("background-color", primary);
+      expect(await rightInset()).toBeCloseTo(wall ? 25 : 17, 0);
       await expect(link).toHaveAttribute("href", "/settings");
       await control.selectOption({ label: "Empty household" });
       await expect(link).toHaveCSS("background-color", primary);

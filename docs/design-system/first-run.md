@@ -19,7 +19,8 @@ is empty.
 
 [Card](card.md) supplies the 1px border, 16px padding and 12px gaps between
 the heading, explanation and action. Padding grows to 24px on the wall.
-The [Button](button.md) link has a 44px tap target, or 56px on the wall.
+Align the [Button](button.md) link with the card’s trailing padding in
+both states. Its tap target is 44px, or 56px on the wall.
 
 ## Variants and states
 
