@@ -31,14 +31,14 @@ export const coveredFiles = [
   "apps/server/src/kitchen-timers/store.ts",
   "apps/server/src/migrations/kitchen-timers.ts",
   "apps/server/src/changes/household-changes.ts",
-  "apps/web/src/kitchen-timers/kitchen-timers.ts",
+  "apps/web/src/kitchen-timers/components/kitchen-timers.ts",
   "apps/web/src/components/wall-night-clock.ts",
-  "apps/web/src/kitchen-timers/finished-timers.ts",
-  "apps/web/src/kitchen-timers/timer-display.ts",
-  "apps/web/src/queries/kitchen-timers.ts",
-  "apps/web/src/queries/retry-failed-read.ts",
-  "apps/web/src/shell/wall-idle-return.ts",
-  "apps/web/src/shell/app-shell.ts",
+  "apps/web/src/kitchen-timers/components/finished-timers.ts",
+  "apps/web/src/kitchen-timers/components/timer-display.ts",
+  "apps/web/src/kitchen-timers/queries/list-kitchen-timers.ts",
+  "apps/web/src/api/queries/retry-failed-read.ts",
+  "apps/web/src/components/app-shell/wall-idle-return.ts",
+  "apps/web/src/components/app-shell/app-shell.ts",
 ] as const;
 
 export function coverageFingerprint() {

@@ -8,7 +8,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { conform, init, type Observation } from "everystate";
 import { readFileSync } from "node:fs";
-import { AdminPage } from "../../src/pages/admin.ts";
+import { AdminPage } from "#pages/admin";
 
 const props = {
   wall: false,

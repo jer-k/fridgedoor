@@ -160,4 +160,4 @@ checklist revisions and the completion command are unchanged.
 Skipped chores keep a disabled checkbox when other chores can change.
 They still have no completion selection. Unlink uses the same reviewed revisions.
 
-**Covered fingerprint:** `sha256:6e4da2de6116bf5f4a3cb1e9db0474422f9dd7bb22177e127aa0ba6050ee8d0c`
+**Covered fingerprint:** `sha256:3f59604f68cd3deaddf3a9dfb040043f19a3065d27d5f404a0f1361d0ab6639c`

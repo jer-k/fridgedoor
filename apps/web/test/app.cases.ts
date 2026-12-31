@@ -2,8 +2,8 @@ import { Router } from "effect/ui";
 import { Case } from "effect/ui/testing";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { AppRoute } from "../src/routes.ts";
-import { AppNoDeps } from "../src/app.ts";
+import { AppRoute } from "#routes";
+import { AppNoDeps } from "#app";
 
 const props = { route: AppRoute.NotFound({ params: { "*": "missing" } }) };
 

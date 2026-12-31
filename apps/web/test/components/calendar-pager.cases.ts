@@ -3,12 +3,12 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DirectionProvider } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
-import { CalendarPager } from "../../src/components/calendar-pager.ts";
-import { Button } from "../../src/components/ui/button.ts";
-import { Row } from "../../src/components/ui/row.ts";
-import { Heading } from "../../src/components/ui/heading.ts";
-import { chevronLeft } from "../../src/components/ui/icons/chevron-left.ts";
-import { chevronRight } from "../../src/components/ui/icons/chevron-right.ts";
+import { CalendarPager } from "#components/calendar-pager";
+import { Button } from "#components/ui/button";
+import { Row } from "#components/ui/row";
+import { Heading } from "#components/ui/heading";
+import { chevronLeft } from "#components/ui/icons/chevron-left";
+import { chevronRight } from "#components/ui/icons/chevron-right";
 
 const periods = [
   { label: "October 2026", event: "Orchard walk" },

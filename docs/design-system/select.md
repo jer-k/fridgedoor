@@ -9,7 +9,7 @@ together or change as the household adds more. In Settings, the **Time zone**
 field offers hundreds of places. Try **Time zones**, open the list and
 type “Asia” to jump to the matching choices.
 
-A short list can work too. In the [task editor](../../apps/web/src/tasks/task-editor.ts),
+A short list can work too. In the [task editor](../../apps/web/src/tasks/components/task-editor.ts),
 **Who completes it** fits alongside other scheduling fields.
 
 ## When to avoid

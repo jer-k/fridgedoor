@@ -42,4 +42,4 @@ Event Card is read-only. Keep actions and keyboard focus in the surrounding
 view. Give the event one visible heading. Preserve line breaks in notes and
 display imported markup as plain text.
 
-[Implementation](../../apps/web/src/components/event-card.ts) · [Cases](../../apps/web/test/components/event-card.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/calendars/components/event-card.ts) · [Cases](../../apps/web/test/calendars/components/event-card.cases.ts) · [Foundations](foundations.md)

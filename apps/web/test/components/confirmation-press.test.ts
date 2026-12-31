@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it } from "@effect/vitest";
-import { guardConfirmationPress } from "../../src/components/confirmation-press.ts";
+import { guardConfirmationPress } from "#components/confirmation-press";
 
 const pointer = (target: HTMLElement, type: string) =>
   target.dispatchEvent(

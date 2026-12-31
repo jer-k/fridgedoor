@@ -5,7 +5,7 @@ Keep a group of items in one column, even when the screen gets wider.
 ## When to use
 
 Use Stack when people read items from top to bottom. In the
-[reminder inbox](../../apps/web/src/reminders/reminder-inbox.ts), a 4px gap
+[reminder inbox](../../apps/web/src/reminders/components/reminder-inbox.ts), a 4px gap
 keeps the reminder type, title and time together. A [Row](row.md) places
 the actions beside that group when space allows.
 

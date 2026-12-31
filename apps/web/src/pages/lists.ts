@@ -17,14 +17,16 @@ import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Tabs } from "#components/ui/tabs";
 import { Text } from "#components/ui/text";
-import { ListTemplatesDialog, listActions } from "../lists/list-templates-dialog.ts";
-import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
-import { ListTemplates } from "../queries/list-templates.ts";
-import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
-import { AppRoute } from "../routes.ts";
-import { ListsApi } from "../services/api.ts";
-import { HouseholdConnection } from "../services/household-changes.ts";
-import "../lists/lists.css";
+import { ListTemplatesDialog, listActions } from "#lists/components/list-templates-dialog";
+import { EmptyLists, invalidListName, SharedListPanel } from "#lists/components/shared-list-panel";
+import { ListTemplates } from "#lists/queries/list-templates";
+import { GetGroupedList } from "#lists/queries/get-grouped-list";
+import { GetSharedList } from "#lists/queries/get-shared-list";
+import { ListSharedLists } from "#lists/queries/list-shared-lists";
+import { AppRoute } from "#routes";
+import { ListsApi } from "#api/services/api";
+import { HouseholdConnection } from "#household-changes/services/household-changes";
+import "../lists/components/lists.css";
 
 const Message = UiSchema.TaggedEnum({
   RequestedTemplates: {},

@@ -6,9 +6,9 @@ import {
   type MiniMonthProps,
 } from "@fridgedoor/calendar/ui/mini-month";
 import "@fridgedoor/calendar/ui/base.css";
-import { Icon, type IconGlyph } from "#components/ui/icon";
-import { chevronLeft } from "#components/ui/icons/chevron-left";
-import { chevronRight } from "#components/ui/icons/chevron-right";
+import { Icon, type IconGlyph } from "./ui/icon.ts";
+import { chevronLeft } from "./ui/icons/chevron-left.ts";
+import { chevronRight } from "./ui/icons/chevron-right.ts";
 
 export { MiniMonthEvents, MiniMonthProps } from "@fridgedoor/calendar/ui/mini-month";
 

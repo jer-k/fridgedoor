@@ -13,13 +13,13 @@ import { Router } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { setImmediate } from "node:timers/promises";
 import { vi } from "vitest";
-import { App } from "../../src/app.ts";
+import { App } from "#app";
 import {
   displayCacheStorageKey,
   displayIdStorageKey,
-} from "../../src/display/display-preferences.ts";
-import { AppRoute } from "../../src/routes.ts";
-import { household, savedViews } from "../tasks/board-fixtures.ts";
+} from "#displays/services/display-preferences";
+import { AppRoute } from "#routes";
+import { household, savedViews } from "../tasks/components/board-fixtures.ts";
 
 const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
 

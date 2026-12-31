@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { MiniMonth, MiniMonthEvents, MiniMonthProps } from "../../src/components/mini-month.ts";
+import { MiniMonth, MiniMonthEvents, MiniMonthProps } from "#components/mini-month";
 
 export const miniMonthExampleProps = Schema.Struct({
   ...MiniMonthProps.fields,

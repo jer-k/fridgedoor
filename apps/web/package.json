@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#components/*": "./src/components/*.ts",
-    "#domain/*": "./src/domain/*.ts",
-    "#queries/*": "./src/queries/*.ts"
+    "#*": "./src/*.ts"
   },
   "scripts": {
     "dev": "vite",

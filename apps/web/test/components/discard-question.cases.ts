@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { DiscardQuestion } from "../../src/components/discard-question.ts";
+import { DiscardQuestion } from "#components/discard-question";
 import { Button } from "#components/ui/button";
 import { Dialog } from "#components/ui/dialog";
 import { Field } from "#components/ui/field";

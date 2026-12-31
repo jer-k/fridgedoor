@@ -1,70 +1,69 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
-import { presentRead, shownReadValue } from "#domain/read-outage";
+import { presentRead, shownReadValue } from "#domain/api/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
-import { eventReminderExceptionEditorLayer } from "../calendar/event-reminder-exception-editor.ts";
-import { readWaiting } from "#queries/retry-failed-read";
-import { ScheduleReview, SaveScheduleChange } from "../calendar/schedule-review.ts";
-import { ZoneReview } from "#domain/zone-review";
-import { SetPreparationCompletion } from "#components/preparation-items";
+import { eventReminderExceptionEditorLayer } from "#calendars/components/event-reminder-exception-editor";
+import { readWaiting } from "#api/queries/retry-failed-read";
+import { ScheduleReview, SaveScheduleChange } from "#calendars/components/schedule-review";
+import { ZoneReview } from "#domain/household/zone-review";
+import { SetPreparationCompletion } from "#calendars/components/preparation-items";
 import { DateNavigator } from "#components/date-navigator";
-import { CalendarChoresNoDeps, WriteCalendarChore } from "../calendar/calendar-chores.ts";
-import { GuardCompletionPress } from "../tasks/completion-press.ts";
+import { CalendarChoresNoDeps, WriteCalendarChore } from "#calendars/components/calendar-chores";
+import { GuardCompletionPress } from "#tasks/components/completion-press";
 import { Button } from "#components/ui/button";
 import { Menu } from "#components/ui/menu";
 import { chevronDown } from "#components/ui/icons/chevron-down";
 import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
-import { ListTaskOccurrences } from "#queries/task-board";
-import { MemberPicker } from "#components/member-picker";
+import { ListTaskOccurrences } from "#tasks/queries/list-task-occurrences";
+import { MemberPicker } from "#members/components/member-picker";
 import { Row } from "#components/ui/row";
 import { SegmentedControl } from "#components/ui/segmented-control";
-import {
-  CheckSeriesOccurrence,
-  GetStoredEvent,
-  ListCalendars,
-  ListEventOccurrences,
-} from "#queries/calendar";
-import { ListMembers } from "#queries/list-members";
-import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
-import { GetEventTravel } from "#queries/travel";
+import { CheckSeriesOccurrence } from "#calendars/queries/check-series-occurrence";
+import { GetStoredEvent } from "#calendars/queries/get-stored-event";
+import { ListCalendars } from "#calendars/queries/list-calendars";
+import { ListEventOccurrences } from "#calendars/queries/list-event-occurrences";
+import { ListMembers } from "#members/queries/list-members";
+import { GetDeparturePreparation } from "#calendars/queries/get-departure-preparation";
+import { ListPreparationChoices } from "#calendars/queries/list-preparation-choices";
+import { GetEventTravel } from "#calendars/queries/get-event-travel";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema, Stream, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema, Renderer } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
-import { calendarClockMessageFields, visibleCalendarClock } from "../components/calendar-clock.ts";
-import { CalendarDate, calendarPeriod, calendarPeriodLabel } from "#domain/day-range";
-import { newEventDraft, OpenEventEditor } from "../calendar/event-draft.ts";
+import { calendarClockMessageFields, visibleCalendarClock } from "#components/calendar-clock";
+import { CalendarDate, calendarPeriod, calendarPeriodLabel } from "#domain/calendars/day-range";
+import { newEventDraft, OpenEventEditor } from "#domain/calendars/event-draft";
 import {
   LocalEventEditorNoDeps,
   RemoveLocalEvent,
   SaveLocalEvent,
   SaveRepeatingEvent,
-} from "../calendar/event-editor.ts";
+} from "#calendars/components/event-editor";
 import {
   ChangeEventPreparation,
   RefreshEventPreparation,
-} from "../calendar/event-preparation-editor.ts";
-import { RefreshEventTravel, SaveEventTravel } from "../calendar/event-travel-editor.ts";
-import { JumpToDate } from "../calendar/jump-to-date.ts";
+} from "#calendars/components/event-preparation-editor";
+import { RefreshEventTravel, SaveEventTravel } from "#calendars/components/event-travel-editor";
+import { JumpToDate } from "#calendars/components/jump-to-date";
 import {
   calendarMonthLabel,
   calendarMonthPeriod,
   MonthViewNoDeps,
-} from "../calendar/month-view.ts";
+} from "#calendars/components/month-view";
 import {
   CalendarTimeViewsNoDeps,
   OpenScheduleReview,
   compactCalendarMedia,
-} from "../calendar/time-views.ts";
-import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
-import { CalendarApi, DeparturePreparationApi, MembersApi, TasksApi } from "../services/api.ts";
-import { HouseholdChanges } from "../services/household-changes.ts";
-import "../calendar/calendar.css";
+} from "#calendars/components/time-views";
+import { AppRoute, CalendarRoute, HouseholdCalendarView } from "#routes";
+import { CalendarApi, DeparturePreparationApi, MembersApi, TasksApi } from "#api/services/api";
+import { HouseholdChanges } from "#household-changes/services/household-changes";
+import "../calendars/components/calendar.css";
 
-import { calendarStatus } from "../calendar/calendar-status.ts";
-import { CalendarFeedback, DayAgenda } from "../calendar/day-agenda.ts";
+import { calendarStatus } from "#calendars/components/calendar-status";
+import { CalendarFeedback, DayAgenda } from "#calendars/components/day-agenda";
 
 const stepLabels = { 1: "day", 3: "3 days", 7: "week" };
 

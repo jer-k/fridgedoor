@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { MonthGridEvents } from "../../src/components/month-grid.ts";
+import { MonthGridEvents } from "#components/month-grid";
 import { MonthGridExampleCases } from "./month-grid.cases.ts";
 
 it.layer(TestHost.layer())("Orchard month grid", (it) => {

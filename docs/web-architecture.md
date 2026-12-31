@@ -5,10 +5,10 @@ The link pins the layout decision independently of the installed Effect version.
 Use the installed version for API signatures. The [domain map](domain-map.md)
 lists the files that implement each household area today.
 
-The layout below is the migration target. The current test runners still
-discover web tests under `apps/web/test/`. Move tests with their discovery
-rules. The protected Orchard library remains under `components/ui/` until
-its move to `kit/` includes the same protections.
+Two conventions apply throughout the web app. Shared UI lives in
+`src/components/`, with the protected Orchard library in `src/components/ui/`.
+Tests, stories, cases and fixtures mirror the source tree under `test/`.
+Keep these paths when upgrading Effect or adding a slice.
 
 ## Where does this file go?
 
@@ -28,7 +28,6 @@ apps/web/src/
   allowances/
     components/
       allowance-settings.ts
-      allowance-settings.play.test.ts
     queries/
       allowance-history.ts
       list-allowances.ts
@@ -39,10 +38,19 @@ apps/web/src/
   components/
     app-shell/
       app-shell.ts
-  kit/
-    button.ts
+    ui/
+      button.ts
   pages/
     settings.ts
+apps/web/test/
+  allowances/
+    components/
+      allowance-settings.cases.ts
+      allowance-settings.play.test.ts
+      allowance-settings.stories.ts
+  components/
+    ui/
+      button.stories.ts
 ```
 
 This example shows ownership. A URL such as `/settings/allowances` would add
@@ -67,12 +75,17 @@ a page in `pages/settings/`. The allowance queries and editor would stay put.
   components without a domain owner. Keep one component per file. Group
   files in a named subfolder when they implement one component or share
   private helpers.
-- **Kit** holds reusable headless or slotted UI. Keep it independent of
-  application code.
+- **Shared UI** goes in `components/`. Keep styled wrappers for headless
+  packages here, including Agenda and Month Grid. Check the
+  [component library](component-library.md) before adding a control.
+  Changes under `components/ui/` require Jeremy’s explicit approval.
 - **Pages** map one file to each route. Mirror literal URL segments in
   folders and leave parameters out of folder names. Keep route definitions
   in `routes.ts` so links can use them without importing a page.
-- **Tests and private helpers** sit beside the file they exercise or support.
+- **Private helpers** stay beside the implementation. For its **tests**,
+  replace the `src/` prefix with `test/` and keep the rest of the path.
+  Move the matching tests, stories, guides and fixtures when moving code.
+  Keep browser journeys under `e2e/web/`.
 
 ## Imports and lifetimes
 

@@ -4,7 +4,7 @@ Mark a change of purpose within a group with a thin line.
 
 ## When to use
 
-In [Manage displays](../../apps/web/src/household/named-displays.ts), a line
+In [Manage displays](../../apps/web/src/displays/components/named-displays.ts), a line
 separates the explanation of display settings from the pairing form.
 Try **Inside a card** to see how a line can also set a delete action apart
 from the details above it.

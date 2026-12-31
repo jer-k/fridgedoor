@@ -6,7 +6,7 @@ date selected until someone chooses another day.
 ## When to use
 
 Use Mini Month when someone knows the date they want to see. In Calendar,
-[Jump to date](../../apps/web/src/calendar/jump-to-date.ts) opens the
+[Jump to date](../../apps/web/src/calendars/components/jump-to-date.ts) opens the
 month containing the current selection. Choosing a day closes the dialog
 and shows that day with the same view and people filters. In **Scheduled days**,
 go to December and choose the 2nd to see the selection move.

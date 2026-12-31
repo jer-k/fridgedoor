@@ -14,7 +14,7 @@ happens when the setting is on.
 ## When to avoid
 
 - Use a [Checkbox](checkbox.md) for a choice that takes effect when
-  someone presses Save, as in [reminder settings](../../apps/web/src/reminders/reminder-settings.ts).
+  someone presses Save, as in [reminder settings](../../apps/web/src/reminders/components/reminder-settings.ts).
 - Use [Check Row](check-row.md) to mark a task done.
 - Use a [Segmented Control](segmented-control.md) to choose between named
   views such as List and Calendar. Use [Member Picker](member-picker.md) to filter by person.

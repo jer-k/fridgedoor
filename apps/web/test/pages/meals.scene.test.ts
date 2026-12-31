@@ -1,14 +1,14 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
-import { DinnerReadFailed } from "#queries/dinners";
+import { DinnerReadFailed } from "#meals/queries/dinner-read-failed";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { FocusSearch } from "../../src/components/ui/input.ts";
-import { KeepLibraryPosition } from "../../src/meals/recipe-library.ts";
-import { RecipeReturn } from "../../src/meals/recipe-page.ts";
-import { MealsPageNoDeps } from "../../src/pages/meals.ts";
-import { AppRoute } from "../../src/routes.ts";
-import { beanTacos } from "../meals/recipes.cases.ts";
+import { FocusSearch } from "#components/ui/input";
+import { KeepLibraryPosition } from "#meals/components/recipe-library";
+import { RecipeReturn } from "#meals/components/recipe-page";
+import { MealsPageNoDeps } from "#pages/meals";
+import { AppRoute } from "#routes";
+import { beanTacos } from "../meals/components/recipes.cases.ts";
 
 it.effect("shows the saved recipe library alongside a failed dinner plan", () =>
   Effect.gen(function* () {

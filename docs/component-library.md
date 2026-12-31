@@ -273,7 +273,7 @@ its contents. An optional `action` wraps below the strip when necessary.
 Use `Tabs` when each option opens its own panel. In [Lists](../apps/web/src/pages/lists.ts),
 the selected tab determines which list to load. Use `SegmentedControl`
 when a choice immediately changes how the current panel displays its
-content. In [Groceries](../apps/web/src/lists/shopping-aisles.ts), the
+content. In [Groceries](../apps/web/src/lists/components/shopping-aisles.ts), the
 item order changes while the list stays open. Keep that control inside
 the panel it affects. See **With tabs** in the Segmented Control story.
 
@@ -320,7 +320,7 @@ description, inherits the disabled state and references the shared hint.
 Use `Select` inside a Field with `kind: "popup"`. Pass a unique string
 value for each option. Use `null` for an unanswered field. An empty
 string is a real choice, such as “Use device time zone” in
-[household settings](../apps/web/src/household/household-time-zone-settings.ts).
+[household settings](../apps/web/src/household/components/household-time-zone-settings.ts).
 Update the field’s value in `onSelect`. Choosing the current value again
 closes the list without sending another change.
 
@@ -436,8 +436,8 @@ and a [Confirm Dialog](design-system/confirm-dialog.md) for a decision.
 Give multi-field create and edit forms their own route and
 [Page](design-system/page.md).
 
-`Sheet` is deprecated. Only the [Task editor](../apps/web/src/tasks/task-editor.ts)
-and [Event editor](../apps/web/src/calendar/event-editor.ts) still use it.
+`Sheet` is deprecated. Only the [Task editor](../apps/web/src/tasks/components/task-editor.ts)
+and [Event editor](../apps/web/src/calendars/components/event-editor.ts) still use it.
 Move each to a dedicated page during its screen audit and remove its lint
 exception. After both migrations, remove Sheet, its gesture implementation,
 its workbench fixtures and the temporary lint rule.

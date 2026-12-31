@@ -43,4 +43,4 @@ Tap the chore or its assignee, or press Space on a focused checkbox, to
 check or uncheck it. The count announces changes. The progress bar repeats
 the count visually and stays out of the accessibility tree.
 
-[Implementation](../../apps/web/src/components/chore-progress-card.ts) · [Cases](../../apps/web/test/components/chore-progress-card.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/tasks/components/chore-progress-card.ts) · [Cases](../../apps/web/test/tasks/components/chore-progress-card.cases.ts) · [Foundations](foundations.md)

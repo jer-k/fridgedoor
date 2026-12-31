@@ -4,7 +4,7 @@ Help someone add the first household member from Tasks.
 
 ## When to use
 
-Show this card on the [task board](../../apps/web/src/tasks/task-board.ts) when
+Show this card on the [task board](../../apps/web/src/tasks/components/task-board.ts) when
 the household has no members. Compare **Empty household** and **Alongside
 tasks** to see which action gets priority.
 

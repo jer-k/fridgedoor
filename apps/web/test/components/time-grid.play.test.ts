@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
-import { TimeGridEvents } from "../../src/components/time-grid.ts";
+import { TimeGridEvents } from "#components/time-grid";
 import { OrchardTimeGridCases } from "./time-grid.cases.ts";
 
 const wednesday = "Wednesday, October 14, 2026";

@@ -4,8 +4,8 @@ Show a sentence, a supporting detail or a changing value.
 
 ## When to use
 
-The [reminder inbox](../../apps/web/src/reminders/reminder-inbox.ts) uses
-Text for due dates and times. [Kitchen timers](../../apps/web/src/kitchen-timers/kitchen-timers.ts)
+The [reminder inbox](../../apps/web/src/reminders/components/reminder-inbox.ts) uses
+Text for due dates and times. [Kitchen timers](../../apps/web/src/kitchen-timers/components/kitchen-timers.ts)
 use it for names and remaining time. Compare sizes and tones in **Gallery**,
 then try your own wording in **Playground**.
 

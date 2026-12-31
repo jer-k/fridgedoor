@@ -138,7 +138,7 @@ disconnect and reconnect and tests subscribers joining on either side.
 ## Does a change touch the verified code?
 
 Review changes to the paths in the coverage record, the typed
-`changesEndpoint` adapter in `apps/web/src/services/api.ts`, Effect or
+`changesEndpoint` adapter in `apps/web/src/api/services/api.ts`, Effect or
 everystate upgrades, and affected consumer handlers. The fingerprint flags
 edits to the six focused source files. The calendar SQL file is deliberately
 outside the fingerprint. The database replay pins its subscription ordering
@@ -151,8 +151,8 @@ skill=.agents/skills/verify-household-changes/SKILL.md
 record=$(git show "HEAD:$skill" | rg '^\*\*Covered fingerprint:\*\* `sha256:[0-9a-f]{64}`$')
 reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 [ -n "$reviewed" ] && git diff "$reviewed" -- \
-  apps/web/src/services/household-changes.ts \
-  apps/web/src/queries/{countdowns,retry-failed-read}.ts \
+  apps/web/src/household-changes/services/household-changes.ts \
+  apps/web/src/countdowns/queries/list-countdowns.ts apps/web/src/api/queries/retry-failed-read.ts \
   apps/server/src/changes/{household-changes,api}.ts packages/domain/src/changes.ts
 ```
 
@@ -236,11 +236,11 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 | `JoinLate`, `DeliverLate`, `Deliver`                                    | `Stream.share` sliding capacity and replay, `HouseholdChanges` filter, and raw consumers in Lists, Rewards Progress and Private Photo Access. |
 | `StartRead`, `FinishRead`                                               | Effect UI Query cache's `startFetch`, `replaceFetch` and `onFetchExit`, exercised with `ListCountdowns`.                                      |
 | `RetryRead`                                                             | Effect UI Query’s watched `refetchInterval` and `retryFailedRead` in the web queries.                                                         |
-| Trace projection                                                        | `householdChangesTrace` in `apps/web/test/household/household-changes-trace.ts`.                                                              |
+| Trace projection                                                        | `householdChangesTrace` in `apps/web/test/household-changes/services/household-changes-trace.ts`.                                             |
 
-The file list lives in `apps/web/test/household/household-changes-spec.ts`.
+The file list lives in `apps/web/test/household-changes/services/household-changes-spec.ts`.
 After reviewing the covered behavior, record the SHA-256 printed by the
 fingerprint test, then run the tests again. It covers paths and contents
 and survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:ae3a6ac3232f7ae2ffa9623620ccd8c548438082016c1e51130ac4c315fe738f`
+**Covered fingerprint:** `sha256:de5de97ddb266d9bd4f274a821be4fc9c9264de27674d825cf7b2e03ee5598bd`

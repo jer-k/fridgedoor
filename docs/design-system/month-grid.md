@@ -4,7 +4,7 @@ See which days are busy and where plans span more than one day.
 
 ## When to use
 
-Use Month Grid for [Calendar’s Month view](../../apps/web/src/calendar/month-view.ts).
+Use Month Grid for [Calendar’s Month view](../../apps/web/src/calendars/components/month-view.ts).
 Try **Family calendar** and follow the road trip across the weekend.
 On a phone, pick a date to see the whole day in [Agenda](agenda.md).
 On a wide display, open an event directly from the grid. In Storybook,

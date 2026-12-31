@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { Story } from "effect/ui/testing";
-import { AppMessage, AppNoDeps } from "../src/app.ts";
-import { AppRoute } from "../src/routes.ts";
+import { AppMessage, AppNoDeps } from "#app";
+import { AppRoute } from "#routes";
 
 it.effect("uses the changed route for shell navigation without losing the task view", () =>
   Effect.gen(function* () {

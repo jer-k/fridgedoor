@@ -2,32 +2,32 @@ import { ReadOutageOwner } from "#components/read-outage-notice";
 import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
-import { AppShell } from "./shell/app-shell.ts";
+import { AppShell } from "#components/app-shell/app-shell";
 import { Row } from "#components/ui/row";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
 import { Button } from "#components/ui/button";
 import { PageHeader } from "#components/ui/page-header";
-import { CalendarPage } from "./pages/calendar.ts";
+import { CalendarPage } from "#pages/calendar";
 import {
   DisplayAppearanceScope,
   displayAppearanceScopeLayer,
-} from "./display/display-appearance-scope.ts";
-import { DisplayClient } from "./display/display-preferences.ts";
-import { DisplayScreensaverClient } from "./display/display-screensaver.ts";
-import { WallAccess } from "./photos/wall-access.ts";
-import { PrivatePhotoCapability } from "./display/private-photo-access.ts";
+} from "#displays/components/display-appearance-scope";
+import { DisplayClient } from "#displays/services/display-preferences";
+import { DisplayScreensaverClient } from "#displays/services/display-screensaver";
+import { WallAccess } from "#photos/services/wall-access";
+import { PrivatePhotoCapability } from "#displays/services/private-photo-access";
 import {
   HouseholdTimeZoneScope,
   householdTimeZoneScopeLayer,
-} from "./household/household-time-zone-scope.ts";
-import { HomePage } from "./pages/home.ts";
-import { ListsPage } from "./pages/lists.ts";
-import { MealsPage } from "./pages/meals.ts";
-import { AdminPage } from "./pages/admin.ts";
-import { SettingsPage } from "./pages/settings.ts";
-import { TasksPage } from "./pages/tasks.ts";
-import { TodayPage } from "./pages/today.ts";
+} from "#household/components/household-time-zone-scope";
+import { HomePage } from "#pages/home";
+import { ListsPage } from "#pages/lists";
+import { MealsPage } from "#pages/meals";
+import { AdminPage } from "#pages/admin";
+import { SettingsPage } from "#pages/settings";
+import { TasksPage } from "#pages/tasks";
+import { TodayPage } from "#pages/today";
 import { AppRoute } from "./routes.ts";
 
 export const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });

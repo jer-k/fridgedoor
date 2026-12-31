@@ -54,7 +54,7 @@ and recovery.
 ## Coverage record
 
 The fingerprint follows the source paths listed in
-`apps/web/test/outage/outage-display-spec.ts`. Review behavior and rerun
+`apps/web/test/components/app-shell/outage-display-spec.ts`. Review behavior and rerun
 the tests before replacing it.
 
 The task board now uses a single Add action for both empty and populated
@@ -70,4 +70,4 @@ skipped preparation rows leave retained reads and retry handling unchanged.
 Read Outage Notice keeps its status region mounted through recovery.
 The replay locates the notice by its class alongside the new utilities.
 
-**Covered fingerprint:** `sha256:5e40192d93b98eaddfb8e75b35e59582d821ad40fa8b3de62c34cd2ed07660cc`
+**Covered fingerprint:** `sha256:5cf64f2d3f4f7d3c6332c90edf06704ec4b81b7457860786910d8015f031777d`

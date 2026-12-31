@@ -18,10 +18,10 @@ import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { AppNoDeps } from "../../src/app.ts";
-import { AppRoute } from "../../src/routes.ts";
-import { exampleOccurrence, household } from "../tasks/board-fixtures.ts";
-import { allDay, timed } from "../today/today-fixtures.ts";
+import { AppNoDeps } from "#app";
+import { AppRoute } from "#routes";
+import { exampleOccurrence, household } from "../tasks/components/board-fixtures.ts";
+import { allDay, timed } from "../today/components/today-fixtures.ts";
 
 const person = (name: string) => HtmlLocator.role("radio", { name });
 

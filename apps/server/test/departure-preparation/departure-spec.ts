@@ -37,12 +37,14 @@ const covered = [
   "apps/server/src/migrations/index.ts",
   "apps/server/src/rewards/write.ts",
   "apps/server/src/changes/household-changes.ts",
-  "apps/web/src/calendar/event-preparation-editor.ts",
-  "apps/web/src/calendar/schedule-review.ts",
-  "apps/web/src/components/preparation-items.ts",
-  "apps/web/src/today/today-departure.ts",
-  "apps/web/src/today/today-dashboard.ts",
-  "apps/web/src/queries/departure-preparation.ts",
+  "apps/web/src/calendars/components/event-preparation-editor.ts",
+  "apps/web/src/calendars/components/schedule-review.ts",
+  "apps/web/src/calendars/components/preparation-items.ts",
+  "apps/web/src/today/components/today-departure.ts",
+  "apps/web/src/today/components/today-dashboard.ts",
+  "apps/web/src/calendars/queries/get-departure-preparation.ts",
+  "apps/web/src/calendars/queries/list-preparation-choices.ts",
+  "apps/web/src/calendars/queries/list-departure-preparation.ts",
 ];
 
 export function departureFingerprint() {

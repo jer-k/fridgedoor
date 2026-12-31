@@ -8,7 +8,7 @@ import {
   TimeGrid,
   TimeGridEvents,
   TimeGridProps,
-} from "../../src/components/time-grid.ts";
+} from "#components/time-grid";
 
 function timed(id: string, title: string, startInstant: string, endInstant: string): Occurrence {
   const start = UtcValue.make({ value: startInstant });

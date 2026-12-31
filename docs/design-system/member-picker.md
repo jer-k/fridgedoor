@@ -4,7 +4,7 @@ Filter a shared view to one household member. Choose **Everyone** to clear the f
 
 ## When to use
 
-Use Member Picker on [Today](../../apps/web/src/today/today-dashboard.ts) and
+Use Member Picker on [Today](../../apps/web/src/today/components/today-dashboard.ts) and
 [Calendar](../../apps/web/src/pages/calendar.ts) when the same view can show
 one person or the whole household. Try **Selected member** and switch from
 Sam to Noa, then back to Everyone.
@@ -43,4 +43,4 @@ The screen owns the filter. Apply the member ID from `PickedMember` and
 pass it back as `value`. Use `null` for Everyone. Keep the selection in sync
 with the results when navigating between Today and Calendar.
 
-[Implementation](../../apps/web/src/components/member-picker.ts) · [Cases](../../apps/web/test/components/member-picker.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/members/components/member-picker.ts) · [Cases](../../apps/web/test/members/components/member-picker.cases.ts) · [Foundations](foundations.md)

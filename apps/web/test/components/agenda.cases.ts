@@ -2,13 +2,8 @@ import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calenda
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import {
-  Agenda,
-  AgendaEvents,
-  AgendaMember,
-  type AgendaProps,
-} from "../../src/components/agenda.ts";
-import { Card } from "../../src/components/ui/card.ts";
+import { Agenda, AgendaEvents, AgendaMember, type AgendaProps } from "#components/agenda";
+import { Card } from "#components/ui/card";
 
 const range = { from: "2026-10-18", to: "2026-10-20" };
 

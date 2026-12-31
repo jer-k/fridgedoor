@@ -4,7 +4,7 @@ Keep related items side by side and let them wrap when space runs out.
 
 ## When to use
 
-In the [reminder inbox](../../apps/web/src/reminders/reminder-inbox.ts),
+In the [reminder inbox](../../apps/web/src/reminders/components/reminder-inbox.ts),
 the reminder takes the available space beside **Snooze 10 min** and
 **Dismiss**. On a phone the buttons move below the reminder. A second
 Row keeps the buttons together while they fit.
