@@ -4,8 +4,8 @@ Let someone finish one task without losing their place on the page.
 
 ## When to use
 
-Use a Dialog for a simple edit such as renaming a list, or to read event
-details. Give it a title that names the task. Add a short description
+Use a Dialog for a simple edit such as renaming a list. Give it a
+title that names the task. Add a short description
 only when it supplies context the title leaves out.
 
 Try **Edit dinner**, change the dinner name, then open **Add recipe**.
@@ -13,6 +13,7 @@ Press Escape once to return to the dinner with your edit intact.
 
 ## When to avoid
 
+Use [Calendar Details](calendar-details.md) to inspect an event or day.
 Use [Confirm Dialog](confirm-dialog.md) for a single question with two
 choices. Use an inline control for a change that takes effect immediately.
 Give create and edit forms with several fields a dedicated [Page](page.md).

@@ -14,6 +14,7 @@ inside its **On the calendar** card so the list shares the card’s border and p
 
 ## When to avoid
 
+Use [Calendar Details](calendar-details.md) to inspect one event or a selected day.
 Use Time Grid when duration, overlap and free space matter more than a compact chronological list.
 Use Mini Month when people are choosing a date instead of reading its events.
 

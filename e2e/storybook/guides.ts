@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 const guides = [
   ["foundations", "Foundations"],
   ["app-components-agenda", "Agenda"],
+  ["app-components-calendar-details", "Calendar Details"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -229,6 +230,23 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Calendar Details") {
+      await expect(example.getByRole("button", { name: "Wednesday schedule" })).toBeVisible();
+      await control.selectOption({ label: "Populated day" });
+      const schedule = example.getByRole("button", { name: "Sunday schedule" });
+
+      await schedule.press("Enter");
+      const day = page.getByRole("dialog", { name: /Schedule for Sunday/ });
+
+      await expect(day.getByRole("heading")).toBeFocused();
+      await day.getByRole("button", { name: "Pottery workshop" }).press("Enter");
+      const event = page.getByRole("dialog", { name: "Pottery workshop" });
+
+      await expect(event.getByText("Community arts center")).toBeVisible();
+      await expect(event.getByRole("button", { name: "Close" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(event).toBeHidden();
+      await expect(schedule).toBeFocused();
     } else if (title === "Agenda") {
       const timetable = example.getByRole("region", { name: "Timetable" });
       const standard = example.getByRole("region", { name: "Standard list" });
