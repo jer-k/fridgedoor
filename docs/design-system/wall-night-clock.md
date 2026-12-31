@@ -16,9 +16,10 @@ screensaver outside night hours. To set a time on a schedule, use
 
 ## Anatomy and spacing
 
-Center the time on a dark background. Keep 16px between the time and the
-timer count. Place **Wake display** near the bottom edge and make the
-whole clock a single tap target.
+Center the time on a dark background. Leave up to 1rem between the time
+and the timer count. On short displays or with enlarged text, move the
+pair up together to leave room for the **Wake display** focus ring.
+Keep the entire clock tappable.
 
 ## Variants and states
 

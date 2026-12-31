@@ -8,7 +8,12 @@ export function FinishedTimerCount<M>(h: Html.H<M>, finished: number) {
     ? h.text("")
     : h.strong
         .class("wall-night-finished-timers")
-        .style({ color: "var(--fd-orchard-accent-dark)", fontSize: "clamp(1rem, 2cqw, 1.5rem)" })
+        .style({
+          color: "var(--fd-orchard-accent-dark)",
+          fontSize: "clamp(1rem, 2cqw, 1.5rem)",
+          marginBlockStart: "min(1rem, 5cqh)",
+          marginBlockEnd: "clamp(0rem, 15rem - 100cqh, 3rem)",
+        })
         .children(finished === 1 ? "1 timer finished" : `${finished} timers finished`);
 }
 
@@ -22,7 +27,7 @@ export function WallNightClock<M, R = never>(
     )
     .style({ containerType: "size", backgroundColor: "#141311", color: "#a39c8e" })
     .children(
-      h.div.class("pointer-events-none z-10 grid min-w-0 justify-items-center gap-4 p-4").children(
+      h.div.class("pointer-events-none z-10 grid min-w-0 justify-items-center px-4").children(
         FlipClock(h, {
           props: { label: "Local time" },
           view: (clock) =>

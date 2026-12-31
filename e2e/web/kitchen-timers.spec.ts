@@ -164,6 +164,32 @@ test.describe("dim clock timers", () => {
         await page.clock.runFor(121_000);
         await expect(finished).toBeVisible();
         await expect(wake).toBeFocused();
+
+        await page.setViewportSize({ width: 568, height: 320 });
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+
+          return document.fonts.ready.then(() => undefined);
+        });
+
+        const label = wake.getByText("Wake display");
+
+        const ringTop = await label.evaluate((node) => {
+          const style = getComputedStyle(node);
+
+          return (
+            node.getBoundingClientRect().top -
+            parseFloat(style.outlineWidth) -
+            parseFloat(style.outlineOffset)
+          );
+        });
+
+        const countBottom = await finished.evaluate((node) => node.getBoundingClientRect().bottom);
+
+        await expect(page.getByRole("timer", { name: /Local time/u })).toBeInViewport({ ratio: 1 });
+        await expect(finished).toBeInViewport({ ratio: 1 });
+        await expect(label).toBeInViewport({ ratio: 1 });
+        expect(countBottom).toBeLessThan(ringTop);
       }
 
       await expect(
