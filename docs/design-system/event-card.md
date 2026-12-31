@@ -25,9 +25,10 @@ between groups. Omit empty fields so they leave no gaps.
 
 ## Variants and states
 
-- **Timed events** use the display time zone. Show both dates when an
-  event runs overnight. Show both offsets when the clocks change and
-  a single time when the start and end are the same.
+- **Timed events** use the display time zone. Show both offsets when the
+  clocks change and a single time when the start and end are the same.
+- **Overnight** puts the start and end on separate rows. Keep each time
+  beside its date when it fits and directly below it when space is tight.
 - **All-day events** keep their calendar dates in every time zone.
   Show the last day someone can attend, excluding the end date supplied
   by the calendar.
