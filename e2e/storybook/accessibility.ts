@@ -120,7 +120,20 @@ for (const { type, id } of entries) {
     }
 
     if (id === "app-components-time-grid--time-grid" && !wall) {
-      const day = story.locator('[data-calendar-root][data-view="day"]');
+      const day = story.getByRole("region", { name: "Calendar day schedule", exact: true });
+
+      const count = day
+        .getByRole("button", { name: /^4 events,/u })
+        .getByText("4 events", { exact: true });
+
+      await page.setViewportSize({ width: 320, height: 844 });
+      await expect(count).toBeVisible();
+      expect(
+        (await contrast(count)).ratio,
+        "Grouped events against the count background",
+      ).toBeGreaterThanOrEqual(4.5);
+
+      await page.setViewportSize({ width: 430, height: 844 });
       const event = day.getByRole("button", { name: /, Garden club$/u });
       const title = event.locator('[data-part="event-title"]');
 
