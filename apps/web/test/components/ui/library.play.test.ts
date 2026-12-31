@@ -39,14 +39,14 @@ describe("Library overview with every showcase drawn", () => {
 
       const headings = root.all(HtmlLocator.role("heading")).map((node) => ({
         level: Number(node.tag?.slice(1)),
-        name: HtmlLocator.nameOf(root.container, node),
+        node,
       }));
 
-      const skipped = headings.filter(
-        ({ level }, index) => level > (headings[index - 1]?.level ?? 0) + 1,
-      );
+      const skipped = headings
+        .filter(({ level }, index) => level > (headings[index - 1]?.level ?? 0) + 1)
+        .map(({ level, node }) => ({ level, name: HtmlLocator.nameOf(root.container, node) }));
 
-      expect(headings.map(({ name }) => name)).toContain("Notes");
+      expect(root.all(HtmlLocator.role("heading", { name: "Notes" }))).not.toHaveLength(0);
       expect(skipped, "a showcase's own headings start at level 3").toEqual([]);
     }).pipe(Effect.provide(TestHost.layer())),
   );

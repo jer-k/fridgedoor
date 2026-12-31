@@ -210,23 +210,22 @@ for (const [id, title, preset, result] of guides) {
     } else if (title === "Textarea") {
       await control.selectOption({ label: "One row" });
       const oneRow = example.getByRole("textbox", { name: "Cooking step" });
+      await expect(oneRow).toBeVisible();
       const oneRowHeight = await oneRow.evaluate((node) => node.clientHeight);
 
       await control.selectOption({ label: "Grown" });
       const grown = example.getByRole("textbox", { name: "Add items" });
-      const grownHeight = await grown.evaluate((node) => node.clientHeight);
-
-      expect(grownHeight).toBeGreaterThan(oneRowHeight);
+      await expect
+        .poll(() => grown.evaluate((node) => node.clientHeight))
+        .toBeGreaterThan(oneRowHeight);
 
       await control.selectOption({ label: "Pasted list" });
       const capped = example.getByRole("textbox", { name: "Pasted items" });
 
-      const dimensions = await capped.evaluate((node) => ({
-        clientHeight: node.clientHeight,
-        scrollHeight: node.scrollHeight,
-      }));
-
-      expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
+      await expect(capped).toBeVisible();
+      await expect
+        .poll(() => capped.evaluate((node) => node.scrollHeight - node.clientHeight))
+        .toBeGreaterThan(0);
 
       await capped.focus();
       await capped.press("ControlOrMeta+End");
