@@ -482,18 +482,19 @@ isolatedTest(
 
     await expect(dinnerCard).toBeVisible();
 
-    const widthRatio = async () => {
-      const choreCard = page.getByRole("region", { name: "Chores" });
-      const choresWidth = (await choreCard.boundingBox())?.width ?? 0;
-      const dinnerWidth = (await dinnerCard.boundingBox())?.width ?? 1;
+    const choreCard = page.getByRole("region", { name: "Chores" });
+    const agendaCard = page.getByRole("region", { name: "Remaining today" });
+    const width = (card: Locator) => card.evaluate((node) => node.getBoundingClientRect().width);
 
-      return choresWidth / dinnerWidth;
-    };
+    await expect.poll(() => width(dinnerCard)).toBe(await width(choreCard));
+    await expect.poll(() => width(rewards)).toBe(await width(choreCard));
 
     if ((page.viewportSize()?.width ?? 0) >= 1000) {
-      await expect.poll(widthRatio).toBeGreaterThan(1.9);
+      await expect
+        .poll(() => width(agendaCard))
+        .toBeCloseTo(((await width(choreCard)) - 16) / 2, 0);
     } else if ((page.viewportSize()?.width ?? 0) <= 390) {
-      await expect.poll(widthRatio).toBeCloseTo(1);
+      await expect.poll(() => width(agendaCard)).toBe(await width(choreCard));
     }
 
     const peer = await browser.newContext();

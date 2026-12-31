@@ -6,8 +6,8 @@ Arrange the widgets someone chooses for Today in their saved order.
 
 Use Dashboard Grid for a customized Today display where some widgets need
 the full row and others can sit side by side. In **Gallery**, turn off
-**Show meal plan**. Dinner disappears and the departure reminder still
-uses the full row.
+**Show meal plan**. The calendar fills the space Dinner leaves behind.
+Turn it back on to see them share the row again.
 
 ## When to avoid
 
@@ -22,8 +22,10 @@ grid has at least 736px of space. Below that width, every widget fills one
 row. Measure the space inside the page, excluding its padding.
 
 Widgets align at the top and keep their own height. The grid adds no
-border or outer padding. A wide widget starts a new row if needed, so
-the preceding row can have an empty space.
+border or outer padding. A wide widget always gets its own row.
+Two consecutive slim widgets share a row when they fit. A slim widget
+alone before a wide widget or at the end fills its row without changing
+its saved width.
 
 ## Variants and states
 
