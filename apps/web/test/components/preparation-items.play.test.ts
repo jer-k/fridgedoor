@@ -252,8 +252,9 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         ...props,
         checklist: { ...checklist, items: [{ ...item, status: "skipped" }] },
       });
-      yield* play.expect(HtmlLocator.role("listitem")).toHaveText(/Robin · Afternoon · Skipped/u);
-      yield* play.expect(complete).toBeAbsent();
+      yield* play.expect(complete).toHaveAttribute("disabled", "");
+      yield* play.expect(complete).toHaveAttribute("aria-description", "Skipped");
+      yield* play.expect(Locator.text("Skipped", { exact: true })).toExist();
       yield* play.expect(undo).toBeAbsent();
     }),
   );
@@ -273,11 +274,11 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         .toExist();
       yield* play.click(
         HtmlLocator.role("button", {
-          name: "Unlink Pack swim bag · Robin · Afternoon",
+          name: "Unlink Charge headphones · Robin · Evening",
         }),
       );
       yield* play
-        .expect(Locator.text("Requested unlink for Pack swim bag.", { exact: true }))
+        .expect(Locator.text("Requested unlink for Charge headphones.", { exact: true }))
         .toExist();
     }),
   );

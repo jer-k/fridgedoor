@@ -64,4 +64,7 @@ the editor's inline title validation leaves the read cache untouched.
 Calendar selects Agenda’s timetable layout and Today embeds Agenda in its
 card. Both pass through the same reads, dates and outage notices as before.
 
-**Covered fingerprint:** `sha256:c871e058031d395a0bde7abf8e4ff03716dada5cf3b478d2e64d2e940f2bdaf0`
+The revised dialog action order, Month Grid layout, task avatars and
+skipped preparation rows leave retained reads and retry handling unchanged.
+
+**Covered fingerprint:** `sha256:e05f741bd8acd42b497eaa2eb56cf8e8f29b32a2c374d79098b19e1a049a2389`

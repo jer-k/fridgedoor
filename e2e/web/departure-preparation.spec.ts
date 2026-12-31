@@ -448,7 +448,9 @@ test("shows live preparation and keeps the wall layout through countdown rollove
       data: { ...target, partOfDay: null, status: "skipped" },
     }),
   ).toBeOK();
-  await expect(details).toContainText("Robin · Skipped");
+  await expect(slot).toBeDisabled();
+  await expect(slot).toHaveAccessibleDescription("Skipped");
+  await expect(slot.getByText("Skipped")).toBeVisible();
   await expect(details.getByRole("button")).toHaveCount(0);
   const close = dialog.getByRole("button", { name: "Close", exact: true });
   await close.press("Enter");
@@ -457,7 +459,9 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   await expect(skipped).toBeFocused();
   await skipped.press("Enter");
   await page.clock.runFor(34);
-  await expect(details).toContainText("Robin · Skipped");
+  await expect(slot).toBeDisabled();
+  await expect(slot).toHaveAccessibleDescription("Skipped");
+  await expect(slot.getByText("Skipped")).toBeVisible();
   await expect(
     await request.delete(completions, {
       params: { timeZone, ...target },

@@ -157,4 +157,7 @@ An uncertain retry still sends the same change against the same revisions.
 Today embeds Agenda and shares its member renderer. Departure matching,
 checklist revisions and the completion command are unchanged.
 
-**Covered fingerprint:** `sha256:1f95c8adc3985ea626632cbcf84eed87951e7bda3ace968e471fa40e6b277467`
+Skipped chores keep a disabled checkbox when other chores can change.
+They still have no completion selection. Unlink uses the same reviewed revisions.
+
+**Covered fingerprint:** `sha256:6e4da2de6116bf5f4a3cb1e9db0474422f9dd7bb22177e127aa0ba6050ee8d0c`

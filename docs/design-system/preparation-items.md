@@ -29,8 +29,9 @@ and touch targets. The list adds a 4px gap between rows.
 
 ## Variants and states
 
-- Show a checkbox while a chore can be completed or undone. Show the status
-  in words for skipped chores and after the leave-by time.
+- Keep skipped chores aligned with the other checkboxes. Disable the
+  checkbox and show **Skipped**. **Unlink** stays available in Calendar.
+- After the leave-by time, use List Row with each status in words.
 - While saving, show a spinner on the chosen row and pause other changes.
   A refresh keeps the list visible when the current data is still available.
 - In **Lost reply and recovery**, tick the chore to simulate a lost reply.
