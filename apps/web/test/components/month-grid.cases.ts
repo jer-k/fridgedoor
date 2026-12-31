@@ -3,7 +3,6 @@ import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import {
-  MonthGrid,
   MonthGridEvents,
   MonthGridProps,
   renderMonthGrid,
@@ -92,16 +91,8 @@ const overflowDay: MonthGridProps = {
   occurrences: busy.occurrences.filter(({ occurrence }) => occurrence.id !== "trip"),
 };
 
-export const MonthGridCases = Case.make(MonthGrid, {
-  family: { props: family },
-  busy: { props: busy },
-  empty: { props: empty },
-  wall: { props: { ...family, density: "wall", showWeekNumbers: true } },
-} as const);
-
 export const monthGridExampleProps = Schema.Struct({
   ...MonthGridProps.fields,
-  responsiveSchedule: Schema.optionalKey(Schema.Boolean),
   progressState: Schema.optionalKey(Schema.Literals(["ready", "loading", "failed"])),
   loadingEvents: Schema.optionalKey(Schema.Boolean),
   frame: Schema.optionalKey(Schema.Literals(["full", "narrow"])),
@@ -118,26 +109,30 @@ export const MonthGridExample = Html.component({
   props: monthGridExampleProps,
   model: Schema.Struct({ calendar: MonthGridProps, overflowDay: Schema.NullOr(Schema.String) }),
   message: MonthGridEvents,
+  events: MonthGridEvents,
 }).make({
   init: ({ props }) => {
-    const {
-      responsiveSchedule: _,
-      progressState: _progress,
-      loadingEvents: _loading,
-      frame: _frame,
-      ...calendar
-    } = props;
+    const { progressState: _progress, loadingEvents: _loading, frame: _frame, ...calendar } = props;
 
     return { calendar, overflowDay: null };
   },
   update: {
-    PressedDay: ($, { day }) => $.evolve({ calendar: { ...$.model.calendar, selectedDay: day } }),
-    PressedOccurrence: ($, { day, calendarId, occurrenceId }) =>
+    PressedDay: ($, event) =>
+      $.evolve({ calendar: { ...$.model.calendar, selectedDay: event.day } }).emit(event),
+    PressedOccurrence: ($, event) =>
       $.evolve({
-        calendar: { ...$.model.calendar, selectedOccurrence: { day, calendarId, occurrenceId } },
-      }),
-    PressedOverflow: ($, { day }) => $.evolve({ overflowDay: day }),
-    RequestedMonth: ($, { month }) => $.evolve({ calendar: { ...$.model.calendar, month } }),
+        calendar: {
+          ...$.model.calendar,
+          selectedOccurrence: {
+            day: event.day,
+            calendarId: event.calendarId,
+            occurrenceId: event.occurrenceId,
+          },
+        },
+      }).emit(event),
+    PressedOverflow: ($, event) => $.evolve({ overflowDay: event.day }).emit(event),
+    RequestedMonth: ($, event) =>
+      $.evolve({ calendar: { ...$.model.calendar, month: event.month } }).emit(event),
   },
   view: (h, { calendar, overflowDay }) => {
     const counts =
@@ -148,13 +143,10 @@ export const MonthGridExample = Html.component({
           : undefined;
 
     const display =
-      h.props.responsiveSchedule === true && calendar.showWeekNumbers === true
-        ? { ...calendar, showWeekNumbers: false }
-        : calendar;
+      h.props.loadingEvents === true ? { ...calendar, showEventCounts: false } : calendar;
 
     const options = {
       props: display,
-      responsiveSchedule: h.props.responsiveSchedule ?? false,
       loadingEvents: h.props.loadingEvents ?? false,
       onEmit: (event: MonthGridEvents) => event,
     };
@@ -174,35 +166,24 @@ export const MonthGridExample = Html.component({
 });
 
 export const MonthGridExampleCases = Case.make(MonthGridExample, {
-  controlled: { props: busy },
-  overflow: { props: overflowDay },
-  responsive: { props: { ...family, showEventCounts: true, responsiveSchedule: true } },
-  "responsive-narrow": {
-    props: {
-      ...overflowDay,
-      showEventCounts: true,
-      responsiveSchedule: true,
-      frame: "narrow",
-    },
-  },
+  family: { props: family },
+  controlled: { props: family },
+  busy: { props: { ...overflowDay, selectedDay: "2026-04-07" } },
+  "schedule-counts": { props: { ...overflowDay, frame: "narrow" } },
   chores: {
     props: {
       ...appointments,
-      showEventCounts: true,
-      responsiveSchedule: true,
       progressState: "ready",
     },
   },
   loading: {
     props: {
       ...empty,
-      showEventCounts: true,
-      responsiveSchedule: true,
       progressState: "loading",
       loadingEvents: true,
     },
   },
-  empty: { props: { ...empty, responsiveSchedule: true, showEventCounts: true } },
+  empty: { props: empty },
   rtl: { props: { ...family, direction: "rtl", locale: "ar-EG" } },
-  "week-numbers": { props: { ...family, showWeekNumbers: true } },
+  wall: { props: { ...family, density: "wall" } },
 } as const);

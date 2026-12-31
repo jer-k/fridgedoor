@@ -7,7 +7,8 @@ See which days are busy and where plans span more than one day.
 Use Month Grid for [Calendar’s Month view](../../apps/web/src/calendar/month-view.ts).
 Try **Family calendar** and follow the road trip across the weekend.
 On a phone, pick a date to see the whole day in [Agenda](agenda.md).
-On a wide display, open an event directly from the grid.
+On a wide display, open an event directly from the grid. In Storybook,
+open the story in Canvas to give the calendar the full width of the window.
 
 ## When to avoid
 
@@ -31,17 +32,19 @@ space inside the calendar and the size of its text.
 
 ## Variants and states
 
-- **Busy overflow** shows how to reach events beyond the visible rows.
-  This example keeps the full grid on small screens so you can try the
-  overflow button. Keep the responsive schedule on in Calendar so short
-  columns show counts instead of clipped titles.
-- **Schedule counts** shows four events on one day. **Empty month** keeps
+- **Busy overflow** shows four events on April 8. On a wide display,
+  press **+2 more** to reach the events beyond the two visible rows.
+  On a phone, press the date with the count of four.
+- **Today and selection.** In the count layout, an underline marks today
+  and an outline marks the selected cell. On wide displays, today has
+  a ring and the selected date has a filled circle.
+- **Schedule counts** previews a narrow calendar. **Empty month** keeps
   the dates available even when there are no events.
 - **Chore progress** adds completed and total chores below or beside the date.
   Keep this fraction separate from the event count. **Loading counts**
   reserves space so a date stays under the same finger as the counts arrive.
-- **Right to left** reverses the reading direction. Week numbers are
-  optional in the full grid. Use the density toolbar to compare wall sizing.
+- **Right to left** reverses the reading direction. Use the density toolbar
+  to compare wall sizing.
 
 ## Interaction and accessibility
 

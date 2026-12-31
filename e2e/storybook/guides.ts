@@ -245,8 +245,13 @@ for (const [id, title, preset, result] of guides) {
       await control.selectOption({ label: "Busy overflow" });
       const grid = example.getByRole("grid", { name: "April 2026" });
 
-      await grid.getByRole("button", { name: "2 more events, Wednesday, April 8, 2026" }).click();
-      await expect(example.getByRole("status")).toHaveText("More events · 2026-04-08");
+      const day = grid.getByRole("button", { name: "Wednesday, April 8, 2026, 4 events" });
+
+      await expect(grid.getByRole("button", { name: /2 more events/ })).toBeHidden();
+      await expect(day.getByText("4", { exact: true })).toBeVisible();
+      await day.click();
+      await expect(grid.getByRole("gridcell", { selected: true })).toContainText("8");
+      await expect(day.getByText("8", { exact: true })).toHaveCSS("box-shadow", "none");
     } else if (title === "Mini Month") {
       await expect(example.getByRole("grid").nth(1)).toBeVisible();
       await control.selectOption({ label: "Scheduled days" });

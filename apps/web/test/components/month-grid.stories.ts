@@ -9,16 +9,15 @@ import { Html } from "effect/ui/html";
 import { Heading } from "#components/ui/heading";
 import {
   monthGridExampleProps,
-  MonthGridCases,
   MonthGridExample,
   MonthGridExampleCases,
 } from "./month-grid.cases.ts";
 
 const galleryExamples = {
-  "Family calendar": fromCase(MonthGridExampleCases.responsive).args,
-  "Schedule counts": fromCase(MonthGridExampleCases["responsive-narrow"]).args,
+  "Family calendar": fromCase(MonthGridExampleCases.family).args,
+  "Schedule counts": fromCase(MonthGridExampleCases["schedule-counts"]).args,
   "Chore progress": fromCase(MonthGridExampleCases.chores).args,
-  "Busy overflow": fromCase(MonthGridExampleCases.overflow).args,
+  "Busy overflow": fromCase(MonthGridExampleCases.busy).args,
   "Empty month": fromCase(MonthGridExampleCases.empty).args,
 };
 
@@ -26,7 +25,6 @@ const presets = {
   ...galleryExamples,
   "Loading counts": fromCase(MonthGridExampleCases.loading).args,
   "Right to left": fromCase(MonthGridExampleCases.rtl).args,
-  "Week numbers": fromCase(MonthGridExampleCases["week-numbers"]).args,
 };
 
 const storyFrame = "box-border w-full min-w-0";
@@ -69,7 +67,7 @@ const MonthGridStory = Html.component({
     return h.div
       .class(`${storyFrame} mx-auto grid max-w-[90rem] justify-items-stretch`)
       .children(
-        MonthGridExample(h, { props: { ...fromCase(MonthGridCases.empty).args, ...props } }),
+        MonthGridExample(h, { props: { ...fromCase(MonthGridExampleCases.empty).args, ...props } }),
       );
   },
 });
@@ -90,9 +88,8 @@ const meta: Meta = {
         "selectedDay",
         "maxVisible",
         "showEventCounts",
-        "showWeekNumbers",
+        "weekStartsOn",
         "direction",
-        "responsiveSchedule",
         "progressState",
       ],
     },
@@ -111,9 +108,13 @@ const meta: Meta = {
       if: individual,
     },
     showEventCounts: { name: "Show event counts", control: "boolean", if: individual },
-    showWeekNumbers: { name: "Show week numbers", control: "boolean", if: individual },
+    weekStartsOn: {
+      name: "Week starts on",
+      control: "inline-radio",
+      options: [0, 1, 6],
+      if: individual,
+    },
     direction: { control: "inline-radio", options: ["ltr", "rtl"], if: individual },
-    responsiveSchedule: { name: "Responsive schedule", control: "boolean", if: individual },
     progressState: {
       name: "Chore progress",
       control: "inline-radio",
