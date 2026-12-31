@@ -26,8 +26,8 @@ path through the other two tiers:
    `HttpApiGroup`. `api.ts` only adds the groups to `FridgedoorApi`.
 2. A handler in `apps/server/src` serves the group. It calls a Store service
    that runs the SQL.
-3. In `apps/web/src`, a query in `queries/` reads the group, and a Command in
-   a feature folder writes to it.
+3. In `apps/web/src`, a Query reads the group. A component runs a Command
+   to write to it.
 4. [MCP tools](mcp.md) in `apps/mcp/src/tools/` derive their schemas from
    the same groups and call them over HTTP through the typed API client.
 5. After every write, the [household change stream](#change-stream) tells
@@ -152,7 +152,10 @@ from `preview-calendar.ts`. It has no Google connection or poll schedule.
 
 ### Web data layer
 
-The web app follows Effect UI's "Organizing an Effect UI app" guide.
+Use [Web architecture](web-architecture.md) to decide where new code
+belongs. The paths below describe the current checkout. The central
+`queries/`, `services/` and `shell/` directories predate the upstream
+slice layout.
 
 - `domain/` holds pure schemas and functions, such as the calendar date
   helpers in `domain/day-range.ts`. It imports only packages. Other folders
@@ -164,11 +167,11 @@ The web app follows Effect UI's "Organizing an Effect UI app" guide.
   Commands they run. They import `domain/`, `queries/`, `components/` and
   `routes.ts`.
 - `components/` holds app components and subscriptions shared by several
-  features, such as `components/calendar-clock.ts`. It imports no feature.
+  features, such as `components/calendar-clock.ts`.
 - `components/ui/` is the shared component library, styled with Tailwind. See
   [Component library](component-library.md).
 - `shell/` holds the app shell and wall-idle return, which compose features
-  for every page. Only `app.ts` imports it.
+  for every page.
 - `pages/` imports anything above, and only `app.ts` imports pages.
 
 `services/api.ts` defines the per-area clients. A query or Command asks
