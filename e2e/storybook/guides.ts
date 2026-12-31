@@ -17,6 +17,7 @@ const guides = [
   ["app-components-month-grid", "Month Grid"],
   ["app-components-preparation-items", "Preparation Items"],
   ["app-components-read-outage-notice", "Read Outage Notice"],
+  ["app-components-time-grid", "Time Grid"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -242,6 +243,23 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Time Grid") {
+      const week = example.getByRole("region", { name: "Calendar week", exact: true });
+      await expect(week.locator('[data-part="day-header"]')).toHaveCount(wall ? 7 : 3);
+      await week.getByRole("button", { name: "Chores" }).click();
+      await expect(week.locator("..").getByRole("status", { name: "Last action" })).toHaveText(
+        "Chores requested",
+      );
+      await control.selectOption({ label: "Spring forward" });
+
+      const slot = example.getByRole("button", {
+        name: "2:30 AM, Sunday, March 8, 2026",
+        exact: true,
+      });
+
+      await slot.press("Enter");
+      await expect(slot).toHaveAttribute("aria-pressed", "true");
+      await expect(example.locator("output")).toHaveText("2026-03-08T10:00:00Z");
     } else if (title === "Read Outage Notice") {
       await expect(example.getByRole("heading", { name: "Connection lost" })).toBeVisible();
       await control.selectOption({ label: "Retry and recovery" });

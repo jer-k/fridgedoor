@@ -14,6 +14,7 @@ const guides = new Map([
   ["month-grid.md", "app-components-month-grid"],
   ["preparation-items.md", "app-components-preparation-items"],
   ["read-outage-notice.md", "app-components-read-outage-notice"],
+  ["time-grid.md", "app-components-time-grid"],
   ["alert.md", "app-components-ui-alert"],
   ["avatar.md", "app-components-ui-avatar"],
   ["badge.md", "app-components-ui-badge"],

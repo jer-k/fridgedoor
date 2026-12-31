@@ -118,6 +118,17 @@ for (const { type, id } of entries) {
       ).toEqual([]);
     }
 
+    if (id === "app-components-time-grid--time-grid" && !wall) {
+      const day = story.getByRole("region", { name: "Calendar day", exact: true });
+
+      const { ratio } = await contrast(
+        day.getByText("Garden club", { exact: true }),
+        '[data-part="event-interval"]',
+      );
+
+      expect(ratio, "Garden club against the event background").toBeGreaterThanOrEqual(4.5);
+    }
+
     if (id === "app-components-month-grid--month-grid" && wall) {
       const calendar = story.getByRole("region", { name: "Family calendar" });
 

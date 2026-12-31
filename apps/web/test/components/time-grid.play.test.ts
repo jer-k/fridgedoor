@@ -58,6 +58,24 @@ it.layer(TestHost.layer())("Orchard time grid", (it) => {
     }),
   );
 
+  it.effect("keeps the toolbar action and date controls available together", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(OrchardTimeGridCases["calendar-week"]);
+      const status = HtmlLocator.role("status", { name: "Last action" });
+      const header = HtmlLocator.role("button", { name: wednesday });
+
+      yield* play
+        .expect(HtmlLocator.role("button", { name: "Scroll to now" }))
+        .toHaveText("Scroll to now");
+      yield* play.click(HtmlLocator.role("button", { name: "Chores" }));
+      yield* play.expect(status).toHaveText("Chores requested");
+      yield* play.click(header);
+      yield* play.expect(header).toHaveAttribute("aria-pressed", "true");
+      yield* play.expect(status).toHaveText("2026-10-14");
+      expect(play.root.emitted).toEqual([TimeGridEvents.PressedDay({ day: "2026-10-14" })]);
+    }),
+  );
+
   it.effect("reports the resolved instant when a spring-forward slot is pressed", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(OrchardTimeGridCases["spring-forward"]);

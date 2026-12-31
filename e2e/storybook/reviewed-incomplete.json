@@ -1,4 +1,11 @@
 {
+  "phone/app-components-time-grid--time-grid": {
+    "color-contrast": [
+      [
+        "button[data-calendar-occurrence=\"[\\\"household\\\",\\\"garden\\\"]\"] > .flex-none.relative[data-part=\"event-interval\"] > span[data-part=\"event-label\"] > span[data-part=\"event-title\"][dir=\"auto\"]"
+      ]
+    ]
+  },
   "phone/app-components-ui-tabs--tabs": {
     "color-contrast": [
       ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_eight_2l_-tab-bathrooms"],
@@ -35,13 +42,6 @@
       ["#_1b_MealsPage-read_19_meal_19_bean_19_tacos"],
       ["#_1b_MealsPage-read_19_meal_19_roast_19_chicken"],
       ["#_1b_MealsPage-read_19_meal_19_tomato_19_soup"]
-    ]
-  },
-  "phone/app-time-grid--time-grid": {
-    "color-contrast": [
-      [
-        "button[data-calendar-occurrence=\"[\\\"household\\\",\\\"repair\\\"]\"] > span[data-part=\"event-interval\"][aria-hidden=\"true\"] > span[data-part=\"event-label\"] > span[data-part=\"event-title\"][dir=\"auto\"]"
-      ]
     ]
   },
   "phone/calendar-month--household-calendar": {
@@ -238,22 +238,6 @@
       ["#_1b_MealsPage-read_19_meal_19_bean_19_tacos"],
       ["#_1b_MealsPage-read_19_meal_19_roast_19_chicken"],
       ["#_1b_MealsPage-read_19_meal_19_tomato_19_soup"]
-    ]
-  },
-  "wall/app-time-grid--time-grid": {
-    "color-contrast": [
-      ["span[data-part=\"hour-label\"]:nth-child(13)"],
-      ["span[data-part=\"hour-label\"]:nth-child(14)"],
-      ["span[data-part=\"hour-label\"]:nth-child(15)"],
-      ["span[data-part=\"hour-label\"]:nth-child(16)"],
-      ["span[data-part=\"hour-label\"]:nth-child(17)"],
-      ["span[data-part=\"hour-label\"]:nth-child(18)"],
-      ["span[data-part=\"hour-label\"]:nth-child(19)"],
-      ["span[data-part=\"hour-label\"]:nth-child(20)"],
-      ["span[data-part=\"hour-label\"]:nth-child(21)"],
-      ["span[data-part=\"hour-label\"]:nth-child(22)"],
-      ["span[data-part=\"hour-label\"]:nth-child(23)"],
-      ["span[data-part=\"hour-label\"]:nth-child(24)"]
     ]
   },
   "wall/calendar-agenda--home-screen": {
