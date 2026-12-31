@@ -33,7 +33,7 @@ The [Row](row.md) leaves 8px between buttons. Each target is at least
 
 - **Meals · week** keeps just the two arrows and Today.
 - **Calendar · day** and **Calendar · month** show different label lengths. Calendar
-  adds **Jump to date** for reaching a date several periods away.
+  opens [Mini Month](mini-month.md) from **Jump to date** to reach a date several periods away.
   The month example limits that choice to the three sample months.
 - **Start boundary** and **End boundary** show the first and last weeks
   with the unavailable arrow disabled.

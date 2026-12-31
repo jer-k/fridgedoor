@@ -24,17 +24,9 @@
 
 @media (width < 26rem) {
   .calendar-jump-month {
+    --fd-mini-month-target: var(--fd-orchard-touch-target);
+
     margin-inline: -1.25rem;
-  }
-}
-
-.calendar-jump-month .fd-mini-month[data-calendar-root][data-view="mini-month"] {
-  inline-size: 100%;
-  border: 0;
-  box-shadow: none;
-
-  @media (width < 26rem) {
-    --fd-calendar-min-target-size: var(--fd-orchard-touch-target);
   }
 }
 

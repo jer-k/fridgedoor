@@ -13,6 +13,7 @@ const guides = [
   ["app-components-event-card", "Event Card"],
   ["app-components-first-run", "First Run"],
   ["app-components-member-picker", "Member Picker"],
+  ["app-components-mini-month", "Mini Month"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -238,6 +239,16 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Mini Month") {
+      await expect(example.getByRole("grid").nth(1)).toBeVisible();
+      await control.selectOption({ label: "Scheduled days" });
+      await expect(example.getByRole("grid")).toHaveCount(1);
+      await example.getByRole("button", { name: "Next month" }).click();
+      const busyDay = example.getByRole("button", { name: "Wednesday, December 2, 2026" });
+
+      await expect(busyDay).toHaveAccessibleDescription("Has events");
+      await busyDay.click();
+      await expect(example.getByRole("gridcell", { selected: true })).toContainText("2");
     } else if (title === "Member Picker") {
       const first = example.getByRole("radiogroup", { name: "Everyone filter" });
       const selected = example.getByRole("radiogroup", { name: "Selected member filter" });

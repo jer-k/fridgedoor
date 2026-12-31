@@ -21,6 +21,13 @@ it.layer(TestHost.layer())("Orchard MiniMonth", (it) => {
       yield* play.expect(Locator.attr("aria-description", "Scheduled events")).toHaveText("3");
       yield* play.expect(Locator.attr("aria-current", "date")).toHaveText("1");
       yield* play.expect(HtmlLocator.role("columnheader")).toHaveCount(7);
+
+      const lastMonth = OrchardMiniMonthCases["last-month"];
+      assert.isDefined(lastMonth);
+      const last = yield* HtmlPlay.fromCase(lastMonth);
+      yield* last.expect(button("Next month")).toBeDisabled();
+      yield* last.expect(button("Previous month")).toBeDisabled(false);
+      yield* last.expect(Locator.attr("data-selected", "")).toBeDisabled(false);
     }),
   );
 

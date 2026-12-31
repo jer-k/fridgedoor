@@ -61,6 +61,7 @@ export const JumpToDate = Html.component({
             zone: timeZone,
             locale,
           },
+          layout: "embedded",
           headingLevel: 3,
           autoFocusSelectedDay: true,
           onEmit: {

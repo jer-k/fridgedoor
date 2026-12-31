@@ -21,7 +21,7 @@ or mark a chore done. Each action needs a different cue.
 | Save a change or open an editor                    | [Button](button.md)                           |
 | Confirm removal of a saved item                    | [Confirm Dialog](confirm-dialog.md)           |
 | Protect a draft when closing an editor             | [Discard Question](discard-question.md)       |
-| Enter a due date or pick a day on a calendar       | [Date Input](date-input.md)                   |
+| Enter a date on a form                             | [Date Input](date-input.md)                   |
 | Pick a time of day                                 | [Time Input](time-input.md)                   |
 | Rename a list and choose Save or Cancel            | [Dialog](dialog.md)                           |
 | Create or edit an item with several fields         | A [dedicated page](page.md)                   |
@@ -38,6 +38,7 @@ or mark a chore done. Each action needs a different cue.
 | Inspect one event or a selected day’s schedule     | [Calendar Details](calendar-details.md)       |
 | Read details beneath an event title                | [Event Card](event-card.md)                   |
 | Move to the next or previous day, week or month    | [Date Navigator](date-navigator.md)           |
+| Jump to a specific day in Calendar                 | [Mini Month](mini-month.md)                   |
 | Swipe between adjacent calendar periods            | [Calendar Pager](calendar-pager.md)           |
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
 | Arrange slim and wide widgets on Today             | [Dashboard Grid](dashboard-grid.md)           |
