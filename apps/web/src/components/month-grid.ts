@@ -10,25 +10,25 @@ import "@fridgedoor/calendar/ui/base.css";
 import "./month-grid.css";
 
 const control = [
-  "cursor-pointer touch-manipulation focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
+  "cursor-pointer touch-manipulation font-sans font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
   "forced-colors:focus-visible:outline-system-highlight",
 ].join(" ");
 
 const dayControl = [
   control,
-  "grid w-full border-0 bg-transparent text-ink data-outside-month:text-muted disabled:cursor-default",
+  "grid w-full border-0 bg-transparent text-body text-ink tabular-nums data-outside-month:text-muted disabled:cursor-default",
   "forced-colors:data-selected:border-2 forced-colors:data-selected:border-system-highlight",
 ].join(" ");
 
 const eventControl = [
   control,
-  "min-h-target min-w-target flex-col justify-center rounded-none border-0 border-t border-line text-start text-ink",
+  "min-h-target min-w-target px-2 py-1 text-label flex-col justify-center rounded-none border-0 border-t border-line text-start text-ink",
   "data-spans-days:relative data-spans-days:border-y data-spans-days:border-control not-data-spans-days:bg-transparent",
   "data-selected:inset-ring-2 data-selected:inset-ring-accent",
   "data-selected:focus-visible:inset-ring-5 data-selected:focus-visible:inset-ring-on-accent",
 ].join(" ");
 
-const overflowControl = `${control} w-full overflow-hidden rounded-control border-0 bg-transparent text-accent whitespace-normal`;
+const overflowControl = `${control} w-full overflow-hidden rounded-control border-0 bg-transparent p-1 text-label text-accent whitespace-normal`;
 
 const keyLabel = "col-start-1 row-start-1 data-inactive:invisible";
 
@@ -78,11 +78,9 @@ export function renderMonthGrid<M>(
   const counts = progress === "failed" || progress === "loading" ? undefined : progress;
 
   const header = () =>
-    h.div.class("min-w-0 truncate bg-canvas text-center text-muted").style({
-      fontSize: "0.875em",
-      fontWeight: "650",
-      padding: "0.55em 0.15em",
-    });
+    h.div.class(
+      "min-w-0 truncate bg-canvas px-2xsmall py-2 text-center text-label font-semibold text-muted",
+    );
 
   const grid = CalendarMonthGrid(h, {
     key,
@@ -94,13 +92,11 @@ export function renderMonthGrid<M>(
         .root(
           h.div
             .class(
-              "fd-month-grid w-full min-w-0 gap-y-0 grid-cols-7 overflow-visible scroll-auto rounded-card bg-surface p-0 font-sans text-ink",
+              "fd-month-grid w-full min-w-0 gap-y-0 grid-cols-7 overflow-visible scroll-auto rounded-card bg-surface p-0 font-sans text-body text-ink",
             )
             .style({
               "--fd-calendar-min-target-size": "var(--fd-orchard-target-size)",
               colorScheme: "var(--fd-orchard-color-scheme, light dark)",
-              fontSize: "var(--fd-orchard-text-size)",
-              lineHeight: "1.35",
             }),
         )
         .attr("data-density", density)
@@ -151,11 +147,6 @@ export function renderMonthGrid<M>(
                         dayControl,
                       ),
                     )
-                      .style({
-                        font: "inherit",
-                        fontWeight: "650",
-                        fontVariantNumeric: "tabular-nums",
-                      })
                       .attr(
                         "data-completion-action",
                         progress !== undefined ? "day:" + day : undefined,
@@ -163,35 +154,22 @@ export function renderMonthGrid<M>(
                       .attr("aria-description", description)
                       .children(
                         h.span
-                          .class("fd-month-grid-date-weekday text-muted")
-                          .style({ fontSize: "0.75em" })
+                          .class("fd-month-grid-date-weekday text-label text-muted")
                           .attr("aria-hidden", "true")
                           .children(weekday),
                         h.span.class("fd-month-grid-date grid place-items-center").children(label),
                         (eventCount !== undefined || progress !== undefined) &&
                           h.span
                             .class(
-                              "fd-month-grid-date-count min-w-[1.5em] bg-accent-surface text-accent empty:invisible empty:min-h-[1.2em]",
+                              "fd-month-grid-date-count min-w-[1.5em] rounded-pill bg-accent-surface px-1 text-label text-accent empty:invisible empty:min-h-[1lh]",
                             )
-                            .style({
-                              fontSize: "0.75em",
-                              lineHeight: "1.2",
-                              padding: "0.05em 0.3em",
-                              borderRadius: "1em",
-                            })
                             .attr("aria-hidden", "true")
                             .children(eventCount),
                         progress !== undefined &&
                           h.span
                             .class(
-                              "fd-month-grid-progress min-w-0 max-w-full text-accent proportional-nums wrap-anywhere",
+                              "fd-month-grid-progress min-w-0 max-w-full text-label text-accent proportional-nums wrap-anywhere",
                             )
-                            .style({
-                              paddingBlock: "0.15em",
-                              fontSize: "0.8125em",
-                              fontWeight: "700",
-                              lineHeight: "1.2",
-                            })
                             .attr("aria-hidden", "true")
                             .children(
                               count === undefined
@@ -221,8 +199,7 @@ export function renderMonthGrid<M>(
                           .children(
                             startTime &&
                               h.span
-                                .class("text-muted tabular-nums")
-                                .style({ fontSize: "0.9em" })
+                                .class("text-caption font-normal text-muted tabular-nums")
                                 .children(startTime),
                             h.span
                               .class(
@@ -242,9 +219,7 @@ export function renderMonthGrid<M>(
                               ),
                             continuesAfter &&
                               h.span
-                                .class(
-                                  "fd-month-grid-event-end absolute end-[0.45em] rtl:-scale-x-100",
-                                )
+                                .class("fd-month-grid-event-end absolute end-2 rtl:-scale-x-100")
                                 .attr("aria-hidden", "true")
                                 .children("→"),
                           ),
@@ -271,13 +246,9 @@ export function renderMonthGrid<M>(
     .children(
       progress !== undefined
         ? h.div
-            .class("flex flex-wrap items-center text-accent")
-            .style({
-              gap: "0.25em 0.75em",
-              padding: "0.45em 0.75em",
-              fontSize: "0.875em",
-              fontWeight: "650",
-            })
+            .class(
+              "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-label font-semibold text-accent",
+            )
             .children(
               h.span
                 .class("fd-month-grid-event-key data-loading:grid")
@@ -313,8 +284,7 @@ export function renderMonthGrid<M>(
         : showEventCounts &&
             calendar.occurrences.length > 0 &&
             h.p
-              .class("fd-month-grid-count-key m-0 text-muted")
-              .style({ padding: "0.45em 0.75em", fontSize: "0.875em" })
+              .class("fd-month-grid-count-key m-0 px-3 py-2 text-caption text-muted")
               .children("Events per day"),
       grid,
     );

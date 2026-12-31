@@ -77,7 +77,12 @@ test("uses Orchard wall sizing and preserves continuation geometry in both colou
   const continuation = grid.getByRole("button", { name: /^Coastal road trip, Continues/ });
   const startDay = grid.getByRole("button", { name: /^Friday, April 3, 2026/ });
 
-  await expect(grid).toHaveCSS("font-size", "22px");
+  const daySize = await startDay.evaluate((button) =>
+    parseFloat(getComputedStyle(button).fontSize),
+  );
+
+  expect(daySize).toBeCloseTo(22.84, 1);
+  await expect(first).toHaveCSS("font-weight", "600");
   await expect(grid).toHaveCSS("background-color", "rgb(255, 254, 250)");
   await expect(grid.getByRole("columnheader")).toHaveCount(7);
   await expect(grid.getByRole("rowheader")).toHaveCount(0);

@@ -3,18 +3,8 @@
     box-shadow: none;
   }
 
-  [data-part="overflow-trigger"],
-  [data-part="event"] {
-    font: inherit;
-    font-size: 0.875em;
-    font-weight: 700;
-    padding: 0.2em;
-  }
-
   [data-part="event"] {
     inline-size: calc(100% * var(--fd-calendar-event-span));
-    font-weight: 650;
-    padding-inline: 0.45em;
   }
 
   [data-part="event"][data-spans-days] {
@@ -36,7 +26,7 @@
 
     [data-part="day-number"] {
       place-items: center start;
-      padding: 0 0.2em;
+      padding: 0 var(--fd-ui-spacing);
       border-radius: var(--fd-orchard-control-radius);
     }
 
@@ -63,7 +53,7 @@
 
     [data-part="day-number"]:has(.fd-month-grid-progress) {
       grid-template-columns: max-content minmax(0, 1fr);
-      column-gap: 0.35em;
+      column-gap: calc(2 * var(--fd-ui-spacing));
     }
 
     .fd-month-grid-progress {
@@ -87,13 +77,13 @@
       place-items: center;
       min-inline-size: 0;
       min-block-size: max(3.625rem, var(--fd-calendar-target));
-      padding: 0.25rem 0.0625rem;
+      padding: var(--fd-ui-spacing) 0;
       border-radius: 0;
       text-align: center;
     }
 
     .fd-month-grid-date {
-      min-block-size: 1.4em;
+      min-block-size: 1lh;
     }
 
     [data-today] > .fd-month-grid-date {
@@ -106,7 +96,7 @@
     }
 
     .fd-month-grid-progress {
-      min-block-size: 1.2em;
+      min-block-size: 1lh;
     }
   }
 
@@ -132,7 +122,7 @@
 
   @container fd-month (width < 11em) {
     [data-part="day-cell"]:nth-last-child(n + 4) .fd-month-grid-progress {
-      min-block-size: 2.4em;
+      min-block-size: 2lh;
     }
   }
 }
@@ -157,7 +147,7 @@
   }
 
   .fd-month-grid-event-key > span {
-    padding: 0.05em 0.45em;
+    padding-inline: calc(2 * var(--fd-ui-spacing));
     border-radius: 1em;
     background: var(--fd-orchard-accent-surface);
   }

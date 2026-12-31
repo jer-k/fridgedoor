@@ -18,6 +18,11 @@ when the time, location and order of the day’s events matter most.
 
 ## Anatomy and spacing
 
+Use body text for dates and semibold labels for weekdays, counts and event
+titles. Times use the regular caption weight. Give event rows two spacing
+units on each side and one above and below. Keep the calendar and pager
+on the same text scale for their container queries.
+
 Keep seven dates in each week. The responsive schedule adapts to the
 space inside the calendar and the size of its text.
 
