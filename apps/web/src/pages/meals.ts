@@ -1,6 +1,6 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
-import { readWaiting } from "#queries/retry-failed-read";
-import { RecipePage, RecipeReturn } from "../meals/recipe-page.ts";
+import { readWaiting } from "#api/queries/retry-failed-read";
+import { RecipePage, RecipeReturn } from "#meals/components/recipe-page";
 import { Row } from "#components/ui/row";
 import { chevronLeft } from "#components/ui/icons/chevron-left";
 import { ellipsis } from "#components/ui/icons/ellipsis";
@@ -12,12 +12,15 @@ import { Skeleton } from "#components/ui/skeleton";
 import { HiddenText } from "#components/ui/hidden-text";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
-import { presentRead, shownReadValue } from "#domain/read-outage";
+import { presentRead, shownReadValue } from "#domain/api/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Meal, type DinnerDay } from "@fridgedoor/domain/dinners";
-import { GetDinnerDay, GetMeal, ListDinnerDays, ListMeals } from "#queries/dinners";
+import { GetDinnerDay } from "#meals/queries/get-dinner-day";
+import { GetMeal } from "#meals/queries/get-meal";
+import { ListDinnerDays } from "#meals/queries/list-dinner-days";
+import { ListMeals } from "#meals/queries/list-meals";
 import { DateNavigator } from "#components/date-navigator";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
@@ -26,16 +29,16 @@ import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { visibleCalendarClock } from "../components/calendar-clock.ts";
-import { calendarDateLabel, calendarPeriodLabel } from "#domain/day-range";
+import { visibleCalendarClock } from "#components/calendar-clock";
+import { calendarDateLabel, calendarPeriodLabel } from "#domain/calendars/day-range";
 import {
   RecipeEdit,
   editRecipe,
   rebaseRecipe,
   recipeHasChanges,
   validateRecipe,
-} from "#domain/recipe-draft";
-import { IngredientReview } from "../meals/ingredient-review.ts";
+} from "#domain/meals/recipe-draft";
+import { IngredientReview } from "#meals/components/ingredient-review";
 import {
   DinnerIngredientReview,
   MealDraft,
@@ -48,7 +51,7 @@ import {
   draftDinner,
   draftMeal,
   writeDraft,
-} from "../meals/meal-draft.ts";
+} from "#meals/components/meal-draft";
 import {
   DinnerConflictPanel,
   DinnerName,
@@ -56,13 +59,13 @@ import {
   MealPanel,
   MealWriteFailure,
   RecipeConflictPanel,
-} from "../meals/meal-editor.ts";
+} from "#meals/components/meal-editor";
 import {
   AddCookingStep,
   cookingStepInput,
   focusInvalidRecipeField,
   moveCookingStepButton,
-} from "../meals/recipe-fields.ts";
+} from "#meals/components/recipe-fields";
 import {
   KeepLibraryPosition,
   RecipeLibrary,
@@ -72,13 +75,13 @@ import {
   mealLibraryTriggerId,
   recipeEditorTriggerId,
   searchRecipes,
-} from "../meals/recipe-library.ts";
-import { WeeklyGroceries } from "../meals/weekly-groceries.ts";
-import { AppRoute, MealsRoute } from "../routes.ts";
-import { MealsApi } from "../services/api.ts";
-import { HouseholdChanges } from "../services/household-changes.ts";
-import "../meals/meals.css";
-import "../meals/recipes.css";
+} from "#meals/components/recipe-library";
+import { WeeklyGroceries } from "#meals/components/weekly-groceries";
+import { AppRoute, MealsRoute } from "#routes";
+import { MealsApi } from "#api/services/api";
+import { HouseholdChanges } from "#household-changes/services/household-changes";
+import "../meals/components/meals.css";
+import "../meals/components/recipes.css";
 
 export class RefreshMeals extends Command.Service<RefreshMeals>()("dinners/RefreshMeals", {
   invalidates: () => [ListDinnerDays, GetDinnerDay, ListMeals, GetMeal],

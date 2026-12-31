@@ -25,12 +25,12 @@ const covered = [
   "apps/server/src/members/store.ts",
   "apps/server/src/allowances/removal.ts",
   "packages/domain/src/members.ts",
-  "apps/web/src/household/household-settings.ts",
+  "apps/web/src/household/components/household-settings.ts",
   "apps/server/src/household-time-zone/api.ts",
   "apps/server/src/household-time-zone/store.ts",
   "packages/domain/src/household-time-zone.ts",
-  "apps/web/src/household/household-time-zone-scope.ts",
-  "apps/web/src/household/household-time-zone-settings.ts",
+  "apps/web/src/household/components/household-time-zone-scope.ts",
+  "apps/web/src/household/components/household-time-zone-settings.ts",
   "docs/household-time-zone.md",
 ];
 

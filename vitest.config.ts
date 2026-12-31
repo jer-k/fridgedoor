@@ -38,7 +38,10 @@ const modelTests = {
     "test/rewards/rewards.test.ts",
     "test/tasks/task-completions.test.ts",
   ],
-  "apps/web": ["test/**/*{.model,-model}.test.ts", "test/shell/wall-idle-return.test.ts"],
+  "apps/web": [
+    "test/**/*{.model,-model}.test.ts",
+    "test/components/app-shell/wall-idle-return.test.ts",
+  ],
   "packages/components": ["test/carousel-rotation.test.ts"],
 };
 

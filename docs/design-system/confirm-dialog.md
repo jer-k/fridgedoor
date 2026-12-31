@@ -4,7 +4,7 @@ Ask one question before someone makes a change that’s hard to undo.
 
 ## When to use
 
-Before [removing a household member](../../apps/web/src/household/household-settings.ts),
+Before [removing a household member](../../apps/web/src/household/components/household-settings.ts),
 name the person and explain what happens to their tasks. For unsaved edits,
 use [Discard Question](discard-question.md)
 so **Keep editing** takes people back to their draft.

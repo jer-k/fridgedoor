@@ -2,7 +2,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { FirstRunNoDeps } from "../../src/components/first-run.ts";
+import { FirstRunNoDeps } from "#components/first-run";
 
 it.effect("links empty households directly to member setup", () =>
   Effect.gen(function* () {

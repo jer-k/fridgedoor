@@ -4,8 +4,8 @@ Type a calendar date or pick a day from a month.
 
 ## When to use
 
-Use Date Input for a [chore’s due date](../../apps/web/src/tasks/task-editor.ts)
-or a [countdown](../../apps/web/src/countdowns/countdown-settings.ts).
+Use Date Input for a [chore’s due date](../../apps/web/src/tasks/components/task-editor.ts)
+or a [countdown](../../apps/web/src/countdowns/components/countdown-settings.ts).
 Typing is convenient for a date someone knows. The calendar helps when
 they want to see which day falls on a weekend.
 

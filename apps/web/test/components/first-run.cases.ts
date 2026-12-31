@@ -1,5 +1,5 @@
 import { Case } from "effect/ui/testing";
-import { FirstRunNoDeps } from "../../src/components/first-run.ts";
+import { FirstRunNoDeps } from "#components/first-run";
 
 export const FirstRunCases = Case.make(FirstRunNoDeps, {
   "empty-household": { props: { settingsHref: "/settings" } },

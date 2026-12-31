@@ -1,9 +1,9 @@
-import { ZoneReview } from "#domain/zone-review";
+import { ZoneReview } from "#domain/household/zone-review";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
-import { AppRoute } from "../routes.ts";
-import { TaskBoard } from "../tasks/task-board.ts";
+import { AppRoute } from "#routes";
+import { TaskBoard } from "#tasks/components/task-board";
 
 const TasksPageMessage = UiSchema.TaggedEnum({
   RequestedViewTaskBoard: { viewId: Schema.optional(Schema.String) },

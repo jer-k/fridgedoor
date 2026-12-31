@@ -8,8 +8,8 @@ Use Agenda when someone needs to scan upcoming plans, compare events across days
 day or event for details. Try **Two-day timetable** to follow an overnight event from one day
 into the next, then select either a date or an event.
 
-[Calendar](../../apps/web/src/calendar/day-agenda.ts) uses the timetable to align start and end
-times across rows. [Today](../../apps/web/src/today/today-dashboard.ts) uses **Embedded**
+[Calendar](../../apps/web/src/calendars/components/day-agenda.ts) uses the timetable to align start and end
+times across rows. [Today](../../apps/web/src/today/components/today-dashboard.ts) uses **Embedded**
 inside its **On the calendar** card so the list shares the card’s border and padding.
 
 ## When to avoid

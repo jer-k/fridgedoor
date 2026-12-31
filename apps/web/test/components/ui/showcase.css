@@ -2,6 +2,7 @@
 
 @source "./**/*.{cases,stories}.ts";
 @source "../*.{cases,stories}.ts";
+@source "../../*/components/*.{cases,stories}.ts";
 @source "./piece-fixtures.ts";
 @source "./showcase.ts";
 

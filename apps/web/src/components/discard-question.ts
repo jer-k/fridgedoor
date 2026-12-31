@@ -1,4 +1,4 @@
-import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import { ConfirmDialog } from "./ui/confirm-dialog.ts";
 import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";

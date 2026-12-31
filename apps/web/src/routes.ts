@@ -4,7 +4,7 @@ import { MealId } from "@fridgedoor/domain/dinners";
 import { Id } from "@fridgedoor/domain/shared";
 import { DisplayDensity } from "@fridgedoor/domain/displays";
 import { ListId } from "@fridgedoor/domain/lists";
-import { CalendarDate } from "#domain/day-range";
+import { CalendarDate } from "#domain/calendars/day-range";
 
 const tasksSearch = {
   view: Schema.optional(Schema.String),

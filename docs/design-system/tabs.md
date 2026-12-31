@@ -4,7 +4,7 @@ Open one of several related panels on the same page.
 
 ## When to use
 
-In [Tasks](../../apps/web/src/tasks/task-board.ts), **Board** shows the
+In [Tasks](../../apps/web/src/tasks/components/task-board.ts), **Board** shows the
 household’s work and **My routine** shows one person’s routine. Each
 panel has its own content and actions. Try **Playground** and switch
 between the two.

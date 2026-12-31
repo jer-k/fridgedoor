@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Story } from "effect/ui/testing";
-import { FirstRunNoDeps } from "../../src/components/first-run.ts";
+import { FirstRunNoDeps } from "#components/first-run";
 
 it.effect("takes its Settings destination from the parent", () =>
   Effect.gen(function* () {

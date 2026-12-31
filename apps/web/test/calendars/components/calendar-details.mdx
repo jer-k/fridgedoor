@@ -1,0 +1,9 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./calendar-details.stories";
+import source from "../../../../../docs/design-system/calendar-details.md?raw";
+import Guide from "../../components/ui/docs/guide.mdx";
+import { spec } from "../../components/ui/docs/spec";
+
+<Meta of={Stories} name="Guide" />
+
+<Guide page={spec(source)} story={Stories.CalendarDetails} control="preset" />

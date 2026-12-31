@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { storybookStage } from "../src/storybook-stage.ts";
+import { storybookStage } from "#storybook-stage";
 
 describe("storybookStage", () => {
   it("enables the stable workers.dev URL and Preview URLs on main", () => {

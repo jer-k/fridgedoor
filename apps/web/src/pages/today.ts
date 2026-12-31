@@ -3,22 +3,26 @@ import { Button } from "#components/ui/button";
 import { refreshCw } from "#components/ui/icons/refresh-cw";
 import { Row } from "#components/ui/row";
 import { Text } from "#components/ui/text";
-import { readWaiting } from "#queries/retry-failed-read";
-import { ZoneReview } from "#domain/zone-review";
-import { GetTodayLayout } from "#queries/get-today-layout";
+import { readWaiting } from "#api/queries/retry-failed-read";
+import { ZoneReview } from "#domain/household/zone-review";
+import { GetTodayLayout } from "#displays/queries/get-today-layout";
 import type { TodayLayout } from "@fridgedoor/domain/displays";
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { TodayAnnouncements } from "../announcements/today-announcements.ts";
-import { DisplayClient, DisplayReadFailed, readDisplayId } from "../display/display-preferences.ts";
-import { TodayLayoutEditor } from "../display/today-layout-editor.ts";
-import { KitchenTimers } from "../kitchen-timers/kitchen-timers.ts";
-import { RewardsProgress } from "../rewards/rewards-progress.ts";
-import { AppRoute } from "../routes.ts";
-import { TodayDashboard, TodayFilterEvents } from "../today/today-dashboard.ts";
+import { TodayAnnouncements } from "#announcements/components/today-announcements";
+import {
+  DisplayClient,
+  DisplayReadFailed,
+  readDisplayId,
+} from "#displays/services/display-preferences";
+import { TodayLayoutEditor } from "#displays/components/today-layout-editor";
+import { KitchenTimers } from "#kitchen-timers/components/kitchen-timers";
+import { RewardsProgress } from "#rewards/components/rewards-progress";
+import { AppRoute } from "#routes";
+import { TodayDashboard, TodayFilterEvents } from "#today/components/today-dashboard";
 
 const TodayRoute = AppRoute.subset(["Today"]);
 

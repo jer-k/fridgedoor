@@ -6,7 +6,7 @@ import {
 } from "@fridgedoor/storybook-effect-ui";
 import { Schema } from "effect";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
+import { compactCalendarMedia } from "#calendars/components/time-views";
 import { Heading } from "#components/ui/heading";
 import { OrchardTimeGridCases, TimeGridExample, timeGridExampleProps } from "./time-grid.cases.ts";
 

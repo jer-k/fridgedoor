@@ -26,13 +26,17 @@ const covered = [
   "apps/server/src/lists/store.ts",
   "apps/server/src/migrations/lists.ts",
   "apps/server/src/migrations/list-aisles.ts",
-  "apps/web/src/lists/shared-list-panel.ts",
-  "apps/web/src/lists/shopping-aisles.ts",
-  "apps/web/src/lists/list-templates-dialog.ts",
-  "apps/web/src/lists/list-items.ts",
+  "apps/web/src/lists/components/shared-list-panel.ts",
+  "apps/web/src/lists/components/shopping-aisles.ts",
+  "apps/web/src/lists/components/list-templates-dialog.ts",
+  "apps/web/src/lists/components/list-items.ts",
   "apps/web/src/pages/lists.ts",
-  "apps/web/src/queries/lists.ts",
-  "apps/web/src/queries/list-templates.ts",
+  "apps/web/src/lists/queries/lists-read-failed.ts",
+  "apps/web/src/lists/queries/list-shared-lists.ts",
+  "apps/web/src/lists/queries/get-shared-list.ts",
+  "apps/web/src/lists/queries/get-grouped-list.ts",
+  "apps/web/src/lists/queries/list-templates.ts",
+  "apps/web/src/lists/queries/get-list-template.ts",
 ];
 
 export function listsFingerprint() {

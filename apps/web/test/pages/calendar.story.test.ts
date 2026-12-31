@@ -3,10 +3,10 @@ import { StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Story } from "effect/ui/testing";
-import { scheduleTarget } from "../../src/calendar/schedule-change.ts";
-import { seriesOccurrence } from "../../src/calendar/series-edit-validator.ts";
-import { CalendarPageNoDeps, PageMessage as Message } from "../../src/pages/calendar.ts";
-import { AppRoute } from "../../src/routes.ts";
+import { scheduleTarget } from "#domain/calendars/schedule-change";
+import { seriesOccurrence } from "#domain/calendars/series-edit-validator";
+import { CalendarPageNoDeps, PageMessage as Message } from "#pages/calendar";
+import { AppRoute } from "#routes";
 
 const zone = "America/New_York";
 

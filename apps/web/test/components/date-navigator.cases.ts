@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { DateNavigator } from "../../src/components/date-navigator.ts";
+import { DateNavigator } from "#components/date-navigator";
 import { Button } from "#components/ui/button";
 import { Dialog } from "#components/ui/dialog";
 import { calendar as calendarIcon } from "#components/ui/icons/calendar";

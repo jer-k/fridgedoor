@@ -4,8 +4,8 @@ Move one day, week or month at a time while keeping the same calendar view.
 
 ## When to use
 
-Use Calendar Pager around a [month grid](../../apps/web/src/calendar/month-view.ts)
-or a [day or week grid](../../apps/web/src/calendar/time-views.ts). Pair swiping
+Use Calendar Pager around a [month grid](../../apps/web/src/calendars/components/month-view.ts)
+or a [day or week grid](../../apps/web/src/calendars/components/time-views.ts). Pair swiping
 with the visible buttons in [Date Navigator](date-navigator.md). Someone
 checking next week’s plans should be able to get there without knowing a
 gesture.

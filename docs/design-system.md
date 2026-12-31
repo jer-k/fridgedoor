@@ -144,7 +144,7 @@ runs from 2px to 48px. Use the component defaults for these common pairs.
   padding and 8px gap keep the same border and corners. On a wall, both
   Card variants use the wall spacing.
 - Inside a group, use space first. For shared columns, follow the
-  [dinner plan](../apps/web/src/meals/meals.css) and use a single
+  [dinner plan](../apps/web/src/meals/components/meals.css) and use a single
   `--fd-orchard-line` divider between rows. Keep dividers inside the inset.
 - Use `--fd-orchard-control-border` for control boundaries. Reserve the same
   space in selected, unselected and error states so content stays still.

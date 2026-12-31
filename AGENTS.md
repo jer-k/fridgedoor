@@ -50,14 +50,17 @@ apps/mcp          Household MCP server and separate Cloudflare Worker
   Name a Store `<Area>Store` and a service `<Area>Service`, with the key
   `@fridgedoor/server/<Name>`. Name any other service for what it provides,
   as with `WeatherProvider`, `SyncScheduler` and `HouseholdChanges`.
-- In `apps/web`, follow Effect UI's "Organizing an Effect UI app" guide:
-  `domain/` for pure schemas and functions (imported as `#domain/*`),
-  `queries/`, `components/`, `pages/` mirroring URLs, and feature folders
-  holding their own services and components. Shared `components/` import no
-  feature. `shell/` composes features for every page. Commands live in the
-  file of the component that runs them. Reach the server through the
-  per-area clients in `services/api.ts`, such as `TasksApi`, never one
-  client for the whole API.
+- In `apps/web`, follow [Effect UI's project structure](https://github.com/Effect-TS/effect/blob/f8fee5fe53be8a6f483206962528f65addfd37ec/ai-docs/src/90_ui/02_composition/70_project-structure.ts)
+  for ownership and layout, with two local conventions. Keep reusable UI in
+  `src/components/` and the protected Orchard library in `src/components/ui/`.
+  Mirror source paths in `test/` for tests, stories, cases and fixtures.
+  See [Web architecture](docs/web-architecture.md) for examples.
+  This supersedes the older layout in the installed guide.
+  Keep using the installed Effect sources for runtime APIs.
+  Put each slice directly under `src/`, its types in `domain/<slice>/`,
+  and each query with the slice that owns its result. Pages mirror routes.
+  Keep Commands with their components and dependencies free of file cycles.
+  Reach the server through per-area clients such as `TasksApi`.
 
 ## Commands
 

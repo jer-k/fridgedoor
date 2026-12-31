@@ -6,15 +6,15 @@ import { defineConfig } from "oxlint";
  * the list only shrinks.
  */
 export const rawControlFiles = [
-  "apps/web/src/calendar/people-view.ts",
+  "apps/web/src/calendars/components/people-view.ts",
   "apps/web/src/components/agenda.ts",
   "apps/web/src/components/mini-month.ts",
   "apps/web/src/components/month-grid.ts",
   "apps/web/src/components/time-grid.ts",
-  "apps/web/src/display/appearance-settings.ts",
+  "apps/web/src/displays/components/appearance-settings.ts",
   "apps/web/src/pages/calendar.ts",
-  "apps/web/src/shell/app-shell.ts",
-  "apps/web/src/tasks/task-board.ts",
+  "apps/web/src/components/app-shell/app-shell.ts",
+  "apps/web/src/tasks/components/task-board.ts",
 ];
 
 /**
@@ -33,8 +33,8 @@ export const dialogFooterFiles: Array<string> = [];
 
 /** Remove each exception as its editor moves to a dedicated page. */
 export const sheetEditorFiles = [
-  "apps/web/src/tasks/task-editor.ts",
-  "apps/web/src/calendar/event-editor.ts",
+  "apps/web/src/tasks/components/task-editor.ts",
+  "apps/web/src/calendars/components/event-editor.ts",
 ];
 
 export default defineConfig({
@@ -131,8 +131,8 @@ export default defineConfig({
     },
     {
       files: [
-        "apps/web/src/calendar/series-edit-validator.ts",
-        "apps/web/test/calendar/event-draft.test.ts",
+        "apps/web/src/domain/calendars/series-edit-validator.ts",
+        "apps/web/test/domain/calendars/event-draft.test.ts",
         "apps/web/test/recipes/draggable-week.cases.ts",
       ],
       rules: {

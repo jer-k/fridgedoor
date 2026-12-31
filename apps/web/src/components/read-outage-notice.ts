@@ -3,7 +3,7 @@ import {
   outageForReads,
   readOutageText,
   type ReadOutage,
-} from "#domain/read-outage";
+} from "#domain/api/read-outage";
 import { Schema } from "effect";
 import type { AsyncResult } from "effect/reactivity";
 import { Html } from "effect/ui/html";

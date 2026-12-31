@@ -161,11 +161,12 @@ skill=.agents/skills/verify-wall-idle-return/SKILL.md
 record=$(git show "HEAD:$skill" | rg '^\*\*Covered fingerprint:\*\* `sha256:[0-9a-f]{64}`$')
 reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 [ -n "$reviewed" ] && git diff "$reviewed" -- \
-  apps/web/src/shell/{wall-idle-return,app-shell}.ts \
-  apps/web/src/domain/night-schedule.ts \
-  apps/web/src/display/{demo-screensaver,wall-idle-preference,display-preferences}.ts \
+  apps/web/src/components/app-shell/{wall-idle-return,app-shell}.ts \
+  apps/web/src/domain/displays/night-schedule.ts \
+  apps/web/src/displays/components/demo-screensaver.ts \
+  apps/web/src/displays/services/{wall-idle-preference,display-preferences}.ts \
   apps/web/src/components/wall-night-clock.ts \
-  apps/web/src/kitchen-timers/finished-timers.ts packages/components/src/idle-detector.ts
+  apps/web/src/kitchen-timers/components/finished-timers.ts packages/components/src/idle-detector.ts
 ```
 
 ## Update the model for an intended change
@@ -241,9 +242,9 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 | `WokeDisplay`                                                                                 | `IdleDetector.ObservedActivity`, the clock wake button and key subscription, or `CaptureScreensaverKeys` and `CaptureScreensaverWake`. `update.WokeDisplay` clears the cover and interrupts a check.                                                      |
 | `Shown`, `WatchAvailability`, `WatchNightWindow`, `WatchWakeKeys`, `WatchTimers`, `TrackIdle` | `WallIdleReturnNoDeps.subscriptions` and `parts`, `AppShell` overlay and guard rendering, `FinishedTimers` guard output and `IdleDetector` subscriptions.                                                                                                 |
 | `Poll`, reminder wake and re-dim                                                              | `ReminderCenter` checks each fresh wake-only response. `WallIdleReturnNoDeps.update.WokeForReminder` clears the current cover and starts a fresh idle interval.                                                                                           |
-| Trace conversion                                                                              | `wallIdleTrace` in `apps/web/test/shell/wall-idle-return-trace.ts`                                                                                                                                                                                        |
+| Trace conversion                                                                              | `wallIdleTrace` in `apps/web/test/components/app-shell/wall-idle-return-trace.ts`                                                                                                                                                                         |
 
-Covered paths are listed in `apps/web/test/shell/wall-idle-return-spec.ts`.
+Covered paths are listed in `apps/web/test/components/app-shell/wall-idle-return-spec.ts`.
 
 To record a new fingerprint, confirm each action against the changed code,
 then run the tests. The fingerprint test must be the only failure. Replace
@@ -251,4 +252,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:ad35dfcbf1aa2f545db8c2f485f3e42bb5be9d3d79af3933bdd10f3a42c98659`
+**Covered fingerprint:** `sha256:fa770d6052c6ca31822f5a7dbc9194cce72295d9ea8d1f89dad6d6fbcf214dd3`

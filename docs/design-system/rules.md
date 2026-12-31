@@ -43,13 +43,13 @@ enough space to avoid ambiguous taps.
   is 44px tall with a 56px hit area. Rows need 12px between them for the two
   6px extensions. A [segmented option](../../apps/web/src/components/ui/segmented-control.ts)
   insets the highlight by 2px above and below at standard density.
-- **Seven columns compound the cost.** [Mini Month](../../apps/web/src/components/mini-month.css),
+- **Seven columns compound the cost.** [Mini Month](../../apps/web/src/components/mini-month.ts),
   [navigation and task titles](../../apps/web/src/styles.css) use the shared
   `--fd-orchard-target-size`. At standard density seven 44px days and two
   borders take 310px of a 320px screen before outside margins. Check taps
   at both edges after changing the [target size](../../apps/web/src/components/orchard.css).
 - **Wrapping may add a whole row.** The [Row](../../apps/web/src/components/ui/row.ts)
-  growing slot starts at 28 spacing units. [Grid](../../apps/web/src/components/ui/grid.css)
+  growing slot starts at 28 spacing units. [Grid](../../apps/web/src/components/ui/grid.ts)
   uses 28, 44 or 104 units as column thresholds. Those are 112, 176 and
   416px at either reading distance. A segmented
   control groups four or more choices into halves so that a narrow layout

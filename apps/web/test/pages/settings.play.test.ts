@@ -5,7 +5,7 @@ import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } fr
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { SettingsPage } from "../../src/pages/settings.ts";
+import { SettingsPage } from "#pages/settings";
 
 const displayId = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
 

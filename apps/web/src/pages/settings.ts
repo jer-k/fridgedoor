@@ -1,13 +1,13 @@
-import { WallSettings } from "../photos/wall-settings.ts";
-import { AllowanceSettings } from "../allowances/allowance-settings.ts";
-import { RewardsSettings } from "../household/rewards-settings.ts";
-import { GetAdminAccess } from "#queries/get-admin-access";
-import { GetHealth } from "#queries/get-health";
-import { ListCalendars } from "#queries/calendar";
-import { ListIcsFeedAliases } from "#queries/list-ics-feed-aliases";
-import { GetReminderSettings } from "#queries/get-reminder-settings";
-import { ListMembers } from "#queries/list-members";
-import { GetWeatherSettings } from "#queries/weather";
+import { WallSettings } from "#photos/components/wall-settings";
+import { AllowanceSettings } from "#allowances/components/allowance-settings";
+import { RewardsSettings } from "#rewards/components/rewards-settings";
+import { GetAdminAccess } from "#admin/queries/get-admin-access";
+import { GetHealth } from "#api/queries/get-health";
+import { ListCalendars } from "#calendars/queries/list-calendars";
+import { ListIcsFeedAliases } from "#calendars/queries/list-ics-feed-aliases";
+import { GetReminderSettings } from "#reminders/queries/get-reminder-settings";
+import { ListMembers } from "#members/queries/list-members";
+import { GetWeatherSettings } from "#weather/queries/get-weather-settings";
 import {
   defaultDisplayAppearance,
   DisplayColorScheme,
@@ -19,28 +19,28 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Head, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
-import { Button } from "../components/ui/button.ts";
-import { Card } from "../components/ui/card.ts";
-import { PageHeader } from "../components/ui/page-header.ts";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { PageHeader } from "#components/ui/page-header";
 import { Row } from "#components/ui/row";
 import { Section } from "#components/ui/section";
 import { Stack } from "#components/ui/stack";
 import { Text } from "#components/ui/text";
-import { Skeleton } from "../components/ui/skeleton.ts";
-import { AppearanceSettings } from "../display/appearance-settings.ts";
-import { DisplaySettings } from "../display/display-settings.ts";
-import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
-import { PairingSettings } from "../display/pairing-settings.ts";
-import { PrivatePhotoSettings } from "../display/private-photo-settings.ts";
-import { ScreensaverSettings } from "../display/screensaver-settings.ts";
-import { CalendarSettings } from "../calendar/calendar-settings.ts";
-import { CountdownSettings } from "../countdowns/countdown-settings.ts";
-import { HouseholdTimeZoneSettings } from "../household/household-time-zone-settings.ts";
-import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.ts";
-import { HouseholdSettings } from "../household/household-settings.ts";
-import { RecognitionSettings } from "../household/recognition-settings.ts";
-import { ReminderSettings } from "../reminders/reminder-settings.ts";
-import { AppRoute } from "../routes.ts";
+import { Skeleton } from "#components/ui/skeleton";
+import { AppearanceSettings } from "#displays/components/appearance-settings";
+import { DisplaySettings } from "#displays/components/display-settings";
+import { NightScheduleSettings } from "#displays/components/night-schedule-settings";
+import { PairingSettings } from "#displays/components/pairing-settings";
+import { PrivatePhotoSettings } from "#displays/components/private-photo-settings";
+import { ScreensaverSettings } from "#displays/components/screensaver-settings";
+import { CalendarSettings } from "#calendars/components/calendar-settings";
+import { CountdownSettings } from "#countdowns/components/countdown-settings";
+import { HouseholdTimeZoneSettings } from "#household/components/household-time-zone-settings";
+import { HouseholdTimeZoneState } from "#household/components/household-time-zone-scope";
+import { HouseholdSettings } from "#household/components/household-settings";
+import { RecognitionSettings } from "#tasks/components/recognition-settings";
+import { ReminderSettings } from "#reminders/components/reminder-settings";
+import { AppRoute } from "#routes";
 import {
   AdminApi,
   CalendarApi,
@@ -49,8 +49,8 @@ import {
   RemindersApi,
   SystemApi,
   WeatherApi,
-} from "../services/api.ts";
-import { WeatherSettings } from "../weather/weather-settings.ts";
+} from "#api/services/api";
+import { WeatherSettings } from "#weather/components/weather-settings";
 import "./settings.css";
 
 /**

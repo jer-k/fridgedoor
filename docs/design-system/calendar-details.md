@@ -5,7 +5,7 @@ Open one event or one day’s schedule without losing the current place in the c
 ## When to use
 
 Use Calendar Details when someone selects a date or event in [Agenda](agenda.md),
-a calendar grid or [Today](../../apps/web/src/today/today-dashboard.ts).
+a calendar grid or [Today](../../apps/web/src/today/components/today-dashboard.ts).
 Try **Populated day** to see how a household can check what’s on for the day,
 then open an event to find its time, location and owner.
 
@@ -29,7 +29,7 @@ below it without extra padding or a second border.
   name alongside the avatar and show the calendar name when available.
 - **Day.** Use **Day summary** when the page already lists the events, as
   Today does. Include selectable rows when someone needs to choose an
-  event, as in the [time grid](../../apps/web/src/calendar/time-views.ts).
+  event, as in the [time grid](../../apps/web/src/calendars/components/time-views.ts).
   A pending or failed read needs a status or retry action. Show “No events scheduled.”
   only after the day has loaded.
 - **Actions.** Offer **Close** on its own for read-only details. Add
@@ -45,4 +45,4 @@ In **Travel time**, change the minutes and press **Close**. Ask before
 discarding unsaved changes. **Keep editing** returns to the same details
 with the draft intact.
 
-[Implementation](../../apps/web/src/components/calendar-details.ts) · [Cases](../../apps/web/test/components/calendar-details.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/calendars/components/calendar-details.ts) · [Cases](../../apps/web/test/calendars/components/calendar-details.cases.ts) · [Foundations](foundations.md)

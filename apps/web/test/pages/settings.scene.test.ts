@@ -4,8 +4,8 @@ import { expect, it } from "@effect/vitest";
 import { Health } from "@fridgedoor/domain/health";
 import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect } from "effect";
-import { PairingSettings } from "../../src/display/pairing-settings.ts";
-import { SettingsPageNoDeps } from "../../src/pages/settings.ts";
+import { PairingSettings } from "#displays/components/pairing-settings";
+import { SettingsPageNoDeps } from "#pages/settings";
 
 const props = {
   timeZone: "UTC",

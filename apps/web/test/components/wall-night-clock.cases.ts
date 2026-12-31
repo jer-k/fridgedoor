@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "#components/ui/button";
-import { FinishedTimerCount, WallNightClock } from "../../src/components/wall-night-clock.ts";
+import { FinishedTimerCount, WallNightClock } from "#components/wall-night-clock";
 
 const Message = UiSchema.TaggedEnum({ WokeDisplay: {}, ClickedShowClock: {} });
 

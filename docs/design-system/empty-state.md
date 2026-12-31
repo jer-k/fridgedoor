@@ -27,7 +27,7 @@ or the available width, whichever is smaller.
 
 ## Variants and states
 
-- **Title only** works for a quiet day in the [people view](../../apps/web/src/calendar/people-view.ts).
+- **Title only** works for a quiet day in the [people view](../../apps/web/src/calendars/components/people-view.ts).
 - **With action** helps someone add the first item or clear a filter.
   If the page already offers the same action, keep it in one place.
 - **In a card** uses the existing [Card](card.md) surface. Keep its heading

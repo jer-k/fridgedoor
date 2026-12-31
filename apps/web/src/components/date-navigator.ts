@@ -1,11 +1,11 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { Button } from "#components/ui/button";
-import { Card } from "#components/ui/card";
-import { Heading } from "#components/ui/heading";
-import { chevronLeft } from "#components/ui/icons/chevron-left";
-import { chevronRight } from "#components/ui/icons/chevron-right";
-import { Row } from "#components/ui/row";
+import { Button } from "./ui/button.ts";
+import { Card } from "./ui/card.ts";
+import { Heading } from "./ui/heading.ts";
+import { chevronLeft } from "./ui/icons/chevron-left.ts";
+import { chevronRight } from "./ui/icons/chevron-right.ts";
+import { Row } from "./ui/row.ts";
 
 export interface DateNavigatorOptions<M, Action> {
   readonly label: string;

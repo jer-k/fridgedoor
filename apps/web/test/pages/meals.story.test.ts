@@ -1,14 +1,14 @@
-import { RecipeEdit } from "#domain/recipe-draft";
+import { RecipeEdit } from "#domain/meals/recipe-draft";
 import { expect, it } from "@effect/vitest";
 import type { DinnerDay } from "@fridgedoor/domain/dinners";
 import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
-import { MealWrite, MealsMessage as Message, dinnerWeek } from "../../src/meals/meal-draft.ts";
-import { MealsPageNoDeps, SaveDinnerWrite } from "../../src/pages/meals.ts";
-import { DinnerReadFailed } from "../../src/queries/dinners.ts";
-import { AppRoute } from "../../src/routes.ts";
-import { beanTacos, updatedBeanTacos } from "../meals/recipes.cases.ts";
+import { MealWrite, MealsMessage as Message, dinnerWeek } from "#meals/components/meal-draft";
+import { MealsPageNoDeps, SaveDinnerWrite } from "#pages/meals";
+import { DinnerReadFailed } from "#meals/queries/dinner-read-failed";
+import { AppRoute } from "#routes";
+import { beanTacos, updatedBeanTacos } from "../meals/components/recipes.cases.ts";
 
 const date = "2026-11-01";
 

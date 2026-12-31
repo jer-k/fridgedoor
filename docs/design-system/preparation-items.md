@@ -45,4 +45,4 @@ checkbox and press Space. Each **Unlink** button includes the chore and
 assignee in its accessible name. Today announces the dialog title on
 open and returns focus to the progress button on close.
 
-[Implementation](../../apps/web/src/components/preparation-items.ts) · [Cases](../../apps/web/test/components/preparation-items.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/calendars/components/preparation-items.ts) · [Cases](../../apps/web/test/calendars/components/preparation-items.cases.ts) · [Foundations](foundations.md)

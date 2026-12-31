@@ -3,12 +3,12 @@ import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { TrackMenuRoot } from "../../src/components/ui/menu.ts";
-import { RevealTab } from "../../src/components/ui/tabs.ts";
-import { SharedListPanel, SharedListPanelEvent } from "../../src/lists/shared-list-panel.ts";
-import { ListsPageNoDeps } from "../../src/pages/lists.ts";
-import { ListsReadFailed } from "../../src/queries/lists.ts";
-import { AppRoute } from "../../src/routes.ts";
+import { TrackMenuRoot } from "#components/ui/menu";
+import { RevealTab } from "#components/ui/tabs";
+import { SharedListPanel, SharedListPanelEvent } from "#lists/components/shared-list-panel";
+import { ListsPageNoDeps } from "#pages/lists";
+import { ListsReadFailed } from "#lists/queries/lists-read-failed";
+import { AppRoute } from "#routes";
 
 it.effect(
   "keeps the initial list active after a remote insert and lets an explicit link take priority",

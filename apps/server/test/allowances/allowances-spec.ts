@@ -41,9 +41,12 @@ export const coveredFiles = [
   "apps/server/src/members/store.ts",
   "apps/server/src/tasks/recognition.ts",
   "apps/server/src/tasks/store.ts",
-  "apps/web/src/allowances/allowance-settings.ts",
-  "apps/web/src/domain/allowance-amount.ts",
-  "apps/web/src/queries/allowances.ts",
+  "apps/web/src/allowances/components/allowance-settings.ts",
+  "apps/web/src/domain/allowances/allowance-amount.ts",
+  "apps/web/src/allowances/queries/allowance-read.ts",
+  "apps/web/src/allowances/queries/list-allowances.ts",
+  "apps/web/src/allowances/queries/review-allowances.ts",
+  "apps/web/src/allowances/queries/allowance-history.ts",
 ] as const;
 
 export function allowanceFingerprint() {

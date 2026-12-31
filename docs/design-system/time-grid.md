@@ -4,7 +4,7 @@ Compare start times, durations and gaps in a household schedule.
 
 ## When to use
 
-Use Time Grid for [Calendar’s Day and Week views](../../apps/web/src/calendar/time-views.ts).
+Use Time Grid for [Calendar’s Day and Week views](../../apps/web/src/calendars/components/time-views.ts).
 Use Day to find a free half hour. Use Week to compare the same time across
 several dates. On a phone, Calendar shows three dates at a time in Week.
 

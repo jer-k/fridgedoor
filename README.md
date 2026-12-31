@@ -2,7 +2,7 @@
 
 A home calendar, planning and chores hub for the browser, phones, tablets and
 wall-mounted displays. It is built with [Effect](https://effect.website) v4 and
-[Effect UI](https://github.com/Effect-TS/ui).
+[Effect UI](https://github.com/Effect-TS/effect/tree/main/examples/ui).
 
 See the [product roadmap](docs/ROADMAP.md) for what works today, which features need
 private setup, work in progress and possible next steps.
@@ -206,7 +206,9 @@ separately, for example `pnpm verify:model carousel-rotation`.
 Use `pnpm format` to apply formatting. The general and Effect anti-slop rules
 and their tests live in [tools/oxlint/anti-slop](tools/oxlint/anti-slop).
 
-See [AGENTS.md](AGENTS.md) for the project layout, commands and conventions.
+See [Web architecture](docs/web-architecture.md) for where to put web code,
+the [domain map](docs/domain-map.md) for existing files and
+[AGENTS.md](AGENTS.md) for project commands and conventions.
 
 ## License
 

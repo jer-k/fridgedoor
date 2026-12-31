@@ -35,7 +35,7 @@ the draft has changed.
 - **Save unconfirmed** asks **Close without retrying?** and replaces
   **Discard** with **Close anyway**. The change may already be saved.
   Use this when a request lost its reply and closing would give up the
-  chance to retry, as in [list templates](../../apps/web/src/lists/list-templates-dialog.ts).
+  chance to retry, as in [list templates](../../apps/web/src/lists/components/list-templates-dialog.ts).
 
 ## Interaction and accessibility
 

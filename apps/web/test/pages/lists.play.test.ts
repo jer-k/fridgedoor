@@ -4,8 +4,8 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { ListsPage } from "../../src/pages/lists.ts";
-import { AppRoute } from "../../src/routes.ts";
+import { ListsPage } from "#pages/lists";
+import { AppRoute } from "#routes";
 
 const lists = [
   { id: "a", name: "Errands", version: "1" },

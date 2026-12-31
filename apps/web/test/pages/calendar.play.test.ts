@@ -1,16 +1,15 @@
-import { GetEventReminderException } from "#queries/event-reminder-exception";
-import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
-import { SaveScheduleChange } from "../../src/calendar/schedule-review.ts";
-import { SetPreparationCompletion } from "#components/preparation-items";
-import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
-import {
-  CalendarReadFailed,
-  GetStoredEvent,
-  ListCalendars,
-  ListEventOccurrences,
-} from "#queries/calendar";
-import { ListMembers } from "#queries/list-members";
-import { GetEventTravel } from "#queries/travel";
+import { GetEventReminderException } from "#reminders/queries/get-event-reminder-exception";
+import { SaveException } from "#calendars/components/event-reminder-exception-editor";
+import { SaveScheduleChange } from "#calendars/components/schedule-review";
+import { SetPreparationCompletion } from "#calendars/components/preparation-items";
+import { GetDeparturePreparation } from "#calendars/queries/get-departure-preparation";
+import { ListPreparationChoices } from "#calendars/queries/list-preparation-choices";
+import { CalendarReadFailed } from "#calendars/queries/calendar-read-failed";
+import { GetStoredEvent } from "#calendars/queries/get-stored-event";
+import { ListCalendars } from "#calendars/queries/list-calendars";
+import { ListEventOccurrences } from "#calendars/queries/list-event-occurrences";
+import { ListMembers } from "#members/queries/list-members";
+import { GetEventTravel } from "#calendars/queries/get-event-travel";
 import {
   PreparationAvailable,
   PreparationChoicesAvailable,
@@ -25,31 +24,27 @@ import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import {
-  calendarDateLabel,
-  calendarDayRange,
-  lastCalendarDate,
-} from "../../src/domain/day-range.ts";
+import { calendarDateLabel, calendarDayRange, lastCalendarDate } from "#domain/calendars/day-range";
 import {
   RemoveLocalEvent,
   SaveLocalEvent,
   SaveRepeatingEvent,
-} from "../../src/calendar/event-editor.ts";
+} from "#calendars/components/event-editor";
 import {
   ChangeEventPreparation,
   RefreshEventPreparation,
-} from "../../src/calendar/event-preparation-editor.ts";
-import { RefreshEventTravel, SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
-import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
-import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
-import { ListTaskOccurrences } from "#queries/task-board";
-import { WriteCalendarChore } from "../../src/calendar/calendar-chores.ts";
-import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
-import { AppRoute } from "../../src/routes.ts";
-import { HouseholdChanges } from "../../src/services/household-changes.ts";
-import { peopleDay } from "../calendar/people-view.cases.ts";
-import { household } from "../tasks/board-fixtures.ts";
-import { timed } from "../today/today-fixtures.ts";
+} from "#calendars/components/event-preparation-editor";
+import { RefreshEventTravel, SaveEventTravel } from "#calendars/components/event-travel-editor";
+import { JumpToDate } from "#calendars/components/jump-to-date";
+import { compactCalendarMedia } from "#calendars/components/time-views";
+import { ListTaskOccurrences } from "#tasks/queries/list-task-occurrences";
+import { WriteCalendarChore } from "#calendars/components/calendar-chores";
+import { CalendarPageNoDeps, RefreshCalendar } from "#pages/calendar";
+import { AppRoute } from "#routes";
+import { HouseholdChanges } from "#household-changes/services/household-changes";
+import { peopleDay } from "../calendars/components/people-view.cases.ts";
+import { household } from "../tasks/components/board-fixtures.ts";
+import { timed } from "../today/components/today-fixtures.ts";
 
 const preparationLayer = Layer.mergeAll(
   GetDeparturePreparation.toLayer(() =>

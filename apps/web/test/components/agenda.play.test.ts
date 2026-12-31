@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { AgendaEvents } from "../../src/components/agenda.ts";
+import { AgendaEvents } from "#components/agenda";
 import { AppAgendaCases, agendaProps } from "./agenda.cases.ts";
 
 const sunday = HtmlLocator.role("button", { name: "Sunday, October 18, 2026, Today" });

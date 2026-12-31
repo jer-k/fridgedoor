@@ -36,10 +36,10 @@ const covered = [
   "apps/server/src/displays/pairing-migration.ts",
   "apps/server/src/displays/pairing-store.ts",
   "apps/server/src/displays/store.ts",
-  "apps/web/src/display/display-pairing.ts",
-  "apps/web/src/display/pairing-proof.ts",
-  "apps/web/src/display/pairing-settings.ts",
-  "apps/web/src/household/named-displays.ts",
+  "apps/web/src/displays/services/display-pairing.ts",
+  "apps/web/src/displays/services/pairing-proof.ts",
+  "apps/web/src/displays/components/pairing-settings.ts",
+  "apps/web/src/displays/components/named-displays.ts",
 ];
 
 export function pairingFingerprint() {

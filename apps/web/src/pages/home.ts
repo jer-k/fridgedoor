@@ -2,8 +2,8 @@ import { defaultDisplayDetails } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Schema } from "effect";
 import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { DisplayClient, readCachedDisplay } from "../display/display-preferences.ts";
-import { AppRoute } from "../routes.ts";
+import { DisplayClient, readCachedDisplay } from "#displays/services/display-preferences";
+import { AppRoute } from "#routes";
 
 const Home = AppRoute.subset(["Home"]);
 

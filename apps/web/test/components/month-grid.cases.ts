@@ -2,11 +2,7 @@ import { DateValue, Event, UtcValue } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import {
-  MonthGridEvents,
-  MonthGridProps,
-  renderMonthGrid,
-} from "../../src/components/month-grid.ts";
+import { MonthGridEvents, MonthGridProps, renderMonthGrid } from "#components/month-grid";
 
 function allDay(id: string, title: string, from: string, to: string, colour: string) {
   const start = DateValue.make({ value: from });

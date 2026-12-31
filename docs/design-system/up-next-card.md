@@ -4,7 +4,7 @@ Show how soon the next appointment starts or when the current one ends.
 
 ## When to use
 
-Use one Up Next Card on [Today](../../apps/web/src/today/today-dashboard.ts)
+Use one Up Next Card on [Today](../../apps/web/src/today/components/today-dashboard.ts)
 when someone walking past the display needs to know how long they have
 before leaving. Try **Upcoming** and move the clock to the start of the event.
 
@@ -42,4 +42,4 @@ Closing the dialog returns focus to the button. Keep the countdown out of
 live regions so each update stays quiet. The owner’s name identifies the
 person, so the avatar is decorative.
 
-[Implementation](../../apps/web/src/components/up-next-card.ts) · [Cases](../../apps/web/test/components/up-next-card.cases.ts) · [Foundations](foundations.md)
+[Implementation](../../apps/web/src/calendars/components/up-next-card.ts) · [Cases](../../apps/web/test/calendars/components/up-next-card.cases.ts) · [Foundations](foundations.md)

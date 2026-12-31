@@ -22,11 +22,11 @@ review order, source files and behavior to preserve as pages convert.
 - [Orchard](../apps/web/src/components/orchard.css) supplies fonts, palettes
   and density values for the [library theme](../apps/web/src/components/ui/theme.css)
   and the app. Check both standard and wall density before removing a token.
-- [Calendar](../apps/web/src/calendar/calendar.css) styles the page heading.
+- [Calendar](../apps/web/src/calendars/components/calendar.css) styles the page heading.
   Agenda, mini month, the month and time grids and People's event tiles own
   their layout and interaction areas. Event details use the shared Dialog.
-- [Lists](../apps/web/src/lists/lists.css) still styles list headings.
-  [Meals](../apps/web/src/meals/recipes.css) draws focus outlines for
+- [Lists](../apps/web/src/lists/components/lists.css) still styles list headings.
+  [Meals](../apps/web/src/meals/components/recipes.css) draws focus outlines for
   recipe summaries, reviews and errors.
 
 The [component package](../packages/components/src/) ships layout rules and
@@ -41,7 +41,7 @@ checks that every listed file still needs the exception.
 
 Besides the Calendar views above, the remaining exceptions cover the
 [Calendar heading](../apps/web/src/pages/calendar.ts) that receives focus
-after a review, the [full-screen wake buttons](../apps/web/src/shell/app-shell.ts),
-the [palette preview radios](../apps/web/src/display/appearance-settings.ts)
-and the [task title button](../apps/web/src/tasks/task-board.ts) inside the
+after a review, the [full-screen wake buttons](../apps/web/src/components/app-shell/app-shell.ts),
+the [palette preview radios](../apps/web/src/displays/components/appearance-settings.ts)
+and the [task title button](../apps/web/src/tasks/components/task-board.ts) inside the
 drag handle. Check keyboard focus and touch targets before replacing them.

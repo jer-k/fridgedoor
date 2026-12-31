@@ -4,8 +4,8 @@ Choose one color to help people recognize a household member or calendar.
 
 ## When to use
 
-Use the picker when adding a [household member](../../apps/web/src/household/household-settings.ts)
-or [calendar](../../apps/web/src/calendar/calendar-settings.ts). Try **Custom color**,
+Use the picker when adding a [household member](../../apps/web/src/household/components/household-settings.ts)
+or [calendar](../../apps/web/src/calendars/components/calendar-settings.ts). Try **Custom color**,
 then choose Ocean to see the saved custom swatch disappear.
 
 ## When to avoid

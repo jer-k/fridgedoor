@@ -6,10 +6,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import {
-  calendarClockMessageFields,
-  calendarClockSubscriptions,
-} from "../../src/components/calendar-clock.ts";
+import { calendarClockMessageFields, calendarClockSubscriptions } from "#components/calendar-clock";
 
 const CalendarClockTest = Html.component({
   name: "CalendarClockTest",

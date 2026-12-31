@@ -2,10 +2,10 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Card } from "../../src/components/ui/card.ts";
-import { Button } from "../../src/components/ui/button.ts";
-import { chevronDown } from "../../src/components/ui/icons/chevron-down.ts";
-import { chevronUp } from "../../src/components/ui/icons/chevron-up.ts";
+import { Card } from "#components/ui/card";
+import { Button } from "#components/ui/button";
+import { chevronDown } from "#components/ui/icons/chevron-down";
+import { chevronUp } from "#components/ui/icons/chevron-up";
 
 const Message = UiSchema.TaggedEnum({ ClickedMorePlans: {} });
 
