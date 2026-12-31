@@ -5,6 +5,7 @@ const guides = [
   ["foundations", "Foundations"],
   ["app-components-agenda", "Agenda"],
   ["app-components-calendar-details", "Calendar Details"],
+  ["app-components-calendar-pager", "Calendar Pager"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -230,6 +231,18 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Calendar Pager") {
+      const months = example.getByRole("region", { name: "Months", exact: true });
+      const rtl = example.getByRole("region", { name: "Right to left" });
+      await months.press("PageDown");
+      await expect(months.getByRole("heading", { name: "January 2027" })).toBeVisible();
+      await expect(rtl.getByRole("heading", { name: "December 2026" })).toBeVisible();
+      await control.selectOption({ label: "Right to left" });
+      const pager = example.getByRole("region", { name: "Household calendar" });
+
+      await pager.press("Alt+ArrowLeft");
+      await expect(pager.getByRole("status")).toHaveText("January 2027");
+      await expect(pager).toBeFocused();
     } else if (title === "Calendar Details") {
       await expect(example.getByRole("button", { name: "Wednesday schedule" })).toBeVisible();
       await control.selectOption({ label: "Populated day" });

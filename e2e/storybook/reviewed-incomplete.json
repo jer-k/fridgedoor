@@ -1,10 +1,4 @@
 {
-  "phone/app-components-calendar-pager--months": {
-    "color-contrast": [
-      ["button[aria-label=\"Next month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"],
-      ["button[aria-label=\"Previous month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"]
-    ]
-  },
   "phone/app-components-ui-tabs--tabs": {
     "color-contrast": [
       ["#_1b_TabsStory_1b_TabsShowcase_2j__2l__1b_Tabs_2j_eight_2l_-tab-bathrooms"],
@@ -210,12 +204,6 @@
         "button[data-calendar-occurrence=\"[\\\"family\\\",\\\"swim\\\"]\"] > span[data-part=\"event-title\"]"
       ],
       ["span[data-part=\"event-time\"]"]
-    ]
-  },
-  "wall/app-components-calendar-pager--months": {
-    "color-contrast": [
-      ["button[aria-label=\"Next month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"],
-      ["button[aria-label=\"Previous month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"]
     ]
   },
   "wall/app-components-ui-tabs--tabs": {

@@ -23,6 +23,7 @@ and open **Guide** beside the story.
 | [Foundations](design-system/foundations.md)             | [Choose a component](http://localhost:6006/?path=/docs/foundations--guide) and compare spacing, type and targets. |
 | [Agenda](design-system/agenda.md)                       | [Follow an overnight event across two days](http://localhost:6006/?path=/docs/app-components-agenda--guide).      |
 | [Calendar Details](design-system/calendar-details.md)   | [Open an event or a day’s schedule](http://localhost:6006/?path=/docs/app-components-calendar-details--guide).    |
+| [Calendar Pager](design-system/calendar-pager.md)       | [Browse adjacent calendar periods](http://localhost:6006/?path=/docs/app-components-calendar-pager--guide).       |
 | [Alert](design-system/alert.md)                         | [Retry a failed save](http://localhost:6006/?path=/docs/app-components-ui-alert--guide).                          |
 | [Avatar](design-system/avatar.md)                       | [Compare a photo and its fallback](http://localhost:6006/?path=/docs/app-components-ui-avatar--guide).            |
 | [Badge](design-system/badge.md)                         | [Check a status beside long text](http://localhost:6006/?path=/docs/app-components-ui-badge--guide).              |
