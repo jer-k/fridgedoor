@@ -22,7 +22,9 @@ to see which dates are busy across a whole month.
 
 Place the date headings and all-day events above the scrolling hours.
 The left column labels the hours. Each horizontal rule marks an hour.
-The underline identifies today and a line marks the current time.
+The underline identifies today. A dot marks the current time at the edge
+of today’s column. The line runs behind appointments so their labels stay
+readable. Try **Busy day** to see where it meets Bike tune-up.
 
 Place Time Grid inside [Calendar Pager](calendar-pager.md). The pager
 draws the border and handles swipes between periods. Give the grid the
@@ -30,8 +32,9 @@ available height. The dates stay at the top as the hours scroll vertically.
 The hour labels and date columns fit the available width.
 
 A half-hour slot is 48px tall at standard density and 60px on the wall
-at the default text size. A ten-minute event still occupies ten minutes
-on the schedule. Its button extends beyond the colored strip to keep
+at the default text size. As text grows, the slots grow to fit a short
+appointment’s title and start time. A ten-minute event still occupies
+ten minutes on the schedule. Its button extends beyond the colored strip to keep
 the event easy to tap.
 
 ## Variants and states

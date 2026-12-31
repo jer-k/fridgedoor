@@ -2,7 +2,7 @@
   "phone/app-components-time-grid--time-grid": {
     "color-contrast": [
       [
-        "button[data-calendar-occurrence=\"[\\\"household\\\",\\\"garden\\\"]\"] > .flex-none.relative[data-part=\"event-interval\"] > span[data-part=\"event-label\"] > span[data-part=\"event-title\"][dir=\"auto\"]"
+        "button[data-calendar-occurrence=\"[\\\"household\\\",\\\"garden\\\"]\"] > .flex-none.outline-accent.-outline-offset-2 > .flex[data-part=\"event-label\"] > .font-semibold[data-part=\"event-title\"][dir=\"auto\"]"
       ]
     ]
   },

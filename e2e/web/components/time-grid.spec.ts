@@ -102,7 +102,25 @@ test("a crowded day groups events on a phone and exposes each event when widened
 
   const bike = busyDay.getByRole("button", { name: /, Bike tune-up$/u });
   const interval = bike.locator('[data-part="event-interval"]');
+  const marker = busyDay.locator('[data-part="now-line"]');
+  await expect(marker).toHaveCSS("pointer-events", "none");
+  await expect(marker.locator("span")).toBeInViewport();
+  const bar = await interval.boundingBox();
 
+  const eventAboveLine = await marker.evaluate(
+    (line, x) => {
+      const { top, height } = line.getBoundingClientRect();
+
+      line.style.pointerEvents = "auto";
+      const front = document.elementFromPoint(x, top + height / 2);
+      line.style.removeProperty("pointer-events");
+
+      return front?.closest("button")?.getAttribute("aria-label");
+    },
+    bar!.x + bar!.width / 2,
+  );
+
+  expect(eventAboveLine).toContain("Bike tune-up");
   await bike.hover();
   await expect(interval).toHaveCSS("border-block-start-width", "1px");
   await expect(interval).toHaveCSS("border-block-end-width", "1px");
@@ -192,6 +210,22 @@ test("a compact day puts a short event label inside a full-size target", async (
   await expect(pickup.getByText("10:15 AM – 10:25 AM", { exact: true })).toBeVisible();
   await label.tap();
   await expect(page.locator("output")).toHaveText("Package pickup");
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+
+  for (const [title, start] of [
+    ["Tea", "11:30 AM"],
+    ["Practice", "1:00 PM"],
+    ["Package pickup", "10:15 AM"],
+  ] as const) {
+    const event = grid.getByRole("button", { name: new RegExp(`, ${title}$`, "u") });
+    await expectEventLabel(event, title, start);
+    await event.tap();
+    await expect(page.locator("output")).toHaveText(title);
+  }
 });
 
 for (const [width, height, fixture, target] of [
