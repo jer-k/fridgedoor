@@ -2250,7 +2250,7 @@ test.describe("Calendar Agenda route", () => {
     const todayBox = (await today.boundingBox())!;
     const jumpBox = (await jump.boundingBox())!;
 
-    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(arrowBox.y);
+    expect(arrowBox.y + arrowBox.height).toBeLessThanOrEqual(titleBox.y);
     expect(todayBox.y).toBe(arrowBox.y);
     expect(jumpBox.y).toBe(arrowBox.y);
     await jump.press("Enter");
