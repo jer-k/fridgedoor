@@ -12,7 +12,7 @@ share initials and colors. Compare **Image** and **Broken image fallback** below
 ## When to avoid
 
 If the name is enough, leave out the avatar. In a compact person filter,
-a color dot beside the name can save space. Use [Chips](chips.md) to
+a color dot beside the name can save space. Use [Member Picker](member-picker.md) to
 handle selection.
 
 ## Anatomy and spacing

@@ -26,18 +26,20 @@ const extendedHousehold = [
   { id: "dara", name: "Dara Kim", colour: "#7d9471" },
 ];
 
-const exampleProps = Schema.Struct({
+export const memberPickerExampleProps = Schema.Struct({
   members: MemberPickerProps.fields.members,
   initialValue: MemberPickerProps.fields.value,
+  label: Schema.optional(Schema.String),
   direction: Schema.optional(Schema.Literals(["ltr", "rtl"])),
   density: Schema.optional(Schema.Literal("wall")),
+  narrow: Schema.optional(Schema.Boolean),
 });
 
-export type MemberPickerExampleProps = typeof exampleProps.Type;
+export type MemberPickerExampleProps = typeof memberPickerExampleProps.Type;
 
-const MemberPickerExample = Html.component({
+export const MemberPickerExample = Html.component({
   name: "MemberPickerExample",
-  props: exampleProps,
+  props: memberPickerExampleProps,
   model: MemberPickerProps.fields.value,
   message: MemberPickerEvents,
 }).make({
@@ -45,11 +47,13 @@ const MemberPickerExample = Html.component({
   update: (_, { memberId }) => memberId,
   view: (h, value) =>
     h.div
-      .style({ padding: "0.375rem" })
+      .class(
+        `box-border min-w-0 px-1.5 pt-1.5 ${h.props.narrow === true ? "w-full max-w-80 pb-12" : "pb-1.5"}`,
+      )
       .attrs({ dir: h.props.direction, "data-density": h.props.density })
       .children(
         MemberPicker(h, {
-          props: { members: h.props.members, value },
+          props: { members: h.props.members, value, label: h.props.label },
           onEmit: { PickedMember: ({ memberId }) => MemberPickerEvents.PickedMember({ memberId }) },
         }),
       ),
@@ -60,7 +64,9 @@ export const MemberPickerCases = Case.make(MemberPickerExample, {
   selected: { props: { members: sampleMembers, initialValue: "sam" } },
   empty: { props: { members: [], initialValue: null } },
   removed: { props: { members: sampleMembers, initialValue: "removed-member" } },
-  "long-names": { props: { members: extendedHousehold, initialValue: "alexandria" } },
+  "long-names": {
+    props: { members: extendedHousehold, initialValue: "alexandria", narrow: true },
+  },
   wall: { props: { members: sampleMembers, initialValue: "ari", density: "wall" } },
   rtl: {
     props: {

@@ -7,7 +7,7 @@ import { Chips } from "./ui/chips.ts";
 
 export const MemberPickerProps = Schema.Struct({
   members: Schema.Array(Schema.Struct({ id: Id, ...MemberDetails.fields })),
-  /** Use null for Everyone. Reset to null after the roster loads if the selected ID has disappeared. */
+  /** Use null for Everyone. An ID outside the roster leaves the group unselected until the caller changes it. */
   value: Schema.NullOr(Id),
   label: Schema.optional(Schema.String),
 });

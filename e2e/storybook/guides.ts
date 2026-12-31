@@ -12,6 +12,7 @@ const guides = [
   ["app-components-discard-question", "Discard Question"],
   ["app-components-event-card", "Event Card"],
   ["app-components-first-run", "First Run"],
+  ["app-components-member-picker", "Member Picker"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -237,6 +238,26 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Member Picker") {
+      const first = example.getByRole("radiogroup", { name: "Everyone filter" });
+      const selected = example.getByRole("radiogroup", { name: "Selected member filter" });
+
+      await first.getByRole("radio", { name: "Ari Soto" }).click();
+      await expect(first.getByRole("radio", { name: "Ari Soto" })).toBeChecked();
+      await expect(selected.getByRole("radio", { name: "Sam Okafor" })).toBeChecked();
+      await expect
+        .poll(() => example.evaluate((node) => node.scrollWidth - node.clientWidth))
+        .toBe(0);
+
+      await control.selectOption({ label: "Missing selection" });
+      const group = example.getByRole("radiogroup", { name: "Filter by person" });
+      const everyone = group.getByRole("radio", { name: "Everyone" });
+      await expect(everyone).toBeVisible();
+      await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+      await everyone.click();
+      await expect(everyone).toBeChecked();
+      await control.selectOption({ label: "Selected member" });
+      await expect(group.getByRole("radio", { name: "Sam Okafor" })).toBeChecked();
     } else if (title === "First Run") {
       const card = example.getByRole("region", { name: "Who lives here?" });
       const link = card.getByRole("link", { name: "Add household members" });

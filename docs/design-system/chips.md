@@ -4,7 +4,9 @@ Keep a small set of choices visible so someone can make a quick selection.
 
 ## When to use
 
-Use **Chips** to filter Today by person. Use **MultiChips** when the
+Use **Chips** for a short filter such as chore status. For Today and
+Calendar, [Member Picker](member-picker.md) adds household names, colors
+and an Everyone option to Chips. Use **MultiChips** when the
 choices themselves make multiple selection clear, such as weekdays under
 “Repeat on”. Try **Filtering a list**, then compare **Multiple choices**.
 

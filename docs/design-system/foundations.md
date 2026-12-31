@@ -57,7 +57,8 @@ or mark a chore done. Each action needs a different cue.
 | Include an option when saving a form               | [Checkbox](checkbox.md)                       |
 | Choose several assignees                           | [Checkbox group](checkbox.md)                 |
 | Mark a whole shopping list row done                | [Check Row](check-row.md)                     |
-| Filter Today by one person                         | [Chips](chips.md)                             |
+| Filter Today or Calendar by one person             | [Member Picker](member-picker.md)             |
+| Filter a list by status                            | [Chips](chips.md)                             |
 | Pick repeat days from a familiar set               | [MultiChips](chips.md)                        |
 | Compare a few choices and pick one                 | [Radio Cards](radio-cards.md)                 |
 | Pick a form value from a list                      | [Select](select.md)                           |

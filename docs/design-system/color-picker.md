@@ -10,7 +10,7 @@ then choose Ocean to see the saved custom swatch disappear.
 
 ## When to avoid
 
-To filter chores by person, use [Chips](chips.md) with a name and color dot.
+To filter chores by person, use [Member Picker](member-picker.md) with a name and color dot.
 To identify an assignee, show an [Avatar](avatar.md) beside their name.
 Keep the name visible so people can tell similar colors apart.
 
