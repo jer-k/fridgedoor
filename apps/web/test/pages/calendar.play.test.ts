@@ -1515,7 +1515,7 @@ it.effect.each(["day", "week", "agenda"] as const)(
           .expect(Locator.inside(dayDialog, Locator.text("1 scheduled · 0 all day")))
           .toExist();
         play.root.setProps({ route, timeZone: "America/New_York" });
-        const empty = Locator.inside(dayDialog, Locator.text("0 scheduled · 0 all day"));
+        const empty = Locator.inside(dayDialog, Locator.text("No events scheduled."));
         yield* play.expect(empty).toBeAbsent();
         yield* play.expect(Locator.inside(dayDialog, Locator.text("Updating schedule…"))).toExist();
         yield* Deferred.fail(updated, new CalendarReadFailed());

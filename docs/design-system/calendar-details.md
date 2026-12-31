@@ -30,8 +30,8 @@ it needs no extra card, border or padding.
 - **Day.** Use **Day summary** when the page already lists the events, as
   Today does. Include selectable rows when someone needs to choose an
   event, as in the [time grid](../../apps/web/src/calendar/time-views.ts).
-  A pending or failed read needs a status or retry action. Only show an
-  empty schedule after the day has loaded.
+  A pending or failed read needs a status or retry action. Show “No events scheduled.”
+  only after the day has loaded.
 - **Actions.** Offer **Close** on its own for read-only details. Add
   **Edit event** when the person can change the event. The **Editable event**
   example reports which event the app would open in the editor. Keep travel and

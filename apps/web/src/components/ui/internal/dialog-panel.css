@@ -20,6 +20,15 @@
     padding-block: var(--fd-dialog-body-padding);
   }
 
+  .fd-dialog-frame > .fd-dialog-body {
+    padding-block-start: 0;
+    scroll-padding-block-start: calc(var(--fd-dialog-pinned, 0px) + 3 * var(--fd-ui-spacing));
+  }
+
+  .fd-dialog-frame > .fd-dialog-body::after {
+    margin-block-start: -1px;
+  }
+
   .fd-dialog-footer {
     padding-block-end: calc(var(--fd-ui-spacing) * 5);
   }
@@ -107,7 +116,7 @@
     .fd-dialog-frame {
       overflow-y: auto;
       overscroll-behavior: contain;
-      scroll-padding-block-start: calc(var(--fd-orchard-target-size) + var(--fd-ui-spacing) * 3);
+      scroll-padding-block-start: calc(var(--fd-dialog-pinned, 0px) + var(--fd-ui-spacing) * 3);
     }
 
     .fd-dialog-frame > .fd-dialog-body {
@@ -117,13 +126,6 @@
 
     .fd-dialog-frame > .fd-dialog-body::after {
       content: none;
-    }
-
-    .fd-dialog-frame > .fd-dialog-header {
-      position: sticky;
-      z-index: 1;
-      inset-block-start: 0;
-      background: var(--fd-orchard-surface);
     }
   }
 }

@@ -27,8 +27,10 @@ such as **Save** or **Add recipe**.
 
 Below 40rem the panel spans the bottom of the screen. On wider screens
 it sits in the center, normally up to 36rem wide. Its maximum width grows
-with wall text. The body scrolls between the title and actions. On very
-short screens the actions scroll with the body so fields stay usable.
+with wall text. Keep the title visible while reading unless it takes more
+than half the space above the actions. Then scroll the title with the body
+so the full text and actions stay reachable. On very short screens the
+actions scroll too so fields stay usable.
 
 ## Variants and states
 

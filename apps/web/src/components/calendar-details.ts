@@ -42,7 +42,9 @@ export function dayDetails<M, R = never>(
 ): Details<M, R> {
   const summary = Text(h, {
     children: [
-      `${occurrences.length} scheduled · ${occurrences.filter((item) => !("startInstant" in item)).length} all day`,
+      occurrences.length === 0
+        ? "No events scheduled."
+        : `${occurrences.length} scheduled · ${occurrences.filter((item) => !("startInstant" in item)).length} all day`,
     ],
   });
 

@@ -251,3 +251,30 @@ test("scrolls a very short dialog by its frame", async ({ page }) => {
   await page.keyboard.press("ArrowDown", scrollKey);
   await scrolled(frame).toBeGreaterThan(0);
 });
+
+test("a large calendar title scrolls away without hiding the actions", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`${workbenchURL}CalendarDetailsExample/long?bare`);
+  const trigger = page.getByRole("button", { name: "Harvest supper workshop" });
+  await trigger.press("Enter");
+
+  const dialog = page.getByRole("dialog");
+  const title = dialog.getByRole("heading");
+  const close = dialog.getByRole("button", { name: "Close" });
+  const location = dialog.getByText(/Community arts center/);
+
+  await expect(title).toBeFocused();
+  await expect(location).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(title).toBeFocused();
+  await page.keyboard.press("End");
+  await fromEnd(bodyOf(dialog)).toBeLessThan(1);
+  await expect(dialog.getByText("Oct 18, 2026")).toBeInViewport({ ratio: 1 });
+  await expect(location).toBeInViewport({ ratio: 1 });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(trigger).toBeFocused();
+});

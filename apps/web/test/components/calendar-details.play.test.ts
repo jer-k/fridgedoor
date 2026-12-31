@@ -71,9 +71,7 @@ it.layer(TestHost.layer())("Calendar Details", (it) => {
       const schedule = dialog("Schedule for Wednesday, October 21, 2026");
 
       yield* play.click(button("Wednesday schedule"));
-      yield* play
-        .expect(Locator.inside(schedule, Locator.text("0 scheduled · 0 all day")))
-        .toExist();
+      yield* play.expect(Locator.inside(schedule, Locator.text("No events scheduled."))).toExist();
       yield* play.expect(Locator.inside(schedule, HtmlLocator.role("button"))).toHaveText("Close");
     }),
   );
