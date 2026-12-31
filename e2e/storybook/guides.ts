@@ -7,6 +7,7 @@ const guides = [
   ["app-components-calendar-details", "Calendar Details"],
   ["app-components-calendar-pager", "Calendar Pager"],
   ["app-components-chore-progress-card", "Chore Progress Card"],
+  ["app-components-dashboard-grid", "Dashboard Grid"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -232,6 +233,27 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Dashboard Grid") {
+      await control.selectOption({ label: "Single column" });
+      const toggle = example.getByRole("switch", { name: "Show meal plan" });
+      const dinner = example.getByRole("region", { name: "Dinner" });
+      const calendar = example.getByRole("region", { name: "Today’s calendar" });
+      const departure = example.getByRole("region", { name: "Before you leave" });
+
+      await expect(dinner).toBeVisible();
+      await toggle.press("Space");
+      await expect(dinner).toHaveCount(0);
+      await expect(toggle).toBeFocused();
+      await expect
+        .poll(async () => {
+          const above = await calendar.boundingBox();
+          const below = await departure.boundingBox();
+
+          return above && below && Math.round(below.y - above.y - above.height);
+        })
+        .toBe(16);
+      await toggle.press("Space");
+      await expect(dinner).toBeVisible();
     } else if (title === "Chore Progress Card") {
       const mixed = example.getByRole("region", { name: "Mixed chores" });
       const heading = await mixed.getByRole("heading", { name: "Chores" }).boundingBox();

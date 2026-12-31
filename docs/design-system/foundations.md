@@ -36,6 +36,7 @@ or mark a chore done. Each action needs a different cue.
 | Inspect one event or a selected day’s schedule     | [Calendar Details](calendar-details.md)       |
 | Move to the next or previous day, week or month    | [Calendar Pager](calendar-pager.md)           |
 | Check off today’s chores and see how many are done | [Chore Progress Card](chore-progress-card.md) |
+| Arrange slim and wide widgets on Today             | [Dashboard Grid](dashboard-grid.md)           |
 | Group related cards under one title                | [Section](section.md)                         |
 | Find a section by name                             | [Heading](heading.md)                         |
 | Read a sentence, detail, name or changing value    | [Text](text.md)                               |

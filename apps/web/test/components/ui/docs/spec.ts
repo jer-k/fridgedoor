@@ -4,6 +4,7 @@ const guides = new Map([
   ["calendar-details.md", "app-components-calendar-details"],
   ["calendar-pager.md", "app-components-calendar-pager"],
   ["chore-progress-card.md", "app-components-chore-progress-card"],
+  ["dashboard-grid.md", "app-components-dashboard-grid"],
   ["alert.md", "app-components-ui-alert"],
   ["avatar.md", "app-components-ui-avatar"],
   ["badge.md", "app-components-ui-badge"],
