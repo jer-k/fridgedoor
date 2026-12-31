@@ -50,7 +50,7 @@ inside the active dialog and return it to the trigger on close.
 
 An outside press, Escape or Back requests dismissal of the top dialog.
 Closing never submits the form. Protect unsaved edits in the editor’s
-close handler with [Discard Question](../../apps/web/src/components/discard-question.ts).
+close handler with [Discard Question](discard-question.md).
 Choosing **Keep editing** returns to the draft. Reserve
 `keepOpenOnOutsidePress` for a decision that cannot wait.
 

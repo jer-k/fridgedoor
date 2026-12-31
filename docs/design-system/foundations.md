@@ -19,7 +19,8 @@ or mark a chore done. Each action needs a different cue.
 | Find a group of related items                      | [Card](card.md)                               |
 | Tell where one group ends and the next begins      | [Separator](separator.md)                     |
 | Save a change or open an editor                    | [Button](button.md)                           |
-| Confirm a removal or discard unsaved changes       | [Confirm Dialog](confirm-dialog.md)           |
+| Confirm removal of a saved item                    | [Confirm Dialog](confirm-dialog.md)           |
+| Protect a draft when closing an editor             | [Discard Question](discard-question.md)       |
 | Enter a due date or pick a day on a calendar       | [Date Input](date-input.md)                   |
 | Pick a time of day                                 | [Time Input](time-input.md)                   |
 | Rename a list and choose Save or Cancel            | [Dialog](dialog.md)                           |

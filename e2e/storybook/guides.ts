@@ -9,6 +9,7 @@ const guides = [
   ["app-components-chore-progress-card", "Chore Progress Card"],
   ["app-components-dashboard-grid", "Dashboard Grid"],
   ["app-components-date-navigator", "Date Navigator"],
+  ["app-components-discard-question", "Discard Question"],
   ["app-components-ui-alert", "Alert", "With action", "Try again"],
   ["app-components-ui-avatar", "Avatar", "Broken image fallback", "MW"],
   ["app-components-ui-badge", "Badge", "Count", "12 left"],
@@ -234,6 +235,23 @@ for (const [id, title, preset, result] of guides) {
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
+    } else if (title === "Discard Question") {
+      await control.selectOption({ label: "Save unconfirmed" });
+      const open = example.getByRole("button", { name: "Review unconfirmed save" });
+      const name = page.getByRole("textbox", { name: "List name" });
+      const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+      const keep = question.getByRole("button", { name: "Keep editing" });
+
+      await open.press("Enter");
+      await name.press("Escape");
+      await expect(keep).toBeFocused();
+      await expect(question).toContainText("This may already be saved.");
+      await keep.press("Enter");
+      await expect(name).toBeFocused();
+      await expect(name).toHaveValue("Saturday errands");
+      await name.press("Escape");
+      await question.getByRole("button", { name: "Discard" }).click();
+      await expect(open).toBeFocused();
     } else if (title === "Date Navigator") {
       await expect(example.getByRole("heading", { name: "December 7–13, 2026" })).toBeVisible();
       await control.selectOption({ label: "Calendar · month" });

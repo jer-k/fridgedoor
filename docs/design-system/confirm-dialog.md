@@ -6,7 +6,7 @@ Ask one question before someone makes a change that’s hard to undo.
 
 Before [removing a household member](../../apps/web/src/household/household-settings.ts),
 name the person and explain what happens to their tasks. For unsaved edits,
-use [Discard Question](../../apps/web/src/components/discard-question.ts)
+use [Discard Question](discard-question.md)
 so **Keep editing** takes people back to their draft.
 
 Try **Delete recipe** below. The question names the recipe and explains

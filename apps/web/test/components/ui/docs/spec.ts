@@ -6,6 +6,7 @@ const guides = new Map([
   ["chore-progress-card.md", "app-components-chore-progress-card"],
   ["dashboard-grid.md", "app-components-dashboard-grid"],
   ["date-navigator.md", "app-components-date-navigator"],
+  ["discard-question.md", "app-components-discard-question"],
   ["alert.md", "app-components-ui-alert"],
   ["avatar.md", "app-components-ui-avatar"],
   ["badge.md", "app-components-ui-badge"],
