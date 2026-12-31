@@ -3,7 +3,7 @@ import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
-import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
+import { Agenda, agendaDetailTriggerId, AgendaEvents, AgendaMember } from "#components/agenda";
 import {
   CalendarDetails,
   calendarDetailsId,
@@ -12,7 +12,6 @@ import {
 } from "#components/calendar-details";
 import { ChoreProgressCard } from "#components/chore-progress-card";
 import { DashboardGrid } from "#components/dashboard-grid";
-import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
@@ -1269,6 +1268,7 @@ export const TodayDashboardNoDeps = Html.component({
         children: [
           h.div.class("today-agenda").children(
             Agenda(h, {
+              layout: "embedded",
               headingLevel: 3,
               props: {
                 occurrences: data.agenda,
@@ -1288,13 +1288,7 @@ export const TodayDashboardNoDeps = Html.component({
               },
               detailTriggerId,
               detailsPopup: { id: popupId, triggerId },
-              renderOwner: (member) =>
-                h.span
-                  .class("today-agenda-member")
-                  .children(
-                    MemberAvatar(h, { member, size: "compact", decorative: true }),
-                    h.bdi.children(member.name.trim()),
-                  ),
+              renderOwner: (member) => AgendaMember(h, member),
             }),
           ),
         ],

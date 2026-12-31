@@ -61,4 +61,7 @@ The task board now uses a single Add action for both empty and populated
 boards. The same failed-read guard still controls board rendering, and
 the editor's inline title validation leaves the read cache untouched.
 
-**Covered fingerprint:** `sha256:c216945d6376452de3ff1b729befb0bced4b726c80324660b21ab42d24176cee`
+Calendar selects Agenda’s timetable layout and Today embeds Agenda in its
+card. Both pass through the same reads, dates and outage notices as before.
+
+**Covered fingerprint:** `sha256:c871e058031d395a0bde7abf8e4ff03716dada5cf3b478d2e64d2e940f2bdaf0`

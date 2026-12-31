@@ -16,6 +16,7 @@ import {
 const examples = [
   ["Timetable", agendaExamples["two-days"]],
   ["Standard list", agendaExamples.standard],
+  ["Embedded", agendaExamples.embedded],
   ["Long content", agendaExamples.long],
   ["Empty", agendaExamples.empty],
 ] as const;
@@ -38,15 +39,22 @@ const AgendaStory = Html.component({
     if (!gallery) return AppAgendaExample(h, { props: { ...props, schedule } });
 
     return h.div.class("grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-2").children(
-      examples.map(([title, example]) =>
-        h.section
+      examples.map(([title, example]) => {
+        const agenda = AppAgendaExample(h, {
+          key: title,
+          props: { ...example.props, galleryTitle: title },
+        });
+
+        if (example.props.layout === "embedded") return agenda;
+
+        return h.section
           .key(title)
           .class("grid min-w-0 grid-cols-1 gap-3")
           .children(
             h.h2.class("m-0 font-serif text-subtitle font-heading text-ink").children(title),
-            AppAgendaExample(h, { key: title, props: { ...example.props, galleryTitle: title } }),
-          ),
-      ),
+            agenda,
+          );
+      }),
     );
   },
 });
@@ -61,7 +69,7 @@ const meta: Meta = {
   args: gallery,
   parameters: {
     controls: {
-      include: ["preset", "schedule", "timetable", "renderOwner", "longContent", "density"],
+      include: ["preset", "schedule", "layout", "renderOwner", "longContent", "density"],
     },
     effect: {
       key: (args) => String(args["preset"]),
@@ -70,6 +78,7 @@ const meta: Meta = {
         Playground: fromCase(AppAgendaCases.today).args,
         "Two-day timetable": fromCase(AppAgendaCases["two-days"]).args,
         "Standard list": fromCase(AppAgendaCases.standard).args,
+        Embedded: fromCase(AppAgendaCases.embedded).args,
         "Known owners": fromCase(AppAgendaCases["custom-owner"]).args,
         "Long content": fromCase(AppAgendaCases.long).args,
         "Wall density": fromCase(AppAgendaCases.wall).args,
@@ -83,7 +92,11 @@ const meta: Meta = {
       options: ["today", "two-days", "empty"],
       if: example,
     },
-    timetable: { control: "boolean", if: example },
+    layout: {
+      control: "inline-radio",
+      options: ["standard", "embedded", "timetable"],
+      if: example,
+    },
     renderOwner: { control: "boolean", if: example },
     longContent: { control: "boolean", if: example },
     density: {

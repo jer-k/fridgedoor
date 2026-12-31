@@ -237,6 +237,14 @@ for (const [id, title, preset, result] of guides) {
       await timetable.getByRole("button", event).click();
       await expect(timetable.getByRole("button", event)).toHaveAttribute("aria-pressed", "true");
       await expect(standard.getByRole("button", event)).toHaveAttribute("aria-pressed", "false");
+      await control.selectOption({ label: "Embedded" });
+      await expect(example.getByRole("heading", { name: "On the calendar" })).toBeVisible();
+      const embedded = example.getByRole("region", { name: "Agenda" });
+
+      await expect(embedded).toHaveCSS("padding-inline-start", "0px");
+      await expect(embedded).toHaveCSS("border-top-width", "0px");
+      await expect(embedded.getByRole("button", { name: /Sunday, .*Today/ })).toBeVisible();
+      await expect(embedded.getByText("Today", { exact: true })).toHaveCount(0);
       await control.selectOption({ label: "Two-day timetable" });
       await expect(example.getByRole("button", event)).toHaveAttribute("aria-pressed", "false");
       await expect(example.getByRole("button", { name: /Overnight train/ })).toHaveCount(2);
