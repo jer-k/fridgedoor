@@ -10,12 +10,15 @@ explains the cascade. A rule in the legacy layer can still affect a library
 element when the library leaves a property unset. Check broad selectors
 against the rendered markup, especially inside cards and dialogs.
 
+See the [component extraction audit](component-extraction-audit.md) for the
+review order, source files and behavior to preserve as pages convert.
+
 ## What still uses page CSS
 
 - [The app shell and task board](../apps/web/src/styles.css) handle navigation,
   focus outlines, space above the bottom bar, member lists, task columns and
-  drag targets. The wall navigation rule sets a scroll margin so focused
-  controls clear the bar. Dialog content scrolls separately.
+  drag targets. The portrait phone rule sets a scroll margin so focused
+  controls clear the bottom bar. Dialog content scrolls separately.
 - [Orchard](../apps/web/src/components/orchard.css) supplies fonts, palettes
   and density values for the [library theme](../apps/web/src/components/ui/theme.css)
   and the app. Check both standard and wall density before removing a token.
