@@ -1,0 +1,17 @@
+{
+  "name": "@fridgedoor/schedule-scan",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --base /schedule-scan/",
+    "build": "vite build --base /schedule-scan/"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "effect": "catalog:",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "vite": "catalog:"
+  }
+}

@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - experiments/*
   - packages/*
 
 catalog:
@@ -27,4 +28,7 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   esbuild: false
+  onnxruntime-node: false
+  protobufjs: false
+  tesseract.js: false
   workerd: false

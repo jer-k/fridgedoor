@@ -1,0 +1,5 @@
+mlx==0.33.0
+mlx-vlm==0.8.6
+transformers==5.27.1
+pillow==13.0.0
+huggingface-hub==2.8.0

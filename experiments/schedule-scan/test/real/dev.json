@@ -1,0 +1,612 @@
+[
+  {
+    "id": "alameda",
+    "split": "dev",
+    "category": "holidays",
+    "url": "https://www.alamedaca.gov/files/sharedassets/public/v/1/hr/2026-holiday-schedule.pdf",
+    "page": 1,
+    "sha256": "0f9601917b3309aee3da36afb14faf203f6009e545afbfcd95f96656498036f8",
+    "scope": "Observed dates",
+    "rows": [
+      {
+        "date": "2026-01-01",
+        "title": "New Year's Day"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King, Jr."
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Presidents’ Day"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2026-07-03",
+        "title": "Independence Day (Observed)"
+      },
+      {
+        "date": "2026-09-07",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2026-11-11",
+        "title": "Veteran's Day"
+      },
+      {
+        "date": "2026-11-26",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2026-11-27",
+        "title": "Day After Thanksgiving Day"
+      },
+      {
+        "date": "2026-12-25",
+        "title": "Christmas Day"
+      }
+    ]
+  },
+  {
+    "id": "bloom",
+    "split": "dev",
+    "category": "school",
+    "url": "https://www.bloomcommunityschool.org/_files/ugd/78f72f_14069d0e806648fd9809251bea53673a.pdf",
+    "page": 1,
+    "sha256": "2dc8018df588e7d028df206b0823f5d9da7a3bfa802e5762566de370caebfad4",
+    "scope": "Named dates in the table, omit color-only cells",
+    "rows": [
+      {
+        "date": "2025-08-11",
+        "title": "Parent Information Night"
+      },
+      {
+        "date": "2025-08-14",
+        "title": "First Day of School"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-10-13",
+        "title": "Indigenous People’s Day"
+      },
+      {
+        "date": "2025-11-07",
+        "title": "Parent-Teacher Meetings"
+      },
+      {
+        "date": "2025-11-25",
+        "title": "Thanksgiving Break"
+      },
+      {
+        "date": "2025-12-22",
+        "title": "Winter Break"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "MLK Day"
+      },
+      {
+        "date": "2026-02-17",
+        "title": "President’s Day"
+      },
+      {
+        "date": "2026-03-20",
+        "title": "Parent-Teacher Meetings"
+      },
+      {
+        "date": "2026-03-23",
+        "title": "Spring Break"
+      },
+      {
+        "date": "2026-05-21",
+        "title": "Last Day of School (half day-noon dismissal)"
+      }
+    ]
+  },
+  {
+    "id": "colchester",
+    "split": "dev",
+    "category": "recreation",
+    "url": "https://www.colchesterct.gov/sites/g/files/vyhlif16021/f/uploads/2025_calendar_of_events_poster_8.5_x_11_in.pdf",
+    "page": 1,
+    "sha256": "d9719c9c4887eda3fc959bcc5a9452663d3bfcd14220cfb2b774f4a2c53ec7a1",
+    "scope": "Each activity under the month heading",
+    "rows": [
+      {
+        "date": "2025-01-06",
+        "title": "Applications available for summer camp staff"
+      },
+      {
+        "date": "2025-01-17",
+        "title": "Puzzlepalooza"
+      },
+      {
+        "date": "2025-02-21",
+        "title": "Puzzlepalooza"
+      },
+      {
+        "date": "2025-03-21",
+        "title": "Youth Theatre Performance"
+      },
+      {
+        "date": "2025-03-23",
+        "title": "CCO Concert"
+      },
+      {
+        "date": "2025-03-28",
+        "title": "Colchester’s Got Talent"
+      },
+      {
+        "date": "2025-04-14",
+        "title": "Spring Programs Begin"
+      },
+      {
+        "date": "2025-04-26",
+        "title": "Spring Clean Up"
+      },
+      {
+        "date": "2025-05-03",
+        "title": "Food Truck Festival"
+      },
+      {
+        "date": "2025-05-31",
+        "title": "CCO Concert"
+      },
+      {
+        "date": "2025-06-07",
+        "title": "Live History Revolutionary War Event on the Green"
+      },
+      {
+        "date": "2025-06-23",
+        "title": "First Day of Camp"
+      },
+      {
+        "date": "2025-06-26",
+        "title": "Summers in the Park"
+      },
+      {
+        "date": "2025-07-10",
+        "title": "Summers in the Park"
+      },
+      {
+        "date": "2025-07-17",
+        "title": "Shakespeare on the Green"
+      },
+      {
+        "date": "2025-07-24",
+        "title": "Summers in the Park"
+      },
+      {
+        "date": "2025-07-31",
+        "title": "Summers in the Park"
+      },
+      {
+        "date": "2025-08-02",
+        "title": "Town-wide Tag Sale"
+      },
+      {
+        "date": "2025-08-07",
+        "title": "Summers in the Park"
+      },
+      {
+        "date": "2025-08-09",
+        "title": "National Night Out"
+      },
+      {
+        "date": "2025-08-14",
+        "title": "Touch-A-Truck"
+      },
+      {
+        "date": "2025-08-15",
+        "title": "Last Day of Day Camp"
+      },
+      {
+        "date": "2025-08-21",
+        "title": "Youth Theatre Camp Production"
+      },
+      {
+        "date": "2025-09-08",
+        "title": "Fall Programs Begin"
+      },
+      {
+        "date": "2025-09-20",
+        "title": "Celebrate Colchester"
+      },
+      {
+        "date": "2025-10-15",
+        "title": "Pumpkin Painting"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "Town Ghost Tours"
+      },
+      {
+        "date": "2025-10-25",
+        "title": "Trunk or Treat"
+      },
+      {
+        "date": "2025-11-01",
+        "title": "Ghost Run"
+      },
+      {
+        "date": "2025-12-01",
+        "title": "Holiday Home & Business Decorating"
+      },
+      {
+        "date": "2025-12-01",
+        "title": "Gingerbread House Contest"
+      },
+      {
+        "date": "2025-12-06",
+        "title": "Holiday Homecoming & CCO Concert"
+      },
+      {
+        "date": "2025-12-12",
+        "title": "Colchester Actors Theatre Holiday Show"
+      }
+    ]
+  },
+  {
+    "id": "ellsworth",
+    "split": "dev",
+    "category": "library",
+    "url": "https://www.ellsworthlibrary.net/wp-content/uploads/2025/01/2025-Book-a-Month-Book-Club-Reading-List-and-Dates.pdf",
+    "page": 1,
+    "sha256": "8b6e7d50db79551b777cfd82243250a595203ce77ae6442d4467a7f83c3eee06",
+    "scope": "Book titles only, omit no-meeting months",
+    "rows": [
+      {
+        "date": "2025-01-09",
+        "title": "The Last Flight"
+      },
+      {
+        "date": "2025-02-13",
+        "title": "The Heaven and Earth Grocery Store"
+      },
+      {
+        "date": "2025-03-13",
+        "title": "Tell Me Everything"
+      },
+      {
+        "date": "2025-04-10",
+        "title": "The Lost Bookshop"
+      },
+      {
+        "date": "2025-05-08",
+        "title": "The Secret Life of Sunflowers"
+      },
+      {
+        "date": "2025-06-12",
+        "title": "How to Read a Book"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "The Women"
+      },
+      {
+        "date": "2025-10-09",
+        "title": "This Is How It Always Is"
+      },
+      {
+        "date": "2025-11-13",
+        "title": "The 100 Years of Lenni and Margot"
+      },
+      {
+        "date": "2025-12-11",
+        "title": "James: A Novel"
+      }
+    ]
+  },
+  {
+    "id": "gilroy",
+    "split": "dev",
+    "category": "sports",
+    "url": "https://resources.finalsite.net/images/v1756925978/gusdk12caus/rzw2cgjfvh6ch2wyp0vn/GHSCrossCountrySchedule2025.pdf",
+    "page": 1,
+    "sha256": "39a6991834c513f43b58b508b66ef1116f58672438e89e964b40004a36817db2",
+    "scope": "Opponent or event including both October 11 rows",
+    "rows": [
+      {
+        "date": "2025-09-04",
+        "title": "AVL #1"
+      },
+      {
+        "date": "2025-09-06",
+        "title": "Jackie Henderson Memorial"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Baylands Invitational"
+      },
+      {
+        "date": "2025-09-25",
+        "title": "AVL #2"
+      },
+      {
+        "date": "2025-09-27",
+        "title": "Monterey Bay Invitational"
+      },
+      {
+        "date": "2025-10-11",
+        "title": "Crystal Springs Invitational"
+      },
+      {
+        "date": "2025-10-11",
+        "title": "Clovis Invitational"
+      },
+      {
+        "date": "2025-10-23",
+        "title": "AVL #3"
+      },
+      {
+        "date": "2025-10-25",
+        "title": "Flat SAC"
+      },
+      {
+        "date": "2025-11-03",
+        "title": "BVAL Finals"
+      },
+      {
+        "date": "2025-11-15",
+        "title": "CCS Finals"
+      }
+    ]
+  },
+  {
+    "id": "orange",
+    "split": "dev",
+    "category": "holidays",
+    "url": "https://www.co.orange.tx.us/media/County%20Clerk/2025/2025%20County%20Holidays.pdf",
+    "page": 1,
+    "sha256": "b3a9407441209d2a1ca883a7f86ea4d2f1abe019cfb5c932e61523b0e1c208e5",
+    "scope": "Red observed dates, including each listed closure",
+    "rows": [
+      {
+        "date": "2025-01-01",
+        "title": "New Year’s Day"
+      },
+      {
+        "date": "2025-01-20",
+        "title": "MLK, JR. Day"
+      },
+      {
+        "date": "2025-02-17",
+        "title": "Presidents’ Day"
+      },
+      {
+        "date": "2025-03-03",
+        "title": "Texas Independence Day"
+      },
+      {
+        "date": "2025-04-18",
+        "title": "Good Friday"
+      },
+      {
+        "date": "2025-05-26",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2025-06-19",
+        "title": "Juneteenth National Independence Day"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veterans’ Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2025-11-28",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2025-12-24",
+        "title": "Christmas"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas"
+      },
+      {
+        "date": "2025-12-26",
+        "title": "Christmas"
+      }
+    ]
+  },
+  {
+    "id": "pleasanton",
+    "split": "dev",
+    "category": "community",
+    "url": "https://ae66ce42-ee6c-4497-8c7a-9e362d00d4e8.filesusr.com/ugd/ef95f1_a2c97e1d489f4116ac80d90af895dd49.pdf",
+    "page": 1,
+    "sha256": "24d237267a2c0c05440a253928aa74ffa5bc68e0e13adb9c038f73312817ea6c",
+    "scope": "Celebration and band names, omit genres",
+    "rows": [
+      {
+        "date": "2025-07-04",
+        "title": "July 4 Celebration"
+      },
+      {
+        "date": "2025-07-11",
+        "title": "The 925 Band"
+      },
+      {
+        "date": "2025-07-18",
+        "title": "Evan Thomas & The Brotherhood"
+      },
+      {
+        "date": "2025-07-25",
+        "title": "The Cooltones Big Band"
+      },
+      {
+        "date": "2025-08-01",
+        "title": "The Urban Outlaws"
+      },
+      {
+        "date": "2025-08-08",
+        "title": "Other People’s Money"
+      },
+      {
+        "date": "2025-08-15",
+        "title": "Salvage Title"
+      },
+      {
+        "date": "2025-08-22",
+        "title": "East Bay Grooveline"
+      },
+      {
+        "date": "2025-08-29",
+        "title": "RPM"
+      }
+    ]
+  },
+  {
+    "id": "reading-thursdays",
+    "split": "dev",
+    "category": "library",
+    "url": "https://klamathlibrary.org/sites/default/files/2025-05/Summer%20Reading%20EventsActivities.pdf",
+    "page": 1,
+    "sha256": "f76c5efd4a4ef5cefcc004cf84306faa2ed08fc409e0b990e991557591933549",
+    "scope": "Event headings",
+    "rows": [
+      {
+        "date": "2025-06-19",
+        "title": "Kick Off Summer Reading Program"
+      },
+      {
+        "date": "2025-06-26",
+        "title": "Musician Eric Herman"
+      },
+      {
+        "date": "2025-07-03",
+        "title": "Garden Club Junk Sculpture Event"
+      },
+      {
+        "date": "2025-07-10",
+        "title": "Reptiles W/James McNamara"
+      },
+      {
+        "date": "2025-07-17",
+        "title": "Bubble Guy Louis Pearl"
+      },
+      {
+        "date": "2025-07-24",
+        "title": "Big Trucks Event"
+      },
+      {
+        "date": "2025-07-31",
+        "title": "Craft, Activity, or Games"
+      },
+      {
+        "date": "2025-08-07",
+        "title": "Juggler Henrik Both"
+      },
+      {
+        "date": "2025-08-14",
+        "title": "Museum of Natural and Cultural History"
+      },
+      {
+        "date": "2025-08-21",
+        "title": "Bingo"
+      },
+      {
+        "date": "2025-08-28",
+        "title": "End of Summer Party!"
+      }
+    ]
+  },
+  {
+    "id": "west-hanover",
+    "split": "dev",
+    "category": "recreation",
+    "url": "https://westhanover.com/DocumentCenter/View/2028/2025-Movies-in-the-Park-PDF?bidId=",
+    "page": 1,
+    "sha256": "255a2a77490b1b930c8dfdd1d87680581a5a99b2e449a93b6f8003713fa7df77",
+    "scope": "Movie titles",
+    "rows": [
+      {
+        "date": "2025-06-10",
+        "title": "Mufasa"
+      },
+      {
+        "date": "2025-06-24",
+        "title": "The Unbreakable Boy"
+      },
+      {
+        "date": "2025-07-08",
+        "title": "IF"
+      },
+      {
+        "date": "2025-07-22",
+        "title": "Dog’s Way Home"
+      },
+      {
+        "date": "2025-08-12",
+        "title": "Dog Man"
+      }
+    ]
+  },
+  {
+    "id": "westwood",
+    "split": "dev",
+    "category": "sports",
+    "url": "https://www.westwoodschools.org/wp-content/uploads/2025/07/MS-Football-Schedule.pdf",
+    "page": 1,
+    "sha256": "ae337750da1653ad80023daa0acb3e731c211936d59b4c63df85c7ab664cc742",
+    "scope": "Opponent including printed home or away suffix",
+    "rows": [
+      {
+        "date": "2025-08-21",
+        "title": "Fullington (H)"
+      },
+      {
+        "date": "2025-08-28",
+        "title": "Baker Co. (H)"
+      },
+      {
+        "date": "2025-09-04",
+        "title": "Sherwood (A)"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "Crisp (A)"
+      },
+      {
+        "date": "2025-09-18",
+        "title": "Fullington (A)"
+      },
+      {
+        "date": "2025-09-25",
+        "title": "Sherwood (H)"
+      },
+      {
+        "date": "2025-10-02",
+        "title": "Crisp (H)"
+      },
+      {
+        "date": "2025-10-09",
+        "title": "Baker Co. (A)"
+      }
+    ]
+  }
+]
