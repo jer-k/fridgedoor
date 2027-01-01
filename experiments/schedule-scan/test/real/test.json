@@ -1,0 +1,2814 @@
+[
+  {
+    "id": "agm",
+    "split": "test",
+    "category": "school",
+    "url": "https://www.agmschool.org/_files/ugd/1909a1_dcfb4ea291814febab76bcf33dc2e14a.pdf",
+    "page": 1,
+    "sha256": "6d13534bcef12001aee4130f9d8374b1d6851b353ad8449f505dbe6f5c6db602",
+    "scope": "Named monthly events, combine uninterrupted breaks across months",
+    "rows": [
+      {
+        "date": "2025-08-14",
+        "title": "Staff Back on Campus"
+      },
+      {
+        "date": "2025-08-15",
+        "title": "Kindergarten Orientation"
+      },
+      {
+        "date": "2025-08-19",
+        "title": "Preschool Orientation"
+      },
+      {
+        "date": "2025-08-20",
+        "title": "First Day of School"
+      },
+      {
+        "date": "2025-08-20",
+        "title": "Opening Ceremony"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-09-04",
+        "title": "Back to School Night"
+      },
+      {
+        "date": "2025-09-22",
+        "title": "Re-Establishment of Armenian Independence"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "AGM Golf Tournament"
+      },
+      {
+        "date": "2025-10-17",
+        "title": "End of Q1"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "Prelacy Schools PD Day Pupil Free"
+      },
+      {
+        "date": "2025-10-31",
+        "title": "Minimum Day"
+      },
+      {
+        "date": "2025-11-07",
+        "title": "P/T Conferences-Min Day"
+      },
+      {
+        "date": "2025-11-10",
+        "title": "P/T Conferences Continued"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veterans Day"
+      },
+      {
+        "date": "2025-11-26",
+        "title": "Min Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving Break"
+      },
+      {
+        "date": "2025-12-14",
+        "title": "Elementary Christmas Hantes"
+      },
+      {
+        "date": "2025-12-18",
+        "title": "PreK Christmas Hantes"
+      },
+      {
+        "date": "2025-12-19",
+        "title": "Minimum Day"
+      },
+      {
+        "date": "2025-12-19",
+        "title": "End of Q2"
+      },
+      {
+        "date": "2025-12-22",
+        "title": "Christmas Break"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "M.L.K Jr. Day"
+      },
+      {
+        "date": "2026-02-05",
+        "title": "Breakfast w/ a Loved One-PREK"
+      },
+      {
+        "date": "2026-02-05",
+        "title": "Lunch w/ a Loved One-ELEM"
+      },
+      {
+        "date": "2026-02-11",
+        "title": "Min Day-Open House"
+      },
+      {
+        "date": "2026-02-12",
+        "title": "Vartanants"
+      },
+      {
+        "date": "2026-02-13",
+        "title": "Prelacy Training-Pupil Free"
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Presidents’ Day"
+      },
+      {
+        "date": "2026-03-20",
+        "title": "End of Q3"
+      },
+      {
+        "date": "2026-03-27",
+        "title": "Minimum Day"
+      },
+      {
+        "date": "2026-03-30",
+        "title": "Easter Break"
+      },
+      {
+        "date": "2026-04-23",
+        "title": "Armenian Genocide Commemoration"
+      },
+      {
+        "date": "2026-04-24",
+        "title": "Armenian Martyrs Day"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-05-28",
+        "title": "Trik A Thon/Walk A Thon"
+      },
+      {
+        "date": "2026-05-28",
+        "title": "AGM Cookout"
+      },
+      {
+        "date": "2026-05-29",
+        "title": "Armenian Indep. Day-Observed"
+      },
+      {
+        "date": "2026-06-04",
+        "title": "International Night-ELEM"
+      },
+      {
+        "date": "2026-06-10",
+        "title": "Preschool Year-End Hantes"
+      },
+      {
+        "date": "2026-06-12",
+        "title": "Last Day of School-Min Day"
+      },
+      {
+        "date": "2026-06-12",
+        "title": "End of Q4"
+      },
+      {
+        "date": "2026-06-13",
+        "title": "K/6th Graduation"
+      },
+      {
+        "date": "2026-06-15",
+        "title": "Last Day of Academic Year"
+      }
+    ]
+  },
+  {
+    "id": "belle-plaine",
+    "split": "test",
+    "category": "school",
+    "url": "https://www.isd716.org/_files/ugd/103fd8_e449b81539cb4782890d825a3e5f1829.pdf",
+    "page": 1,
+    "sha256": "f94d4166a3dde335dd0c6905e14371b118ea1a33404ebc9e136c41be6a1cc684",
+    "scope": "Final January row follows December",
+    "rows": [
+      {
+        "date": "2026-01-05",
+        "title": "Organizational Meeting"
+      },
+      {
+        "date": "2026-01-26",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-02-09",
+        "title": "Board Work Session"
+      },
+      {
+        "date": "2026-02-23",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-03-16",
+        "title": "Board Work Session/Regular Board Meeting"
+      },
+      {
+        "date": "2026-04-13",
+        "title": "Board Work Session"
+      },
+      {
+        "date": "2026-04-27",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-05-11",
+        "title": "Board Work Session"
+      },
+      {
+        "date": "2026-05-18",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-06-08",
+        "title": "Board Work Session"
+      },
+      {
+        "date": "2026-06-22",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-07-20",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-08-10",
+        "title": "Retreat/Board Work Session"
+      },
+      {
+        "date": "2026-08-24",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-09-14",
+        "title": "Board Work Session"
+      },
+      {
+        "date": "2026-09-28",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-10-26",
+        "title": "Board Work Session/Regular Board Meeting"
+      },
+      {
+        "date": "2026-11-09",
+        "title": "Board Work Session"
+      },
+      {
+        "date": "2026-11-23",
+        "title": "Regular Board Meeting"
+      },
+      {
+        "date": "2026-12-21",
+        "title": "Regular Board Meeting/Truth in Taxation Hearing"
+      },
+      {
+        "date": "2027-01-04",
+        "title": "Organizational Meeting"
+      }
+    ]
+  },
+  {
+    "id": "brookfield",
+    "split": "test",
+    "category": "library",
+    "url": "https://www.ci.brookfield.wi.us/DocumentCenter/View/9801/Back-in-Time-Book-Group-Reading-List?bidId=",
+    "page": 1,
+    "sha256": "d67785bc3873529016258a71829452eefcd3d058d65439b18e499ce49c8b9d8c",
+    "scope": "Book titles without bylines",
+    "rows": [
+      {
+        "date": "2026-01-15",
+        "title": "Cold Sassy Tree"
+      },
+      {
+        "date": "2026-02-19",
+        "title": "Harlem Rhapsody"
+      },
+      {
+        "date": "2026-03-19",
+        "title": "Let’s Call Her Barbie"
+      },
+      {
+        "date": "2026-04-16",
+        "title": "Maria: A Novel of Maria von Trapp"
+      },
+      {
+        "date": "2026-05-21",
+        "title": "1000 White Women: The Journals of May Dodd"
+      },
+      {
+        "date": "2026-06-18",
+        "title": "Rise to Rebellion"
+      }
+    ]
+  },
+  {
+    "id": "buena-park",
+    "split": "test",
+    "category": "library",
+    "url": "https://www.buenaparklibrary.org/files/f5b990761/2025%2BBook%2BClub%2BList.pdf",
+    "page": 1,
+    "sha256": "83065aadf4efb7449708a201792012b34e7febf0d2152fc137aa3fcc54e348e5",
+    "scope": "Titles printed on covers only",
+    "rows": [
+      {
+        "date": "2025-01-09",
+        "title": "Bright Young Women"
+      },
+      {
+        "date": "2025-02-13",
+        "title": "Traveler of Heart"
+      },
+      {
+        "date": "2025-03-13",
+        "title": "L.A. Weather"
+      },
+      {
+        "date": "2025-04-10",
+        "title": "Here One Moment"
+      },
+      {
+        "date": "2025-05-08",
+        "title": "Severance"
+      },
+      {
+        "date": "2025-06-12",
+        "title": "Before We Were Innocent"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "Hidden Pictures"
+      },
+      {
+        "date": "2025-10-09",
+        "title": "Finders Keepers"
+      },
+      {
+        "date": "2025-11-13",
+        "title": "The Cemetery of Untold Stories"
+      }
+    ]
+  },
+  {
+    "id": "carolina",
+    "split": "test",
+    "category": "sports",
+    "url": "https://thecarolinaacademy.org/wp-content/uploads/2025/07/2025-B-Team-JV-Football-Schedule.pdf",
+    "page": 1,
+    "sha256": "e2841b477b4c6d0ff37616cd88b875dea2208b26c5b7dc524d9dd94d28072cd5",
+    "scope": "Opponent including team designation",
+    "rows": [
+      {
+        "date": "2025-08-28",
+        "title": "Lee Academy (JV)"
+      },
+      {
+        "date": "2025-09-04",
+        "title": "Pee Dee Academy (JV)"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "Lee Academy (B-Team)"
+      },
+      {
+        "date": "2025-09-18",
+        "title": "King’s Academy (B-Team)"
+      },
+      {
+        "date": "2025-09-25",
+        "title": "Thomas Sumter Academy (B-Team)"
+      },
+      {
+        "date": "2025-10-02",
+        "title": "Williamsburg Academy (B-Team)"
+      },
+      {
+        "date": "2025-10-09",
+        "title": "Calhoun Academy"
+      },
+      {
+        "date": "2025-10-16",
+        "title": "Pee Dee Academy"
+      },
+      {
+        "date": "2025-10-23",
+        "title": "Christian Academy"
+      }
+    ]
+  },
+  {
+    "id": "cinnaminson",
+    "split": "test",
+    "category": "community",
+    "url": "https://cinnaminsonnj.org/wp-content/uploads/2025/05/Flyer-Summer-Concert-Series-2025.pdf",
+    "page": 1,
+    "sha256": "d93de33525920247619abbcc89294c269c8b5af167c96fc813e81d110658ce2a",
+    "scope": "Band names without descriptions",
+    "rows": [
+      {
+        "date": "2025-07-10",
+        "title": "Beatlemania Again"
+      },
+      {
+        "date": "2025-07-17",
+        "title": "Country Fresh"
+      },
+      {
+        "date": "2025-07-24",
+        "title": "52nd Street"
+      },
+      {
+        "date": "2025-07-31",
+        "title": "Friends Classic Rock"
+      },
+      {
+        "date": "2025-08-07",
+        "title": "No Surrender"
+      },
+      {
+        "date": "2025-08-14",
+        "title": "Fleetwood Macked"
+      },
+      {
+        "date": "2025-08-21",
+        "title": "Parrot Beach"
+      },
+      {
+        "date": "2025-08-28",
+        "title": "The Jersey Four"
+      }
+    ]
+  },
+  {
+    "id": "corcoran",
+    "split": "test",
+    "category": "sports",
+    "url": "https://resources.finalsite.net/images/v1756415292/corcoranunifiedcom/klaltre1h0syesquu67x/2025CrossCountrySchedule.pdf",
+    "page": 1,
+    "sha256": "9d53321c2023ccd836bc59c1af688b58f4f03ce00f5f8c0687b0c69d8f95e0bf",
+    "scope": "Opponent column",
+    "rows": [
+      {
+        "date": "2025-08-09",
+        "title": "Fleet Feet Invitational"
+      },
+      {
+        "date": "2025-09-05",
+        "title": "Cen-Valley Classic"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Morro Bay Invitational"
+      },
+      {
+        "date": "2025-09-24",
+        "title": "ESL 1"
+      },
+      {
+        "date": "2025-10-08",
+        "title": "ESL 2"
+      },
+      {
+        "date": "2025-10-10",
+        "title": "Clovis Invitational"
+      },
+      {
+        "date": "2025-10-22",
+        "title": "ESL 3"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "Clovis North Invitational"
+      },
+      {
+        "date": "2025-10-30",
+        "title": "Clovis East Invitational"
+      },
+      {
+        "date": "2025-11-05",
+        "title": "ESL Championship"
+      },
+      {
+        "date": "2025-11-20",
+        "title": "Valley Championship"
+      },
+      {
+        "date": "2025-11-29",
+        "title": "State Championship"
+      }
+    ]
+  },
+  {
+    "id": "coronado",
+    "split": "test",
+    "category": "community",
+    "url": "https://coronadotimes.com/wp-content/uploads/2025/04/concerts-in-the-park-2025-v9.pdf",
+    "page": 1,
+    "sha256": "b2cfc24e411f7311a193008b48aa777445b26217fd98e6eedef405b2fdc6fd43",
+    "scope": "Band column, including both opening acts",
+    "rows": [
+      {
+        "date": "2025-05-25",
+        "title": "Coronado Concert Band"
+      },
+      {
+        "date": "2025-05-25",
+        "title": "Side Traxx"
+      },
+      {
+        "date": "2025-06-01",
+        "title": "Laurie Beebe Lewis & The Electric Underground"
+      },
+      {
+        "date": "2025-06-08",
+        "title": "Navy Band Southwest, 32nd Street Brass Band"
+      },
+      {
+        "date": "2025-06-15",
+        "title": "Ron's Garage"
+      },
+      {
+        "date": "2025-06-22",
+        "title": "Surf City All-Stars"
+      },
+      {
+        "date": "2025-06-29",
+        "title": "American Flyboys"
+      },
+      {
+        "date": "2025-07-06",
+        "title": "Nate Nathan & The MacDaddy-O's"
+      },
+      {
+        "date": "2025-07-13",
+        "title": "Cassie B"
+      },
+      {
+        "date": "2025-07-20",
+        "title": "The Pine Mountain Logs"
+      },
+      {
+        "date": "2025-07-27",
+        "title": "High Tide Society"
+      },
+      {
+        "date": "2025-08-03",
+        "title": "Military Appreciation Concert: SixWire & Guest Star"
+      },
+      {
+        "date": "2025-08-10",
+        "title": "Betamaxx"
+      },
+      {
+        "date": "2025-08-17",
+        "title": "The Suenamis"
+      },
+      {
+        "date": "2025-08-24",
+        "title": "Mirage - Visions of Fleetwood Mac"
+      },
+      {
+        "date": "2025-08-31",
+        "title": "Crown Town"
+      }
+    ]
+  },
+  {
+    "id": "east-hanover",
+    "split": "test",
+    "category": "community",
+    "url": "https://www.easthanovertownship.com/_Content/pdf/events/2025-Summer-Concert-Series.pdf",
+    "page": 1,
+    "sha256": "8676a7211bb957694ac8a207d37ff5b612140c8d49f70708af5bca848bdd92bc",
+    "scope": "Band names without genres",
+    "rows": [
+      {
+        "date": "2025-07-08",
+        "title": "The Fireflies"
+      },
+      {
+        "date": "2025-07-15",
+        "title": "Suit & Mai Tai"
+      },
+      {
+        "date": "2025-07-22",
+        "title": "Big Hix"
+      },
+      {
+        "date": "2025-07-29",
+        "title": "70’s Rock Parade"
+      }
+    ]
+  },
+  {
+    "id": "el-dorado",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.eldoradocounty.ca.gov/files/assets/county/v/2/documents/government/human-resources/2025-holiday-schedule.pdf",
+    "page": 1,
+    "sha256": "d8c20f8fe657a001c92568c7aa913b1c4052694a8c68002bea0cb829b1703726",
+    "scope": "Observed dates without alternate date notes or floating holidays",
+    "rows": [
+      {
+        "date": "2025-01-01",
+        "title": "New Year’s Day"
+      },
+      {
+        "date": "2025-01-20",
+        "title": "Martin Luther King Jr. Day"
+      },
+      {
+        "date": "2025-02-17",
+        "title": "President’s Day"
+      },
+      {
+        "date": "2025-05-26",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veteran’s Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2025-11-28",
+        "title": "Friday after Thanksgiving"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas"
+      },
+      {
+        "date": "2025-12-26",
+        "title": "Christmas Eve"
+      },
+      {
+        "date": "2026-01-01",
+        "title": "New Year’s Day"
+      }
+    ]
+  },
+  {
+    "id": "faith-academy",
+    "split": "test",
+    "category": "sports",
+    "url": "https://content.myconnectsuite.com/api/documents/7d4538f04b0e409ab59d5d3cf023fa24.pdf",
+    "page": 1,
+    "sha256": "0d4b4f9dab2218e5e466d6573c1353c4ca85fbd7e94ace47994d423213883e24",
+    "scope": "Opponent once per row, both grades share a row",
+    "rows": [
+      {
+        "date": "2025-08-28",
+        "title": "St. Paul’s"
+      },
+      {
+        "date": "2025-09-04",
+        "title": "Chickasaw"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "McGill-Toolen"
+      },
+      {
+        "date": "2025-09-18",
+        "title": "Saraland"
+      },
+      {
+        "date": "2025-09-25",
+        "title": "UMS-Wright"
+      },
+      {
+        "date": "2025-10-02",
+        "title": "Saraland"
+      },
+      {
+        "date": "2025-10-09",
+        "title": "Playoffs"
+      },
+      {
+        "date": "2025-10-16",
+        "title": "Playoffs"
+      }
+    ]
+  },
+  {
+    "id": "flower-mound",
+    "split": "test",
+    "category": "recreation",
+    "url": "https://www.flowermound.gov/DocumentCenter/View/40299/2026-Special-Events-Flier",
+    "page": 1,
+    "sha256": "3db20084546688d77e206cbd4be078b1af31112c138622957e6460a2fbccc908",
+    "scope": "Both columns, keep simultaneous activities",
+    "rows": [
+      {
+        "date": "2026-01-10",
+        "title": "CAC Open House"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King, Jr. Celebration"
+      },
+      {
+        "date": "2026-03-06",
+        "title": "SIM Holi Event"
+      },
+      {
+        "date": "2026-03-21",
+        "title": "Twin Coves Park Open House"
+      },
+      {
+        "date": "2026-03-21",
+        "title": "Holi Festival"
+      },
+      {
+        "date": "2026-03-22",
+        "title": "Sink or Sail Regatta"
+      },
+      {
+        "date": "2026-03-28",
+        "title": "SIM Spring Craft Fair"
+      },
+      {
+        "date": "2026-03-28",
+        "title": "Easter Egg Scramble"
+      },
+      {
+        "date": "2026-04-11",
+        "title": "Family Campout"
+      },
+      {
+        "date": "2026-04-16",
+        "title": "SIM Anniversary Party"
+      },
+      {
+        "date": "2026-04-18",
+        "title": "Kids Fishing Derby"
+      },
+      {
+        "date": "2026-04-25",
+        "title": "Father Daughter Prom"
+      },
+      {
+        "date": "2026-05-01",
+        "title": "Concerts in the Park"
+      },
+      {
+        "date": "2026-05-08",
+        "title": "Concerts in the Park"
+      },
+      {
+        "date": "2026-05-09",
+        "title": "Arts Festival at Heritage Park"
+      },
+      {
+        "date": "2026-05-15",
+        "title": "Concerts in the Park"
+      },
+      {
+        "date": "2026-05-22",
+        "title": "Concerts in the Park"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day Ceremony"
+      },
+      {
+        "date": "2026-06-13",
+        "title": "Summer Chalk the Walk"
+      },
+      {
+        "date": "2026-06-13",
+        "title": "CAC Birthday Bash"
+      },
+      {
+        "date": "2026-06-25",
+        "title": "SIM Elite Chef Competition"
+      },
+      {
+        "date": "2026-07-04",
+        "title": "Independence Day Children’s Parade"
+      },
+      {
+        "date": "2026-07-04",
+        "title": "Stars & Stripes Splashtacular"
+      },
+      {
+        "date": "2026-07-04",
+        "title": "Independence Fest"
+      },
+      {
+        "date": "2026-07-25",
+        "title": "Community Field Day & Social"
+      },
+      {
+        "date": "2026-09-04",
+        "title": "Movies in the Park"
+      },
+      {
+        "date": "2026-09-11",
+        "title": "SIM Health Fair"
+      },
+      {
+        "date": "2026-09-11",
+        "title": "Movies in the Park"
+      },
+      {
+        "date": "2026-09-18",
+        "title": "Movies in the Park"
+      },
+      {
+        "date": "2026-09-25",
+        "title": "Movies in the Park"
+      },
+      {
+        "date": "2026-09-26",
+        "title": "Doggie Dive"
+      },
+      {
+        "date": "2026-10-09",
+        "title": "Fall Into Flower Mound Festival"
+      },
+      {
+        "date": "2026-10-17",
+        "title": "Twin Coves Fall Chalk Art Event"
+      },
+      {
+        "date": "2026-10-17",
+        "title": "Glowing Pumpkin Dive"
+      },
+      {
+        "date": "2026-10-21",
+        "title": "Woof-O-Ween"
+      },
+      {
+        "date": "2026-10-24",
+        "title": "Diwali"
+      },
+      {
+        "date": "2026-11-07",
+        "title": "Connect, Create, Celebrate"
+      },
+      {
+        "date": "2026-11-07",
+        "title": "Dorothy’s Dash"
+      },
+      {
+        "date": "2026-11-08",
+        "title": "Veterans Day Ceremony"
+      },
+      {
+        "date": "2026-11-11",
+        "title": "Veterans Relay"
+      },
+      {
+        "date": "2026-11-28",
+        "title": "Old Settlers Christmas"
+      },
+      {
+        "date": "2026-12-05",
+        "title": "Reindeer Run & Grinch Sprint"
+      },
+      {
+        "date": "2026-12-05",
+        "title": "Christmas Parade of Lights & Tree Lighting Ceremony"
+      },
+      {
+        "date": "2026-12-10",
+        "title": "SIM Elegant Christmas Evening"
+      },
+      {
+        "date": "2026-12-12",
+        "title": "Breakfast with Santa"
+      },
+      {
+        "date": "2026-12-31",
+        "title": "SIM Noon Year’s Eve"
+      }
+    ]
+  },
+  {
+    "id": "gccdd",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://gccdd.dst.tx.us/downloads/2025_Holiday_Schedule.pdf",
+    "page": 1,
+    "sha256": "2c1acac3b67bdbc28353d91f55f42391064885b0148eede548e8cb2a8acf7cbb",
+    "scope": "Numbered holidays",
+    "rows": [
+      {
+        "date": "2025-01-01",
+        "title": "New Year's Day"
+      },
+      {
+        "date": "2025-01-20",
+        "title": "Martin Luther King Day"
+      },
+      {
+        "date": "2025-02-17",
+        "title": "President's Day"
+      },
+      {
+        "date": "2025-04-18",
+        "title": "Good Friday"
+      },
+      {
+        "date": "2025-05-26",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2025-11-28",
+        "title": "Day After Thanksgiving"
+      },
+      {
+        "date": "2025-12-24",
+        "title": "Christmas Eve"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas Day"
+      }
+    ]
+  },
+  {
+    "id": "geneva",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.cityofgenevany.gov/DocumentCenter/View/2510/Holidays-Observed-by-the-City-of-Geneva-for-2026",
+    "page": 1,
+    "sha256": "48b6ef7d28157ab05a4166645579aa1c7b00ecf5784df4fab7a78588e4689d22",
+    "scope": "Holiday column including partial days",
+    "rows": [
+      {
+        "date": "2026-01-01",
+        "title": "New Year’s Day"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King Jr."
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Presidents’ Day"
+      },
+      {
+        "date": "2026-04-03",
+        "title": "Good Friday (1/2 Day)"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2026-07-03",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2026-09-07",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2026-10-12",
+        "title": "Columbus/Indigenous Peoples Day"
+      },
+      {
+        "date": "2026-11-11",
+        "title": "Veteran’s Day"
+      },
+      {
+        "date": "2026-11-26",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2026-11-27",
+        "title": "Day after Thanksgiving"
+      },
+      {
+        "date": "2026-12-24",
+        "title": "Christmas Eve (1/2 Day)"
+      },
+      {
+        "date": "2026-12-25",
+        "title": "Christmas Day"
+      },
+      {
+        "date": "2026-12-28",
+        "title": "Day after Christmas"
+      },
+      {
+        "date": "2026-12-31",
+        "title": "New Year’s Eve (1/2 Day)"
+      },
+      {
+        "date": "2027-01-01",
+        "title": "New Year’s Day"
+      }
+    ]
+  },
+  {
+    "id": "harding",
+    "split": "test",
+    "category": "sports",
+    "url": "https://filecabinet9.eschoolview.com/D66EA5C4-08BA-4994-95D5-4A75E23B6EFD/16256e6c-5b0a-4e8e-8168-05f52af0c57b.pdf",
+    "page": 1,
+    "sha256": "44407425acf454d5b152ddfd6765f7f1627e6acf977bf87842eefd4b2c3032fe",
+    "scope": "Opponent with home or away suffix",
+    "rows": [
+      {
+        "date": "2025-08-07",
+        "title": "Scrimmage @ Canton HOF"
+      },
+      {
+        "date": "2025-08-20",
+        "title": "Wheeling Central (H)"
+      },
+      {
+        "date": "2025-08-28",
+        "title": "Indian Valley (A)"
+      },
+      {
+        "date": "2025-09-03",
+        "title": "St. Clairsville (A)"
+      },
+      {
+        "date": "2025-09-10",
+        "title": "Youngstown Catholic Saints (H)"
+      },
+      {
+        "date": "2025-09-17",
+        "title": "Youngstown East (H)"
+      },
+      {
+        "date": "2025-09-23",
+        "title": "7th grade Dover(H)"
+      },
+      {
+        "date": "2025-09-24",
+        "title": "8th grade Dover (H)"
+      },
+      {
+        "date": "2025-10-01",
+        "title": "Youngstown Chaney (A)"
+      },
+      {
+        "date": "2025-10-08",
+        "title": "Austintown (A)"
+      }
+    ]
+  },
+  {
+    "id": "hopkins",
+    "split": "test",
+    "category": "school",
+    "url": "https://www.hpsvikings.org/wp-content/uploads/2026-Meeting-Schedule.pdf",
+    "page": 1,
+    "sha256": "aaa201b0029865c87be84236da0aa4c803709f13c7addcad43980a8c32da539a",
+    "scope": "Explicit meetings only, omit room and time",
+    "rows": [
+      {
+        "date": "2026-01-19",
+        "title": "Regular/Organizational Meeting"
+      },
+      {
+        "date": "2026-02-02",
+        "title": "Work Session/Meeting"
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-03-16",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-04-20",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-05-04",
+        "title": "Work Session/Meeting"
+      },
+      {
+        "date": "2026-05-18",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-06-22",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-06-22",
+        "title": "Budget Hearing"
+      },
+      {
+        "date": "2026-07-20",
+        "title": "Regular/Organizational Meeting"
+      },
+      {
+        "date": "2026-08-17",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-09-21",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-10-19",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-11-16",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2026-12-21",
+        "title": "Regular Meeting"
+      },
+      {
+        "date": "2027-01-18",
+        "title": "Regular/Organizational Meeting"
+      }
+    ]
+  },
+  {
+    "id": "jurupa",
+    "split": "test",
+    "category": "school",
+    "url": "https://jurupausd.org/board_/Documents/Exhibit%209320%20-%202026%20Board%20Meeting%20Schedule.pdf",
+    "page": 1,
+    "sha256": "56af256e8d54aa70e2a0d005555c08d339972c262a89574053ed37b31190c568",
+    "scope": "Repeat the shared meeting heading",
+    "rows": [
+      {
+        "date": "2026-01-20",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-02-17",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-03-10",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-04-07",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-05-12",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-06-16",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-06-23",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-07-28",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-08-11",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-09-15",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-09-29",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-10-20",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-11-17",
+        "title": "Regular Board Meetings"
+      },
+      {
+        "date": "2026-12-15",
+        "title": "Regular Board Meetings"
+      }
+    ]
+  },
+  {
+    "id": "lester",
+    "split": "test",
+    "category": "library",
+    "url": "https://www.lesterlibrary.org/wp-content/uploads/2025/05/2025-Titles.pdf",
+    "page": 1,
+    "sha256": "41537db9aab36291de1402f0edb7fe0f5ef19545ad20f7a400260f5d28517da6",
+    "scope": "Bold book titles only",
+    "rows": [
+      {
+        "date": "2025-01-08",
+        "title": "Becoming Madam Secretary"
+      },
+      {
+        "date": "2025-02-05",
+        "title": "Sheepish"
+      },
+      {
+        "date": "2025-03-05",
+        "title": "Too Much Happiness"
+      },
+      {
+        "date": "2025-04-02",
+        "title": "Love & Whiskey"
+      },
+      {
+        "date": "2025-05-07",
+        "title": "Clara and Mr. Tiffany"
+      }
+    ]
+  },
+  {
+    "id": "los-altos-hills",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.losaltoshills.ca.gov/DocumentCenter/View/7069/2025-Holiday-Calendar",
+    "page": 1,
+    "sha256": "6b371573d30e9863134be25b83a030680bb97e8de1d66a2996fef9a7c15595fa",
+    "scope": "Observed dates",
+    "rows": [
+      {
+        "date": "2025-01-01",
+        "title": "New Year's Day"
+      },
+      {
+        "date": "2025-01-20",
+        "title": "Martin Luther King, Jr. Day"
+      },
+      {
+        "date": "2025-02-17",
+        "title": "Presidents' Day"
+      },
+      {
+        "date": "2025-03-31",
+        "title": "Cesar Chavez Day"
+      },
+      {
+        "date": "2025-05-26",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2025-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-10-13",
+        "title": "Indigenous Peoples' Day"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veteran's Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2025-11-28",
+        "title": "Day after Thanksgiving"
+      },
+      {
+        "date": "2025-12-24",
+        "title": "Christmas Eve Day"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas Day"
+      }
+    ]
+  },
+  {
+    "id": "madera",
+    "split": "test",
+    "category": "sports",
+    "url": "https://mhs.maderausd.org/wp-content/uploads/JV-Football-update-1.pdf",
+    "page": 1,
+    "sha256": "ffedc73ca48160a94827db40c8e5a20c0b348a583881a458a4b567aba767d5b1",
+    "scope": "Opponent only, omit bye",
+    "rows": [
+      {
+        "date": "2025-08-15",
+        "title": "Hanford"
+      },
+      {
+        "date": "2025-08-22",
+        "title": "Sunnyside"
+      },
+      {
+        "date": "2025-08-29",
+        "title": "Torres"
+      },
+      {
+        "date": "2025-09-05",
+        "title": "Paso Robles"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "Madera South"
+      },
+      {
+        "date": "2025-09-19",
+        "title": "Merced"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "Edison"
+      },
+      {
+        "date": "2025-10-10",
+        "title": "Bullard"
+      },
+      {
+        "date": "2025-10-17",
+        "title": "San Joaquin Memorial"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "Sanger"
+      },
+      {
+        "date": "2025-10-31",
+        "title": "Garza"
+      }
+    ]
+  },
+  {
+    "id": "masconomo",
+    "split": "test",
+    "category": "community",
+    "url": "https://manchesterma.myrec.com/forms/6040_2026_calendar_music_in_the_park.pdf",
+    "page": 1,
+    "sha256": "f9c46538c9f32b7cedbbe4b24249f11dd04471e0cc74a1a46883c073f3a75979",
+    "scope": "Bold band names only",
+    "rows": [
+      {
+        "date": "2026-06-16",
+        "title": "Brian Alex"
+      },
+      {
+        "date": "2026-06-23",
+        "title": "Fast Times"
+      },
+      {
+        "date": "2026-06-30",
+        "title": "Northern Fried"
+      },
+      {
+        "date": "2026-07-07",
+        "title": "East Coast Soul"
+      },
+      {
+        "date": "2026-07-14",
+        "title": "Lisa Love Experience"
+      },
+      {
+        "date": "2026-07-21",
+        "title": "4Ever Fab"
+      },
+      {
+        "date": "2026-07-28",
+        "title": "Joe Wilkin’s Electric Band"
+      },
+      {
+        "date": "2026-08-04",
+        "title": "Conscious Reggae"
+      },
+      {
+        "date": "2026-08-11",
+        "title": "The Golden Echoes Big Band"
+      },
+      {
+        "date": "2026-08-18",
+        "title": "Friends of Manchester Essex Performing Arts"
+      }
+    ]
+  },
+  {
+    "id": "middlesex",
+    "split": "test",
+    "category": "community",
+    "url": "https://www.southamboynj.gov/_Content/pdf/events/2025-Parks-Rec-Music-In-The-Park-Summer-Concert-Series.pdf",
+    "page": 1,
+    "sha256": "7244d9e2f478354cf1d8ad68de3f897ef074bc8edb509eb9aa059ead76f900fc",
+    "scope": "Main acts and separately timed opener",
+    "rows": [
+      {
+        "date": "2025-06-25",
+        "title": "New Jersey Symphony"
+      },
+      {
+        "date": "2025-06-25",
+        "title": "Bravura Youth Orchestra"
+      },
+      {
+        "date": "2025-07-02",
+        "title": "Danny V’s 52nd St Band"
+      },
+      {
+        "date": "2025-07-09",
+        "title": "Parkway Soul"
+      },
+      {
+        "date": "2025-07-16",
+        "title": "Verdict"
+      },
+      {
+        "date": "2025-07-23",
+        "title": "British Invasion"
+      },
+      {
+        "date": "2025-07-30",
+        "title": "Ring of Fire"
+      },
+      {
+        "date": "2025-08-06",
+        "title": "Zydeco a Go GO"
+      },
+      {
+        "date": "2025-08-13",
+        "title": "The Chronicles of Rock & Roll"
+      },
+      {
+        "date": "2025-08-20",
+        "title": "Step by Step"
+      },
+      {
+        "date": "2025-08-27",
+        "title": "Vinyl Madness"
+      },
+      {
+        "date": "2025-09-03",
+        "title": "JoBannano & The Godsons of Soul"
+      },
+      {
+        "date": "2025-09-10",
+        "title": "½ way to St Patrick’s Day"
+      }
+    ]
+  },
+  {
+    "id": "mount-healthy",
+    "split": "test",
+    "category": "community",
+    "url": "https://www.mthealthy.org/sites/g/files/vyhlif6781/f/news/concert_flyer_2025.pdf",
+    "page": 1,
+    "sha256": "8c7e79a289ef3a752b3e986a5af2ee2fee804b408408d6d7194912c6b2b07067",
+    "scope": "Bands without start times",
+    "rows": [
+      {
+        "date": "2025-06-06",
+        "title": "Vinyl Countdown"
+      },
+      {
+        "date": "2025-06-13",
+        "title": "The Gamut"
+      },
+      {
+        "date": "2025-06-20",
+        "title": "The Michelle Robinson Band"
+      },
+      {
+        "date": "2025-06-27",
+        "title": "The Positive Vibe"
+      },
+      {
+        "date": "2025-07-03",
+        "title": "Soul Pocket"
+      },
+      {
+        "date": "2025-07-11",
+        "title": "New Brew"
+      },
+      {
+        "date": "2025-07-18",
+        "title": "Off the Cuff"
+      },
+      {
+        "date": "2025-07-25",
+        "title": "Linus Tate"
+      },
+      {
+        "date": "2025-08-01",
+        "title": "Jay Jesse Johnson"
+      },
+      {
+        "date": "2025-08-08",
+        "title": "Just Two Howlers"
+      },
+      {
+        "date": "2025-08-15",
+        "title": "Quiet Storm"
+      },
+      {
+        "date": "2025-08-22",
+        "title": "Misterman and the Mojo Band"
+      },
+      {
+        "date": "2025-08-29",
+        "title": "The Dirty Shirleys"
+      }
+    ]
+  },
+  {
+    "id": "nightbookers",
+    "split": "test",
+    "category": "library",
+    "url": "https://www.agawamlibrary.org/wp-content/uploads/2025/12/Schedule-2026NB-1.pdf",
+    "page": 1,
+    "sha256": "20e1a01904bdeb52ea6c773dcfa4a5d24f27f3ca0808201131ea2db9b3bdbd64",
+    "scope": "Book titles only",
+    "rows": [
+      {
+        "date": "2026-01-06",
+        "title": "Becoming Madame Secretary"
+      },
+      {
+        "date": "2026-02-03",
+        "title": "Horse"
+      },
+      {
+        "date": "2026-03-03",
+        "title": "Spool of Blue Thread"
+      },
+      {
+        "date": "2026-04-07",
+        "title": "Lies They Told"
+      },
+      {
+        "date": "2026-05-05",
+        "title": "Violin Conspiracy"
+      },
+      {
+        "date": "2026-06-02",
+        "title": "The Women"
+      },
+      {
+        "date": "2026-07-07",
+        "title": "Berry Pickers"
+      },
+      {
+        "date": "2026-08-04",
+        "title": "My Friends"
+      },
+      {
+        "date": "2026-09-01",
+        "title": "The Correspondent"
+      },
+      {
+        "date": "2026-10-06",
+        "title": "Fahrenheit 451"
+      },
+      {
+        "date": "2026-11-03",
+        "title": "Crow Mary"
+      },
+      {
+        "date": "2026-12-01",
+        "title": "West with Giraffes"
+      }
+    ]
+  },
+  {
+    "id": "palo-alto",
+    "split": "test",
+    "category": "school",
+    "url": "https://resources.finalsite.net/images/v1728448878/pausdorg/d8cqsm6g2kvmbi4hje7y/SchoolYearCalendar2025-26.pdf",
+    "page": 1,
+    "sha256": "b4772c5c36c57c088de36eea0002bce6e5c1ca4cb011c4853d1cdb36d3b13c8a",
+    "scope": "All named items in center column, omit grid-only cells and semester lengths",
+    "rows": [
+      {
+        "date": "2025-08-12",
+        "title": "K-8 Teacher Work Day"
+      },
+      {
+        "date": "2025-08-12",
+        "title": "Staff Development Day"
+      },
+      {
+        "date": "2025-08-14",
+        "title": "First Day of School"
+      },
+      {
+        "date": "2025-08-29",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "Staff Development Day"
+      },
+      {
+        "date": "2025-10-17",
+        "title": "End of 1st Quarter"
+      },
+      {
+        "date": "2025-10-20",
+        "title": "First Day of Full-Day Kindergarten"
+      },
+      {
+        "date": "2025-10-31",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2025-11-07",
+        "title": "End of 1st Trimester"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veterans’ Day"
+      },
+      {
+        "date": "2025-11-21",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2025-11-24",
+        "title": "Thanksgiving Break"
+      },
+      {
+        "date": "2025-12-19",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2025-12-19",
+        "title": "End of 1st Semester"
+      },
+      {
+        "date": "2025-12-19",
+        "title": "End of 2nd Quarter"
+      },
+      {
+        "date": "2025-12-22",
+        "title": "Winter Break"
+      },
+      {
+        "date": "2026-01-05",
+        "title": "9-12 Teacher Work Day"
+      },
+      {
+        "date": "2026-01-05",
+        "title": "K-8 Staff Development"
+      },
+      {
+        "date": "2026-01-06",
+        "title": "Students Return to School"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King Jr. Day"
+      },
+      {
+        "date": "2026-02-13",
+        "title": "Local Holiday"
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Washington’s Birthday observed"
+      },
+      {
+        "date": "2026-02-27",
+        "title": "End of 2nd Trimester"
+      },
+      {
+        "date": "2026-03-09",
+        "title": "Local Holiday"
+      },
+      {
+        "date": "2026-03-10",
+        "title": "Staff Development Day"
+      },
+      {
+        "date": "2026-03-13",
+        "title": "End of 3rd Quarter"
+      },
+      {
+        "date": "2026-04-03",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2026-04-06",
+        "title": "Spring Break"
+      },
+      {
+        "date": "2026-05-01",
+        "title": "Local Holiday"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-06-02",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2026-06-03",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2026-06-04",
+        "title": "Early Release/Last Day of School"
+      },
+      {
+        "date": "2026-06-04",
+        "title": "Early Release Days"
+      },
+      {
+        "date": "2026-06-04",
+        "title": "End of 2nd Semester"
+      },
+      {
+        "date": "2026-06-04",
+        "title": "End of 3rd Trimester"
+      },
+      {
+        "date": "2026-06-04",
+        "title": "End of 4th Quarter"
+      }
+    ]
+  },
+  {
+    "id": "parma",
+    "split": "test",
+    "category": "sports",
+    "url": "https://resources.finalsite.net/images/v1741041314/parmaschoolsorg/umtpmcfvsqjgy4k4fz7m/2025TrackShedule.pdf",
+    "page": 1,
+    "sha256": "2a45c538ed2c2deca5d4e00f646163d0d75dd1a22a5dd730b5281433dad502d9",
+    "scope": "Event names without sites or qualifiers, first date of each range",
+    "rows": [
+      {
+        "date": "2025-02-28",
+        "title": "First day of practice"
+      },
+      {
+        "date": "2025-03-06",
+        "title": "Spike Night"
+      },
+      {
+        "date": "2025-03-14",
+        "title": "Parma Ice Breaker"
+      },
+      {
+        "date": "2025-03-20",
+        "title": "Ontario Ice Breaker"
+      },
+      {
+        "date": "2025-04-01",
+        "title": "Running the Middle School Meet"
+      },
+      {
+        "date": "2025-04-05",
+        "title": "EOU Meet"
+      },
+      {
+        "date": "2025-04-08",
+        "title": "Tri-Meet vs. Fruitland and Marsing"
+      },
+      {
+        "date": "2025-04-12",
+        "title": "Patriot Invite"
+      },
+      {
+        "date": "2025-04-18",
+        "title": "Middleton Invite"
+      },
+      {
+        "date": "2025-04-25",
+        "title": "Homedale Invite"
+      },
+      {
+        "date": "2025-04-25",
+        "title": "Bishop Kelly Invite"
+      },
+      {
+        "date": "2025-05-02",
+        "title": "Lynn Behrman Invite"
+      },
+      {
+        "date": "2025-05-08",
+        "title": "Districts"
+      },
+      {
+        "date": "2025-05-16",
+        "title": "State"
+      }
+    ]
+  },
+  {
+    "id": "pecos",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.co.pecos.tx.us/wp-content/uploads/2025/12/2026-Pecos-County-Holidays.pdf",
+    "page": 1,
+    "sha256": "1f403585cc17703d666dfa4eec046cae241d5f170195bcca680b2910c30e42ff",
+    "scope": "Include each date in grouped closures",
+    "rows": [
+      {
+        "date": "2026-01-01",
+        "title": "New Year's Day Holiday"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King Day"
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Presidents' Day"
+      },
+      {
+        "date": "2026-04-03",
+        "title": "Good Friday"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2026-07-03",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2026-09-07",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2026-10-12",
+        "title": "Columbus Day"
+      },
+      {
+        "date": "2026-11-11",
+        "title": "Veterans' Day"
+      },
+      {
+        "date": "2026-11-26",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2026-11-27",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2026-12-23",
+        "title": "Christmas"
+      },
+      {
+        "date": "2026-12-24",
+        "title": "Christmas"
+      },
+      {
+        "date": "2026-12-25",
+        "title": "Christmas"
+      },
+      {
+        "date": "2027-01-01",
+        "title": "New Year's Day Holiday"
+      }
+    ]
+  },
+  {
+    "id": "pierce",
+    "split": "test",
+    "category": "recreation",
+    "url": "https://piercetownship.org/wp-content/uploads/2025/07/2025-events.pdf",
+    "page": 1,
+    "sha256": "5839b44cc894e46e951b131bab3ca496a15bdc1ea9f43a8ba0090a4edd7d145d",
+    "scope": "Keep quoted performers and movie names with the series",
+    "rows": [
+      {
+        "date": "2025-04-12",
+        "title": "Easter Egg Hunt"
+      },
+      {
+        "date": "2025-04-19",
+        "title": "Spring Work Day"
+      },
+      {
+        "date": "2025-05-17",
+        "title": "Movie in the Park “Wild Robot”"
+      },
+      {
+        "date": "2025-06-21",
+        "title": "Summer Concert “Dat Band”"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Bicycle Parade"
+      },
+      {
+        "date": "2025-07-19",
+        "title": "Summer Concert “String Theory”"
+      },
+      {
+        "date": "2025-08-06",
+        "title": "National Night Out"
+      },
+      {
+        "date": "2025-08-23",
+        "title": "Summer Concert “Denim Deluxe”"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Movie in the Park “A Dog’s Purpose”"
+      },
+      {
+        "date": "2025-10-11",
+        "title": "Movie in the Park “Beetlejuice”"
+      },
+      {
+        "date": "2025-11-15",
+        "title": "Fall Work Day"
+      },
+      {
+        "date": "2025-12-04",
+        "title": "Christmas Tree Lighting"
+      },
+      {
+        "date": "2025-12-14",
+        "title": "Christmas Parade"
+      }
+    ]
+  },
+  {
+    "id": "pueblo",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.csupueblo.edu/human-resources/_doc/2026-holiday-schedule.pdf",
+    "page": 1,
+    "sha256": "0f07c92535271e25ead20f34f0e71dec46e1154010cbcee98dc5b28b7aab636b",
+    "scope": "Observed dates, omit alternate dates in notes",
+    "rows": [
+      {
+        "date": "2026-01-01",
+        "title": "New Year’s Day"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King, Jr., Day"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2026-07-03",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2026-09-07",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2026-11-26",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2026-11-27",
+        "title": "Professional Development Day"
+      },
+      {
+        "date": "2026-12-25",
+        "title": "Christmas Day"
+      },
+      {
+        "date": "2026-12-28",
+        "title": "Presidents Day"
+      },
+      {
+        "date": "2026-12-29",
+        "title": "Cabrini Day"
+      },
+      {
+        "date": "2026-12-30",
+        "title": "Veterans Day"
+      },
+      {
+        "date": "2026-12-31",
+        "title": "Wellbeing Day"
+      }
+    ]
+  },
+  {
+    "id": "pymatuning",
+    "split": "test",
+    "category": "sports",
+    "url": "https://d16k74nzx9emoe.cloudfront.net/fb19726e-f616-4dd6-baba-63475df48f8e/2025%20Cross%20country.pdf",
+    "page": 1,
+    "sha256": "325ff979d73567055fb5c9af4ce952a9f6d5c5b60fd3c0eb9d39b96ef39f8d7b",
+    "scope": "Meet names in parentheses",
+    "rows": [
+      {
+        "date": "2025-08-18",
+        "title": "War on the Shore"
+      },
+      {
+        "date": "2025-08-23",
+        "title": "Hoka Kickoff Classic"
+      },
+      {
+        "date": "2025-08-28",
+        "title": "Oscar Grant Maplewood Invitational"
+      },
+      {
+        "date": "2025-09-06",
+        "title": "Kenston Frank Gibas Invitational"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Boardman Spartan Invitational"
+      },
+      {
+        "date": "2025-09-20",
+        "title": "Cardinal Invitational"
+      },
+      {
+        "date": "2025-09-28",
+        "title": "U Wanna Come Back Invitational"
+      },
+      {
+        "date": "2025-10-04",
+        "title": "All County @ Conneaut TP"
+      },
+      {
+        "date": "2025-10-07",
+        "title": "NAC Championship"
+      },
+      {
+        "date": "2025-10-18",
+        "title": "Districts @ Madison"
+      },
+      {
+        "date": "2025-10-25",
+        "title": "Regionals @ Boardman"
+      }
+    ]
+  },
+  {
+    "id": "reading-public",
+    "split": "test",
+    "category": "library",
+    "url": "https://readingpubliclibrary.org/wp-content/uploads/2025/06/summer-%40-main-childrens-2025.pdf",
+    "page": 1,
+    "sha256": "35aa7241b1cf930612284950b32dc9dcf68c8ceded988942ae487dce3245921f",
+    "scope": "Titles without artist biographies or audience notes",
+    "rows": [
+      {
+        "date": "2025-06-18",
+        "title": "Magic Show"
+      },
+      {
+        "date": "2025-06-20",
+        "title": "Makin’ Music with Mr. Mike"
+      },
+      {
+        "date": "2025-06-24",
+        "title": "Library Field Trip at Nolde Forest"
+      },
+      {
+        "date": "2025-06-26",
+        "title": "Author Visit for Tweens and Teens"
+      },
+      {
+        "date": "2025-06-30",
+        "title": "Indian Run EEC Presents Awesome Owls"
+      },
+      {
+        "date": "2025-07-17",
+        "title": "Yocum Tour Live Performance"
+      },
+      {
+        "date": "2025-07-22",
+        "title": "Ryan the Bug Man Presents The Colorful World of Bugs and Insects"
+      },
+      {
+        "date": "2025-07-29",
+        "title": "Library Field Trip at Berks Nature"
+      },
+      {
+        "date": "2025-08-05",
+        "title": "Mr. Boom Boom’s Summer Play Patrol"
+      }
+    ]
+  },
+  {
+    "id": "salmon",
+    "split": "test",
+    "category": "sports",
+    "url": "https://resources.finalsite.net/images/v1740761482/mackayschoolsorg/lfkugaogqr5z6xuril9v/2025TrackSchedule.pdf",
+    "page": 1,
+    "sha256": "6021b13d9869bda103f2afa05e6a5fad0b739841db1e7267c3c5894daaaec597",
+    "scope": "Meet names, one date per listed day",
+    "rows": [
+      {
+        "date": "2025-03-20",
+        "title": "Salmon Icebreaker"
+      },
+      {
+        "date": "2025-04-04",
+        "title": "Dow Dean Madness"
+      },
+      {
+        "date": "2025-04-11",
+        "title": "Shelley Invitational"
+      },
+      {
+        "date": "2025-04-18",
+        "title": "Directcom Invitational"
+      },
+      {
+        "date": "2025-04-19",
+        "title": "Directcom Invitational"
+      },
+      {
+        "date": "2025-04-22",
+        "title": "Fred Simpson Invitational"
+      },
+      {
+        "date": "2025-04-26",
+        "title": "Monte Andrus Invitational"
+      },
+      {
+        "date": "2025-05-02",
+        "title": "Challis Invitational"
+      },
+      {
+        "date": "2025-05-08",
+        "title": "Districts 5/6 1A/2A District Championships"
+      },
+      {
+        "date": "2025-05-09",
+        "title": "Districts 5/6 1A/2A District Championships"
+      },
+      {
+        "date": "2025-05-16",
+        "title": "Idaho State Track Championships"
+      },
+      {
+        "date": "2025-05-17",
+        "title": "Idaho State Track Championships"
+      }
+    ]
+  },
+  {
+    "id": "san-antonio",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.sa.gov/files/assets/main/v/1/pwd/documents/primelink/holiday-listing-fy-2026.pdf",
+    "page": 1,
+    "sha256": "7072e0f9051853b850eb8d446e5426b09a55f77ae6000c584b660c51dfcb6e15",
+    "scope": "Fiscal year, use printed years",
+    "rows": [
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas Day"
+      },
+      {
+        "date": "2026-01-01",
+        "title": "New Year’s Day"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King, Jr. Day"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-07-03",
+        "title": "Independence Day (Observed)"
+      },
+      {
+        "date": "2026-09-07",
+        "title": "Labor Day"
+      }
+    ]
+  },
+  {
+    "id": "san-diego",
+    "split": "test",
+    "category": "recreation",
+    "url": "https://www.summermoviesinthepark.com/wp-content/uploads/2025_SMITP_Schedule_072525.pdf",
+    "page": 4,
+    "sha256": "aed7e7286451f78b4cc6fa361064ca69fe764550550365cb9294aee2229edc58",
+    "scope": "Movie column only, preserve every screening",
+    "rows": [
+      {
+        "date": "2025-09-12",
+        "title": "The Book of Life"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Inside Out 2"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Coco"
+      },
+      {
+        "date": "2025-09-13",
+        "title": "Moana (Sing-a-Long)"
+      },
+      {
+        "date": "2025-09-19",
+        "title": "Inside Out 2"
+      },
+      {
+        "date": "2025-09-19",
+        "title": "An American Tail"
+      },
+      {
+        "date": "2025-09-20",
+        "title": "The Wizard of Oz"
+      },
+      {
+        "date": "2025-09-26",
+        "title": "Lilo & Stitch (2025)"
+      },
+      {
+        "date": "2025-09-27",
+        "title": "Despicable Me 4"
+      },
+      {
+        "date": "2025-09-27",
+        "title": "The Goonies"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "Despicable Me 4"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "Matilda"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "Selena"
+      },
+      {
+        "date": "2025-10-10",
+        "title": "A Minecraft Movie"
+      },
+      {
+        "date": "2025-10-10",
+        "title": "Incredibles 2"
+      },
+      {
+        "date": "2025-10-10",
+        "title": "Jumanji"
+      },
+      {
+        "date": "2025-10-11",
+        "title": "The Goonies"
+      },
+      {
+        "date": "2025-10-11",
+        "title": "A Minecraft Movie"
+      },
+      {
+        "date": "2025-10-17",
+        "title": "Encanto"
+      },
+      {
+        "date": "2025-10-17",
+        "title": "The Nightmare Before Christmas"
+      },
+      {
+        "date": "2025-10-18",
+        "title": "Coco"
+      },
+      {
+        "date": "2025-10-18",
+        "title": "IF"
+      },
+      {
+        "date": "2025-10-18",
+        "title": "Hocus Pocus"
+      },
+      {
+        "date": "2025-10-18",
+        "title": "ParaNorman"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "IF"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "Hocus Pocus"
+      },
+      {
+        "date": "2025-10-24",
+        "title": "Wicked"
+      },
+      {
+        "date": "2025-10-25",
+        "title": "Hocus Pocus"
+      },
+      {
+        "date": "2025-10-25",
+        "title": "Wallace & Gromit: The Curse of the Were-Rabbit"
+      },
+      {
+        "date": "2025-11-01",
+        "title": "Coco"
+      },
+      {
+        "date": "2025-11-01",
+        "title": "Hocus Pocus"
+      }
+    ]
+  },
+  {
+    "id": "scranton",
+    "split": "test",
+    "category": "community",
+    "url": "https://www.scrantonchamber.com/wp-content/uploads/2025/05/Nay-Aug-Wednesdays-Poster-2025.pdf",
+    "page": 1,
+    "sha256": "277bb6f1166f2e8f683f4530d8ac268e3094204c93633f0a420431c818dc829b",
+    "scope": "Performers",
+    "rows": [
+      {
+        "date": "2025-06-04",
+        "title": "Merchants of Groove"
+      },
+      {
+        "date": "2025-06-11",
+        "title": "Jack Mead & West 3rd Street Band"
+      },
+      {
+        "date": "2025-06-18",
+        "title": "Wiggy Diggy Retro Band"
+      },
+      {
+        "date": "2025-06-25",
+        "title": "Mark Montella Project"
+      },
+      {
+        "date": "2025-07-02",
+        "title": "Slipstream"
+      },
+      {
+        "date": "2025-07-09",
+        "title": "Lenoxville Band"
+      },
+      {
+        "date": "2025-07-16",
+        "title": "Xterra"
+      },
+      {
+        "date": "2025-07-23",
+        "title": "Doug Smith Band with Tara Michel"
+      },
+      {
+        "date": "2025-07-30",
+        "title": "Werhun Band"
+      },
+      {
+        "date": "2025-08-06",
+        "title": "Teddy Young & The Aces"
+      },
+      {
+        "date": "2025-08-13",
+        "title": "Wannabees"
+      },
+      {
+        "date": "2025-08-20",
+        "title": "Old Friends"
+      },
+      {
+        "date": "2025-08-27",
+        "title": "Ekat & Friends"
+      }
+    ]
+  },
+  {
+    "id": "silton",
+    "split": "test",
+    "category": "sports",
+    "url": "https://static1.squarespace.com/static/55aa5379e4b0ee6ed81eb447/t/67edb0ca78a23f260e6570db/1743630538895/2025%2BSWIM%2BTEAM%2BSCHEDULE%2BOfficial.pdf",
+    "page": 1,
+    "sha256": "c7a02f862fc05518ea0173b6b7d1e0b8575efe9613194192cd4fd653a7884e43",
+    "scope": "Practice and meet names, split try-ons, omit no practice",
+    "rows": [
+      {
+        "date": "2025-06-07",
+        "title": "Bathing Suit Try-Ons"
+      },
+      {
+        "date": "2025-06-23",
+        "title": "Bathing Suit Try-Ons"
+      },
+      {
+        "date": "2025-06-23",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-06-24",
+        "title": "Bathing Suit Try-Ons"
+      },
+      {
+        "date": "2025-06-24",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-06-25",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-06-26",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-06-30",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-07-01",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-07-02",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-07-03",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-07-07",
+        "title": "Practice ages 6-10 (meet prep)"
+      },
+      {
+        "date": "2025-07-08",
+        "title": "Practice ages 11-14 (meet prep)"
+      },
+      {
+        "date": "2025-07-09",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-07-10",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-07-10",
+        "title": "Silton vs. MRYC"
+      },
+      {
+        "date": "2025-07-14",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-07-15",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-07-15",
+        "title": "Silton @ Avon"
+      },
+      {
+        "date": "2025-07-16",
+        "title": "Practice ages 11-14"
+      },
+      {
+        "date": "2025-07-17",
+        "title": "Practice ages 6-10"
+      },
+      {
+        "date": "2025-07-17",
+        "title": "Silton vs. Genesis (TAC)"
+      }
+    ]
+  },
+  {
+    "id": "slo",
+    "split": "test",
+    "category": "library",
+    "url": "https://sanluisobispo.librarycalendar.com/sites/default/files/2024-12/SLO_Library_Book_Club_2025_Reading_List_0.pdf",
+    "page": 1,
+    "sha256": "0720f91e3d1badfe056b7e397da9d0fbeb49be06af1b83eb634bb509d765a98e",
+    "scope": "Main selection only, include December activity",
+    "rows": [
+      {
+        "date": "2025-01-09",
+        "title": "A Small Town Women's Movement; A Memoir"
+      },
+      {
+        "date": "2025-02-13",
+        "title": "This is Happiness"
+      },
+      {
+        "date": "2025-03-13",
+        "title": "River of the Gods: Genius, Courage, and Betrayal in the Search for the Source of the Nile"
+      },
+      {
+        "date": "2025-04-10",
+        "title": "Fire in the Canyon"
+      },
+      {
+        "date": "2025-05-08",
+        "title": "The Marriage Portrait"
+      },
+      {
+        "date": "2025-06-12",
+        "title": "James, A Novel"
+      },
+      {
+        "date": "2025-07-10",
+        "title": "Agent Josephine: American beauty, French Hero, British spy"
+      },
+      {
+        "date": "2025-08-14",
+        "title": "Martyr"
+      },
+      {
+        "date": "2025-09-11",
+        "title": "North Woods"
+      },
+      {
+        "date": "2025-10-09",
+        "title": "Small Things Like These"
+      },
+      {
+        "date": "2025-11-13",
+        "title": "The Wager: A Tale of Shipwreck, Mutiny, and Murder"
+      },
+      {
+        "date": "2025-12-11",
+        "title": "Bring your favorite couple of books from the year to share."
+      }
+    ]
+  },
+  {
+    "id": "somerset",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.co.somerset.pa.us/files/comm_files/2026CountyHolidays.pdf",
+    "page": 1,
+    "sha256": "c33cfe9d725c111461a65220e045bf91ccdfb28eef77132aff6c09ad03032813",
+    "scope": "Courthouse closures only",
+    "rows": [
+      {
+        "date": "2026-01-01",
+        "title": "New Year’s Day"
+      },
+      {
+        "date": "2026-01-19",
+        "title": "Martin Luther King Day"
+      },
+      {
+        "date": "2026-02-16",
+        "title": "Presidents’ Day"
+      },
+      {
+        "date": "2026-04-03",
+        "title": "Good Friday"
+      },
+      {
+        "date": "2026-05-25",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2026-07-03",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2026-09-07",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2026-10-12",
+        "title": "Columbus Day"
+      },
+      {
+        "date": "2026-11-11",
+        "title": "Veterans’ Day"
+      },
+      {
+        "date": "2026-11-26",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2026-11-27",
+        "title": "Day After Thanksgiving"
+      },
+      {
+        "date": "2026-12-25",
+        "title": "Christmas Day"
+      },
+      {
+        "date": "2027-01-01",
+        "title": "New Year’s Day"
+      }
+    ]
+  },
+  {
+    "id": "waller",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.co.waller.tx.us/upload/page/0092/HOLIDAY%20SCHEDULE%202025.pdf",
+    "page": 1,
+    "sha256": "75da4d8f5cc11af49b741c7fc8e21e1880d4ba8c7eb0ee954ff844dac3e411db",
+    "scope": "Repeat merged holiday labels for each date",
+    "rows": [
+      {
+        "date": "2025-01-01",
+        "title": "New Years Day"
+      },
+      {
+        "date": "2025-01-20",
+        "title": "Martin Luther King Day"
+      },
+      {
+        "date": "2025-02-17",
+        "title": "President’s Day"
+      },
+      {
+        "date": "2025-04-18",
+        "title": "Good Friday"
+      },
+      {
+        "date": "2025-05-26",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2025-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-10-03",
+        "title": "County Fair Holiday"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veterans Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2025-11-28",
+        "title": "Thanksgiving"
+      },
+      {
+        "date": "2025-12-24",
+        "title": "Christmas"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas"
+      },
+      {
+        "date": "2025-12-31",
+        "title": "New Years Eve"
+      }
+    ]
+  },
+  {
+    "id": "washington",
+    "split": "test",
+    "category": "holidays",
+    "url": "https://www.co.washington.tx.us/upload/page/0881/docs/Holiday%20Schedule/Holiday%20Schedule%202025.pdf",
+    "page": 1,
+    "sha256": "c4078e3fc93bdfeeb1cde9091b9c9e84caa6caa25d6f297fe3a9ee136846563e",
+    "scope": "Omit undated birthday",
+    "rows": [
+      {
+        "date": "2025-01-20",
+        "title": "Martin Luther King Jr. Day"
+      },
+      {
+        "date": "2025-03-03",
+        "title": "Texas Independence Day Observance"
+      },
+      {
+        "date": "2025-04-18",
+        "title": "Good Friday"
+      },
+      {
+        "date": "2025-05-26",
+        "title": "Memorial Day"
+      },
+      {
+        "date": "2025-06-19",
+        "title": "Juneteenth"
+      },
+      {
+        "date": "2025-07-04",
+        "title": "Independence Day"
+      },
+      {
+        "date": "2025-09-01",
+        "title": "Labor Day"
+      },
+      {
+        "date": "2025-11-11",
+        "title": "Veterans Day"
+      },
+      {
+        "date": "2025-11-27",
+        "title": "Thanksgiving Day"
+      },
+      {
+        "date": "2025-11-28",
+        "title": "Thanksgiving Holiday"
+      },
+      {
+        "date": "2025-12-24",
+        "title": "Christmas Eve"
+      },
+      {
+        "date": "2025-12-25",
+        "title": "Christmas Day"
+      },
+      {
+        "date": "2026-01-01",
+        "title": "New Years Day"
+      }
+    ]
+  }
+]

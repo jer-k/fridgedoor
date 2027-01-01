@@ -13,3 +13,7 @@ coverage
 playwright-report
 test-results
 **/*.tsbuildinfo
+
+experiments/schedule-scan/build/
+experiments/schedule-scan/.ruff_cache/
+experiments/schedule-scan/**/__pycache__/
