@@ -1,8 +1,11 @@
 # Household customization
 
-**Product brief and delivery plan · 29 December 2026**
+**Product brief and delivery plan · Updated 1 January 2027**
 
-Start with Settings routes. Each phase should ship independently.
+**Start here.** This branch contains the plan. All six phases still need
+implementation. Start with [Settings routes](customization/01-settings.md).
+Each phase should ship independently. The [implementation handoff](#implementation-handoff)
+covers setup, shared contracts and how to verify a phase.
 
 A household administrator builds **School Morning** on a phone. The kitchen
 wall opens it at startup with the weather, departure checklist, two
@@ -13,6 +16,17 @@ Calendar by default.
 The household stops planning dinners in Fridgedoor. An administrator turns
 off Meals once. It disappears from every device. Months later, turning it
 back on restores recipes, plans and dinner widgets where people left them.
+
+## Delivery sequence
+
+| Phase | Implementation guide                                  | What a household can do after delivery                                |
+| ----- | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| 1     | [Settings routes](customization/01-settings.md)       | Open Photos or any other settings screen directly.                    |
+| 2     | [Feature switches](customization/02-features.md)      | Hide Meals everywhere and bring it back intact.                       |
+| 3     | [Shared pages](customization/03-pages.md)             | Create School Morning from a preset and use it on two devices.        |
+| 4     | [Freeform editor](customization/04-editor.md)         | Build a page from scratch and fine-tune each screen size.             |
+| 5     | [Navigation and home](customization/05-navigation.md) | Configure the kitchen wall independently of the family phone.         |
+| 6     | [Today migration](customization/06-today.md)          | Edit Today as a shared page while preserving earlier display layouts. |
 
 ## Decisions
 
@@ -84,7 +98,7 @@ expose photos on a shared page.
    Point existing shortcuts, including member setup from Tasks, at the
    relevant screen. Update the affected guides.
 3. Treat every Settings route as Settings in the
-   [wall idle controller](../apps/web/src/shell/wall-idle-return.ts).
+   [wall idle controller](../apps/web/src/components/app-shell/wall-idle-return.ts).
    Retain draft, focus, pairing and photo cleanup behavior as screens unmount.
 
 **Acceptance.** Open Photos directly, reload and navigate back on a phone.
@@ -122,7 +136,7 @@ underlying household records.
 
 Start with School Morning. Reuse [Today’s widgets](displays.md#today-layout-api)
 and extract their data and actions from the
-[dashboard](../apps/web/src/today/today-dashboard.ts) as needed. Expand the
+[dashboard](../apps/web/src/today/components/today-dashboard.ts) as needed. Expand the
 catalog with interactive calendars, selected lists, meal plans, clocks and
 photos as their behavior is defined.
 
@@ -172,36 +186,109 @@ separate from resetting one display’s navigation.
 Today currently has [one layout per browser](displays.md#customize-today).
 We propose creating a shared default and keeping each display’s custom
 layout until an administrator chooses to adopt the shared page or save
-the old layout as a separate page. Never pick one
-browser’s layout as everyone’s default. Keep the old records through rollout.
+the old layout as a separate page. Never pick one browser’s layout as
+everyone’s default. Keep the old records through rollout.
 
 **Acceptance.** Upgrade two differently customized displays and one untouched
 display. Verify order, visibility, size and launch behavior before and after
 a repeated migration. Test old clients and rollback before retiring the
 legacy layout API.
 
-## Implementation and verification
+## Implementation handoff
 
-Define new operations in the typed household API first. Validate permissions,
-versions, retries and conflicts on the server. Exercise SQLite and Postgres,
-document HTTP behavior and add matching [MCP tools or documented exclusions](mcp.md).
-Keep administrator credentials out of MCP. Update the [domain map](domain-map.md)
-as each area lands.
+The starting point is `origin/main` at `40922059` plus these documents.
+Use the remote branch, which includes the brief. In a fresh clone run
 
-Test layout and navigation rules with pure cases, editor drafts and failed
-reads headlessly, and touch, focus, reflow and cross-device updates in the
-browser. Check 320px phones, tablet and wall sizes in both orientations.
-Follow the [repository checks](../AGENTS.md) and run affected local models
-for each implementation change.
+```sh
+git fetch origin
+git switch --track origin/docs/household-customization
+git switch -c feat/settings-routes
+pnpm install --frozen-lockfile
+```
 
-## Decisions still needed
+Use Node 26 and the pnpm release pinned in [package.json](../package.json).
+Read [AGENTS.md](../AGENTS.md), [web architecture](web-architecture.md),
+[the domain map](domain-map.md) and the relevant phase guide. Use the
+installed Effect v4 guides and source for runtime APIs. Before UI changes
+read [the component chooser](design-system/foundations.md#choosing-a-component)
+and the relevant Orchard guides. Base components require Jeremy’s explicit
+approval to change. The work needs no untracked files from another machine.
 
-- **Before phase 2**, specify how administrator-only changes work when
-  [administration](admin.md) is disabled. Decide whether turning off Meals
-  also blocks direct API and MCP operations, and how to protect an open draft.
-- **Before phase 4**, choose grid dimensions, collision handling and the
-  fallback when a page cannot fit at the minimum usable widget sizes.
-- **Before phase 5**, decide who can edit household navigation and device
-  overrides, and where to return if a page is deleted.
-- **Before phase 6**, agree on the migration policy for conflicting display
-  layouts and the behavior of old clients during rollout.
+Start each later phase from the integrated result of its predecessors.
+If the brief lands separately, base the implementation on current main.
+Keep the [roadmap](ROADMAP.md), affected user guides and domain map current.
+Record completed work, PRs, verification and remaining decisions here so
+a fresh checkout always shows where to resume.
+
+### Shared engineering rules
+
+- Extend the [typed API](../packages/domain/src/api.ts) before introducing
+  new household operations. Put contracts in the domain, validation at the
+  boundary, transactions in area stores and cross-area rules in services.
+  Register groups, layers, package exports and append-only
+  [migrations](../apps/server/src/migrations/index.ts). Shared code uses
+  Effect SQL across SQLite and Postgres. Never edit a shipped migration.
+- For the proposed versioned settings, a missing row reads as defaults at
+  version zero. Compare versions atomically, including concurrent first
+  writes. A changed save advances once. An identical retry at the current
+  or immediately preceding version returns the saved state without another
+  notification. Other stale saves return `409 Conflict`. Keep the draft
+  and offer reload or review against the latest version. A failed save
+  must not look successful.
+- Reuse the [change stream](../apps/server/src/changes/household-changes.ts).
+  Notify only after commit, refetch on ready and changed, and retain last
+  confirmed state through temporary failures. Scope reads to the current
+  route, display and visible widget instances. Avoid one stream per widget.
+- Follow [administration](admin.md) for protected writes. Test direct HTTP
+  access, including the deliberate-write header, without relying on UI
+  visibility. Give every endpoint an [MCP tool or a permitted exclusion](mcp.md)
+  in the same change. Never forward admin credentials. Register tools and
+  exclusions in [the registry](../apps/mcp/src/tools/index.ts), cover errors,
+  update the tool table and affected skills, regenerate embedded skills and
+  run the coverage and integration tests.
+
+### Verification for each delivery
+
+Start with the failure each change could introduce. Extend the nearest
+test. Use pure tests for rules, Effect UI scenes and plays for drafts and
+read races, and focused Playwright journeys for navigation, real input,
+layout and multi-device updates. Run changed store and direct HTTP tests on
+SQLite and a disposable Postgres database using `TEST_DATABASE_URL`.
+Include both workerd stores when changing runtime persistence.
+
+```sh
+pnpm check
+pnpm build
+pnpm exec playwright install chromium webkit
+E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e e2e/web/settings-loading.spec.ts
+```
+
+The last command shows the first phase’s focused run. Select the affected
+specs in each guide and check [CI selectors](ci.md#local-runs). Read the
+matching verification skills and run `pnpm verify:model <component>` for
+affected coverage only. Reconcile changed fingerprints with the model and
+traces. Ordinary tests do not run these checks.
+
+Follow [Preview verification](preview-verification.md) and the repository’s
+visual review. Check the app and available stories, 320px phones, both sides
+of layout breakpoints, tablets and walls, portrait and landscape, light and
+dark, touch and keyboard. Review screenshots and flow recordings locally.
+Attach evidence to the PR, including redacted HTTP and MCP transcripts when
+relevant. Run `pnpm verify` before merging. Verify the matching ready PR
+Preview briefly and close its browsers. Docs-only changes receive no Preview.
+
+## Working assumptions
+
+The decisions above reflect the agreed product direction. The guides give
+**proposed defaults** for details that have not been approved separately.
+Treat new endpoint names, payloads, database structures and numeric limits
+as design proposals. They describe future behavior, not available APIs.
+
+| Topic                | Proposed starting point                                                                                   | Guide                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Administrator access | Require protected administration for shared changes on private installs. Keep the explicit demo editable. | [2](customization/02-features.md)   |
+| Meals                | Hide the feature in the app, preserve direct API and MCP access and let an open draft finish.             | [2](customization/02-features.md)   |
+| Page creation        | Ship a working School Morning preset before the full editor.                                              | [3](customization/03-pages.md)      |
+| Grid                 | Use 4, 8 and 12 columns. Reject collisions and fall back to scrolling when necessary.                     | [4](customization/04-editor.md)     |
+| Navigation           | Administrators edit shared defaults. Devices control their own overrides. Fall back to Today.             | [5](customization/05-navigation.md) |
+| Migration            | Preserve each customized display until an administrator chooses a transition.                             | [6](customization/06-today.md)      |
