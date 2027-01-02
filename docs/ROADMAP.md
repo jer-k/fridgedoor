@@ -94,6 +94,10 @@ until expiry. The app still needs a connection to load.
 
 ## Possible next steps
 
+The [household customization plan](household-customization.md) starts with
+separate Settings routes, including Photos, then covers feature switches,
+shared dashboard pages and navigation for each display.
+
 Suggested order, with no release dates attached.
 
 1. **Finish background reminders.** Start with the existing Web Push work. Verify that a snoozed or completed chore cannot produce a duplicate alert on another tab or after reconnecting.
